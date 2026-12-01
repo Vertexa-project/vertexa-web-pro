@@ -130,6 +130,9 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                       ) : null}
                       <h3 className="font-medium text-foreground">{meal.name ?? "Refeição"}</h3>
                     </div>
+                    {meal.items && meal.items.length > 0 && parseOptions(meal.options).length > 0 ? (
+                      <p className="mt-2 text-xs font-medium text-foreground">Opção 1</p>
+                    ) : null}
                     {meal.items && meal.items.length > 0 ? (
                       <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">
                         {meal.items.map((item, i) => (
@@ -138,9 +141,18 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                       </ul>
                     ) : null}
                     {parseOptions(meal.options).length > 0 ? (
-                      <p className="mt-2 text-xs text-muted-foreground" data-testid="meal-options-count">
-                        + {parseOptions(meal.options).length} {parseOptions(meal.options).length === 1 ? "opção de troca" : "opções de troca"}
-                      </p>
+                      <>
+                        <p className="mt-2 text-xs text-muted-foreground" data-testid="meal-options-count">
+                          + {parseOptions(meal.options).length} {parseOptions(meal.options).length === 1 ? "opção de troca" : "opções de troca"}
+                        </p>
+                        <div className="mt-1 space-y-1" data-testid="meal-options-list">
+                          {parseOptions(meal.options).map((o, k) => (
+                            <p key={k} className="break-words text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground">Opção {k + 2}{o.calories != null ? ` · ${formatNumber(o.calories, 0)} kcal` : ""}:</span> {o.items.join("; ")}
+                            </p>
+                          ))}
+                        </div>
+                      </>
                     ) : null}
                   </div>
                   {meal.calories != null ? (

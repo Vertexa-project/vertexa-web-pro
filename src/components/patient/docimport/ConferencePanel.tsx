@@ -168,7 +168,9 @@ export function ConferencePanel(p: Props) {
               {p.kind === "dieta" ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {fields.map((f) => (
-                    <FieldBox key={f.key} {...common} field={f} label={f.label} />
+                    <div key={f.key} className={(p.state.values[f.key] ?? "").length > 22 ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+                      <FieldBox {...common} field={f} label={f.label} />
+                    </div>
                   ))}
                 </div>
               ) : (
