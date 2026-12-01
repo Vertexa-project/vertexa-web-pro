@@ -21,6 +21,11 @@ vi.mock("@/hooks/useSecretary", () => {
   };
 });
 vi.mock("@/lib/api/secretary", () => ({ findPatientCandidates: h.find }));
+vi.mock("@/components/comms/SendReminderDialog", () => ({
+  SendReminderDialog: (p: { patientId: string; source: string; refId: string | null; dateIso: string | null; context: string }) => (
+    <p data-testid="dialogo-lembrete">{`${p.patientId}|${p.source}|${p.refId}|${p.dateIso}|${p.context}`}</p>
+  ),
+}));
 
 import { SecretaryCard } from "./SecretaryCard";
 
@@ -203,5 +208,27 @@ describe("Nova tarefa por frase", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar tarefa" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/Não foi possível salvar/);
     expect(screen.getByTestId("nova-tarefa-previa")).toBeTruthy();
+  });
+});
+
+describe("SecretaryCard — Enviar lembrete (E8)", () => {
+  it("profissional: abre o envio com origem, referência, data e contexto de cada fila", () => {
+    h.queue = queue(true, {
+      returns: [{ key: "ret1", source: "reminder", reminder_id: "r1", patient_id: "p2", patient_name: "Caio Teste", due_on: "2026-12-01", last_visit_on: null }],
+      care: [{ id: "m1", patient_id: "p3", patient_name: "Dani Teste", title: "Checagem dos 15 dias", kind: "contact", day_offset: 15, due_on: "2026-12-01", exam_order_id: null, exam_total: null, exam_delivered: null }],
+    });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar lembrete: Bia Teste" }));
+    expect(screen.getByTestId("dialogo-lembrete").textContent).toBe("p1|secretary|o1|2026-11-29|Check-up");
+    fireEvent.click(screen.getByRole("button", { name: "Enviar lembrete: Caio Teste" }));
+    expect(screen.getAllByTestId("dialogo-lembrete").map((e) => e.textContent)).toContain("p2|reminder|r1|2026-12-01|Retorno");
+    fireEvent.click(screen.getByRole("button", { name: "Enviar lembrete: Dani Teste" }));
+    expect(screen.getAllByTestId("dialogo-lembrete").map((e) => e.textContent)).toContain("p3|care|m1|2026-12-01|D15 · Checagem dos 15 dias");
+  });
+  it("recepção também envia, sem expor o nome do exame no contexto", () => {
+    h.queue = queue(false);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar lembrete: Bia Teste" }));
+    expect(screen.getByTestId("dialogo-lembrete").textContent).toBe("p1|secretary|o1|2026-11-29|Exames pendentes");
   });
 });

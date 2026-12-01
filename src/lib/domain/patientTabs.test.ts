@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { LEGACY_PATIENT_TABS, PATIENT_TABS, resolvePatientTab } from "./patientTabs";
 
-describe("ficha do paciente: 6 abas", () => {
+describe("ficha do paciente: 6 abas + Comunicações (E8)", () => {
   it("na ordem do guia", () => {
-    expect(PATIENT_TABS.map((t) => t.label)).toEqual(["Resumo", "Timeline", "Prontuário", "Planos", "Evolução", "Documentos"]);
+    expect(PATIENT_TABS.map((t) => t.label)).toEqual(["Resumo", "Timeline", "Prontuário", "Planos", "Evolução", "Documentos", "Comunicações"]);
   });
   it("Planos e Evolução trazem as sub-abas", () => {
     expect(PATIENT_TABS.find((t) => t.id === "planos")?.subs?.map((s) => s.label)).toEqual(["Plano alimentar", "Suplementos", "Treino"]);

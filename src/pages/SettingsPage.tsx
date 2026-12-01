@@ -5,6 +5,7 @@ import { Bell, Building2, CalendarDays, CreditCard, Monitor, Moon, ShieldCheck, 
 
 import { OwnAvatarControl } from "@/components/avatar/OwnAvatarControl";
 import { GoogleCalendarConnection } from "@/components/calendar/GoogleCalendarConnection";
+import { CommSettingsRow } from "@/components/settings/CommSettingsRow";
 import { ClinicBrandRow } from "@/components/settings/ClinicBrandRow";
 import { PatientExportsAudit } from "@/components/settings/PatientExportsAudit";
 import { RoutineSettingsCard } from "@/components/routine/RoutineSettingsCard";
@@ -211,6 +212,11 @@ export function SettingsPage() {
           {isClinicAdmin ? (
             <SettingRow label="Tipos de paciente (Vertexa IA)">
               <PlanDraftSettingsRow clinicId={professional?.clinicId ?? null} />
+            </SettingRow>
+          ) : null}
+          {isClinicAdmin ? (
+            <SettingRow label="Comunicação por e-mail">
+              <CommSettingsRow clinicId={professional?.clinicId ?? null} />
             </SettingRow>
           ) : null}
           {isClinicAdmin ? (

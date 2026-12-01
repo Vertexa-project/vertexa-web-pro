@@ -1,11 +1,11 @@
 /**
  * Ficha do paciente (redesign P2): de 10 abas para 6, com sub-abas.
  *   Resumo · Timeline · Prontuário · Planos (Plano alimentar, Suplementos, Treino) ·
- *   Evolução (Antropometria, Evolução/Fotos, Recuperação) · Documentos
+ *   Evolução (Antropometria, Evolução/Fotos, Recuperação) · Documentos · Comunicações (E8: mensagens, lembretes e e-mails numa caixa só)
  * Os valores antigos (overview, nutrition, supplements, workout, anthropometry, evolution, recovery, documents,
  * prontuario, timeline) continuam valendo em `?tab=` e nos links internos: `resolvePatientTab` mapeia para aba + sub-aba.
  */
-export type PatientTabId = "resumo" | "timeline" | "prontuario" | "planos" | "evolucao" | "documentos";
+export type PatientTabId = "resumo" | "timeline" | "prontuario" | "planos" | "evolucao" | "documentos" | "comunicacoes";
 export type PatientSubId = "alimentar" | "suplementos" | "treino" | "antropometria" | "fotos" | "recuperacao";
 
 export interface PatientTabDef {
@@ -37,6 +37,7 @@ export const PATIENT_TABS: PatientTabDef[] = [
     ],
   },
   { id: "documentos", label: "Documentos" },
+  { id: "comunicacoes", label: "Comunicações" },
 ];
 
 export interface PatientTabState {

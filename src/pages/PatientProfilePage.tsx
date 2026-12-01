@@ -24,6 +24,7 @@ import { WorkoutTab } from "@/components/patient/WorkoutTab";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CommunicationsTab } from "@/components/comms/CommunicationsTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAdherenceSnapshot } from "@/hooks/useAdherenceSnapshot";
 import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
@@ -240,6 +241,9 @@ export function PatientProfilePage() {
         </TabsContent>
         <TabsContent value="documentos">
           <DocumentsTab patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
+        </TabsContent>
+        <TabsContent value="comunicacoes">
+          <CommunicationsTab patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} clinicId={patient.clinic_id} />
         </TabsContent>
       </Tabs>
     </div>

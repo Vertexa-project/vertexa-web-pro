@@ -2,9 +2,10 @@
 // Recepção vê o mesmo bloco SEM ficha: nome, o que falta e prazo (o servidor já devolve só isso). "Chamar no app" só abre Mensagens.
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarClock, CalendarRange, Check, ClipboardList, FlaskConical } from "lucide-react";
+import { CalendarClock, CalendarRange, Check, ClipboardList, FlaskConical, Send } from "lucide-react";
 
 import { NewTaskBox } from "./NewTaskBox";
+import { SendReminderDialog } from "@/components/comms/SendReminderDialog";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,10 +29,13 @@ interface RowProps {
   due: ReturnType<typeof dueInfo>;
   badge?: ReactNode;
   actions: ReactNode;
+  /** Lembrete pelo app/e-mail (E8). Só para linha de paciente. */
+  remind?: { clinicId: string; source: "care" | "secretary" | "reminder"; refId: string | null; dateIso: string | null; context: string };
 }
 
-function QueueRow({ patientId, patientName, clinical, lines, due, badge, actions }: RowProps) {
+function QueueRow({ patientId, patientName, clinical, lines, due, badge, actions, remind }: RowProps) {
   const navigate = useNavigate();
+  const [reminding, setReminding] = useState(false);
   const name = patientName ?? "Clínica";
   return (
     <li className="min-w-0 space-y-2 py-3">
@@ -49,10 +53,19 @@ function QueueRow({ patientId, patientName, clinical, lines, due, badge, actions
         {patientId && clinical ? (
           <Button size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal" aria-label={`Abrir ficha: ${name}`} onClick={() => navigate(`/pacientes/${patientId}`)}>Abrir ficha</Button>
         ) : null}
+        {patientId && remind ? (
+          <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" aria-label={`Enviar lembrete: ${name}`} onClick={() => setReminding(true)}>
+            <Send className="h-4 w-4" aria-hidden />Enviar lembrete
+          </Button>
+        ) : null}
         {patientId ? (
           <Button size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal" aria-label={`Chamar no app: ${name}`} onClick={() => navigate(`/mensagens?patient=${patientId}`)}>Chamar no app</Button>
         ) : null}
       </div>
+      {reminding && patientId && remind ? (
+        <SendReminderDialog patientId={patientId} patientName={name} clinicId={remind.clinicId} source={remind.source} refId={remind.refId} dateIso={remind.dateIso}
+          context={remind.context} onClose={() => setReminding(false)} />
+      ) : null}
     </li>
   );
 }
@@ -114,6 +127,7 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
       patientName={r.patient_name}
       clinical={clinical}
       due={dueInfo(r.due_on, today)}
+      remind={{ clinicId, source: r.source === "reminder" ? "reminder" : "secretary", refId: r.reminder_id ?? r.order_id ?? null, dateIso: r.due_on, context: clinical ? examLineTitle(r) : "Exames pendentes" }}
       lines={
         <>
           <span className="block">{examLineTitle(r)}</span>
@@ -146,6 +160,7 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
       patientName={r.patient_name}
       clinical={clinical}
       due={dueInfo(r.due_on, today)}
+      remind={{ clinicId, source: "reminder", refId: r.reminder_id, dateIso: r.due_on, context: "Retorno" }}
       lines={r.last_visit_on ? <span>Sem próxima consulta marcada · última em {r.last_visit_on.split("-").reverse().join("/")}</span> : <span>Retorno combinado, ainda sem consulta marcada</span>}
       actions={
         <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={markReturn.isPending} aria-label={`Marcar feito: retorno de ${r.patient_name}`} onClick={() => run(() => markReturn.mutateAsync(r.patient_id))}>
@@ -164,6 +179,7 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
         patientName={c.patient_name}
         clinical={clinical}
         due={dueInfo(c.due_on, today)}
+        remind={{ clinicId, source: "care", refId: c.id, dateIso: c.due_on, context: `${dayLabel(c.day_offset)} · ${c.title}` }}
         lines={<><span className="block">{dayLabel(c.day_offset)} · {c.title}</span>{c.kind === "exams" && hint ? <span className="block">{hint}</span> : null}</>}
         actions={
           c.kind !== "exams" || clinical ? (

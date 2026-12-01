@@ -1,9 +1,10 @@
 // Cronograma individual na ficha (Quadro #2114 · E7): linha do tempo D0…D60 com o estado de cada marco, pausa/retomada, alta e
 // marco de exames ligado ao pedido. Recepção vê os marcos sem nenhum dado clínico (o servidor já devolve só isso).
 import { useState } from "react";
-import { CalendarRange, Check, FlaskConical, Loader2, Pause, Play, SkipForward, Undo2 } from "lucide-react";
+import { CalendarRange, Check, Send, FlaskConical, Loader2, Pause, Play, SkipForward, Undo2 } from "lucide-react";
 
 import { CareTemplateDialog } from "./CareTemplateDialog";
+import { SendReminderDialog } from "@/components/comms/SendReminderDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,7 @@ const TONE: Record<MilestoneState, "muted" | "success" | "warning" | "destructiv
   cancelled: "muted", done: "success", skipped: "muted", frozen: "info", overdue: "destructive", today: "warning", upcoming: "muted",
 };
 
-type Dlg = null | { type: "pause" | "resume" | "discharge" | "template" } | { type: "date" | "exams"; m: Milestone };
+type Dlg = null | { type: "pause" | "resume" | "discharge" | "template" } | { type: "date" | "exams" | "remind"; m: Milestone };
 
 export function CareScheduleCard({ patientId, patientName, clinicId }: { patientId: string; patientName: string; clinicId: string | null }) {
   const { data, isLoading, isError, refetch } = useCareSchedule(patientId);
@@ -89,6 +90,9 @@ export function CareScheduleCard({ patientId, patientName, clinicId }: { patient
                     <Check className="h-4 w-4" aria-hidden />Marcar feito
                   </Button>
                 ) : null}
+                <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={busy} aria-label={`Enviar lembrete: ${dayLabel(m.day_offset)} ${m.title}`} onClick={() => setDlg({ type: "remind", m })}>
+                  <Send className="h-4 w-4" aria-hidden />Enviar lembrete
+                </Button>
                 <Button size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal" disabled={busy} aria-label={`Pular: ${dayLabel(m.day_offset)} ${m.title}`} onClick={() => run(() => act.setStatus.mutateAsync({ id: m.id, status: "skipped" }))}>
                   <SkipForward className="h-4 w-4" aria-hidden />Pular
                 </Button>
@@ -219,6 +223,11 @@ export function CareScheduleCard({ patientId, patientName, clinicId }: { patient
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      ) : null}
+
+      {dlg?.type === "remind" ? (
+        <SendReminderDialog patientId={patientId} patientName={patientName} clinicId={clinicId} source="care" refId={dlg.m.id} dateIso={dlg.m.due_on}
+          context={`${dayLabel(dlg.m.day_offset)} · ${dlg.m.title}`} onClose={() => setDlg(null)} />
       ) : null}
 
       {dlg?.type === "template" && clinicId ? <CareTemplateDialog clinicId={clinicId} onClose={() => setDlg(null)} /> : null}

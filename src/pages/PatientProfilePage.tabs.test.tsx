@@ -79,11 +79,11 @@ function renderAt(url: string) {
 
 const sel = (name: string) => screen.getByRole("tab", { name });
 
-describe("ficha do paciente — 6 abas (redesign P2)", () => {
-  it("mostra as 6 abas na ordem e abre em Resumo", () => {
+describe("ficha do paciente — 6 abas + Comunicações (redesign P2 + E8)", () => {
+  it("mostra as abas na ordem e abre em Resumo", () => {
     renderAt("/pacientes/pat-1");
     const main = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(main).toEqual(["Resumo", "Timeline", "Prontuário", "Planos", "Evolução", "Documentos"]);
+    expect(main).toEqual(["Resumo", "Timeline", "Prontuário", "Planos", "Evolução", "Documentos", "Comunicações"]);
     expect(sel("Resumo")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("t5")).toBeInTheDocument();
   });
