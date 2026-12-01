@@ -79,7 +79,7 @@ export function CareScheduleCard({ patientId, patientName, clinicId }: { patient
           <div className="flex min-w-0 flex-wrap gap-1">
             {m.status === "planned" ? (
               <>
-                {m.kind === "exams" && !m.exam_order_id && clinical ? (
+                {m.kind === "exams" && m.status === "planned" && (!m.exam_order_id || (m.exam_total ?? 0) === 0) && clinical ? (
                   <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={busy} aria-label={`Gerar pedido de exames: ${m.title}`} onClick={() => { setRaw(m.exam_names.join("\n")); setError(null); setDlg({ type: "exams", m }); }}>
                     <FlaskConical className="h-4 w-4" aria-hidden />Gerar pedido de exames
                   </Button>

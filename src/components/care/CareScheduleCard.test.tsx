@@ -73,6 +73,11 @@ describe("CareScheduleCard — linha do tempo", () => {
     expect(screen.getByText("2 de 3 entregues · fecha sozinho quando chegarem todos")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Gerar pedido de exames/ })).toBeNull();
   });
+  it("marco com pedido todo dispensado (0 de 0) volta a mostrar Gerar pedido", () => {
+    h.view = view({}, [m(30, { exam_order_id: "o1", exam_total: 0, exam_delivered: 0 })]);
+    mount();
+    expect(screen.getByRole("button", { name: "Gerar pedido de exames: Reavaliação e exames" })).toBeTruthy();
+  });
   it("marco que fechou sozinho com a entrega do exame mostra o motivo", () => {
     h.view = view({}, [m(30, { status: "done", auto_done: true, exam_order_id: "o1", exam_total: 3, exam_delivered: 3 })]);
     mount();
