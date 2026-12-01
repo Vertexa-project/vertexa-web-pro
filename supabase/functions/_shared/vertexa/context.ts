@@ -56,6 +56,8 @@ const toAtt = (p: RawPatient) => ({
 });
 
 const RANK = { em_risco: 0, atencao: 1, ok: 2 } as const;
+/** Quantos pacientes do Foco do dia a Vertexa IA lista de uma vez. */
+export const FOCO_MAX = 20;
 
 export function appointmentFacts(appts: RawAppointment[]): Fact[] {
   const out: Fact[] = [{ key: "agenda_total", label: "Compromissos hoje", value: appts.length, source: "Agenda" }];
@@ -91,7 +93,13 @@ export function buildHojeFacts(patients: RawPatient[], appts: RawAppointment[], 
     .filter((r) => r.a.level !== "ok")
     .sort((x, y) => RANK[x.a.level] - RANK[y.a.level] || y.a.reasons.length - x.a.reasons.length);
   facts.push({ key: "foco_total", label: "Pacientes no Foco do dia", value: foco.length, source: "Foco do dia" });
-  for (const r of foco.slice(0, 5)) {
+  // BUG-03 (Quadro #2114): com mais de 5 pacientes a resposta citava "separei os 5 primeiros", número que não estava nos
+  // fatos, e a validação trocava tudo pela resposta de segurança. Agora a lista vai inteira (até FOCO_MAX) e o número
+  // mostrado é um fato.
+  const shown = foco.slice(0, FOCO_MAX);
+  facts.push({ key: "foco_listados", label: "Pacientes listados", value: shown.length, source: "Foco do dia" });
+  facts.push({ key: "hoje", label: "Hoje", value: fmtDay(new Date(now).toISOString()), source: "Hoje" });
+  for (const r of shown) {
     facts.push({
       key: `foco:${r.p.id}`,
       label: r.p.name ?? "Sem nome",

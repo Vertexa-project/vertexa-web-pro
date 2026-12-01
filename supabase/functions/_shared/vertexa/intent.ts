@@ -10,7 +10,7 @@ export function detectIntent(message: string): Intent {
   if (/financ|faturamento|receita do mes|atras\w* (de )?pagament|inadimpl|mensalidade|quanto (recebi|faturei)|cobranc|\bmes\b/.test(n)) return "financeiro";
   if (/monta\w* .*(treino|dieta)|criar? .*(treino|dieta)|gera\w* .*(treino|dieta)|plano alimentar/.test(n)) return "treino";
   if (/sem registr|parad[oa]|sumid|nao registr/.test(n)) return "sem_registrar";
-  if (/quem (eu )?(devo )?(ligar|chamar|precisa)|quem devo|meu dia|prioridade|foco|ligar hoje|preparar meu dia/.test(n)) return "quem_hoje";
+  if (/quem (eu )?(devo )?(ligar|chamar|precisa)|quem devo|meu dia|prioridade|foco|ligar hoje|preparar meu dia|precisa\w* de mim|precisa\w* de (atencao|cuidado|acompanhamento)|(pacientes?|quem) (esta|estao|ficou|ficaram) em (atencao|risco)|pacientes? em (atencao|risco)|quem (eu )?(preciso|tenho que|tenho de) (ver|acompanhar|atender|olhar|chamar|ligar)|quem acompanhar|quem (esta|estao) precisando/.test(n)) return "quem_hoje";
   if (/agenda|compromisso|consultas? de hoje|marcad[oa]s? hoje|remarc/.test(n)) return "agenda_hoje";
   if (/retorno|resum|prepar/.test(n)) return "resumo_retorno";
   if (/mensagem|lembrete|rascunh|escrev|respond|avis/.test(n)) return "rascunho_mensagem";

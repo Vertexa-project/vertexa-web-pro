@@ -76,9 +76,17 @@ export function buildDemoReply(i: DemoInput): AiReply {
 
   if (intent === "quem_hoje") {
     const foco = byPrefix(facts, "foco:");
-    const total = get(facts, "foco_total")?.value ?? foco.length;
-    if (!foco.length) return reply({ text: "Ninguém no Foco do dia agora. Nenhum paciente com queda de adesão ou sem registro.", items: [] });
-    const items: ReplyItem[] = foco.map((f) => ({ text: `${f.label}: ${f.value}`, source: f.source }));
+    const total = Number(get(facts, "foco_total")?.value ?? foco.length);
+    const dia = get(facts, "hoje")?.value;
+    const quando = dia ? `Hoje (${dia})` : "Hoje";
+    if (!foco.length) {
+      return reply({
+        text: `${quando}, ninguém está no Foco do dia: nenhum paciente com queda de adesão ou sem registro.`,
+        items: [],
+        actions: [{ label: "Ver todos os pacientes", to: "/pacientes" }],
+      });
+    }
+    const items: ReplyItem[] = foco.map((f) => ({ text: `${f.label}: ${f.value} → ${actionFor(f.patientId ?? "", f.reason).label}`, source: f.source }));
     const draft: Draft = {
       kind: "lista_ligacoes",
       title: "Quem ligar hoje",
@@ -87,14 +95,18 @@ export function buildDemoReply(i: DemoInput): AiReply {
       body: foco.map((f) => `${f.label} — ${actionFor(f.patientId ?? "", f.reason).label}`).join("\n"),
       fields: foco.map((f) => ({ label: f.label, value: `${f.value} → ${actionFor(f.patientId ?? "", f.reason).label}`, source: f.source })),
     };
+    const head = `${quando}, ${total} ${total === 1 ? "paciente pede" : "pacientes pedem"} atenção, do mais urgente ao menos: o motivo e a próxima ação de cada um.`;
     return reply({
-      text: `${total} ${total === 1 ? "paciente pede" : "pacientes pedem"} atenção hoje${foco.length < Number(total) ? `; separei os ${foco.length} primeiros` : ""}.`,
+      text: foco.length < total ? `${head} Mostro os ${foco.length} primeiros; a lista completa está em Pacientes.` : head,
       items,
       draft,
-      actions: foco.slice(0, 3).map((f) => {
-        const a = actionFor(f.patientId ?? "", f.reason);
-        return { label: `${a.label} · ${first(f.label)}`, to: a.to };
-      }),
+      actions: [
+        ...foco.slice(0, 3).map((f) => {
+          const a = actionFor(f.patientId ?? "", f.reason);
+          return { label: `${a.label} · ${first(f.label)}`, to: a.to };
+        }),
+        { label: "Ver todos os pacientes", to: "/pacientes" },
+      ],
     });
   }
 

@@ -203,3 +203,44 @@ describe("achados D66", () => {
     expect(validateReply(reply, pf).ok).toBe(true);
   });
 });
+
+describe("Quadro #2114 · BUG-03 — 'Quem precisa de mim hoje?' com muitos pacientes em atenção", () => {
+  const many = Array.from({ length: 14 }, (_, k) =>
+    P({ id: `44444444-4444-4444-8444-${String(k).padStart(12, "0")}`, name: `Paciente ${k + 1} Teste`, status: "atencao", rate: 30 + k, lastWeightAt: d(9 + k), lastPhotoAt: d(40), lastWorkoutAt: d(9 + k), lastActivityAt: d(9 + k) }),
+  );
+  const f14 = buildHojeFacts([P({}), ...many], [], NOW, true);
+  it("antes caía na resposta de segurança; agora lista os 14, com motivo e ação, e passa na validação", () => {
+    const r = buildDemoReply({ intent: "quem_hoje", screen: hojeScreen, facts: f14, patientFacts: null, patientDenied: false, clinical: true });
+    expect(validateReply(r, f14)).toEqual({ ok: true });
+    expect(r.text).toMatch(/^Hoje \(16\/11\), 14 pacientes pedem atenção/);
+    expect(r.items).toHaveLength(14);
+    expect(r.items[0].text).toMatch(/→ (Preparar retorno|Enviar lembrete|Chamar no app)$/);
+    expect(r.actions.at(-1)).toEqual({ label: "Ver todos os pacientes", to: "/pacientes" });
+  });
+  it("mesma contagem do painel (Foco do dia = em risco + em atenção)", () => {
+    const atencao = Number(f14.find((x) => x.key === "atencao")!.value) + Number(f14.find((x) => x.key === "em_risco")!.value);
+    expect(Number(f14.find((x) => x.key === "foco_total")!.value)).toBe(atencao);
+  });
+  it("acima de 20 mostra os 20 primeiros e diz onde está o resto, sem número fora do sistema", () => {
+    const lots = Array.from({ length: 25 }, (_, k) => P({ id: `55555555-5555-4555-8555-${String(k).padStart(12, "0")}`, name: `Pessoa ${k + 1}`, status: "atencao", rate: 20 }));
+    const f = buildHojeFacts(lots, [], NOW, true);
+    const r = buildDemoReply({ intent: "quem_hoje", screen: hojeScreen, facts: f, patientFacts: null, patientDenied: false, clinical: true });
+    expect(r.items).toHaveLength(20);
+    expect(r.text).toMatch(/Mostro os 20 primeiros/);
+    expect(validateReply(r, f).ok).toBe(true);
+  });
+  it("ninguém em atenção: resposta vazia não é erro técnico", () => {
+    const f = buildHojeFacts([P({})], [], NOW, true);
+    const r = buildDemoReply({ intent: "quem_hoje", screen: hojeScreen, facts: f, patientFacts: null, patientDenied: false, clinical: true });
+    expect(r.text).toMatch(/ninguém está no Foco do dia/);
+    expect(r).not.toEqual(SAFE_FALLBACK);
+    expect(validateReply(r, f).ok).toBe(true);
+  });
+  it("sinônimos caem na mesma pergunta", () => {
+    for (const q of ["Quem precisa de mim hoje?", "quais pacientes precisam de atenção?", "Quem está em atenção?", "pacientes em risco", "quem eu preciso acompanhar hoje", "Quem tenho que ver hoje?", "quem está precisando de mim"]) {
+      expect(detectIntent(q)).toBe("quem_hoje");
+    }
+    expect(detectIntent("Quem está sem registrar?")).toBe("sem_registrar");
+    expect(detectIntent("Marca a Sofia como paga")).toBe("pagamento");
+  });
+});
