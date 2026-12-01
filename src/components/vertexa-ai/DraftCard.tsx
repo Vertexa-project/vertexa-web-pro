@@ -39,6 +39,12 @@ export function DraftCard({
           {STATUS_TEXT[status]}
         </span>
       </div>
+      {status === "usado" && draft.kind !== "mensagem" ? (
+        <p role="status" className="mt-1 flex items-center gap-1 text-xs text-success">
+          <Check className="h-3.5 w-3.5" aria-hidden />
+          Copiado para a área de transferência. Cole onde quiser.
+        </p>
+      ) : null}
 
       {draft.fields.length > 0 && draft.kind !== "mensagem" ? (
         <dl className="mt-2 space-y-1.5">

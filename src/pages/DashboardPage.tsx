@@ -81,8 +81,9 @@ export function DashboardPage() {
     const adesaoMedia = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
     const adesaoCobertura = { com: rates.length, total: list.length };
     // KPIs e "Foco do dia" leem da MESMA regra (lib/domain/attention).
-    const foco = focusOrder(list).slice(0, 5);
-    return { total: list.length, emRisco, atencao, adesaoMedia, adesaoCobertura, pendencias, foco };
+    const focoTodos = focusOrder(list);
+    const foco = focoTodos.slice(0, 5);
+    return { total: list.length, emRisco, atencao, adesaoMedia, adesaoCobertura, pendencias, foco, focoTotal: focoTodos.length };
   }, [data]);
 
   return (
@@ -143,6 +144,16 @@ export function DashboardPage() {
                 ) : (
                   stats.foco.map((f) => <FocusItem key={f.patient.id} patient={f.patient} attention={f.attention} />)
                 )}
+                {stats.focoTotal > stats.foco.length ? (
+                  <button
+                    type="button"
+                    data-testid="foco-mais"
+                    className="text-left text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
+                    onClick={() => ai?.openWith("Quem precisa de mim hoje?")}
+                  >
+                    + {stats.focoTotal - stats.foco.length} {stats.focoTotal - stats.foco.length === 1 ? "paciente" : "pacientes"} no Foco do dia · ver a lista completa
+                  </button>
+                ) : null}
                 <Button
                   variant="ghost"
                   className="mt-auto w-full justify-center text-muted-foreground hover:text-foreground"
