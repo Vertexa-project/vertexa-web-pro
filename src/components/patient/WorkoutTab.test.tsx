@@ -42,6 +42,17 @@ describe("WorkoutTab", () => {
     expect(screen.getByText("22,5 kg")).toBeInTheDocument();
   });
 
+  it("nome de dia e objetivo longos quebram linha em vez de alargar a página (sem rolagem lateral a 1280 px)", () => {
+    const longo = "Treino_A_superiores_peitoral_ombros_triceps_biceps_costas_antebraco_abdomen_lombar_gluteos_quadriceps";
+    plan.data = { id: "pl", title: "Plano", goal: longo, workouts: [{ id: "w", workout_plan_id: "pl", letter: "A", name: longo, primary_muscle_group: "abs", day_index: 0, estimated_minutes: 40, workout_exercises: [ex("1")] }] };
+    render(<WorkoutTab patient={{ id: "p" } as never} />);
+    const nome = screen.getAllByText(longo).find((e) => e.tagName === "SPAN" && e.className.includes("break-words")) as HTMLElement;
+    expect(nome.className).toContain("min-w-0");
+    const header = nome.closest("[class*='flex-row']") as HTMLElement;
+    expect(header.className).toContain("flex-wrap");
+    expect(screen.getAllByText(longo).some((e) => e.className.includes("block") && e.className.includes("break-words"))).toBe(true);
+  });
+
   describe("publicar treino (redesign P6)", () => {
     const mk = (extra: object) => ({ id: "pl", title: "Ficha de teste", goal: null, workouts: [{ id: "w", workout_plan_id: "pl", letter: "A", name: "Treino A", primary_muscle_group: null, day_index: 1, estimated_minutes: null, workout_exercises: [ex("1", { notes: "Desça devagar" })] }], ...extra });
     it("rascunho: etiqueta, aviso e Publicar treino (sem Enviar); o clique abre o resumo com dias e exercícios", () => {

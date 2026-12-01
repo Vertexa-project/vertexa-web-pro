@@ -89,7 +89,7 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                   <h2 className="min-w-0 break-words text-lg font-semibold text-foreground">{data.title}</h2>
                   <Badge tone={state === "publicado" ? "success" : "warning"}>{PUBLICATION_BADGE[state]}</Badge>
                 </div>
-                {data.goal ? <span className="text-sm text-muted-foreground">{data.goal}</span> : null}
+                {data.goal ? <span className="block min-w-0 break-words text-sm text-muted-foreground">{data.goal}</span> : null}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {state === "rascunho"
                     ? "O paciente ainda não vê este treino no app. Publique para liberar todos os dias."
@@ -142,16 +142,16 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
             const cols = visibleColumns(w.workout_exercises);
             return (
             <Card key={w.id}>
-              <CardHeader className="flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-base">
+              <CardHeader className="min-w-0 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 space-y-0">
+                <CardTitle className="flex min-w-0 max-w-full items-center gap-2 text-base">
                   {w.letter ? (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-sm font-bold text-primary">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-sm font-bold text-primary">
                       {w.letter}
                     </span>
                   ) : null}
-                  {w.name}
+                  <span className="min-w-0 break-words">{w.name}</span>
                 </CardTitle>
-                <span className="text-xs text-muted-foreground">
+                <span className="min-w-0 break-words text-xs text-muted-foreground">
                   {w.primary_muscle_group ? muscleGroupLabelSafe(w.primary_muscle_group) : ""}
                   {w.estimated_minutes ? ` · ${w.estimated_minutes} min` : ""}
                 </span>

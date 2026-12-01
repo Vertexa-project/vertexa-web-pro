@@ -147,6 +147,23 @@ describe("PatientImportDialog", () => {
     expect(screen.getByRole("list", { name: "Linhas que ficaram de fora" })).toHaveTextContent("Mariana Teste");
   });
 
+  it("prévia: Contato e Detalhe quebram linha (sem coluna cortada a 1280 px)", async () => {
+    api.getImportDedupeKeys.mockResolvedValue([{ id: "p-x", email: "marina.qa@dizeops.com", name: "Outra", birth_date: null, phone_key: null }]);
+    renderDialog();
+    await upload();
+    await toPreview();
+    const table = screen.getByRole("table", { name: "Prévia da importação" });
+    const detalheIdx = within(table).getAllByRole("columnheader").findIndex((h) => h.textContent?.toLowerCase() === "detalhe");
+    const contatoIdx = within(table).getAllByRole("columnheader").findIndex((h) => h.textContent?.toLowerCase() === "contato");
+    const row = within(table).getAllByRole("row")[1];
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[detalheIdx].className).toMatch(/whitespace-normal/);
+    expect(cells[detalheIdx].className).toMatch(/break-words/);
+    expect(cells[contatoIdx].className).toMatch(/whitespace-normal/);
+    expect(cells[contatoIdx].className).toMatch(/overflow-wrap:anywhere/);
+    expect(screen.getByRole("dialog").className).toMatch(/max-w-4xl/);
+  });
+
   it("duplicado por telefone pode ser liberado ('Importar mesmo assim') e o botão passa a contar", async () => {
     api.getImportDedupeKeys.mockResolvedValue([{ email: null, name: "Outra", birth_date: null, phone_key: "17998123344" }]);
     renderDialog();

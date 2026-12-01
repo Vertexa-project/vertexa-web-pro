@@ -195,8 +195,8 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
 
   const columns: FinColumn<PreviewRow>[] = [
     { header: "Linha", cell: (p) => p.candidate.line, nowrap: true },
-    { header: "Nome", role: "title", cell: (p) => p.candidate.values.name || <span className="text-muted-foreground">Sem nome</span> },
-    { header: "Contato", wide: true, cell: (p) => [p.candidate.values.email, p.candidate.values.phone].filter(Boolean).join(" · ") || "—" },
+    { header: "Nome", role: "title", className: "min-w-[8rem] whitespace-normal break-words", cell: (p) => p.candidate.values.name || <span className="text-muted-foreground">Sem nome</span> },
+    { header: "Contato", wide: true, className: "min-w-[10rem] whitespace-normal [overflow-wrap:anywhere]", cell: (p) => [p.candidate.values.email, p.candidate.values.phone].filter(Boolean).join(" · ") || "—" },
     {
       header: "Situação",
       role: "badge",
@@ -205,7 +205,7 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
     {
       header: "Detalhe",
       wide: true,
-      className: "min-w-[14rem]",
+      className: "min-w-[12rem] whitespace-normal break-words",
       cell: (p) => {
         if (p.status === "erro") return <span className="text-destructive">{p.candidate.errors.join(" · ")}</span>;
         if (p.status === "duplicado" && p.duplicate) {
@@ -237,7 +237,7 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
   const title = "Importar pacientes";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
