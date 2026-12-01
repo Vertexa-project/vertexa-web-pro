@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { createCareSchedule } from "@/lib/api/careSchedule";
 import {
   createPatient,
   deleteUnusedPatientRegistration,
@@ -78,7 +79,13 @@ export const useDeleteUnusedPatientRegistration = () => {
 export const useCreatePatient = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreatePatientInput) => createPatient(input),
+    mutationFn: async (input: CreatePatientInput) => {
+      const id = await createPatient(input);
+      // E7: o cronograma individual nasce com o cadastro (modelo da clínica, a partir do start_date). Falha aqui NÃO desfaz o cadastro:
+      // a ficha tem o botão "Criar cronograma".
+      await createCareSchedule(id, null).catch(() => undefined);
+      return id;
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.patients });
     },

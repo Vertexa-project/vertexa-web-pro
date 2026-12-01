@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   doneReminder: vi.fn().mockResolvedValue(undefined),
   markReturn: vi.fn().mockResolvedValue(undefined),
   doneTask: vi.fn().mockResolvedValue(undefined),
+  doneCare: vi.fn().mockResolvedValue(undefined),
   createTask: vi.fn().mockResolvedValue("t-new"),
   find: vi.fn(),
 }));
@@ -16,7 +17,7 @@ vi.mock("@/hooks/useSecretary", () => {
   return {
     useSecretaryQueue: () => ({ data: h.queue, isLoading: false, isError: false, refetch: vi.fn() }),
     useSetExamItem: mut(h.setItem), useCompleteExamReminder: mut(h.doneReminder), useMarkReturnDone: mut(h.markReturn),
-    useCompleteTask: mut(h.doneTask), useCreateTask: mut(h.createTask),
+    useCompleteTask: mut(h.doneTask), useCompleteCareMilestone: mut(h.doneCare), useCreateTask: mut(h.createTask),
   };
 });
 vi.mock("@/lib/api/secretary", () => ({ findPatientCandidates: h.find }));
@@ -29,7 +30,7 @@ const exam = (extra: Record<string, unknown> = {}) => ({
   key: "o1", source: "order", order_id: "o1", patient_id: "p1", patient_name: "Bia Teste", title: "Check-up", due_on: "2026-11-29",
   total: 5, delivered: 3, pending: [{ id: "i1", name: "TSH" }, { id: "i2", name: "Vitamina D" }], ...extra,
 });
-const queue = (clinical: boolean, extra: Record<string, unknown> = {}) => ({ clinical, today: "2026-12-01", return_days: 30, exams: [exam()], returns: [], tasks: [], ...extra });
+const queue = (clinical: boolean, extra: Record<string, unknown> = {}) => ({ clinical, today: "2026-12-01", return_days: 30, exams: [exam()], returns: [], tasks: [], care: [], ...extra });
 
 beforeEach(() => { vi.clearAllMocks(); h.find.mockResolvedValue([]); });
 
@@ -107,6 +108,37 @@ describe("SecretaryCard — recepção (sem acesso clínico)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Marcar feito: retorno de Caio" }));
     fireEvent.click(screen.getByRole("button", { name: "Marcar feito: Ligar" }));
     await waitFor(() => { expect(h.markReturn).toHaveBeenCalled(); expect(h.doneTask).toHaveBeenCalled(); });
+  });
+});
+
+describe("SecretaryCard — fila Cronograma (E7)", () => {
+  const care = (extra: Record<string, unknown> = {}) => ({ id: "m15", patient_id: "p1", patient_name: "Bia Teste", title: "Checagem dos 15 dias", kind: "contact", day_offset: 15, due_on: "2026-11-30", exam_order_id: null, exam_total: null, exam_delivered: null, ...extra });
+  it("mostra o marco atrasado e Marcar feito conclui o marco", async () => {
+    h.queue = queue(true, { exams: [], care: [care()] });
+    mount();
+    const sec = screen.getByRole("region", { name: "Cronograma" });
+    expect(within(sec).getByText("D15 · Checagem dos 15 dias")).toBeTruthy();
+    expect(within(sec).getByText("Atrasado")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar feito: D15 Checagem dos 15 dias de Bia Teste" }));
+    await waitFor(() => expect(h.doneCare).toHaveBeenCalledWith("m15"));
+  });
+  it("marco de exames mostra a contagem do pedido; para a recepção não há Marcar feito (some sozinho com a entrega)", () => {
+    h.queue = queue(false, { exams: [], care: [care({ id: "m30", kind: "exams", day_offset: 30, title: "Reavaliação e exames", due_on: "2026-12-01", exam_order_id: "o1", exam_total: 3, exam_delivered: 2 })] });
+    mount();
+    expect(screen.getByText("2 de 3 entregues · fecha sozinho quando chegarem todos")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Marcar feito: D30/ })).toBeNull();
+    expect(screen.getByText("Hoje")).toBeTruthy();
+  });
+  it("recepção marca contato do cronograma como feito", async () => {
+    h.queue = queue(false, { exams: [], care: [care({ due_on: "2026-12-01" })] });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: /Marcar feito: D15/ }));
+    await waitFor(() => expect(h.doneCare).toHaveBeenCalledWith("m15"));
+  });
+  it("fila vazia diz que não há marco", () => {
+    h.queue = queue(true, { exams: [] });
+    mount();
+    expect(screen.getByText("Nenhum marco do cronograma para hoje.")).toBeTruthy();
   });
 });
 

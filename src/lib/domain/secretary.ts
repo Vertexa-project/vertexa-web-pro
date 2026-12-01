@@ -37,6 +37,19 @@ export interface TaskQueueRow {
   patient_name: string | null;
   created_at: string;
 }
+/** Marco do cronograma (E7) do dia ou atrasado. Sem dado clínico: só nome, título, tipo, prazo e a contagem do pedido de exames. */
+export interface CareQueueRow {
+  id: string;
+  patient_id: string;
+  patient_name: string;
+  title: string;
+  kind: "contact" | "consult" | "exams" | "assessment";
+  day_offset: number;
+  due_on: string;
+  exam_order_id: string | null;
+  exam_total: number | null;
+  exam_delivered: number | null;
+}
 export interface SecretaryQueue {
   /** false = recepção/financeiro/estoque: só dado não clínico (sem ficha). */
   clinical: boolean;
@@ -45,6 +58,7 @@ export interface SecretaryQueue {
   exams: ExamQueueRow[];
   returns: ReturnQueueRow[];
   tasks: TaskQueueRow[];
+  care: CareQueueRow[];
 }
 
 /** Intervalo de retorno padrão (dias) até a clínica poder configurar. */
@@ -115,6 +129,7 @@ export function normalizeQueue(raw: unknown): SecretaryQueue {
     exams: Array.isArray(r.exams) ? r.exams : [],
     returns: Array.isArray(r.returns) ? r.returns : [],
     tasks: Array.isArray(r.tasks) ? r.tasks : [],
+    care: Array.isArray(r.care) ? r.care : [],
   };
 }
 

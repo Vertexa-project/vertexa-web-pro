@@ -14,6 +14,8 @@ export const qk = {
   clinicReminders: ["reminders", "clinic"] as const,
   secretaryQueue: (clinicId: string) => ["secretary", "queue", clinicId] as const,
   secretaryAll: ["secretary"] as const,
+  patientCare: (patientId: string) => ["patient", patientId, "care"] as const,
+  careTemplate: (clinicId: string) => ["careTemplate", clinicId] as const,
   patientExamOrders: (patientId: string) => ["patient", patientId, "examOrders"] as const,
   patientDeliveries: (patientId: string) => ["patient", patientId, "deliveries"] as const,
   aiPlanDraft: (patientId: string, kind: string) => ["patient", patientId, "aiPlanDraft", kind] as const,

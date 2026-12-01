@@ -8,6 +8,7 @@ import {
   markReturnDone, setExamItemStatus, type CreateTaskInput,
 } from "@/lib/api/secretary";
 import type { ExamItemStatus } from "@/lib/domain/secretary";
+import { setCareMilestoneStatus } from "@/lib/api/careSchedule";
 import { qk } from "@/lib/queryKeys";
 
 export const useSecretaryQueue = (clinicId: string | null | undefined) =>
@@ -43,6 +44,11 @@ export function useMarkReturnDone() {
 export function useCompleteExamReminder() {
   const done = useRefreshAll();
   return useMutation({ mutationFn: (reminderId: string) => completePatientReminder(reminderId, true), onSuccess: done });
+}
+/** Marcar feito um marco do cronograma direto do Hoje (a ficha do paciente também refaz). */
+export function useCompleteCareMilestone() {
+  const done = useRefreshAll();
+  return useMutation({ mutationFn: (id: string) => setCareMilestoneStatus(id, "done"), onSuccess: done });
 }
 export function useSetExamItem() {
   const done = useRefreshAll();

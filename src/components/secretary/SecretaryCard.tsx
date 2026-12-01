@@ -2,7 +2,7 @@
 // Recepção vê o mesmo bloco SEM ficha: nome, o que falta e prazo (o servidor já devolve só isso). "Chamar no app" só abre Mensagens.
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarClock, Check, ClipboardList, FlaskConical } from "lucide-react";
+import { CalendarClock, CalendarRange, Check, ClipboardList, FlaskConical } from "lucide-react";
 
 import { NewTaskBox } from "./NewTaskBox";
 import { ErrorState } from "@/components/feedback/ErrorState";
@@ -10,11 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCompleteExamReminder, useCompleteTask, useMarkReturnDone, useSecretaryQueue, useSetExamItem } from "@/hooks/useSecretary";
+import { useCompleteCareMilestone, useCompleteExamReminder, useCompleteTask, useMarkReturnDone, useSecretaryQueue, useSetExamItem } from "@/hooks/useSecretary";
 import {
   dueInfo, examLineTitle, examMissingText, examProgressText, pendingNames, sortQueue,
-  type ExamQueueRow, type ReturnQueueRow, type TaskQueueRow,
+  type CareQueueRow, type ExamQueueRow, type ReturnQueueRow, type TaskQueueRow,
 } from "@/lib/domain/secretary";
+
+import { dayLabel, examMilestoneText } from "@/lib/domain/careSchedule";
 
 const MAX_ROWS = 5;
 
@@ -75,14 +77,16 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
   const doneReminder = useCompleteExamReminder();
   const markReturn = useMarkReturnDone();
   const doneTask = useCompleteTask();
+  const doneCare = useCompleteCareMilestone();
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<{ exams: boolean; returns: boolean; tasks: boolean }>({ exams: false, returns: false, tasks: false });
+  const [open, setOpen] = useState<{ exams: boolean; returns: boolean; tasks: boolean; care: boolean }>({ exams: false, returns: false, tasks: false, care: false });
 
   const lists = useMemo(() => {
     const today = data?.today ?? "";
     return {
       exams: data ? sortQueue(data.exams, today) : [],
       returns: data ? sortQueue(data.returns, today) : [],
+      care: data ? sortQueue(data.care, today) : [],
       tasks: data ? sortQueue(data.tasks.map((t) => ({ ...t, patient_name: t.patient_name ?? null })), today) : [],
     };
   }, [data]);
@@ -91,13 +95,13 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
     setError(null);
     fn().catch(() => setError("Não foi possível concluir. Tente novamente."));
   };
-  const more = (key: "exams" | "returns" | "tasks", total: number) =>
+  const more = (key: "exams" | "returns" | "tasks" | "care", total: number) =>
     total > MAX_ROWS && !open[key] ? (
       <Button size="sm" variant="ghost" className="w-full justify-center text-muted-foreground" onClick={() => setOpen((o) => ({ ...o, [key]: true }))}>
         Ver mais {total - MAX_ROWS}
       </Button>
     ) : null;
-  const cut = <T,>(key: "exams" | "returns" | "tasks", rows: T[]): T[] => (open[key] ? rows : rows.slice(0, MAX_ROWS));
+  const cut = <T,>(key: "exams" | "returns" | "tasks" | "care", rows: T[]): T[] => (open[key] ? rows : rows.slice(0, MAX_ROWS));
 
   if (!clinicId) return null;
   const clinical = data?.clinical ?? false;
@@ -151,6 +155,27 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
     />
   );
 
+  const careRow = (c: CareQueueRow) => {
+    const hint = examMilestoneText({ exam_order_id: c.exam_order_id, exam_total: c.exam_total, exam_delivered: c.exam_delivered, status: "planned", auto_done: false });
+    return (
+      <QueueRow
+        key={c.id}
+        patientId={c.patient_id}
+        patientName={c.patient_name}
+        clinical={clinical}
+        due={dueInfo(c.due_on, today)}
+        lines={<><span className="block">{dayLabel(c.day_offset)} · {c.title}</span>{c.kind === "exams" && hint ? <span className="block">{hint}</span> : null}</>}
+        actions={
+          c.kind !== "exams" || clinical ? (
+            <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={doneCare.isPending} aria-label={`Marcar feito: ${dayLabel(c.day_offset)} ${c.title} de ${c.patient_name}`} onClick={() => run(() => doneCare.mutateAsync(c.id))}>
+              <Check className="h-4 w-4" aria-hidden />Marcar feito
+            </Button>
+          ) : null
+        }
+      />
+    );
+  };
+
   const taskRow = (t: TaskQueueRow) => (
     <QueueRow
       key={t.id}
@@ -172,7 +197,7 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
       <CardHeader className="space-y-1">
         <CardTitle>Secretária</CardTitle>
         <p className="text-sm text-muted-foreground">
-          {clinical ? "Exames que faltam, retornos a marcar e tarefas. Atrasado primeiro." : "O que está faltando e até quando. Atrasado primeiro."}
+          {clinical ? "Exames que faltam, marcos do cronograma, retornos a marcar e tarefas. Atrasado primeiro." : "O que está faltando e até quando. Atrasado primeiro."}
         </p>
       </CardHeader>
       <CardContent className="min-w-0 space-y-5">
@@ -185,6 +210,9 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
           <>
             <Section icon={<FlaskConical className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Exames pendentes" count={lists.exams.length} empty="Nenhum exame pendente." extra={more("exams", lists.exams.length)}>
               {cut("exams", lists.exams).map(examRow)}
+            </Section>
+            <Section icon={<CalendarRange className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Cronograma" count={lists.care.length} empty="Nenhum marco do cronograma para hoje." extra={more("care", lists.care.length)}>
+              {cut("care", lists.care).map(careRow)}
             </Section>
             <Section icon={<CalendarClock className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Retornos a marcar" count={lists.returns.length} empty="Nenhum retorno a marcar." extra={more("returns", lists.returns.length)}>
               {cut("returns", lists.returns).map(returnRow)}
