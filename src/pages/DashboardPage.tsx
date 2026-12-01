@@ -4,8 +4,8 @@ import { Activity, AlertTriangle, ArrowRight, ClipboardList, Gauge, Sparkles, Tr
 
 import { AdherenceChart } from "@/components/dashboard/AdherenceChart";
 import { AttentionRow } from "@/components/dashboard/AttentionRow";
-import { RemindersToday } from "@/components/dashboard/RemindersToday";
 import { TodayAgenda } from "@/components/dashboard/TodayAgenda";
+import { SecretaryCard } from "@/components/secretary/SecretaryCard";
 import { ScreenSuggestions } from "@/components/vertexa-ai/ScreenSuggestions";
 import { VertexaAiContext } from "@/components/vertexa-ai/vertexa-ai-context";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -102,11 +102,14 @@ export function DashboardPage() {
       />
 
       {!clinical ? (
-        <TodayAgenda
-          clinicId={professional?.clinicId ?? null}
-          professionalId={professional?.id ?? null}
-          onCount={setAgendaCount}
-        />
+        <>
+          <TodayAgenda
+            clinicId={professional?.clinicId ?? null}
+            professionalId={professional?.id ?? null}
+            onCount={setAgendaCount}
+          />
+          <SecretaryCard clinicId={professional?.clinicId ?? null} />
+        </>
       ) : isLoading ? (
         <DashboardSkeleton />
       ) : isError ? (
@@ -173,7 +176,7 @@ export function DashboardPage() {
             />
           </div>
 
-          <RemindersToday enabled={clinical} />
+          <SecretaryCard clinicId={professional?.clinicId ?? null} />
 
           {ai ? (
             <Card>

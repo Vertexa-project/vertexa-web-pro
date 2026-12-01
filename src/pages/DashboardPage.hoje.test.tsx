@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
-const hoisted = vi.hoisted(() => ({ list: [] as unknown[], reminders: [] as unknown[], openWith: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ list: [] as unknown[], queue: null as unknown, openWith: vi.fn() }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: hoisted.list, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({
@@ -19,7 +19,14 @@ vi.mock("@/hooks/useAppointments", () => ({
     ],
   }),
 }));
-vi.mock("@/hooks/usePatientReminders", () => ({ useOpenReminders: () => ({ data: hoisted.reminders, isLoading: false, isError: false }) }));
+vi.mock("@/hooks/useSecretary", () => {
+  const mut = () => ({ mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false });
+  return {
+    useSecretaryQueue: () => ({ data: hoisted.queue, isLoading: false, isError: false, refetch: vi.fn() }),
+    useSetExamItem: mut, useCompleteExamReminder: mut, useMarkReturnDone: mut, useCompleteTask: mut, useCreateTask: mut,
+  };
+});
+vi.mock("@/lib/api/secretary", () => ({ findPatientCandidates: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/components/dashboard/AdherenceChart", () => ({ AdherenceChart: () => null }));
 
 import { VertexaAiContext, type VertexaAiContextValue } from "@/components/vertexa-ai/vertexa-ai-context";
@@ -112,30 +119,29 @@ describe("Hoje no formato do protótipo", () => {
     expect(screen.queryByText("Vertexa IA sugere")).toBeNull();
     expect(screen.getByText("Foco do dia")).toBeTruthy();
   });
-  it("Exames e retornos (A2): só o que entrou na janela da equipe, atrasado primeiro, com a data pt-BR; clique abre a ficha", () => {
+  it("Secretária no Hoje: 3 filas, atrasado primeiro, '3 de 5' no pedido parcial; clique em Abrir ficha e Chamar no app só navegam", () => {
     hoisted.list = [];
-    const day = (n: number) => {
-      const d = new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })}T12:00:00Z`);
-      d.setUTCDate(d.getUTCDate() + n);
-      return d.toISOString().slice(0, 10);
+    hoisted.queue = {
+      clinical: true, today: "2026-12-01", return_days: 30,
+      exams: [
+        { key: "o2", source: "order", order_id: "o2", patient_id: "p-bia", patient_name: "Bia Teste", title: "Check-up", due_on: "2026-11-29", total: 5, delivered: 3, pending: [{ id: "i1", name: "TSH" }, { id: "i2", name: "Vitamina D" }] },
+        { key: "r1", source: "reminder", reminder_id: "r1", patient_id: "p-ana", patient_name: "Ana Teste", title: null, due_on: "2026-12-03", total: 1, delivered: 0, pending: [{ id: "r1", name: "Hemograma" }] },
+      ],
+      returns: [{ key: "gap:p-caio", source: "gap", reminder_id: null, patient_id: "p-caio", patient_name: "Caio Teste", due_on: "2026-11-30", last_visit_on: "2026-10-31" }],
+      tasks: [{ id: "t1", title: "Ligar para o Bruno", due_on: "2026-12-02", patient_id: "p-bruno", patient_name: "Bruno Teste", created_at: "2026-12-01T10:00:00Z" }],
     };
-    const base = { notify_patient: true, notify_days_before: 7, pro_notify_days_before: 7, message_template: null, done_at: null };
-    hoisted.reminders = [
-      { ...base, id: "r1", patient_id: "p-longe", kind: "return", title: null, due_on: day(40), patientName: "Longe Demais" },
-      { ...base, id: "r2", patient_id: "p-ana", kind: "return", title: null, due_on: day(3), patientName: "Ana Teste" },
-      { ...base, id: "r3", patient_id: "p-bia", kind: "exam", title: "Hemograma", due_on: day(-2), patientName: "Bia Teste" },
-    ];
     renderHoje();
-    const card = screen.getByText("Exames e retornos").closest("div[class*='rounded']") as HTMLElement;
-    const rows = within(card).getAllByRole("button");
-    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Bia Teste"), expect.stringContaining("Ana Teste")]);
-    expect(within(card).queryByText("Longe Demais")).toBeNull();
-    // o prazo fica na mesma linha do título; a data, na linha de baixo
-    expect(within(rows[0]).getByText("Exame: Hemograma · há 2 dias")).toBeTruthy();
-    expect(within(rows[1]).getByText("Retorno · em 3 dias")).toBeTruthy();
-    expect(rows[1].textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
-    fireEvent.click(rows[1]);
+    const card = screen.getByTestId("secretaria");
+    for (const t of ["Exames pendentes", "Retornos a marcar", "Tarefas"]) expect(within(card).getByRole("region", { name: t })).toBeTruthy();
+    const exames = within(card).getByRole("region", { name: "Exames pendentes" });
+    expect(within(exames).getByText(/3 de 5 entregues · faltam 2/)).toBeTruthy();
+    expect(within(exames).getByText(/0 de 1 entregue/)).toBeTruthy();
+    expect(within(exames).getAllByRole("listitem")[0].textContent).toContain("Bia Teste");
+    expect(within(exames).getByText(/Falta: TSH, Vitamina D/)).toBeTruthy();
+    fireEvent.click(within(exames).getByRole("button", { name: "Abrir ficha: Ana Teste" }));
     expect(screen.getByTestId("where").textContent).toBe("/pacientes/p-ana");
-    hoisted.reminders = [];
+    fireEvent.click(within(exames).getByRole("button", { name: "Chamar no app: Ana Teste" }));
+    expect(screen.getByTestId("where").textContent).toBe("/mensagens?patient=p-ana");
+    hoisted.queue = null;
   });
 });
