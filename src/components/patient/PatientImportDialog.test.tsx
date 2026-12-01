@@ -6,10 +6,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   getImportDedupeKeys: vi.fn(),
   importPatients: vi.fn(),
+  undoPatientImportBatch: vi.fn(),
+  listPatientImportBatches: vi.fn(),
 }));
 vi.mock("@/lib/api/patientImportExport", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/patientImportExport")>("@/lib/api/patientImportExport");
-  return { ...actual, getImportDedupeKeys: api.getImportDedupeKeys, importPatients: api.importPatients };
+  return {
+    ...actual,
+    getImportDedupeKeys: api.getImportDedupeKeys,
+    importPatients: api.importPatients,
+    undoPatientImportBatch: api.undoPatientImportBatch,
+    listPatientImportBatches: api.listPatientImportBatches,
+  };
 });
 
 const { PatientImportDialog } = await import("./PatientImportDialog");
@@ -52,6 +60,8 @@ async function toPreview() {
 }
 
 beforeEach(() => {
+  api.undoPatientImportBatch.mockReset();
+  api.listPatientImportBatches.mockReset().mockResolvedValue([]);
   api.getImportDedupeKeys.mockReset().mockResolvedValue([
     { email: "paciente1.teste@dizeops.com", name: "Mariana Teste", birth_date: null, phone_key: null },
   ]);
@@ -67,7 +77,7 @@ describe("PatientImportDialog", () => {
     expect(screen.getByRole("heading", { name: "Importar pacientes" })).toBeInTheDocument();
     expect(screen.getByText(/Passo 1 de 3 · nada é gravado sem a sua confirmação/)).toBeInTheDocument();
     expect(screen.getByText("Solte aqui o CSV ou a planilha")).toBeInTheDocument();
-    expect(screen.getByText("Exportado do Dietbox, WebDiet ou de uma planilha sua.")).toBeInTheDocument();
+    expect(screen.getByText("Exportado da Doctoralia, Dietbox, WebDiet ou de uma planilha sua.")).toBeInTheDocument();
     expect(api.importPatients).not.toHaveBeenCalled();
   });
 
@@ -111,8 +121,9 @@ describe("PatientImportDialog", () => {
     expect(screen.getByText("E-mail inválido")).toBeInTheDocument();
     expect(screen.getByText("Data de nascimento inválida")).toBeInTheDocument();
     expect(screen.getByText("Mesmo e-mail de um paciente já cadastrado")).toBeInTheDocument();
-    expect(screen.getByText("E-mail repetido não entra.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Importar mesmo assim")).toBeNull();
+    expect(screen.getByText("E-mail repetido não vira cadastro novo.")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Importar mesmo assim" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Atualizar o cadastro existente" })).toBeNull(); // sem id do cadastro, não há o que atualizar
     expect(screen.getByRole("button", { name: "Importar 3 pacientes" })).toBeEnabled();
     expect(screen.getByText(/Não enviamos convite nem e-mail/)).toBeInTheDocument();
   });
@@ -143,7 +154,7 @@ describe("PatientImportDialog", () => {
     await toPreview();
     // Marina (telefone igual ao de um paciente da clínica) fica de fora; Bruno, Clara e Mariana (sem duplicado aqui) estão prontos
     expect(screen.getByRole("button", { name: "Importar 3 pacientes" })).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("Importar mesmo assim"));
+    await userEvent.selectOptions(screen.getByLabelText(/O que fazer com a linha 2/), "criar");
     expect(screen.getByRole("button", { name: "Importar 4 pacientes" })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "Importar 4 pacientes" }));
     await screen.findByRole("status");
@@ -190,5 +201,97 @@ describe("PatientImportDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Use um arquivo .csv ou .xlsx.");
     expect(screen.getByText(/Passo 1 de 3/)).toBeInTheDocument();
     await waitFor(() => expect(api.getImportDedupeKeys).not.toHaveBeenCalled());
+  });
+});
+
+describe("PatientImportDialog — Quadro #2114 E5: duplicados com escolha, CPF e desfazer lote", () => {
+  const DOC = [
+    "Nome;E-mail;Telefone;Data de nascimento;CPF;Sexo",
+    "Ana Doctoralia;ana.doc@x.com;(17) 99812-3344;10/05/1990;529.982.247-25;Feminino",
+    "Bia CPF Ruim;;;;529.982.247-26;",
+    "Caio Novo;caio@x.com;;;;Masculino",
+  ].join("\n");
+  beforeEach(() => {
+    api.getImportDedupeKeys.mockResolvedValue([{ id: "p-ana", email: "ana.doc@x.com", name: "Ana Doctoralia", birth_date: "1990-05-10", phone_key: null, cpf_key: null }]);
+  });
+
+  it("cabeçalhos da Doctoralia ligam sozinhos, inclusive CPF, e CPF inválido barra a linha", async () => {
+    renderDialog();
+    await upload(csvFile(DOC, "doctoralia.csv"));
+    const sel = (name: string) => screen.getByLabelText(`Campo para a coluna ${name}`) as HTMLSelectElement;
+    expect([sel("Nome").value, sel("E-mail").value, sel("Telefone").value, sel("Data de nascimento").value, sel("CPF").value, sel("Sexo").value]).toEqual(["name", "email", "phone", "birth_date", "cpf", "sex"]);
+    await toPreview();
+    expect(screen.getByText("CPF inválido")).toBeInTheDocument();
+  });
+
+  it("duplicado aparece antes de confirmar, com pular como padrão; atualizar manda o id do cadastro existente", async () => {
+    renderDialog();
+    await upload(csvFile(DOC, "doctoralia.csv"));
+    await toPreview();
+    expect(screen.getByText("Mesmo e-mail de um paciente já cadastrado")).toBeInTheDocument();
+    const choose = screen.getByLabelText(/O que fazer com a linha 2/) as HTMLSelectElement;
+    expect(choose.value).toBe("pular");
+    expect(screen.getByRole("button", { name: "Importar 1 paciente" })).toBeEnabled();
+    await userEvent.selectOptions(choose, "atualizar");
+    expect(screen.getByRole("button", { name: "Importar 1 paciente e atualizar 1 cadastro" })).toBeEnabled();
+    api.importPatients.mockResolvedValueOnce({
+      batch_id: "b9", imported: 1, updated: 1, duplicates: 0, errors: 0,
+      results: [{ line: 2, status: "atualizado", patient_id: "p-ana" }, { line: 4, status: "importado", patient_id: "p4" }],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Importar 1 paciente e atualizar 1 cadastro" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("1 paciente importado. 1 cadastro atualizado. 1 linha com erro não entrou.");
+    const rows = api.importPatients.mock.calls[0][2] as Array<{ line: number; update_patient_id?: string; cpf: string | null; force: boolean }>;
+    expect(rows.map((r) => [r.line, r.update_patient_id ?? null, r.cpf, r.force])).toEqual([[2, "p-ana", "52998224725", false], [4, null, null, false]]);
+  });
+
+  it("pular todos deixa o duplicado de fora; só o novo é enviado", async () => {
+    renderDialog();
+    await upload(csvFile(DOC, "doctoralia.csv"));
+    await toPreview();
+    await userEvent.click(screen.getByRole("button", { name: "Atualizar os que já têm cadastro" }));
+    expect(screen.getByRole("button", { name: "Importar 1 paciente e atualizar 1 cadastro" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pular todos" }));
+    await userEvent.click(screen.getByRole("button", { name: "Importar 1 paciente" }));
+    await screen.findByRole("status");
+    expect((api.importPatients.mock.calls[0][2] as Array<{ line: number }>).map((r) => r.line)).toEqual([4]);
+  });
+
+  it("após importar, 'Desfazer este lote' pede confirmação e só então chama o servidor", async () => {
+    renderDialog();
+    await upload();
+    await toPreview();
+    await userEvent.click(screen.getByRole("button", { name: "Importar 4 pacientes" }));
+    await screen.findByRole("status");
+    expect(api.undoPatientImportBatch).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Desfazer este lote" }));
+    expect(screen.getByRole("alertdialog", { name: "Confirmar desfazer lote" })).toHaveTextContent("até 4 pacientes criados");
+    expect(api.undoPatientImportBatch).not.toHaveBeenCalled();
+    api.undoPatientImportBatch.mockResolvedValueOnce({ removed: 2, kept: 1, kept_details: [] });
+    await userEvent.click(screen.getByRole("button", { name: "Sim, desfazer o lote" }));
+    await waitFor(() => expect(api.undoPatientImportBatch).toHaveBeenCalledWith("c1", "b1"));
+    expect(await screen.findByText(/Lote desfeito\. 2 pacientes removidos\. 1 ficou porque já tem atividade/)).toBeInTheDocument();
+  });
+
+  it("cancelar a confirmação não apaga nada", async () => {
+    renderDialog();
+    await upload();
+    await toPreview();
+    await userEvent.click(screen.getByRole("button", { name: "Importar 4 pacientes" }));
+    await screen.findByRole("status");
+    await userEvent.click(screen.getByRole("button", { name: "Desfazer este lote" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(api.undoPatientImportBatch).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Desfazer este lote" })).toBeInTheDocument();
+  });
+
+  it("passo 1 lista as importações anteriores com 'Desfazer este lote'; lote já desfeito não oferece de novo", async () => {
+    api.listPatientImportBatches.mockResolvedValue([
+      { id: "L1", source_filename: "antigo.csv", imported_count: 4, updated_count: 0, created_at: "2026-11-30T12:00:00Z", undone_at: null, undone_count: 0 },
+      { id: "L2", source_filename: "feito.csv", imported_count: 2, updated_count: 1, created_at: "2026-11-29T12:00:00Z", undone_at: "2026-11-29T13:00:00Z", undone_count: 2 },
+    ]);
+    renderDialog();
+    const list = await screen.findByRole("list", { name: "Importações anteriores" });
+    expect(within(list).getAllByRole("button", { name: "Desfazer este lote" })).toHaveLength(1);
+    expect(list).toHaveTextContent("Lote desfeito: 2 pacientes removidos.");
   });
 });

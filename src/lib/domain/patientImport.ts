@@ -6,13 +6,14 @@ export const IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 500;
 export const IMPORT_MAX_COLS = 60;
 
-export type ImportField = "name" | "email" | "phone" | "birth_date" | "sex" | "goal" | "weight_kg" | "height_cm";
+export type ImportField = "name" | "email" | "phone" | "birth_date" | "cpf" | "sex" | "goal" | "weight_kg" | "height_cm";
 
 export const IMPORT_FIELDS: { key: ImportField; label: string; required?: boolean }[] = [
   { key: "name", label: "Nome completo", required: true },
   { key: "email", label: "E-mail" },
   { key: "phone", label: "Telefone / WhatsApp" },
   { key: "birth_date", label: "Data de nascimento" },
+  { key: "cpf", label: "CPF" },
   { key: "sex", label: "Sexo" },
   { key: "goal", label: "Objetivo" },
   { key: "weight_kg", label: "Peso (kg)" },
@@ -97,7 +98,8 @@ const ALIASES: Record<ImportField, string[]> = {
   email: ["email", "emaildopaciente", "emailpaciente", "emailprincipal", "correioeletronico", "mail", "emailaddress"],
   phone: ["telefone", "celular", "whatsapp", "whats", "fone", "telefonecelular", "telefonedocontato", "celularwhatsapp", "telefone1", "tel", "contato", "phone", "mobile", "cell", "cellphone", "phonenumber"],
   birth_date: ["datanascimento", "datadenascimento", "datanasc", "dtnasc", "dtnascimento", "nascimento", "datadenasc", "aniversario", "dn", "birthdate", "birthday", "dob", "dateofbirth"],
-  sex: ["sexo", "genero", "sex", "gender"],
+  cpf: ["cpf", "cpfdopaciente", "cpfpaciente", "numerocpf", "ncpf", "numerododocumento", "documento", "documentocpf", "cpfcnpj", "cadastrodepessoafisica"],
+  sex: ["sexo", "genero", "sex", "gender", "sexobiologico"],
   goal: ["objetivo", "meta", "objetivodopaciente", "objetivoprincipal", "motivo", "motivodaconsulta", "goal", "objective"],
   weight_kg: ["peso", "pesokg", "pesoatual", "pesoinicial", "pesokgs", "weight", "weightkg", "currentweight"],
   height_cm: ["altura", "alturacm", "estatura", "height", "heightcm", "alturam"],
@@ -111,12 +113,34 @@ for (const [field, list] of Object.entries(ALIASES) as [ImportField, string[]][]
 /** Sugere o campo de cada coluna. Cada campo é ligado a UMA coluna (a primeira que casa); as demais ficam sem campo. */
 export function suggestMapping(headers: string[]): (ImportField | null)[] {
   const used = new Set<ImportField>();
-  return headers.map((h) => {
+  // 1ª passada: apelidos exatos (vale em qualquer ordem de colunas). 2ª: palavras-chave no cabeçalho, para o que sobrou
+  // (ex.: "Telefone celular (com DDD)", "Data de nascimento do paciente", "E-mail 2" não entra: só o 1º de cada campo).
+  const out: (ImportField | null)[] = headers.map((h) => {
     const field = ALIAS_LOOKUP.get(normalizeHeader(h)) ?? null;
     if (!field || used.has(field)) return null;
     used.add(field);
     return field;
   });
+  headers.forEach((h, i) => {
+    if (out[i]) return;
+    const field = keywordField(normalizeHeader(h));
+    if (!field || used.has(field)) return;
+    used.add(field);
+    out[i] = field;
+  });
+  return out;
+}
+
+/** Palavras-chave de cabeçalhos comuns (Doctoralia e afins) quando o nome não é exatamente um apelido conhecido. */
+function keywordField(h: string): ImportField | null {
+  if (!h) return null;
+  if (h.includes("cpf")) return "cpf";
+  if (h.includes("nasc") || h.includes("birth")) return "birth_date";
+  if (h.includes("mail")) return "email";
+  if (h.includes("fone") || h.includes("celular") || h.includes("whats") || h.includes("phone") || h.includes("mobile")) return "phone";
+  if (h === "sexo" || h.startsWith("sexo") || h.startsWith("genero")) return "sex";
+  if (h.startsWith("nome") || h.startsWith("paciente")) return "name";
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -132,6 +156,29 @@ export function phoneKey(raw: string | null | undefined): string | null {
   if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return d.slice(2);
   return d.length === 10 || d.length === 11 ? d : null;
 }
+
+/** CPF só com dígitos (11). O Excel perde zeros à esquerda: 9 ou 10 dígitos são completados. Null = vazio ou formato impossível. */
+export function cpfDigits(raw: string | null | undefined): string | null {
+  const d = (raw ?? "").replace(/\D/g, "");
+  if (d.length < 9 || d.length > 11) return null;
+  return d.padStart(11, "0");
+}
+
+/** CPF válido pelos dois dígitos verificadores (e não uma sequência repetida como 111.111.111-11). */
+export function isValidCpf(raw: string | null | undefined): boolean {
+  const c = cpfDigits(raw);
+  if (!c || /^(\d)\1{10}$/.test(c)) return false;
+  const dv = (len: number) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(c[i]) * (len + 1 - i);
+    const r = (sum * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
+}
+
+/** "52998224725" → "529.982.247-25". */
+export const formatCpf = (c: string): string => `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -180,6 +227,8 @@ export interface CandidateValues {
   email: string | null;
   phone: string | null;
   birth_date: string | null;
+  /** Só dígitos (11), já validado. */
+  cpf: string | null;
   sex: "feminino" | "masculino" | "outro" | null;
   goal: string | null;
   weight_kg: number | null;
@@ -227,6 +276,10 @@ export function buildCandidates(
     const birth = birthRaw ? parseBirthDate(birthRaw, today) : null;
     if (birthRaw && !birth) errors.push("Data de nascimento inválida");
 
+    const cpfRaw = get("cpf");
+    const cpf = cpfRaw && isValidCpf(cpfRaw) ? cpfDigits(cpfRaw) : null;
+    if (cpfRaw && !cpf) errors.push("CPF inválido");
+
     const sexRaw = get("sex");
     const sex = sexRaw ? parseSex(sexRaw) : null;
     if (sexRaw && !sex) errors.push("Sexo inválido");
@@ -254,6 +307,7 @@ export function buildCandidates(
         email,
         phone: phoneRaw || null,
         birth_date: birth,
+        cpf,
         sex,
         goal: get("goal").slice(0, 200) || null,
         weight_kg: weight === null ? null : round2(weight),
@@ -268,13 +322,16 @@ export function buildCandidates(
 // ---------------------------------------------------------------------------------------------
 
 export interface ExistingPatientKey {
+  /** Paciente já cadastrado (para "atualizar o cadastro existente"). */
+  id?: string;
   email: string | null;
+  cpf_key?: string | null;
   name: string;
   birth_date: string | null;
   phone_key: string | null;
 }
 
-export type DuplicateReason = "email" | "telefone" | "nome_nascimento";
+export type DuplicateReason = "email" | "cpf" | "telefone" | "nome_nascimento";
 
 export interface DuplicateInfo {
   reason: DuplicateReason;
@@ -282,6 +339,8 @@ export interface DuplicateInfo {
   where: "clinica" | "arquivo";
   /** Linha anterior do arquivo, quando where = arquivo. */
   otherLine?: number;
+  /** Paciente da clínica com que bateu (só quando where = clinica): é o cadastro que "Atualizar" completa. */
+  existingId?: string;
 }
 
 /** Nome comparável: sem acento, minúsculas e espaços únicos. */
@@ -295,35 +354,45 @@ export function nameKey(name: string): string {
 }
 
 /**
- * Marca duplicados: mesmo e-mail, mesmo telefone ou mesmo nome + nascimento, já na clínica ou repetido no arquivo.
+ * Marca duplicados: mesmo e-mail, mesmo CPF, mesmo telefone ou mesmo nome + nascimento, já na clínica ou repetido no arquivo.
  * Linha com erro não entra na conta. No arquivo, a PRIMEIRA ocorrência vale e as seguintes são duplicadas.
- * Quando mais de um motivo vale, o e-mail (que nunca pode ser forçado) tem prioridade.
+ * Quando mais de um motivo vale, a identidade (e-mail, depois CPF, que nunca podem ser forçados) tem prioridade.
+ * Duplicado na clínica carrega o id do cadastro existente (`existingId`) para a opção "Atualizar".
  */
 export function detectDuplicates(candidates: ImportCandidate[], existing: ExistingPatientKey[]): Map<number, DuplicateInfo> {
-  const inClinic = {
-    email: new Set(existing.map((e) => e.email?.toLowerCase()).filter((x): x is string => !!x)),
-    phone: new Set(existing.map((e) => e.phone_key).filter((x): x is string => !!x)),
-    nb: new Set(existing.filter((e) => e.birth_date).map((e) => `${nameKey(e.name)}|${e.birth_date}`)),
-  };
-  const seen = { email: new Map<string, number>(), phone: new Map<string, number>(), nb: new Map<string, number>() };
+  const idOf = <K>(m: Map<K, string | undefined>, k: K, id: string | undefined) => { if (!m.has(k)) m.set(k, id); };
+  const inClinic = { email: new Map<string, string | undefined>(), cpf: new Map<string, string | undefined>(), phone: new Map<string, string | undefined>(), nb: new Map<string, string | undefined>() };
+  for (const e of existing) {
+    if (e.email) idOf(inClinic.email, e.email.toLowerCase(), e.id);
+    if (e.cpf_key) idOf(inClinic.cpf, e.cpf_key, e.id);
+    if (e.phone_key) idOf(inClinic.phone, e.phone_key, e.id);
+    if (e.birth_date) idOf(inClinic.nb, `${nameKey(e.name)}|${e.birth_date}`, e.id);
+  }
+  const seen = { email: new Map<string, number>(), cpf: new Map<string, number>(), phone: new Map<string, number>(), nb: new Map<string, number>() };
   const out = new Map<number, DuplicateInfo>();
   for (const c of candidates) {
     if (c.errors.length > 0) continue;
     const email = c.values.email;
+    const cpf = c.values.cpf;
     const pk = phoneKey(c.values.phone);
     const nb = c.values.birth_date ? `${nameKey(c.values.name)}|${c.values.birth_date}` : null;
-    let dup: DuplicateInfo | null = null;
-    if (email && inClinic.email.has(email)) dup = { reason: "email", where: "clinica" };
-    else if (email && seen.email.has(email)) dup = { reason: "email", where: "arquivo", otherLine: seen.email.get(email) };
-    else if (pk && inClinic.phone.has(pk)) dup = { reason: "telefone", where: "clinica" };
-    else if (pk && seen.phone.has(pk)) dup = { reason: "telefone", where: "arquivo", otherLine: seen.phone.get(pk) };
-    else if (nb && inClinic.nb.has(nb)) dup = { reason: "nome_nascimento", where: "clinica" };
-    else if (nb && seen.nb.has(nb)) dup = { reason: "nome_nascimento", where: "arquivo", otherLine: seen.nb.get(nb) };
+    const hit = (reason: DuplicateReason, clinic: Map<string, string | undefined>, file: Map<string, number>, key: string | null): DuplicateInfo | null => {
+      if (!key) return null;
+      if (clinic.has(key)) return { reason, where: "clinica", ...(clinic.get(key) ? { existingId: clinic.get(key) } : {}) };
+      if (file.has(key)) return { reason, where: "arquivo", otherLine: file.get(key) };
+      return null;
+    };
+    const dup =
+      hit("email", inClinic.email, seen.email, email) ??
+      hit("cpf", inClinic.cpf, seen.cpf, cpf) ??
+      hit("telefone", inClinic.phone, seen.phone, pk) ??
+      hit("nome_nascimento", inClinic.nb, seen.nb, nb);
     if (dup) {
       out.set(c.line, dup);
       continue;
     }
     if (email) seen.email.set(email, c.line);
+    if (cpf) seen.cpf.set(cpf, c.line);
     if (pk) seen.phone.set(pk, c.line);
     if (nb) seen.nb.set(nb, c.line);
   }
@@ -332,12 +401,22 @@ export function detectDuplicates(candidates: ImportCandidate[], existing: Existi
 
 export function duplicateLabel(d: DuplicateInfo): string {
   const base =
-    d.reason === "email" ? "Mesmo e-mail" : d.reason === "telefone" ? "Mesmo telefone" : "Mesmo nome e nascimento";
+    d.reason === "email" ? "Mesmo e-mail" : d.reason === "cpf" ? "Mesmo CPF" : d.reason === "telefone" ? "Mesmo telefone" : "Mesmo nome e nascimento";
   return d.where === "clinica" ? `${base} de um paciente já cadastrado` : `${base} da linha ${d.otherLine} deste arquivo`;
 }
 
-/** Só telefone ou nome+nascimento podem ser importados mesmo assim; e-mail repetido nunca (é a identidade do login). */
-export const canForceDuplicate = (d: DuplicateInfo): boolean => d.reason !== "email";
+/** Só telefone ou nome+nascimento podem ser importados mesmo assim; e-mail e CPF repetidos nunca (são identidade da pessoa). */
+export const canForceDuplicate = (d: DuplicateInfo): boolean => d.reason !== "email" && d.reason !== "cpf";
+
+/** "Atualizar" completa o cadastro de um paciente que já existe na clínica; repetido só dentro do arquivo não tem cadastro a atualizar. */
+export const canUpdateDuplicate = (d: DuplicateInfo): boolean => d.where === "clinica" && Boolean(d.existingId);
+
+/** O que fazer com um duplicado: pular (padrão), atualizar o cadastro existente ou importar mesmo assim. */
+export type DuplicateAction = "pular" | "atualizar" | "criar";
+
+export function duplicateActions(d: DuplicateInfo): DuplicateAction[] {
+  return ["pular", ...(canUpdateDuplicate(d) ? (["atualizar"] as const) : []), ...(canForceDuplicate(d) ? (["criar"] as const) : [])];
+}
 
 // ---------------------------------------------------------------------------------------------
 // Prévia → envio
@@ -365,19 +444,27 @@ export interface ImportRpcRow {
   email: string | null;
   phone: string | null;
   birth_date: string | null;
+  cpf: string | null;
   sex: string | null;
   goal: string | null;
   height_cm: number | null;
   weight_kg: number | null;
   force: boolean;
+  /** Atualizar o cadastro existente (só completa campos vazios); sem isso a linha cria um paciente novo. */
+  update_patient_id?: string;
 }
 
-/** Linhas que vão ao servidor: as prontas + os duplicados que a pessoa liberou (só os liberáveis). Erros nunca vão. */
-export function buildImportPayload(preview: PreviewRow[], forced: ReadonlySet<number>): ImportRpcRow[] {
+/**
+ * Linhas que vão ao servidor: as prontas + os duplicados que a pessoa liberou ("importar mesmo assim", só telefone ou
+ * nome+nascimento) + os que ela mandou atualizar (só os que têm cadastro na clínica). Pular é o padrão. Erros nunca vão.
+ */
+export function buildImportPayload(preview: PreviewRow[], forced: ReadonlySet<number>, updates: ReadonlySet<number> = new Set()): ImportRpcRow[] {
   const out: ImportRpcRow[] = [];
   for (const p of preview) {
-    const isForced = p.status === "duplicado" && p.duplicate !== null && canForceDuplicate(p.duplicate) && forced.has(p.candidate.line);
-    if (p.status !== "pronto" && !isForced) continue;
+    const dup = p.status === "duplicado" ? p.duplicate : null;
+    const isUpdate = dup !== null && canUpdateDuplicate(dup) && updates.has(p.candidate.line);
+    const isForced = !isUpdate && dup !== null && canForceDuplicate(dup) && forced.has(p.candidate.line);
+    if (p.status !== "pronto" && !isForced && !isUpdate) continue;
     const v = p.candidate.values;
     out.push({
       line: p.candidate.line,
@@ -385,38 +472,49 @@ export function buildImportPayload(preview: PreviewRow[], forced: ReadonlySet<nu
       email: v.email,
       phone: v.phone,
       birth_date: v.birth_date,
+      cpf: v.cpf,
       sex: v.sex,
       goal: v.goal,
       height_cm: v.height_cm,
       weight_kg: v.weight_kg,
       force: isForced,
+      ...(isUpdate ? { update_patient_id: dup.existingId } : {}),
     });
   }
   return out;
 }
 
-export function countPreview(preview: PreviewRow[], forced: ReadonlySet<number>) {
+export function countPreview(preview: PreviewRow[], forced: ReadonlySet<number>, updates: ReadonlySet<number> = new Set()) {
   const ready = preview.filter((p) => p.status === "pronto").length;
   const errors = preview.filter((p) => p.status === "erro").length;
   const duplicates = preview.filter((p) => p.status === "duplicado").length;
-  const forcedCount = preview.filter(
-    (p) => p.status === "duplicado" && p.duplicate && canForceDuplicate(p.duplicate) && forced.has(p.candidate.line),
-  ).length;
-  return { ready, errors, duplicates, forcedCount, toImport: ready + forcedCount };
+  const dupRows = preview.filter((p) => p.status === "duplicado" && p.duplicate);
+  const updateCount = dupRows.filter((p) => canUpdateDuplicate(p.duplicate!) && updates.has(p.candidate.line)).length;
+  const forcedCount = dupRows.filter((p) => !(canUpdateDuplicate(p.duplicate!) && updates.has(p.candidate.line)) && canForceDuplicate(p.duplicate!) && forced.has(p.candidate.line)).length;
+  return { ready, errors, duplicates, forcedCount, updateCount, skipped: duplicates - forcedCount - updateCount, toImport: ready + forcedCount };
 }
 
-/** "Importar 3 pacientes" / "Importar 1 paciente". */
-export const importButtonLabel = (n: number) => `Importar ${n} ${n === 1 ? "paciente" : "pacientes"}`;
+/** "Importar 3 pacientes" / "Importar 1 paciente" / "Importar 3 pacientes e atualizar 2". */
+export const importButtonLabel = (n: number, updates = 0) => {
+  const base = n > 0 ? `Importar ${n} ${n === 1 ? "paciente" : "pacientes"}` : "";
+  const upd = updates > 0 ? `atualizar ${updates} ${updates === 1 ? "cadastro" : "cadastros"}` : "";
+  if (base && upd) return `${base} e ${upd}`;
+  return base || (upd ? upd[0].toUpperCase() + upd.slice(1) : "Importar 0 pacientes");
+};
 
 export interface ImportOutcome {
   imported: number;
   duplicates: number;
   errors: number;
+  /** Cadastros existentes completados pela opção "Atualizar". */
+  updated?: number;
 }
 
-/** "3 pacientes importados. 1 duplicado ficou de fora." (+ linhas com erro, se houver). */
+/** "3 pacientes importados. 1 duplicado ficou de fora." (+ atualizados e linhas com erro, se houver). */
 export function importResultMessage(o: ImportOutcome): string {
-  const parts = [`${o.imported} ${o.imported === 1 ? "paciente importado" : "pacientes importados"}.`];
+  const parts: string[] = [];
+  if (o.imported > 0 || !o.updated) parts.push(`${o.imported} ${o.imported === 1 ? "paciente importado" : "pacientes importados"}.`);
+  if (o.updated) parts.push(`${o.updated} ${o.updated === 1 ? "cadastro atualizado" : "cadastros atualizados"}.`);
   if (o.duplicates > 0) parts.push(`${o.duplicates} ${o.duplicates === 1 ? "duplicado ficou" : "duplicados ficaram"} de fora.`);
   if (o.errors > 0) parts.push(`${o.errors} ${o.errors === 1 ? "linha com erro não entrou" : "linhas com erro não entraram"}.`);
   return parts.join(" ");
@@ -424,3 +522,10 @@ export function importResultMessage(o: ImportOutcome): string {
 
 /** Origem mostrada na Timeline/cadastro. */
 export const importOriginLabel = (filename: string) => `Importado de ${filename}`;
+
+/** "3 pacientes removidos. 1 ficou porque já tem atividade ou vínculo com uma conta." */
+export function undoResultMessage(r: { removed: number; kept: number }): string {
+  const parts = [`${r.removed} ${r.removed === 1 ? "paciente removido" : "pacientes removidos"}.`];
+  if (r.kept > 0) parts.push(`${r.kept} ${r.kept === 1 ? "ficou" : "ficaram"} porque já ${r.kept === 1 ? "tem" : "têm"} atividade ou vínculo com uma conta.`);
+  return parts.join(" ");
+}

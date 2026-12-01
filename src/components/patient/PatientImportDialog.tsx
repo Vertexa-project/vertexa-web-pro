@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 
-import { CheckField, FinTable, NativeSelect, type FinColumn } from "@/components/fin/FinUi";
+import { FinTable, NativeSelect, type FinColumn } from "@/components/fin/FinUi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useImportDedupeKeys, useImportPatients } from "@/hooks/usePatientImportExport";
+import { ImportBatchUndo } from "@/components/patient/ImportBatchUndo";
+import { useImportBatches, useImportDedupeKeys, useImportPatients } from "@/hooks/usePatientImportExport";
 import { importExportErrorMessage } from "@/lib/api/patientImportExport";
 import {
   IMPORT_FIELDS,
@@ -16,12 +17,14 @@ import {
   buildImportPayload,
   buildPreview,
   canForceDuplicate,
+  canUpdateDuplicate,
   countPreview,
   detectDuplicates,
   duplicateLabel,
   importButtonLabel,
   importResultMessage,
   suggestMapping,
+  type DuplicateAction,
   type ImportField,
   type PreviewRow,
 } from "@/lib/domain/patientImport";
@@ -40,8 +43,8 @@ type Step = 1 | 2 | 3 | 4;
 
 const TEMPLATE_HEADERS = IMPORT_FIELDS.map((f) => f.label);
 const TEMPLATE_ROWS = [
-  ["Ana Exemplo", "ana.exemplo@email.com", "(17) 99812-3344", "10/05/1990", "Feminino", "Emagrecimento", "70,5", "165"],
-  ["Bruno Exemplo", "bruno.exemplo@email.com", "(17) 99701-2201", "02/01/1985", "Masculino", "Hipertrofia", "88", "178"],
+  ["Ana Exemplo", "ana.exemplo@email.com", "(17) 99812-3344", "10/05/1990", "529.982.247-25", "Feminino", "Emagrecimento", "70,5", "165"],
+  ["Bruno Exemplo", "bruno.exemplo@email.com", "(17) 99701-2201", "02/01/1985", "390.533.447-05", "Masculino", "Hipertrofia", "88", "178"],
 ];
 
 function downloadTemplate() {
@@ -61,6 +64,8 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
   const [mapping, setMapping] = useState<(ImportField | null)[]>([]);
   const [manual, setManual] = useState<Set<number>>(new Set());
   const [forced, setForced] = useState<Set<number>>(new Set());
+  const [updates, setUpdates] = useState<Set<number>>(new Set());
+  const [batch, setBatch] = useState<{ id: string; count: number } | null>(null);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -72,6 +77,7 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
 
   const keys = useImportDedupeKeys(clinicId, open && step >= 3);
   const importMut = useImportPatients(clinicId);
+  const batches = useImportBatches(clinicId, open && step === 1);
 
   useEffect(() => {
     if (!open) return;
@@ -80,6 +86,8 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
     setMapping([]);
     setManual(new Set());
     setForced(new Set());
+    setUpdates(new Set());
+    setBatch(null);
     setOnlyProblems(false);
     setFileError(null);
     setSubmitError(null);
@@ -99,6 +107,7 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
       setMapping(suggestMapping(parsed.headers));
       setManual(new Set());
       setForced(new Set());
+      setUpdates(new Set());
       setStep(2);
     } catch (e) {
       setFileError(e instanceof ImportFileError ? e.message : "Não consegui ler este arquivo. Confira se é um .csv ou .xlsx.");
@@ -122,38 +131,55 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
     return buildPreview(candidates, detectDuplicates(candidates, keys.data));
   }, [file, mapping, step, keys.data]);
 
-  const counts = useMemo(() => countPreview(preview, forced), [preview, forced]);
+  const counts = useMemo(() => countPreview(preview, forced, updates), [preview, forced, updates]);
   const shown = useMemo(() => (onlyProblems ? preview.filter((p) => p.status !== "pronto") : preview), [preview, onlyProblems]);
 
-  function toggleForced(line: number, on: boolean) {
+  /** Pular (padrão), atualizar o cadastro existente ou importar mesmo assim: uma escolha só por linha. */
+  function chooseAction(line: number, action: DuplicateAction) {
     setForced((prev) => {
       const next = new Set(prev);
-      if (on) next.add(line);
+      if (action === "criar") next.add(line);
+      else next.delete(line);
+      return next;
+    });
+    setUpdates((prev) => {
+      const next = new Set(prev);
+      if (action === "atualizar") next.add(line);
       else next.delete(line);
       return next;
     });
   }
 
+  /** Escolha para todos os duplicados de uma vez (só vale onde a ação existe: atualizar exige cadastro na clínica). */
+  function chooseAll(action: "pular" | "atualizar") {
+    setForced(new Set());
+    setUpdates(new Set(action === "atualizar" ? preview.filter((p) => p.status === "duplicado" && p.duplicate && canUpdateDuplicate(p.duplicate)).map((p) => p.candidate.line) : []));
+  }
+
+  const actionOf = (line: number): DuplicateAction => (updates.has(line) ? "atualizar" : forced.has(line) ? "criar" : "pular");
+
   async function confirm() {
-    if (!file || counts.toImport === 0) return;
+    if (!file || counts.toImport + counts.updateCount === 0) return;
     setSubmitError(null);
     try {
-      const rows = buildImportPayload(preview, forced);
+      const rows = buildImportPayload(preview, forced, updates);
       const res = await importMut.mutateAsync({ filename: file.filename, rows });
       // Ficaram de fora: duplicados que a prévia segurou (e a pessoa não liberou) + os que o servidor ainda barrou.
       const msg = importResultMessage({
         imported: res.imported,
-        duplicates: counts.duplicates - counts.forcedCount + res.duplicates,
+        updated: res.updated ?? 0,
+        duplicates: counts.skipped + res.duplicates,
         errors: counts.errors + res.errors,
       });
+      setBatch(res.imported > 0 ? { id: res.batch_id, count: res.imported } : null);
       const byLine = new Map(preview.map((p) => [p.candidate.line, p]));
       const out: { line: number; text: string }[] = [];
       for (const p of preview) {
         if (p.status === "erro") out.push({ line: p.candidate.line, text: `${p.candidate.values.name || "Sem nome"} — ${p.candidate.errors.join(", ")}` });
-        else if (p.status === "duplicado" && !forced.has(p.candidate.line)) out.push({ line: p.candidate.line, text: `${p.candidate.values.name} — ${duplicateLabel(p.duplicate!)}` });
+        else if (p.status === "duplicado" && actionOf(p.candidate.line) === "pular") out.push({ line: p.candidate.line, text: `${p.candidate.values.name} — ${duplicateLabel(p.duplicate!)}` });
       }
       for (const r of res.results) {
-        if (r.status === "importado") continue;
+        if (r.status === "importado" || r.status === "atualizado") continue;
         const p = byLine.get(r.line);
         out.push({ line: r.line, text: `${p?.candidate.values.name ?? "Linha " + r.line} — ${r.status === "duplicado" ? "já cadastrado (conferido pelo servidor)" : "dado inválido"}` });
       }
@@ -186,16 +212,20 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
           return (
             <div className="space-y-1.5">
               <p className="text-warning-foreground dark:text-warning">{duplicateLabel(p.duplicate)}</p>
-              {canForceDuplicate(p.duplicate) ? (
-                <CheckField
-                  id={`force-${p.candidate.line}`}
-                  label="Importar mesmo assim"
-                  checked={forced.has(p.candidate.line)}
-                  onChange={(v) => toggleForced(p.candidate.line, v)}
-                />
-              ) : (
-                <p className="text-xs text-muted-foreground">E-mail repetido não entra.</p>
-              )}
+              <label htmlFor={`action-${p.candidate.line}`} className="sr-only">
+                O que fazer com a linha {p.candidate.line}
+              </label>
+              <NativeSelect
+                id={`action-${p.candidate.line}`}
+                className="h-9 text-xs"
+                value={actionOf(p.candidate.line)}
+                onChange={(e) => chooseAction(p.candidate.line, e.target.value as DuplicateAction)}
+              >
+                <option value="pular">Pular (não importar)</option>
+                {canUpdateDuplicate(p.duplicate) ? <option value="atualizar">Atualizar o cadastro existente</option> : null}
+                {canForceDuplicate(p.duplicate) ? <option value="criar">Importar mesmo assim</option> : null}
+              </NativeSelect>
+              {!canForceDuplicate(p.duplicate) ? <p className="text-xs text-muted-foreground">{p.duplicate.reason === "cpf" ? "CPF" : "E-mail"} repetido não vira cadastro novo.</p> : null}
             </div>
           );
         }
@@ -233,7 +263,7 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
               >
                 <FileSpreadsheet className="h-8 w-8 text-muted-foreground" aria-hidden />
                 <p className="font-medium text-foreground">Solte aqui o CSV ou a planilha</p>
-                <p className="text-sm text-muted-foreground">Exportado do Dietbox, WebDiet ou de uma planilha sua.</p>
+                <p className="text-sm text-muted-foreground">Exportado da Doctoralia, Dietbox, WebDiet ou de uma planilha sua.</p>
                 <input
                   ref={inputRef}
                   id="import-file"
@@ -259,6 +289,27 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
               <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
                 Baixar modelo de planilha
               </Button>
+              {batches.data && batches.data.length > 0 ? (
+                <div className="min-w-0 space-y-2 border-t pt-3">
+                  <p className="text-sm font-medium text-foreground">Importações anteriores</p>
+                  <ul aria-label="Importações anteriores" className="min-w-0 space-y-2">
+                    {batches.data.map((b) => (
+                      <li key={b.id} className="min-w-0 space-y-1.5 rounded-lg border p-3 text-sm">
+                        <p className="break-words font-medium text-foreground">{b.source_filename}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(b.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {b.imported_count} {b.imported_count === 1 ? "paciente criado" : "pacientes criados"}
+                          {b.updated_count > 0 ? ` · ${b.updated_count} atualizados` : ""}
+                        </p>
+                        {b.undone_at ? (
+                          <p className="text-xs text-muted-foreground">Lote desfeito: {b.undone_count} {b.undone_count === 1 ? "paciente removido" : "pacientes removidos"}.</p>
+                        ) : (
+                          <ImportBatchUndo clinicId={clinicId} batchId={b.id} count={b.imported_count} filename={b.source_filename} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -333,17 +384,29 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
                   <Badge tone="success">{counts.ready} {counts.ready === 1 ? "pronto" : "prontos"}</Badge>
                   <Badge tone="destructive">{counts.errors} com erro</Badge>
                   <Badge tone="warning">{counts.duplicates} {counts.duplicates === 1 ? "possível duplicado" : "possíveis duplicados"}</Badge>
+                  {counts.updateCount > 0 ? <Badge tone="primary">{counts.updateCount} {counts.updateCount === 1 ? "cadastro a atualizar" : "cadastros a atualizar"}</Badge> : null}
                   <Button type="button" variant="ghost" size="sm" onClick={() => setOnlyProblems((v) => !v)} aria-pressed={onlyProblems}>
                     {onlyProblems ? "Mostrar todas as linhas" : "Mostrar só as com problema"}
                   </Button>
                 </div>
+                {counts.duplicates > 0 ? (
+                  <div className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Escolha para todos os duplicados">
+                    <span className="text-sm text-muted-foreground">Duplicados:</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => chooseAll("pular")}>
+                      Pular todos
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => chooseAll("atualizar")}>
+                      Atualizar os que já têm cadastro
+                    </Button>
+                  </div>
+                ) : null}
                 {shown.length > 0 ? (
                   <FinTable label="Prévia da importação" rows={shown} rowKey={(p) => String(p.candidate.line)} columns={columns} />
                 ) : (
                   <p className="text-sm text-muted-foreground">Nenhuma linha com problema.</p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  O duplicado não entra, a não ser que você marque “Importar mesmo assim”. Nenhum paciente é juntado a outro. Linha com erro não entra.
+                  Duplicado é pulado por padrão. Em cada um você escolhe pular, atualizar o cadastro existente (só completa o que está vazio, nunca troca o que já está preenchido) ou importar mesmo assim (só telefone ou nome e nascimento repetidos). E-mail e CPF repetidos nunca viram cadastro novo. Nenhum paciente é juntado a outro. Linha com erro não entra.
                   Não enviamos convite nem e-mail: o convite do app continua sendo uma ação sua, paciente a paciente.
                 </p>
                 {submitError ? (
@@ -361,6 +424,12 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
                 {resultMessage}
               </p>
               <p className="text-sm text-muted-foreground">Cada paciente importado mostra “Importado de {file?.filename}” na Timeline da ficha.</p>
+              {batch ? (
+                <div className="min-w-0 space-y-1 border-t pt-3">
+                  <p className="text-xs text-muted-foreground">Importou o arquivo errado? Desfaça só este lote.</p>
+                  <ImportBatchUndo clinicId={clinicId} batchId={batch.id} count={batch.count} filename={file?.filename ?? "este arquivo"} />
+                </div>
+              ) : null}
               {leftOut.length > 0 ? (
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm font-medium text-foreground">Ficaram de fora</p>
@@ -398,9 +467,9 @@ export function PatientImportDialog({ open, onOpenChange, clinicId, onDone }: Pr
               <Button type="button" variant="outline" disabled={importMut.isPending} onClick={() => setStep(2)}>
                 Voltar
               </Button>
-              <Button type="button" disabled={counts.toImport === 0 || importMut.isPending || keys.isLoading || keys.isError} onClick={() => void confirm()}>
+              <Button type="button" disabled={counts.toImport + counts.updateCount === 0 || importMut.isPending || keys.isLoading || keys.isError} onClick={() => void confirm()}>
                 {importMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                {importButtonLabel(counts.toImport)}
+                {importButtonLabel(counts.toImport, counts.updateCount)}
               </Button>
             </>
           ) : null}

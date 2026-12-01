@@ -5,7 +5,12 @@ import {
   buildImportPayload,
   buildPreview,
   canForceDuplicate,
+  canUpdateDuplicate,
   countPreview,
+  cpfDigits,
+  duplicateActions,
+  formatCpf,
+  isValidCpf,
   detectDelimiter,
   detectDuplicates,
   duplicateLabel,
@@ -130,7 +135,7 @@ describe("buildCandidates", () => {
     );
     expect(c.errors).toEqual([]);
     expect(c.values).toEqual({
-      name: "Ana Souza", email: "ana@x.com", phone: "(17) 99812-3344", birth_date: "1990-05-10",
+      name: "Ana Souza", email: "ana@x.com", phone: "(17) 99812-3344", birth_date: "1990-05-10", cpf: null,
       sex: "feminino", goal: "Emagrecimento", weight_kg: 70.5, height_cm: 165,
     });
   });
@@ -235,7 +240,7 @@ describe("prévia e envio", () => {
 
   it("status por linha e contagem", () => {
     expect(preview.map((p) => p.status)).toEqual(["pronto", "pronto", "erro", "duplicado", "duplicado"]);
-    expect(countPreview(preview, new Set())).toEqual({ ready: 2, errors: 1, duplicates: 2, forcedCount: 0, toImport: 2 });
+    expect(countPreview(preview, new Set())).toEqual({ ready: 2, errors: 1, duplicates: 2, forcedCount: 0, updateCount: 0, skipped: 2, toImport: 2 });
   });
   it("duplicado fica de fora por padrão; só entra se for liberável e a pessoa liberar; erro nunca", () => {
     expect(buildImportPayload(preview, new Set()).map((r) => r.line)).toEqual([2, 3]);
@@ -248,5 +253,124 @@ describe("prévia e envio", () => {
     expect(importButtonLabel(1)).toBe("Importar 1 paciente");
     expect(importResultMessage({ imported: 3, duplicates: 1, errors: 0 })).toBe("3 pacientes importados. 1 duplicado ficou de fora.");
     expect(importResultMessage({ imported: 1, duplicates: 2, errors: 1 })).toBe("1 paciente importado. 2 duplicados ficaram de fora. 1 linha com erro não entrou.");
+  });
+});
+
+describe("Quadro #2114 E5 — CPF", () => {
+  it("valida pelos dígitos verificadores e recusa sequência repetida", () => {
+    expect(isValidCpf("529.982.247-25")).toBe(true);
+    expect(isValidCpf("52998224725")).toBe(true);
+    expect(isValidCpf("529.982.247-26")).toBe(false);
+    expect(isValidCpf("111.111.111-11")).toBe(false);
+    expect(isValidCpf("123")).toBe(false);
+    expect(isValidCpf("")).toBe(false);
+  });
+  it("o Excel perde o zero à esquerda: 9 e 10 dígitos são completados; fora disso não é CPF", () => {
+    expect(cpfDigits("12.345.678-90".replace(".", ""))).toBe("01234567890");
+    expect(cpfDigits("12345678")).toBeNull();
+    expect(cpfDigits("123456789012")).toBeNull();
+    expect(cpfDigits(null)).toBeNull();
+    expect(isValidCpf("1234567890")).toBe(true);
+    expect(formatCpf("52998224725")).toBe("529.982.247-25");
+  });
+});
+
+describe("Quadro #2114 E5 — cabeçalhos da Doctoralia e mapeamento flexível", () => {
+  it("Nome, E-mail, Telefone, Data de nascimento, CPF, Sexo", () => {
+    expect(suggestMapping(["Nome", "E-mail", "Telefone", "Data de nascimento", "CPF", "Sexo"])).toEqual(["name", "email", "phone", "birth_date", "cpf", "sex"]);
+  });
+  it("outra ordem, maiúsculas, acentos e colunas extras (Observações, Convênio) ficam sem campo", () => {
+    expect(suggestMapping(["CONVÊNIO", "sexo", "Cpf do paciente", "NASCIMENTO", "Celular", "E-MAIL", "Nome completo", "Observações"])).toEqual([
+      null, "sex", "cpf", "birth_date", "phone", "email", "name", null,
+    ]);
+  });
+  it("cabeçalhos longos entram por palavra-chave (Telefone celular (com DDD), Data de nascimento do paciente)", () => {
+    expect(suggestMapping(["Nome do paciente", "E-mail principal", "Telefone celular (com DDD)", "Data de nascimento do paciente", "Número do CPF", "Gênero"])).toEqual([
+      "name", "email", "phone", "birth_date", "cpf", "sex",
+    ]);
+  });
+  it("cada campo liga a UMA coluna: o segundo e-mail/telefone não rouba o campo", () => {
+    expect(suggestMapping(["Nome", "E-mail", "E-mail 2", "Telefone", "Telefone 2"])).toEqual(["name", "email", null, "phone", null]);
+  });
+  it("sem coluna de nome: não inventa; 'Sobrenome' sozinho não vira nome completo", () => {
+    expect(suggestMapping(["Sobrenome", "Telefone"])).toEqual([null, "phone"]);
+  });
+  it("CPF digitado sai só com dígitos e CPF inválido barra a linha com mensagem", () => {
+    const M: (ImportField | null)[] = ["name", "cpf"];
+    const out = buildCandidates(rows([["Ana", "529.982.247-25"], ["Bia", "529.982.247-26"], ["Cris", ""]]), M, TODAY);
+    expect(out[0].values.cpf).toBe("52998224725");
+    expect(out[0].errors).toEqual([]);
+    expect(out[1].errors).toEqual(["CPF inválido"]);
+    expect(out[2].values.cpf).toBeNull();
+    expect(out[2].errors).toEqual([]);
+  });
+});
+
+describe("Quadro #2114 E5 — duplicados: e-mail, CPF, nome+nascimento, pular ou atualizar", () => {
+  const MAP2: (ImportField | null)[] = ["name", "email", "cpf", "birth_date"];
+  const cands = buildCandidates(
+    rows([
+      ["Ana Souza", "ana@x.com", "", "10/05/1990"], // 2: mesmo e-mail da clínica
+      ["Bruna Lima", "outro@x.com", "529.982.247-25", ""], // 3: mesmo CPF da clínica
+      ["João da Silva", "", "", "01/02/1980"], // 4: mesmo nome + nascimento (com acento diferente) da clínica
+      ["Carla Dias", "carla@x.com", "", ""], // 5: novo
+      ["Carla D.", "carla@x.com", "", ""], // 6: e-mail repetido no arquivo
+      ["Davi Rocha", "", "390.533.447-05", ""], // 7: novo
+      ["Davi R. Rocha", "", "39053344705", ""], // 8: CPF repetido no arquivo
+    ]),
+    MAP2,
+    TODAY,
+  );
+  const existing = [
+    { id: "p-ana", email: "ana@x.com", name: "Ana S.", birth_date: null, phone_key: null, cpf_key: null },
+    { id: "p-bruna", email: null, name: "Bruna", birth_date: null, phone_key: null, cpf_key: "52998224725" },
+    { id: "p-joao", email: null, name: "Joao da Silva", birth_date: "1980-02-01", phone_key: null, cpf_key: null },
+  ];
+  const dups = detectDuplicates(cands, existing);
+  it("detecta cada motivo e diz onde está (clínica ou arquivo)", () => {
+    expect(dups.get(2)).toEqual({ reason: "email", where: "clinica", existingId: "p-ana" });
+    expect(dups.get(3)).toEqual({ reason: "cpf", where: "clinica", existingId: "p-bruna" });
+    expect(dups.get(4)).toEqual({ reason: "nome_nascimento", where: "clinica", existingId: "p-joao" });
+    expect(dups.has(5)).toBe(false);
+    expect(dups.get(6)).toEqual({ reason: "email", where: "arquivo", otherLine: 5 });
+    expect(dups.has(7)).toBe(false);
+    expect(dups.get(8)).toEqual({ reason: "cpf", where: "arquivo", otherLine: 7 });
+    expect(duplicateLabel(dups.get(3)!)).toBe("Mesmo CPF de um paciente já cadastrado");
+  });
+  it("CPF e e-mail nunca são forçados; nome+nascimento pode; atualizar só quando há cadastro na clínica", () => {
+    expect(canForceDuplicate(dups.get(3)!)).toBe(false);
+    expect(canForceDuplicate(dups.get(4)!)).toBe(true);
+    expect(canUpdateDuplicate(dups.get(2)!)).toBe(true);
+    expect(canUpdateDuplicate(dups.get(6)!)).toBe(false);
+    expect(duplicateActions(dups.get(2)!)).toEqual(["pular", "atualizar"]);
+    expect(duplicateActions(dups.get(4)!)).toEqual(["pular", "atualizar", "criar"]);
+    expect(duplicateActions(dups.get(8)!)).toEqual(["pular"]);
+  });
+  const preview = buildPreview(cands, dups);
+  it("pular é o padrão: nada de duplicado vai ao servidor sem a escolha da pessoa", () => {
+    expect(buildImportPayload(preview, new Set(), new Set()).map((r) => r.line)).toEqual([5, 7]);
+    expect(countPreview(preview, new Set(), new Set())).toMatchObject({ ready: 2, duplicates: 5, skipped: 5, updateCount: 0, toImport: 2 });
+  });
+  it("atualizar manda o id do cadastro existente e não cria; só vale para quem tem cadastro na clínica", () => {
+    const payload = buildImportPayload(preview, new Set(), new Set([2, 4, 6]));
+    expect(payload.map((r) => [r.line, r.update_patient_id ?? null, r.force])).toEqual([[2, "p-ana", false], [4, "p-joao", false], [5, null, false], [7, null, false]]);
+    expect(countPreview(preview, new Set(), new Set([2, 4, 6]))).toMatchObject({ updateCount: 2, skipped: 3, toImport: 2 });
+  });
+  it("importar mesmo assim (nome+nascimento) cria; CPF repetido não entra nem marcado", () => {
+    const payload = buildImportPayload(preview, new Set([3, 4]), new Set());
+    expect(payload.map((r) => [r.line, r.force])).toEqual([[4, true], [5, false], [7, false]]);
+    expect(payload.find((r) => r.line === 4)!.update_patient_id).toBeUndefined();
+  });
+  it("linha marcada para atualizar e para criar: atualizar vence (nunca cria e atualiza a mesma linha)", () => {
+    const payload = buildImportPayload(preview, new Set([4]), new Set([4]));
+    expect(payload.filter((r) => r.line === 4)).toHaveLength(1);
+    expect(payload.find((r) => r.line === 4)).toMatchObject({ force: false, update_patient_id: "p-joao" });
+  });
+  it("textos: botão e mensagem de resultado com atualizados", () => {
+    expect(importButtonLabel(2, 1)).toBe("Importar 2 pacientes e atualizar 1 cadastro");
+    expect(importButtonLabel(0, 2)).toBe("Atualizar 2 cadastros");
+    expect(importButtonLabel(1)).toBe("Importar 1 paciente");
+    expect(importResultMessage({ imported: 2, updated: 1, duplicates: 3, errors: 0 })).toBe("2 pacientes importados. 1 cadastro atualizado. 3 duplicados ficaram de fora.");
+    expect(importResultMessage({ imported: 0, updated: 2, duplicates: 0, errors: 0 })).toBe("2 cadastros atualizados.");
   });
 });
