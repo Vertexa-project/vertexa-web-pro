@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { DataTable, Document, EmptyState, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
 import { FONT, NEUTRAL, SP } from "./theme";
 import { formatReps } from "@/lib/domain/workoutDisplay";
+import { energyLabel, planEnergy } from "@/lib/domain/planEnergy";
 import { formatNumber } from "@/lib/domain/format";
 import { isoDateBRText } from "@/lib/domain/patientReminders";
 
@@ -99,7 +100,7 @@ export interface NutritionPdfMeal {
 }
 
 export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; title: string; meals: NutritionPdfMeal[] }) {
-  const total = meals.reduce((a, m) => a + (m.calories ?? 0), 0);
+  const energy = planEnergy(meals);
   return (
     <Document title={`Plano alimentar — ${ctx.patientName}`} author={ctx.clinicName} subject="Plano alimentar" creator="VERTEXA">
       <ReportShell
@@ -117,7 +118,7 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
         emittedAt={isoDateBRText(ctx.emittedIso)}
         footerLabel="Plano alimentar"
       >
-        <SectionTitle title="Refeições" hint={total > 0 ? `${formatNumber(total, 0)} kcal no dia` : undefined} />
+        <SectionTitle title="Refeições" hint={energyLabel(energy)} />
         {meals.length === 0 ? (
           <EmptyState text="Plano sem refeições." />
         ) : (
@@ -145,7 +146,7 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
             }))}
           />
         )}
-        {total > 0 ? <Text style={st.total}>Total: {formatNumber(total, 0)} kcal</Text> : null}
+        {energy.total != null ? <Text style={st.total}>{energy.counted < energy.meals ? `Total parcial: ${formatNumber(energy.total, 0)} kcal (${energy.counted} de ${energy.meals} refeições com calorias)` : `Total: ${formatNumber(energy.total, 0)} kcal`}</Text> : null}
       </ReportShell>
     </Document>
   );

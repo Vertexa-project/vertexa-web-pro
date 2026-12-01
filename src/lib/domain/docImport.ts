@@ -152,18 +152,35 @@ const fmtQty = (label: string, qty: string) => (qty.trim() ? `${label} — ${qty
 
 /** Dieta → refeições do plano alimentar (as mesmas de saveNutritionPlan). */
 export function buildMeals(result: DocReadResult, st: ConferenceState): MealInput[] {
-  return result.groups.map((g) => {
-    const items = result.fields.filter((f) => f.group === g.id && /\.i\d+$/.test(f.key));
-    const time = (st.values[`${g.id}.time`] ?? "").trim();
-    const kcal = parseNumberBR(st.values[`${g.id}.kcal`] ?? "", { integer: true });
-    const m = /^(\d{1,2})[:h](\d{2})$/.exec(time);
-    return {
-      time: m ? `${m[1].padStart(2, "0")}:${m[2]}` : null,
-      name: g.title,
-      items: items.map((f) => fmtQty(f.label, st.values[f.key] ?? "")),
-      calories: kcal,
-    };
-  });
+  const itemsOf = (gid: string) =>
+    result.fields.filter((f) => f.group === gid && /\.i\d+$/.test(f.key)).map((f) => fmtQty(f.label, st.values[f.key] ?? ""));
+  const kcalOf = (gid: string) => parseNumberBR(st.values[`${gid}.kcal`] ?? "", { integer: true });
+  // Opção 1 = a própria refeição; opções 2+ (grupo com parent) = alternativas exclusivas, nunca somadas.
+  return result.groups
+    .filter((g) => !g.parent)
+    .map((g) => {
+      const time = (st.values[`${g.id}.time`] ?? "").trim();
+      const m = /^(\d{1,2})[:h](\d{2})$/.exec(time);
+      const options = result.groups
+        .filter((o) => o.parent === g.id)
+        .sort((a, b) => (a.option ?? 0) - (b.option ?? 0))
+        .map((o) => ({ items: itemsOf(o.id), calories: kcalOf(o.id) }))
+        .filter((o) => o.items.length > 0)
+        .slice(0, 6); // banco aceita até 5 alternativas (a 1ª pode subir para a refeição abaixo)
+      const meal: MealInput = {
+        time: m ? `${m[1].padStart(2, "0")}:${m[2]}` : null,
+        name: g.title,
+        items: itemsOf(g.id),
+        calories: kcalOf(g.id),
+      };
+      if (meal.items.length === 0 && options.length > 0) {
+        const first = options.shift()!;
+        meal.items = first.items;
+        meal.calories = first.calories;
+      }
+      if (options.length > 0) meal.options = options.slice(0, 5);
+      return meal;
+    });
 }
 
 const MUSCLE_HINTS: Array<[string, RegExp]> = [

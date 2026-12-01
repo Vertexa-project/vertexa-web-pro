@@ -17,6 +17,7 @@ import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useC
 import { canSendKind, SEND_DENIED_REASON } from "@/lib/domain/deliveries";
 import { DISCIPLINE_REASON } from "@/lib/domain/disciplines";
 import { formatNumber } from "@/lib/domain/format";
+import { energyLabel, planEnergy, planStructureIssues } from "@/lib/domain/planEnergy";
 import type { PatientDetail } from "@/types/db";
 
 export function NutritionTab({ patient }: { patient: PatientDetail }) {
@@ -34,7 +35,8 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
     if (data) void preparePlanPdf("plano_alimentar", data, who).catch(() => undefined);
     else warmPdfEngines();
   };
-  const totalKcal = data?.meals.reduce((sum, m) => sum + (m.calories ?? 0), 0) ?? 0;
+  const energy = planEnergy(data?.meals ?? []);
+  const issues = data ? planStructureIssues(data.meals) : [];
 
   return (
     <>
@@ -74,12 +76,12 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="break-words text-lg font-semibold text-foreground">{data.title}</h2>
-                <span className="text-sm text-muted-foreground">{formatNumber(totalKcal, 1)} kcal/dia</span>
+                <span className="text-sm text-muted-foreground" data-testid="plan-energy">{energyLabel(energy)}</span>
               </div>
               <div className="flex flex-wrap items-start justify-end gap-2">
                 <GatedAction
-                  canEdit={canSendKind("plano_alimentar", perms, Boolean(professional?.id))}
-                  reason={SEND_DENIED_REASON.plano_alimentar}
+                  canEdit={canSendKind("plano_alimentar", perms, Boolean(professional?.id)) && issues.length === 0}
+                  reason={issues.length > 0 ? "Revise o plano antes de enviar (veja o aviso abaixo)." : SEND_DENIED_REASON.plano_alimentar}
                   wrapperClassName="items-end"
                   variant="outline"
                   className="shrink-0"
@@ -105,6 +107,16 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
               </div>
             </div>
 
+          {issues.length > 0 ? (
+            <div role="alert" data-testid="plan-issues" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning">
+              <p className="font-medium">Este plano está ambíguo para o paciente e não pode ser enviado assim:</p>
+              <ul className="mt-1 list-inside list-disc">
+                {issues.map((t) => (
+                  <li key={t} className="break-words">{t}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="space-y-3">
             {data.meals.map((meal) => (
               <Card key={meal.id}>

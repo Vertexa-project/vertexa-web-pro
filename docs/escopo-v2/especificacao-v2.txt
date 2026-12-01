@@ -1,0 +1,3107 @@
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ VERTEXA / ESPECIFICAÇÃO V2
+
+
+ Documento mestre de
+ implementação
+ Problema / evidência
+ A operação atual exige redigitação, controle manual de retornos e revisão de importações. O
+ documento inicial de 15 páginas é a origem desta sequência.
+
+ Experiência proposta
+ Inteligência que acompanha. Tecnologia que cuida. Uma plataforma, três ambientes e cinco
+ pilares: Clinical, Care, Management, Patient e IA transversal.
+
+
+
+      Consulta               Plano              Paciente            Registros          Reavaliação
+                            validado
+
+
+
+
+ Implementação e regras
+ Este caderno é uma proposta técnica, não uma auditoria de código. A equipe deve validar
+ contratos, regras clínicas e integrações antes de implementar. Os anexos preservam as
+ especificações anteriores e as evidências originais; uso restrito devido a dados identificáveis.
+
+ Aceite verificável
+ Cada entrega deve ter responsável, design, contrato, testes e homologação. Não liberar
+ funções críticas com falhas conhecidas.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                   1
+         VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 00 / GUIA DE LEITURA
+
+
+ Por onde começar
+ Problema / evidência
+ A consolidação anterior reúne conteúdo, mas não oferece uma trilha única de execução.
+
+ Experiência proposta
+ Usar este caderno como sequência de trabalho; anexos são referências históricas, não tarefas
+ duplicadas.
+
+ Páginas                Trilha
+
+
+ 3–6                    Fundação, IA e importação
+
+
+ 7–13                   Consulta, tratamento, dieta e treino
+
+
+ 14–22                  Performance, relatório, Care, comunicação e migração
+
+
+ 23–28                  Agenda, financeiro, segurança, operação e entrega
+
+
+ 29 em diante           Documento 1 integral, seguido dos demais materiais anteriores
+
+
+
+ Implementação e regras
+ P0: fundação, importação, indicadores e segurança. P1: consulta, nutrição, treino, Care e
+ gestão. P2: performance e relatórios avançados. P3: integrações e experiência social.
+ Dependências e prioridades são propostas, não estimativas de prazo.
+
+ Aceite verificável
+ Na reunião inicial, mapear cada requisito ao código existente, responsável e status: existente,
+ parcial, ausente, bloqueado ou validado.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                 2
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 01 / P0 / ARQ
+
+
+ Arquitetura que conecta os módulos
+ Problema / evidência
+ O mesmo dado é digitado na consulta, no tratamento e no plano.
+
+ Experiência proposta
+ Uma ficha longitudinal com dados estruturados e versões; cada módulo consome somente os
+ dados autorizados.
+
+
+
+       Clinical              Dados              Care              Patient        Management
+                          versionados
+
+
+
+
+ Implementação e regras
+ Começar com arquitetura modular no backend existente; não exigir microsserviços. Entidades:
+ tenant, user, membership, patient, encounter, observation, document, plan_version, task,
+ message, consent. IDs estáveis, tenant_id obrigatório, datas UTC e fuso local. Publicação
+ transacional grava versão e evento em outbox; worker processa efeitos com chave
+ idempotente.
+
+ Aceite verificável
+ Publicar plano uma vez gera uma versão e um evento; repetição do evento não duplica tarefa.
+ Usuário de outra clínica recebe acesso negado.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                             3
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 02 / P0 / IA
+
+
+ Assistente de alta execução
+ Problema / evidência
+ Na tela Hoje, a pergunta “Quem precisa de mim hoje?” falha apesar de 14 pacientes em
+ atenção. Causa técnica ainda desconhecida.
+
+ Experiência proposta
+ Um único chat com competências Clínica, Care, Performance, Management e Operacional.
+ Resposta com dados, período, motivo e ação.
+
+
+
+      Intenção             Permissão            Ferramenta       Resposta              Ação
+
+
+
+
+ Implementação e regras
+ Router resolve intenção e contexto; serviço de autorização verifica escopo; ferramentas tipadas
+ consultam dados; modelo sintetiza resultado; validador verifica estrutura. Consultas e cálculos
+ são determinísticos, não delegados ao LLM. Usar mesma consulta do dashboard para perguntas
+ equivalentes. Registrar request_id, versão do prompt/modelo, latência e resultado sem
+ conteúdo sensível nos logs.
+
+ Aceite verificável
+ Testar sinônimos, contexto sem paciente, dados vazios, timeout e acesso negado. Resposta
+ vazia não é erro técnico. Modo demo usa ferramentas reais permitidas ou fixtures claramente
+ marcadas.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                 4
+        VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 03 / P0 / IA
+
+
+ Autonomia e preferências
+ Problema / evidência
+ A IA atual gera rascunhos, mas a proposta exige execução administrativa controlada.
+
+ Experiência proposta
+ Configuração por clínica, profissional e tipo de ação: leitura, aprovação ou automático
+ autorizado.
+
+ Ação                                            Modo permitido
+
+
+ Resumo e consulta                               Leitura
+
+
+ Mensagem individual                             Rascunho / aprovação
+
+
+ Aniversário autorizado                          Automático opcional
+
+
+ Prescrição / decisão clínica                    Validação profissional
+
+
+
+ Implementação e regras
+ Política no servidor, não apenas no prompt. Ação contém tipo, alvo, payload, versão e
+ expiração; aprovação vinculada ao hash do payload. Alteração exige nova aprovação.
+ Preferências explícitas de tom, assinatura e formato; sem aprendizado clínico silencioso.
+ Respostas clínicas, prescrição e alterações de tratamento sempre exigem profissional
+ habilitado.
+
+ Aceite verificável
+ Aprovação expirada falha; usuário sem permissão não envia; regra automática revogada
+ impede próximos disparos.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                           5
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 04 / P0 / IMP
+
+
+ Importação: corrigir a raiz
+ Problema / evidência
+ PDF com horário não reconhecido; Opção 1 vira alimento; ovos e claras não são separados;
+ publicação mostra 0 kcal.
+
+ Experiência proposta
+ Revisão lado a lado: original, estrutura interpretada e campos pendentes.
+
+ Entrada                                        Saída esperada
+
+
+ 07:00 - Café da manhã - 365 kcal               Refeição; horário; energia declarada
+
+
+ Opção 1:                                       Grupo exclusivo
+
+
+ 2 ovos + 2 claras                              Dois itens
+
+
+ Café se tolerado                               Condição; quantidade ausente
+
+
+
+ Implementação e regras
+ Upload com validação MIME, tamanho e malware; extrair texto, OCR apenas quando necessário;
+ classificar documento; parser determinístico + extração por IA quando disponível; validar JSON
+ schema. Campos ausentes = null; manter página, trecho e confiança. Arquivo não é instrução.
+ Reprocessamento gera nova tentativa sem apagar original.
+
+ Aceite verificável
+ Fixtures dos PDFs originais anonimizados: horário, opções exclusivas, quantidades compostas,
+ alternativas e observações. Bloquear publicação ambígua.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                6
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 05 / P1 / CAD
+
+
+ Cadastro e pré-consulta
+ Problema / evidência
+ Dados de peso, altura, rotina e objetivos são preenchidos repetidamente.
+
+ Experiência proposta
+ Cadastro único, formulário configurável e link seguro de pré-consulta; importar bioimpedância e
+ exames.
+
+
+
+      Cadastro            Pré-consulta          Anexos            Revisão            Consulta
+
+
+
+
+ Implementação e regras
+ Patient sem conta de app é válido. Identidade e vínculo confirmados antes de importar.
+ Observation contém code, value, unit, method, measured_at, source_id e status. Dados
+ declarados ficam distintos de achados confirmados. Link com token limitado, expiração e
+ revogação.
+
+ Aceite verificável
+ Paciente preenche formulário, profissional confirma dados e nutrição recebe contexto sem
+ redigitação; conflito de peso mostra ambas as datas.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                 7
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 06 / P1 / PRT
+
+
+ Prontuário e retorno
+ Problema / evidência
+ A profissional precisa escolher modelos e reaproveitar histórico sem copiar achados antigos
+ como atuais.
+
+ Experiência proposta
+ Consulta inicial ou retorno, modelos pessoais/institucionais, texto livre e transcrição opcional.
+
+
+
+      Histórico          Notas + áudio          Rascunho             Revisão            Assinatura
+
+
+
+
+ Implementação e regras
+ Encounter guarda status, template_version, autor, notas, fontes e assinatura. Áudio com
+ autorização e retenção definida; transcrição e notas entram em rascunho. Separar relato,
+ achados, hipótese e plano. Revisão mostra diff; assinatura congela versão.
+
+ Aceite verificável
+ Retorno recupera problemas e medicações, mas exame físico anterior permanece datado.
+ Correção após assinatura cria adendo.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                   8
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 07 / P1 / RX
+
+
+ Prescrição, exames e aplicações
+ Problema / evidência
+ Medicamentos e suplementos são digitados em listas paralelas; exames podem chegar
+ parcialmente.
+
+ Experiência proposta
+ Conciliação e cronograma de tratamento; pedidos com itens individualizados e tarefas
+ associadas.
+
+ Evento                              Estado                 Ação
+
+
+ Exame A                             Recebido               Revisar
+
+
+ Exame B                             Pendente               Lembrar
+
+
+ Aplicação                           Prevista               Confirmar realização
+
+
+
+ Implementação e regras
+ MedicationStatement e PrescriptionVersion distinguem relato e ordem. Campos dose, unidade,
+ via, frequência, vigência, status e fonte. Aplicação planejada não é realizada; registro real exige
+ autor e data. ExamOrderItem: solicitado, agendado, recebido, revisado, dispensado. Anexo
+ pode corresponder a vários itens após validação.
+
+ Aceite verificável
+ Suspensão cancela avisos futuros; três de cinco exames recebidos deixam dois pendentes. Não
+ liberar dose por simples recebimento de exame.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                     9
+         VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 08 / P1 / NUT
+
+
+ Nutrição: editor de opções
+ Problema / evidência
+ Opções misturadas e total de 0 kcal tornam o plano ambíguo.
+
+ Experiência proposta
+ Editor com refeições, horários, alternativas completas e trocas dentro de cada alternativa.
+
+ 07:00 • Café da manhã                            Itens
+
+
+ Opção 1                                          2 ovos; 2 claras; pão francês
+
+
+ Opção 2                                          Whey; aveia; banana
+
+
+ Troca dentro da opção 1                          Pão integral OU pão francês
+
+
+ Ações                                            Editar | duplicar opção | adicionar troca
+
+
+
+ Implementação e regras
+ Meal → MealOption → FoodItem → SubstitutionGroup. Cada opção tem ID e ordem; selecionar
+ exatamente uma por refeição no simulador. Quantidade decimal, unidade e conversão para
+ gramas quando conhecida. Observação e condição independentes. Energia declarada não
+ substitui cálculo. Publicação versionada.
+
+ Aceite verificável
+ Escolher opção 2 exclui opção 1 do total. Café sem quantidade não vira zero. Troca de pão não
+ soma ambos.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                               10
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 09 / P1 / NUT
+
+
+ Simulador nutricional e IA
+ Problema / evidência
+ A profissional precisa testar combinações e margens sem recalcular tudo manualmente.
+
+ Experiência proposta
+ Gerar rascunho conforme rotina, preferências, restrições e metas; simulador com totais
+ instantâneos.
+
+ Seleção ilustrativa                                      Resultado
+
+
+ Plano escolhido                                          1.785 kcal
+
+
+ Margem de preparo                                        100 kcal
+
+
+ Total estimado                                           1.885 kcal
+
+
+ Proteína do plano de referência                          164 g estimados
+
+
+
+ Implementação e regras
+ Base alimentar versionada TBCA/TACO ou rótulo validado; distinguir cru/cozido. Nutriente =
+ quantidade em g × valor por 100 g / 100. Somar somente seleção; margem de preparo
+ separada. Estimar gasto com fórmula e entradas registradas; permitir ajuste. Não gerar dieta
+ sem informações críticas ou fora da competência profissional.
+
+ Aceite verificável
+ Exemplo: 1785 + 100 = 1885 kcal; gasto hipotético 2500, diferença 615. Sem base suficiente,
+ total parcial com cobertura e aviso.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                              11
+          VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 10 / P1 / TRE
+
+
+ Gerador e importador de treino
+ Problema / evidência
+ Geração por IA foi relatada como ausente; fichas externas precisam ser estruturadas.
+
+ Experiência proposta
+ Gerar, importar, editar e salvar modelos por objetivo, experiência, disponibilidade e limitações.
+
+ Treino A (exemplo)                                Séries × reps            Descanso
+
+
+ Remada                                            3 × 10                   60 s
+
+
+ Puxada                                            3 × 12                   60 s
+
+
+ Cardio                                            15 min                   —
+
+
+ Mobilidade                                        5 min                    —
+
+
+
+ Implementação e regras
+ WorkoutPlanVersion → SessionTemplate → ExercisePrescription. ID da biblioteca, séries, reps,
+ carga/intensidade, descanso, instruções, alternativas, cardio e mobilidade. Duração estimada =
+ aquecimento + execução + descanso + transições + cardio. Limite individual configurável;
+ exemplo 60 min e 4–6 exercícios.
+
+ Aceite verificável
+ Importar ABCD, associar sinônimos, sinalizar exercício desconhecido e excesso de tempo. Não
+ publicar sem revisão de limitações relevantes.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                   12
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 11 / P1 / TRE
+
+
+ Biblioteca e registro de execução
+ Problema / evidência
+ Biblioteca atual apresenta 75 exercícios; a análise precisa distinguir ficha prescrita de treino
+ feito.
+
+ Experiência proposta
+ Classificar por músculo primário/secundário, equipamento, movimento e região de mobilidade;
+ registrar séries reais.
+
+
+
+      Biblioteca           Prescrição           Execução           Séries reais         Indicadores
+
+
+
+
+ Implementação e regras
+ ExerciseCatalog versionado com mídia e aliases. SessionLog vincula versão prescrita; SetLog
+ registra reps, carga, conclusão, horário. Sessão parcial, completa, extra, cancelada ou sem
+ registro. Não contar sessão planejada como realizada. Edição invalida agregados derivados.
+
+ Aceite verificável
+ Treino extra não eleva cumprimento acima de 100%; mídia correta por ID; sessão parcial
+ mantém status parcial.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                    13
+        VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 12 / P2 / PERF
+
+
+ Semana de treinamento
+ Problema / evidência
+ Adesão de 120% foi observada; falta de registro não comprova falta de treino.
+
+ Experiência proposta
+ Painel semanal com musculação, cardio, mobilidade, descanso e extras.
+
+ Musculação                          Cardio                       Mobilidade
+
+
+ 3/4 sessões                         65/90 min                    1/3 sessões
+
+
+ Seg: feito                          Ter: 30 min                  Sex: feito
+
+
+ Qua: feito                          Sex: 35 min                  2 pendentes
+
+
+ Sex: feito                          25 min restantes             Meta individual
+
+
+
+ Implementação e regras
+ Cumprimento = min(realizado elegível / previsto, 1) × 100; se meta ausente, não aplicável.
+ Extras separados. Cobertura = registros válidos / oportunidades de registro. Não misturar
+ minutos com sessões. Janela e fuso consistentes.
+
+ Aceite verificável
+ 5/4 = 100% + 1 extra. Semana sem meta não mostra 0%. Sessão futura não é atraso.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                            14
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 13 / P2 / PERF
+
+
+ Mapa muscular e mobilidade
+ Problema / evidência
+ O profissional quer saber quais músculos foram efetivamente treinados e se houve mobilidade.
+
+ Experiência proposta
+ Mapa frente/costas com legenda, séries por região e filtro semanal/mensal. Esquema abaixo é
+ ilustrativo, não anatômico definitivo.
+
+
+
+
+                                                                          12 séries
+
+                                                                          6 séries
+
+                                                                          Sem registro
+
+
+
+
+                      Frente                     Costas
+
+ Implementação e regras
+ Somar séries concluídas por músculo primário; secundários em indicador separado. Mobilidade
+ registra região, minutos/reps e frequência; não inferir ganho de amplitude sem medida. Design
+ deve produzir SVG anatômico acessível com lista textual equivalente.
+
+ Aceite verificável
+ Mapa muda após edição de série; exercício sem classificação entra em pendência; não inferir
+ hipertrofia ou risco de lesão.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                             15
+          VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 14 / P1 / REP
+
+
+ Relatório que prepara a consulta
+ Problema / evidência
+ Relatório atual inclui ficha de treino pouco útil e indicadores sem cobertura suficiente.
+
+ Experiência proposta
+ Escolher 7/30/60/90 dias, desde última consulta ou período livre; selecionar fotos e módulos.
+
+ Indicador fictício                      Resultado                        Cobertura
+
+
+ Água                                    2,6 L/dia registrado             16/91 dias
+
+
+ Treino                                  3/4 sessões                      Semana
+
+
+ Fotos                                   Frente / perfil                  2 datas selecionadas
+
+
+ Suplementos                             Registros na vigência            Exibir denominador
+
+
+
+ Implementação e regras
+ Read model compartilhado com dashboard. Peso, gordura, massa muscular, cintura com
+ método e datas; água/sono/suplementos conforme registros e vigência. Fotos originais por
+ posição e data, sem preencher ausências. PDF assíncrono com paginação e controle de acesso.
+
+ Aceite verificável
+ Média de água em 16/91 dias deve indicar cobertura. Comparar apenas medidas compatíveis.
+ PDF longo sem cortes e sem dados inventados.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                               16
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 15 / P1 / CARE
+
+
+ Hoje: secretária inteligente
+ Problema / evidência
+ O controle manual de exames, retornos e mensagens sobrecarrega a profissional.
+
+ Experiência proposta
+ Resumo matinal acionável, com filas e responsável. Números abaixo são fictícios.
+
+ 5 consultas                         4 exames                       6 retornos
+
+
+ 3 mensagens                         8 tarefas                      2 planos a revisar
+
+
+ Paciente A: exame atrasado          Abrir / delegar                Preparar mensagem
+
+
+ Paciente B: retorno                 Agendar                        Adiar
+
+
+
+ Implementação e regras
+ Task tem patient_id opcional, tipo, origem, due_at, owner, prioridade, status, recurrence e
+ resolution. Ordenar por criticidade definida e prazo. Cada cartão abre filtro equivalente. Adiar
+ exige data; concluir registra autor. Resumo agendado por fuso, canal e horário de silêncio.
+
+ Aceite verificável
+ Uma pendência aparece uma vez na fila e no perfil; concluir remove da fila sem apagar
+ histórico.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                  17
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 16 / P1 / CARE
+
+
+ Cronograma individual desde o
+ cadastro
+ Problema / evidência
+ Lembretes genéricos não respeitam o plano de cada paciente.
+
+ Experiência proposta
+ Escolher modelo por serviço, editar datas e canais no cadastro ou depois.
+
+ Quando              Evento                                   Modo
+
+
+ D0                  Boas-vindas                              Automático autorizado
+
+
+ D15                 Como está?                               Aprovar
+
+
+ D30                 Fotos / peso                             Automático opcional
+
+
+ D45                 Revisar dieta / treino                   Tarefa profissional
+
+
+ D60                 Retorno                                  Link ou secretária
+
+
+
+ Implementação e regras
+ JourneyTemplateVersion gera JourneyEvent com anchor_type, offset, due_at, recurrence,
+ channel, mode, owner e status. Alterar âncora mostra prévia dos eventos futuros; histórico
+ permanece. Pausa e alta cancelam eventos conforme regra. Eventos de aniversário anuais são
+ opcionais.
+
+ Aceite verificável
+ Editar paciente não altera modelo. Entrega de exame cancela apenas lembrete correspondente.
+ Sem app, usar canal autorizado.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                            18
+           VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 17 / P1 / MSG
+
+
+ Mensagens individuais e respostas
+ Problema / evidência
+ Hoje a comunicação é centrada no app; pacientes antigos podem não ter conta.
+
+ Experiência proposta
+ Caixa unificada de app, e-mail e WhatsApp oficial; resposta humana ou sugestão IA.
+
+ Conversa • paciente fictício         Canal: WhatsApp
+
+
+ Clínica                              Oi, Ana! Tudo bem? Como você está desde a consulta?
+
+
+ Paciente                             Estou bem, ainda falta um exame.
+
+
+ IA sugere                            Obrigada por avisar! Quer ajuda para organizar o retorno?
+
+
+ Equipe                               Editar | aprovar | enviar | encaminhar
+
+
+
+ Implementação e regras
+ Conversation por paciente e canal, Message com direction, provider_id, template_version,
+ status e timestamps. Webhooks autenticados e deduplicados. Estados: rascunho, aprovado, fila,
+ enviado, entregue, falhou, respondido (quando suportado). IA administrativa limitada; dúvida
+ clínica encaminhada a humano.
+
+ Aceite verificável
+ Resposta aparece na conversa e reabre tarefa pertinente. Falha não vira entregue. Não expor
+ detalhes de saúde em notificações externas.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                19
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 18 / P1 / MSG
+
+
+ Campanhas e automações
+ Problema / evidência
+ Reativação de 7 dias e sequência 5/8/12 podem duplicar mensagens.
+
+ Experiência proposta
+ Separar campanha em massa, automação individual e comunicação assistencial.
+
+ Modelo                              Gatilho                        Controle
+
+
+ Boas-vindas                         Cadastro / início              Individual
+
+
+ Aniversário                         Data anual                     Opt-in configurável
+
+
+ Natal / Ano Novo                    Data programada                Campanha
+
+
+ Reativação                          Retorno vencido                Aprovação ou regra
+
+
+
+ Implementação e regras
+ Segmentação com prévia e contagem de elegíveis; consentimento/base legal e opt-out por
+ finalidade/canal. Snapshot de público na aprovação e revalidar elegibilidade no envio.
+ Deduplicar por paciente, finalidade e janela; limite de frequência, quiet hours, cancelamento e
+ retry. WhatsApp depende de provedor oficial e templates aplicáveis.
+
+ Aceite verificável
+ Paciente sem autorização de marketing excluído. Resposta interrompe sequência de
+ reengajamento. Campanha não envia em modo demo real.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                 20
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 19 / P1 / CRM
+
+
+ Migração e jornada do paciente
+ Problema / evidência
+ Listas manuais em PDF e exportações Doctoralia precisam migrar sem perda de histórico.
+
+ Experiência proposta
+ Importar CSV/XLSX e PDF administrativo, mapear campos, revisar duplicatas e criar pacientes
+ sem app.
+
+
+
+       Arquivo            Mapeamento            Duplicatas         Prévia             Importar
+
+
+
+
+ Implementação e regras
+ ImportBatch guarda origem, mapping, linhas, erros e alterações. Normalizar telefone/e-mail;
+ candidatos a duplicata exigem revisão. Não unir por nome. Separar status assistencial, digital e
+ comercial. Risco de abandono operacional baseado em sinais explicáveis, excluindo alta/pausa.
+
+ Aceite verificável
+ Importar lote com duplicatas, campos vazios e pacientes sem app. Desfazer lote sem apagar
+ alterações posteriores. Exportação Doctoralia precisa ser validada.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                               21
+         VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 20 / P1 / CARE
+
+
+ Jornada, tarefas e exames parciais
+ Problema / evidência
+ Kanban atual mostra marcos, mas precisa transformar pendências em ações rastreáveis.
+
+ Experiência proposta
+ Cartões com etapa assistencial, próxima ação e prazo; filtros por profissional e responsável.
+
+ Novos                      Em cuidado             Retorno                  Encerrados
+
+
+ Cadastro                   3/5 exames             Prazo vencido            Alta
+
+
+ Boas-vindas                2 pendentes            Agendar                  Histórico
+
+
+
+ Implementação e regras
+ CareEpisode e StageHistory registram transições; automações por evento aprovado, não por
+ mudança visual isolada. Tarefa em linguagem natural resolve paciente, data e ação antes de
+ confirmar. ExamOrderItem vincula anexos revisados; lembretes param ao resolver item.
+
+ Aceite verificável
+ Mover cartão não encerra exame. Tarefa “revisar em 30 dias” mostra data calculada e paciente
+ antes de salvar.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                               22
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 21 / P1 / AGE
+
+
+ Agenda e autoagendamento
+ Problema / evidência
+ A tela atual oferece agenda e botão de integrações, mas funcionamento não foi validado.
+
+ Experiência proposta
+ Disponibilidade por serviço, unidade, profissional, duração e bloqueios; paciente escolhe horário
+ ou fala com secretária.
+
+
+
+   Disponibilidade           Escolha            Reserva          Confirmação           Lembrete
+
+
+
+
+ Implementação e regras
+ Booking com start/end, timezone, status, resource_id. Reserva atômica com restrição de
+ conflito; token de link limitado. Sincronização Google Agenda com origem e external_id; tratar
+ cancelamentos e conflitos. Lembretes configuráveis e confirmação de presença.
+
+ Aceite verificável
+ Duas reservas simultâneas: uma confirma. Cancelamento libera horário e cancela avisos
+ futuros.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                23
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 22 / P1 / FIN
+
+
+ Financeiro e IA gerencial
+ Problema / evidência
+ Telas de mensalidades, vendas, pacotes, repasses e caixa existem; cálculos não testados.
+
+ Experiência proposta
+ Painel com recebíveis, pagamentos, vencidos, estornos e tarefas de cobrança; separar
+ assinatura Vertexa.
+
+ Previsto                            Recebido                    Saldo
+
+
+ R$ 700                              R$ 300                      R$ 400
+
+
+ Pacote                              3 sessões                   2 restantes
+
+
+
+ Implementação e regras
+ Receivable, Payment, Allocation, Refund e LedgerEntry com valores em centavos, moeda e
+ origem. Pagamento parcial reduz saldo; estorno cria lançamento inverso. Pacote guarda
+ sessões e saldo financeiro separados. IA consulta agregados e prepara cobrança, não
+ movimenta caixa.
+
+ Aceite verificável
+ Exemplo: título 700, pagamento 300, saldo 400; estorno de 100 eleva saldo a 500. Nenhuma
+ receita duplicada.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                          24
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 23 / P1 / EST
+
+
+ Estoque e documentos
+ Problema / evidência
+ Estoque e documentos estão vazios nas capturas; documento demo não tem validade legal.
+
+ Experiência proposta
+ Controle de lote, validade, unidade e movimentos; documentos com versão, assinatura e
+ status.
+
+
+
+       Entrada                Lote               Consumo        Movimento            Auditoria
+                                                confirmado
+
+
+
+
+ Implementação e regras
+ StockMovement imutável com item, lote, quantidade, unidade, origem e responsável. Baixa
+ somente por consumo confirmado; saldo insuficiente gera exceção. DocumentVersion com
+ template, hash, assinatura e provedor. Validar integração de prescrição e assinatura com
+ responsáveis técnicos.
+
+ Aceite verificável
+ Aplicação planejada não baixa estoque. Lote vencido bloqueia fluxo conforme política.
+ Documento demo permanece marcado.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                               25
+          VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 24 / P0 / SEC
+
+
+ Permissões e privacidade
+ Problema / evidência
+ Clínicas multiprofissionais exigem acesso granular; dados de saúde são sensíveis.
+
+ Experiência proposta
+ Isolamento por organização e vínculo assistencial; secretária vê apenas o necessário.
+
+ Papel                                 Escopo
+
+
+ Recepção                              Agenda e cadastro mínimo
+
+
+ Financeiro                            Cobranças e caixa
+
+
+ Profissional                          Pacientes vinculados e competência
+
+
+ Gestor                                Indicadores; sem acesso clínico automático
+
+
+
+ Implementação e regras
+ RBAC + regras de vínculo no servidor, inclusive exportação, busca e jobs. MFA, criptografia,
+ URLs assinadas, retenção, backup e restauração testada. Logs sem dados clínicos
+ desnecessários. Contratos de operadores e bases legais validados com jurídico.
+
+ Aceite verificável
+ Testar acesso cruzado por URL/API, revogação, exportação e worker. Paciente só acessa
+ próprios dados publicados.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                              26
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 25 / P0 / OPS
+
+
+ Escalabilidade e operação da IA
+ Problema / evidência
+ A expansão de usuários e documentos pode aumentar custo, latência e falhas.
+
+ Experiência proposta
+ Processamento assíncrono de PDF, áudio, relatórios e campanhas; feedback de progresso.
+
+
+
+         API                 Outbox             Fila               Worker            Resultado
+
+
+
+
+ Implementação e regras
+ Fila com retries limitados, backoff, dead-letter e reprocessamento idempotente. Rate limit por
+ tenant, quotas e orçamento de tokens; cache de agregados por versão/permissão. Modelos
+ menores para classificação e maiores quando necessário; avaliação com gabaritos. Métricas
+ p95, erro, custo por tarefa, atraso de fila e correções humanas. Metas de SLO após baseline.
+
+ Aceite verificável
+ Simular timeout do provedor, duplicação de webhook, indisponibilidade de IA e carga
+ concorrente; manter edição manual e não perder rascunho.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                                27
+       VERTEXA / PRODUTO, DESIGN & ENGENHARIA
+
+
+
+ 26 / ENTREGA
+
+
+ Backlog e definição de pronto
+ Problema / evidência
+ Sem inventário técnico, estimativas de prazo e stack seriam especulativas.
+
+ Experiência proposta
+ Executar por fatias verticais: primeiro fluxo importação → revisão → publicação; depois consulta
+ → plano → Care; então execução → relatório.
+
+ Ordem         Entrega                                         Dependência
+
+
+ 1             Fundação + importador                           Inventário técnico
+
+
+ 2             IA Hoje + indicadores                           Consultas consistentes
+
+
+ 3             Clinical + planos                               Versões e permissões
+
+
+ 4             Care + comunicação                              Eventos e canais
+
+
+ 5             Performance + relatórios                        Registros válidos
+
+
+
+ Implementação e regras
+ Cada ticket inclui evidência, requisito, contrato, estados UX, permissões, migração, testes e
+ rollback. Feature flags por clínica; homologação com dados sintéticos. P0 antes de ampliar
+ automações. Decisões pendentes: fórmula VRI, provedores, assinatura, políticas de
+ consentimento, papéis e SLO.
+
+ Aceite verificável
+ Design aprovado, testes unitários/integrados/E2E, regressão, observabilidade, documentação e
+ validação profissional. Medir tempo economizado, taxa de importação correta e falhas de envio.
+
+
+
+
+INTERNO • PROPOSTA V2 • 29/11/2026                                                               28
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  DOCUMENTO MESTRE / V1.0
+
+
+
+  Vertexa: plataforma clínica
+  integrada
+  Diagnóstico de experiência, requisitos funcionais e
+  roadmap de evolução
+  Proposta para discussão com desenvolvimento • 29 de novembro de 2026
+
+
+
+
+  Objetivo
+  Eliminar a redigitação entre consulta, documentos, prescrição, nutrição, treino, tratamento,
+  acompanhamento e gestão. A informação validada deve alimentar os módulos autorizados sem
+  duplicação, preservando autoria e histórico.
+
+  Base e limites da análise
+  Relato de teste clínico real e oito capturas fornecidas pela profissional. O navegador conectado
+  não estava disponível; não foi possível auditar o portal autenticado, código, financeiro, gestão ou
+  aplicativo do paciente. Requisitos abaixo são propostas, não funcionalidades confirmadas.
+  Referências Doctoralia, Memed e MV são inspirações de fluxo, não auditoria comparativa.
+
+  Princípio de produto
+  Uma plataforma, três experiências: profissional, clínica e paciente. IA assistiva, com fontes
+  rastreáveis, revisão humana e publicação explícita.
+
+  Prioridades: P0 = correção e segurança; P1 = fluxo clínico integrado; P2 = escala e diferenciação.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                          1
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  01 / EVIDÊNCIAS
+
+
+
+  O que o teste revelou
+  As capturas demonstram uma falha de estruturação, não apenas de formatação do PDF.
+
+  E01 • Cadastro e contexto
+  A tela de rotina possui campos de peso, horários, treino, preferências, comportamento e
+  suplementos. Proposta: reaproveitar dados da anamnese e bioimpedância, com data e fonte.
+
+  E02 • Importação de dieta
+  O modo demonstração declara leitura por regras simples. Um cabeçalho com horário e kcal não
+  reconheceu refeições; outro reconheceu café da manhã, mas tratou Opção 1 como alimento e
+  não extraiu quantidades compostas.
+
+  E03 • Publicação
+  A tela final apresenta 0 kcal/dia e opções misturadas na mesma lista. Risco: o paciente
+  interpretar alternativas como cumulativas. Bloquear publicação quando houver ambiguidade
+  estrutural ou total inválido; permitir marcar energia como não calculada.
+
+  E04 • Simulador de referência
+  As capturas do simulador mostram seleção de refeições, sobremesa, fruta e margem de preparo.
+  Exemplo: 1.785 kcal, 164 g de proteína estimada e margem de 100 kcal. O gasto de 2.500 kcal é
+  hipotético, não medido.
+
+  E05 • Escopo relatado
+  A profissional relata entrada manual de suplementos e medicamentos, ausência de geração de
+  treino pela IA e dificuldade com múltiplas opções de dieta. Validar esses pontos em ambiente de
+  homologação.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                      2
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  02 / P0
+
+
+
+  Importação inteligente de
+  documentos
+  Construir um serviço único de ingestão, reutilizado por todos os módulos.
+
+  IMP-01 • Pipeline
+  Upload PDF, imagem e documentos suportados → identificação de tipo → extração textual/OCR
+  quando necessário → classificação → estruturação em esquema validado → revisão lado a lado →
+  confirmação. Preservar original, página e trecho de origem. Tratar arquivos como dados, nunca
+  como instruções à IA.
+
+  IMP-02 • Formatos heterogêneos
+  Aceitar tabelas, listas, cabeçalhos com horários, unidades, vírgulas decimais, opções em linhas
+  separadas ou inline e documentos de outros sistemas. Separar refeição, alternativa, alimento,
+  quantidade, unidade, observação e energia. Não inventar campos ausentes.
+
+  IMP-03 • Revisão e falhas
+  Exibir confiança e pendências por campo; editar, excluir, agrupar e mover itens; manter
+  rascunho. Detectar paciente divergente, duplicidade e documentos ilegíveis. Permitir nova
+  tentativa e entrada manual. Nunca publicar automaticamente.
+
+  IMP-04 • Aceite
+  Testar os PDFs que falharam, documentos externos, escaneados e tabelas. Opção 1/2/3 deve
+  gerar grupos mutuamente exclusivos; ovos e claras devem virar itens distintos; horários e kcal
+  devem ser preservados quando presentes. Nenhum campo ausente vira zero. Comparar
+  resultado com gabarito humano.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                      3
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  03 / P1
+
+
+
+  Antes da consulta
+  Reduzir o trabalho administrativo e chegar à consulta com contexto organizado.
+
+  CAD-01 • Identificação
+  Cadastro manual ou extração de documentos e bioimpedância: nome, nascimento, sexo quando
+  relevante, altura, peso e medidas com data. Conferir identidade antes de vincular; nunca
+  sobrescrever dados demográficos silenciosamente.
+
+  AGE-01 • Agenda
+  Ao agendar, oferecer pré-consulta opcional por link seguro enviado por e-mail ou WhatsApp.
+  Formulário padrão editável por especialidade, com queixa, histórico, alergias, medicamentos,
+  rotina, objetivos e anexos. Paciente pode pular ou completar depois.
+
+  AGE-02 • Comunicação
+  Confirmação de agendamento, lembretes configuráveis para profissional e paciente,
+  confirmação/cancelamento/reagendamento, registro de entrega e falhas. Usar canais
+  autorizados, mensagens discretas e preferências de contato.
+
+  EXA-01 • Exames prévios
+  Paciente envia laudos antes da consulta; IA organiza cronologia, valores, unidades, referências,
+  tendências e pendências. Médico recebe resumo com links para páginas originais. Não inferir
+  normalidade quando faltam dados.
+
+  AGE-03 • Pós-consulta
+  Enviar link opcional de satisfação e avaliação pública (Google ou página da clínica), sem
+  condicionar atendimento ou selecionar apenas avaliações positivas. Aceite: fluxo completo de
+  agendamento até feedback, com consentimentos e logs.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                       4
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  04 / P1
+
+
+
+  Consulta e prontuário inteligente
+  A IA deve apoiar diferentes estilos de atendimento, sem impor um único modelo.
+
+  PRT-01 • Anamnese configurável
+  Modelos institucionais e pessoais por especialidade, com campos estruturados e texto livre.
+  Criar, duplicar, editar, versionar e definir padrão. A clínica pode disponibilizar modelos sem
+  impedir personalização autorizada.
+
+  PRT-02 • Retorno
+  Abrir retorno com histórico integral ou resumo longitudinal; selecionar dados a copiar. Identificar
+  conteúdo anterior, data, mudanças e pendências. Não copiar exame físico antigo como se fosse
+  atual.
+
+  PRT-03 • Consulta híbrida
+  Gravação opcional com ciência e autorização adequadas, transcrição e notas digitadas
+  simultaneamente. IA combina ambos em rascunho, separando relato, achados, hipóteses e
+  plano. Médico revisa, corrige e assina. Definir retenção e exclusão do áudio.
+
+  PRT-04 • Copiloto contextual
+  Ao abrir paciente, mostrar problemas ativos, medicamentos conciliados, exames recentes,
+  tendências, metas e pendências. Perguntas em linguagem natural com referência ao prontuário.
+  Diferenciar informação histórica, atual e não confirmada.
+
+  Aceite
+  Simular consulta inicial e retorno com áudio, notas e exames conflitantes. Preservar autoria,
+  fontes, versões e revisão; não criar diagnóstico ou prescrição sem validação.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                          5
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  05 / P1
+
+
+
+  Prescrição e tratamento
+  A receita validada deve ser a origem do tratamento ativo, evitando listas paralelas.
+
+  RX-01 • Conciliação
+  Extrair medicamentos e suplementos da anamnese, receitas externas e documentos. Campos:
+  princípio ativo/produto, dose, unidade, via, frequência, duração, indicação e status. Comparar
+  lista anterior e nova; médico confirma manter, alterar, suspender ou iniciar.
+
+  RX-02 • Documentos
+  Receitas, pedidos de exames, relatórios e orientações com modelos e identidade da clínica.
+  Avaliar integração oficial com Memed, assinatura eletrônica adequada e requisitos de
+  prescrições especiais. Exportar PDF, imprimir, enviar por e-mail ou WhatsApp via link seguro.
+
+  TRT-01 • Injetáveis
+  Criar agenda de aplicações por data ou intervalo configurável (semanal, mensal, a cada N dias).
+  Distinguir prevista, realizada, atrasada, cancelada e reagendada; registrar dose, responsável e
+  data real. Paciente pode informar aplicação; profissional valida quando necessário.
+
+  TRT-02 • Lembretes
+  Avisos ao paciente na data e ao profissional com antecedência configurável (ex.: 7 dias) para
+  revisar exames. Vincular exame pendente à aplicação, sem autorizar dose automaticamente.
+  Mudança de data recalcula agenda somente após confirmação.
+
+  Aceite
+  Nova receita atualiza tratamento após conciliação; não duplica medicamentos. Testar atrasos,
+  suspensão, mudança de intervalo e falha de envio. Histórico permanece auditável.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                      6
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  06 / P1
+
+
+
+  Nutrição e simulador
+  Transformar planejamento nutricional em dados editáveis, calculáveis e publicáveis.
+
+  NUT-01 • Dados de entrada
+  Puxar idade, altura, peso, composição corporal, rotina, treino, objetivos, preferências, alergias e
+  condições clínicas da anamnese ou PDF; confirmar dados desatualizados. Permitir entrada
+  manual.
+
+  NUT-02 • Motor de cálculo
+  Usar equações validadas conforme população (ex.: Mifflin-St Jeor; equações com massa livre de
+  gordura quando apropriado), registrar fórmula, entradas e fator de atividade. Calorimetria
+  indireta quando disponível. Gasto e déficit são estimativas; permitir ajuste clínico.
+
+  NUT-03 • Base alimentar
+  Utilizar base versionada como TBCA/TACO e rótulos cadastrados, distinguindo cru/cozido, porção
+  e unidade. Calcular energia, proteínas, carboidratos, gorduras e fibras por opção. Margem de
+  preparo separada, sem duplicar óleo já contabilizado.
+
+  NUT-04 • Simulador
+  Selecionar uma opção por refeição; adicionar itens opcionais e ajustar porções. Atualizar totais
+  em tempo real, mostrar faixa entre alternativas e alertar quando dados faltarem. Não somar
+  todas as opções. Permitir objetivos flexíveis e evitar mensagens punitivas.
+
+  NUT-05 • Geração e modelos
+  IA propõe plano conforme restrições e rotina; profissional edita e salva como modelo reutilizável
+  sem dados pessoais. Publicação envia opções estruturadas ao app. Aceite: reproduzir o exemplo
+  de 1.785 + 100 = 1.885 kcal e 615 kcal de diferença apenas com gasto hipotético de 2.500.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                          7
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  07 / P1
+
+
+
+  Treino e composição corporal
+  Integrar prescrição de exercício, avaliação funcional e evolução.
+
+  TRE-01 • Gerador
+  IA propõe treino a partir de objetivo, experiência, frequência real, limitações, equipamento,
+  tempo disponível e avaliação clínica. Estruturar divisão ABCD/ABCDE/full body, exercício, séries,
+  repetições, descanso, intensidade, substituições e cardio.
+
+  TRE-02 • Simulador de sessão
+  Estimar duração incluindo aquecimento, execução, intervalos, transições e cardio. Alertar
+  quando exceder limite; permitir ajuste. Exemplo do teste: 4–6 exercícios, até 60 min, cardio
+  progressivo. Não impor esse padrão a todos.
+
+  TRE-03 • Modelos
+  Biblioteca pessoal e institucional de treinos, com versão, duplicação e edição. Importar PDF
+  externo e gerar novo plano; preservar exercícios e alternativas. Publicar após revisão.
+
+  COR-01 • Medidas
+  Importar bioimpedância e DEXA com data, equipamento e método; registrar cintura, quadril e
+  relação cintura/quadril. Gráficos de peso, gordura, massa magra e medidas sem confundir
+  métodos. Não inventar dados ou comparar estimativas incompatíveis como equivalentes.
+
+  Aceite
+  Gerar e editar um ABCD, importar um treino externo e publicar. Testar limite de duração e
+  ausência de dados de segurança; manter plano como rascunho quando houver contraindicação
+  não esclarecida.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                        8
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  08 / P1–P2
+
+
+
+  Clínica multiprofissional
+  O produto deve suportar profissional individual e organização com vários usuários.
+
+  ORG-01 • Estrutura
+  Organização → unidades → equipes → profissionais → pacientes e episódios de cuidado. Um
+  profissional pode atuar em mais de uma organização, com troca explícita de contexto. Separação
+  de dados por organização e autorização no servidor.
+
+  ORG-02 • Permissões
+  Proprietário/gestor: indicadores e administração, sem acesso clínico automático. Médico:
+  prontuários autorizados e prescrição. Nutricionista e profissional de educação física: módulos e
+  pacientes autorizados conforme competência. Recepção: agenda e cadastro mínimo. Financeiro:
+  cobrança e relatórios, sem notas clínicas. Paciente: próprios dados publicados.
+
+  ORG-03 • Compartilhamento
+  Vínculo assistencial e autorização por paciente/equipe; registrar acessos, exportações e
+  alterações. Revogar acesso ao desligar profissional. Definir responsabilidade por documentos,
+  continuidade do cuidado e exportação.
+
+  FIN-01 • Gestão proposta
+  Agenda por profissional/unidade, ocupação, faltas, receitas previstas/recebidas, despesas,
+  repasses, pacotes, parcelas, inadimplência, conciliação e exportação contábil. Separar cobrança
+  da clínica de assinatura SaaS Vertexa; integrar meios de pagamento por APIs autorizadas.
+
+  Aceite
+  Testar isolamento entre clínicas, acesso negado por URL/API, repasse por profissional, estorno e
+  auditoria. Gestão e financeiro atuais não foram inspecionados; inventariar antes de alterar.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                       9
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  09 / P0–P2
+
+
+
+  IA, dados e segurança
+  A integração depende de uma base de dados consistente e governança desde o início.
+
+  Arquitetura proposta
+  Entidades centrais: paciente, organização, usuário, atendimento, documento, observação clínica,
+  prescrição, tratamento, aplicação, plano alimentar, opção, treino, tarefa, agenda e cobrança. IDs
+  estáveis, versões, fontes e eventos de publicação; APIs idempotentes e filas para
+  processamento.
+
+  IA adaptativa
+  Aprender preferências explícitas de escrita, modelos, unidades e rotinas do profissional/clínica.
+  Permitir visualizar, editar, desativar e redefinir preferências. Não usar dados de pacientes para
+  treinamento geral sem base legal e governança específicas; separar contexto por organização.
+
+  Privacidade e conformidade
+  Dados de saúde são sensíveis. Validar LGPD, regras profissionais e requisitos de
+  prontuário/assinatura com jurídico e responsáveis técnicos. Minimização, controle de acesso,
+  MFA, criptografia, logs, backups testados, retenção, resposta a incidentes e contratos com
+  operadores de IA.
+
+  Segurança clínica
+  IA não prescreve nem publica autonomamente. Exibir origem e incerteza; revisão obrigatória de
+  doses, unidades, identidade e resultados. Proteger contra instruções maliciosas em anexos.
+  Monitorar erros de extração e oferecer alternativa manual.
+
+  Integrações
+  Avaliar APIs e contratos oficiais de Memed, mensageria, agenda, pagamentos e
+  interoperabilidade (FHIR quando aplicável). Não pressupor acesso ao MV ou Doctoralia. Evitar
+  dependência de scraping e credenciais compartilhadas.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                        10
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  10 / EXECUÇÃO
+
+
+
+  Roadmap e critérios de sucesso
+  Sequência sugerida, sem estimativa de prazo até conhecer arquitetura, equipe e dependências.
+
+  P0 • Estabilizar
+  Corrigir importação e agrupamento de opções, total energético e revisão; validar identidade e
+  permissões. Criar suíte de regressão com documentos anonimizados. Entrega: fluxo de
+  importação confiável.
+
+  P1 • Integrar consulta
+  Cadastro e pré-consulta, resumo de exames, retorno, transcrição híbrida, conciliação de
+  medicamentos, documentos e lembretes. Entrega: jornada clínica sem redigitação crítica.
+
+  P1 • Planejamento
+  Motor nutricional, simulador, geração de treino, modelos e composição corporal. Entrega: planos
+  editáveis e publicação estruturada.
+
+  P2 • Escalar
+  Organizações multiprofissionais, gestão financeira, integrações e personalização da IA.
+  Permissões e isolamento devem existir desde P0, mesmo que dashboards venham depois.
+
+  Métricas e validação
+  Medir tempo de consulta e pós-consulta, campos redigitados, taxa de importação correta por
+  campo e documento, erros críticos, taxa de revisão, planos publicados, adesão e falhas de
+  lembretes. Estabelecer baseline antes de fixar metas. Nenhum erro crítico conhecido deve
+  passar na suíte de publicação.
+
+  Próxima reunião técnica
+  Inventariar módulos atuais e APIs; definir responsáveis, dependências, custos de IA e
+  mensageria, ambientes de teste e critérios de aceite. Validar com Djeimyson como
+  desenvolvedor e usuário, usando dados anonimizados. Depois auditar o aplicativo do paciente
+  separadamente.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                      11
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  ANEXO / EVIDÊNCIA A
+
+
+  Falha de reconhecimento de refeições no modo
+  demonstração.
+
+
+
+
+  Fonte: captura fornecida pela profissional em 29/11/2026. Uso interno restrito; anonimizar antes de distribuição
+  ampliada.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                                       12
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  ANEXO / EVIDÊNCIA B
+
+
+  Opção interpretada como alimento; quantidade composta
+  não reconhecida.
+
+
+
+
+  Fonte: captura fornecida pela profissional em 29/11/2026. Uso interno restrito; anonimizar antes de distribuição
+  ampliada.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                                       13
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  ANEXO / EVIDÊNCIA C
+
+
+  Captura complementar do teste de importação.
+
+
+
+
+  Fonte: captura fornecida pela profissional em 29/11/2026. Uso interno restrito; anonimizar antes de distribuição
+  ampliada.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                                       14
+VERTEXA / PRODUTO & ENGENHARIA
+
+
+
+
+  ANEXO / EVIDÊNCIA D
+
+
+  Simulador: valores estimados e margem de preparo.
+
+
+
+
+  Fonte: captura fornecida pela profissional em 29/11/2026. Uso interno restrito; anonimizar antes de distribuição
+  ampliada.
+
+
+
+
+Documento interno • Proposta v1.0 • 29/11/2026                                                                       15
+ VERTEXA / ESPECIFICAÇÃO CONSOLIDADA
+
+ Documento mestre de produto
+ Clinical           Care                Management          Patient             IA transversal
+
+
+
+ Posicionamento
+ Inteligência que acompanha. Tecnologia que cuida. Gestão clínica, acompanhamento
+ personalizado e inteligência artificial em um único ecossistema.
+
+ Como utilizar
+ Parte I: especificações complementares e decisões de implementação (páginas 1–18). Parte II:
+ documento estratégico visual anterior, integral (páginas 19–40). Parte III: requisitos clínicos e
+ evidências do primeiro documento, integral (páginas 41–55). A paginação original permanece
+ nos anexos para rastreabilidade.
+
+ Status
+ Proposta consolidada para validação. As telas e falhas relatadas são evidências de interface,
+ não auditoria de código. Requisitos novos são propostas. Em caso de conflito, prevalece a
+ regra explícita da Parte I após validação da equipe.
+
+ Distribuição
+ Uso interno restrito. Os anexos originais podem conter informações identificáveis nas capturas;
+ não distribuir externamente sem revisão e anonimização.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                      1
+ 01 / P0
+
+ Registro de problemas e regressão
+ BUG-01 — Importador
+ Cabeçalhos com horário e kcal não reconhecidos; Opção 1 tratada como alimento; ovos e
+ claras agrupados sem quantidade válida. Reproduzir com os PDFs originais. Corrigir parser e
+ revisão; bloquear publicação ambígua.
+
+ BUG-02 — Energia
+ Total de 0 kcal apesar de alimentos cadastrados. Diferenciar não calculado de zero real. Não
+ somar alternativas. Mostrar fonte e cobertura do cálculo.
+
+ BUG-03 — IA Hoje
+ Pergunta “Quem precisa de mim hoje?” falha enquanto dashboard mostra 14 pacientes em
+ atenção. Investigar intenção, permissões, consulta e fallback. Aceite: resposta e lista filtrada
+ consistentes.
+
+ BUG-04 — Indicadores
+ Adesão de 120% e VRI alto com baixa cobertura. Separar cumprimento, excedentes e
+ cobertura. Sem registro não é ausência comprovada de execução.
+
+ BUG-05 — Relatório
+ Revisar sobreposição, conteúdo irrelevante, fotos e vigência de suplementos. Testar PDF
+ longo, ausência de dados e períodos personalizados.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                     2
+ 02 / P0
+
+ IA: arquitetura e modalidades
+ Intenção            Permissão           Consulta            Resposta            Ação
+
+
+
+ Uma assistente, cinco competências
+ Clínica: prontuário e exames. Care: follow-up e mensagens. Performance: execução e
+ evolução. Management: indicadores e operação. Operacional: agenda, tarefas e importação.
+ Não criar cinco chats desconectados.
+
+ Roteamento
+ Resolver intenção, contexto, paciente e organização; verificar permissões; consultar
+ ferramentas estruturadas; responder com fonte, período e lacunas. Perguntas ambíguas
+ exigem esclarecimento, não troca silenciosa de paciente.
+
+ Autonomia configurável
+ Leitura; rascunho com aprovação; automação administrativa previamente autorizada por regra
+ e canal. Prescrição, diagnóstico, alteração de tratamento e movimentação financeira não são
+ ações autônomas.
+
+ Preferências
+ Modelos de escrita, assinatura, tom, frequência e formato de relatório por profissional e clínica.
+ Preferência individual prevalece quando autorizada. Não aprender condutas clínicas
+ automaticamente.
+
+ Aceite
+ Testar sinônimos, ausência de dados, erro técnico, acesso negado, anexos maliciosos e
+ confirmação expirada. Registrar ação, fonte, versão, autor e resultado.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                       3
+ 03 / P1
+
+ Hoje: secretária inteligente
+ 5 consultas             4 exames                6 retornos               3 mensagens
+
+
+
+ Resumo matinal
+ Horário e canal configuráveis. Exibir consultas, exames recebidos e atrasados, retornos,
+ mensagens, tarefas, atualizações de plano e alertas operacionais. Cada número abre a fila
+ correspondente.
+
+ Fila acionável
+ Cada item mostra paciente, motivo, prazo, responsável, origem e ação: abrir, delegar, adiar,
+ concluir ou preparar mensagem. Prioridade clínica somente por regra validada ou marcação
+ profissional.
+
+ Tarefas em linguagem natural
+ Exemplo: “Lembre-me de revisar os exames em 30 dias”. Extrair prazo e paciente, mostrar
+ prévia, confirmar. Permitir recorrência, edição e cancelamento. Tarefa não ocupa agenda
+ automaticamente.
+
+ Estados
+ Aberta, em andamento, aguardando paciente, aguardando profissional, concluída, cancelada.
+ Adiar exige nova data; concluir registra responsável. Não recriar tarefa resolvida para o mesmo
+ evento.
+
+ Aceite
+ Uma pendência de exame aparece no resumo e no perfil, sem duplicação; após resolução sai
+ da fila e permanece no histórico.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                    4
+ 04 / P1
+
+ Care: cronograma individual
+ D0 boas-vindas           D15 check-in             D30 fotos                D60 retorno
+
+
+
+ Cadastro
+ Selecionar modelo por serviço e profissional ou começar vazio. Definir data de início, retorno,
+ exames, check-ins, fotos, dieta, treino, aplicações e responsáveis. Paciente pode existir sem
+ conta no app.
+
+ Exemplo de jornada configurável
+ Dia 0: boas-vindas. Dia 15: perguntar como está. Dia 30: solicitar fotos se aplicável. Dia 45:
+ revisão de treino/dieta. Dia 60: retorno. Datas ilustrativas, não regras universais.
+
+ Gatilhos
+ Data absoluta, intervalo após consulta, início de plano, aniversário, evento de exame, ausência
+ de registro ou resposta. Alteração de data recalcula apenas eventos futuros após prévia;
+ preservar histórico.
+
+ Exames parciais
+ Pedido com itens individuais: solicitado, agendado, recebido, revisado, dispensado. Se 3 de 5
+ recebidos, mostrar 2 pendentes; anexos não encerram automaticamente pedido inteiro.
+ Profissional confirma correspondência.
+
+ Aceite
+ Editar cronograma sem alterar o modelo original; pausar paciente; cancelar lembrete após
+ entrega; reabrir pendência com justificativa.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                    5
+ 05 / P1
+
+ Mensagens e campanhas
+ Segmentar          Prévia             Autorizar          Enviar              Responder
+
+
+
+ Separação de fluxos
+ Mensagens individuais e respostas; automações de acompanhamento; campanhas em massa
+ (Natal, Ano Novo, reativação, comunicação institucional). Aniversário é automação anual
+ opcional. Campanha não deve ser confundida com lembrete assistencial.
+
+ Editor
+ Modelo com nome, assinatura da clínica/profissional, variáveis permitidas, prévia, canal,
+ horário, público e modo de envio. Tom natural e editável; evitar frases genéricas ou promessa
+ de monitoramento contínuo.
+
+ Canais
+ App, e-mail e WhatsApp Business via integração oficial a validar. Contatos sem app podem
+ receber por canal autorizado. Registrar preferência, base legal, opt-out, entrega, falha e
+ resposta. Não presumir que importação autoriza marketing.
+
+ Controle
+ Manual, aprovação em lote ou automático por regra autorizada. Limite de frequência e horário
+ de silêncio. Reativação de 7 dias e sequência 5/8/12 não devem disparar mensagens
+ redundantes.
+
+ Resposta
+ Caixa unificada com atribuição à secretária ou profissional; IA sugere resposta. Automação de
+ respostas administrativas delimitadas; dúvidas clínicas e sinais de alerta encaminhados a
+ humano. Não prometer atendimento emergencial.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                  6
+ 06 / P1
+
+ Migração e CRM
+ Importação
+ CSV/XLSX e PDFs de listas administrativas; mapear colunas de nome, telefone, e-mail,
+ nascimento, última consulta, retorno, pendências, profissional e origem. Doctoralia: validar
+ exportação disponível e contrato; não pressupor API.
+
+ Deduplicação
+ Normalizar telefone e e-mail, detectar candidatos a duplicidade, apresentar comparação.
+ Nunca unir automaticamente por nome semelhante. Importação em lote com prévia, relatório
+ de erros e possibilidade de desfazer lote sem apagar alterações posteriores.
+
+ Segmentos
+ Ativos no cuidado, antigos, retorno vencido, sem app, aguardando cadastro, encerrados, sem
+ contato autorizado. Separar etapa assistencial de engajamento digital e status comercial.
+
+ Risco de abandono
+ Sinais explicáveis: retorno vencido, ausência de resposta, pendência prolongada. Excluir
+ pausas, alta e ausência de app quando não obrigatório. Não rotular como risco clínico.
+
+ Aceite
+ Importar lote com duplicatas e campos vazios; preservar registros anteriores; campanha exclui
+ opt-out e contatos sem autorização adequada.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                  7
+ 07 / P1
+
+ Consulta, prontuário e documentos
+ Pré-consulta       Atendimento         Validação           Publicação         Follow-up
+
+
+
+ Pré-consulta
+ Link seguro para formulário configurável e anexos; confirmação de identidade. Dados entram
+ como informação declarada, com data e origem, não como diagnóstico confirmado.
+
+ Consulta
+ Modelos por especialidade, notas livres e transcrição opcional autorizada. Consolidar histórico,
+ queixa, exame físico atual, hipóteses e plano. Revisão e assinatura profissional; histórico não
+ sobrescrito.
+
+ Exames
+ Extrair valor, unidade, referência, data e página. Mostrar divergências e evolução; sem
+ interpretação automática definitiva. Vincular a pedido e tarefa após confirmação.
+
+ Documentos
+ Receita, pedido, atestado, relatório, orientações e plano integrado. Identidade visual, versão,
+ assinatura adequada, prévia e exportação. Modo demonstração deve marcar documento sem
+ validade legal. Integrações de assinatura e prescrição a validar.
+
+ Pós-consulta
+ Condutas aprovadas alimentam tratamento, planos, agenda e Care. Não redigitar. Aceite:
+ alterar uma prescrição cria nova versão, sem apagar a anterior.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                     8
+ 08 / P1
+
+ Nutrição: editor e simulador
+ Café: opção 1           Almoço: opção 2          Lanche: opção 1          Jantar: opção 3
+
+
+
+ Entrada
+ Reutilizar anamnese, bioimpedância, rotina, horários, preferências, restrições e objetivo.
+ Confirmar data e origem; permitir editar sem alterar o dado clínico original.
+
+ Estrutura
+ Plano > refeição > opção exclusiva > item > quantidade/unidade. Trocas de item são
+ alternativas internas, não refeições adicionais. Frutas, sobremesa e margem podem ser
+ opcionais com regras de inclusão.
+
+ Simulador
+ Selecionar uma opção por refeição; editar porções e ver kcal, proteína, carboidrato, gordura e
+ fibra. Base alimentar versionada, cru/cozido e medida caseira. Mostrar estimativas e itens não
+ calculados.
+
+ Exemplo de teste
+ Plano selecionado 1.785 kcal + margem 100 = 1.885 kcal. Gasto hipotético 2.500 kcal:
+ diferença 615 kcal. Não tratar como gasto medido nem somar opções não escolhidas.
+
+ Publicação
+ Prévia profissional e paciente; salvar modelo sem dados pessoais; versionar e definir vigência.
+ Se faltar composição, permitir plano sem total calculado claramente identificado, desde que
+ estrutura esteja válida.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                    9
+ 09 / P0
+
+ Importador: contrato de dados
+ Upload             Extração            Estrutura           Revisão             Publicação
+
+
+
+ Formatos
+ PDF simples e diagramado, DOCX, imagem e texto; CSV para cadastro. Extração/OCR
+ quando necessário. Arquivo original, página, trecho, confiança e status por campo.
+
+ Casos obrigatórios
+ “07:00 - Café da manhã - 365 kcal” gera refeição, horário e energia declarada. “Opção 1:” cria
+ grupo. “2 ovos + 2 claras” gera dois itens. “Pão francês ou pão integral” cria troca. “Café se
+ tolerado” mantém condição sem inventar quantidade.
+
+ Treino
+ Reconhecer divisão, exercício, séries, repetições, intervalo, intensidade, cardio, mobilidade e
+ observações. Associar por ID e sinônimo; ambiguidade exige revisão.
+
+ UX de revisão
+ Original à esquerda, estrutura à direita. Destacar campos faltantes; mover, dividir, agrupar,
+ editar ou excluir. Mostrar total de erros críticos antes de salvar. Nunca publicar
+ automaticamente.
+
+ Teste
+ Usar PDFs que falharam e referências que funcionaram, anonimizados. Comparar com
+ gabarito por campo; teste de regressão no modo demonstração e produção.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                    10
+ 10 / P1
+
+ Treino: geração e execução
+ Gerador
+ Objetivo, frequência real, experiência, equipamentos, limitações, avaliação clínica e tempo
+ disponível. Propor ABCD, ABCDE, full body ou outra divisão. Exemplo individual: 4–6
+ exercícios e até 60 minutos, não padrão universal.
+
+ Editor
+ Exercício com ID, séries, repetições, carga ou intensidade, descanso, substituição, instrução e
+ mídia. Calcular duração incluindo aquecimento, transições e cardio; avisar excesso.
+
+ Biblioteca
+ Classificação por músculo primário/secundário, padrão de movimento, equipamento e
+ mobilidade. Permitir sinônimos e revisão profissional; mídia corresponde ao exercício correto.
+
+ Execução
+ Paciente registra sessão completa ou parcial, séries efetivas, carga, repetições, duração e
+ percepção de esforço quando aplicável. Diferenciar planejado e realizado; permitir treino extra.
+
+ Aceite
+ Importar, gerar, editar e publicar; sessão parcial não vira completa; treino extra aparece
+ separado; versão antiga preservada.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                   11
+ 11 / P2
+
+ Performance e mobilidade
+ Musculação 3/4                   Cardio 65/90                      Mobilidade 1/3
+
+
+
+ Semana de treinamento
+ Exemplo fictício: musculação 3/4, cardio 65/90 min, mobilidade 1/3. Mostrar calendário de
+ sessões realizadas, previstas e sem registro; não confundir atraso com descanso planejado.
+
+ Mapa muscular
+ Usar séries efetivamente registradas por grupo primário; secundários separados ou
+ ponderação explicitada. Exibir frente/costas, legenda e período. Não inferir ativação, hipertrofia
+ ou lesão a partir de séries.
+
+ Mobilidade
+ Categoria própria com região, exercício, duração/repetições, frequência e execução. Permitir
+ sessões isoladas ou integradas ao treino. Mostrar cobertura e evolução sem penalizar quem
+ não tem meta.
+
+ Cardio
+ Minutos, modalidade, intensidade e frequência quando registrados. Comparar meta individual;
+ integração de wearables futura, com origem e deduplicação.
+
+ Aceite
+ 5/4 sessões = 100% de cumprimento e 1 extra. Sem registro = desconhecido. Mapa atualiza
+ após edição de sessão; treino planejado não entra no volume realizado.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                   12
+ 12 / P1
+
+ Tratamento e aplicações
+ Conciliação
+ Extrair medicamentos e suplementos de documentos e anamnese. Dose, unidade, via,
+ frequência, duração, vigência, status e fonte. Profissional confirma manter, iniciar, suspender
+ ou alterar.
+
+ Cronograma
+ Aplicações por data ou intervalo; registrar prevista, realizada, atrasada, cancelada e
+ reagendada. Distinguir relato do paciente de administração confirmada pela equipe.
+
+ Lembretes
+ Paciente recebe aviso conforme preferência; profissional recebe tarefa de revisão antes da
+ próxima aplicação quando configurada. Exames pendentes não autorizam aplicação nem
+ mudança de dose.
+
+ Estoque
+ Quando aplicação na clínica for confirmada, oferecer baixa vinculada ao lote e quantidade,
+ com autorização e auditoria. Não baixar por mero lembrete.
+
+ Aceite
+ Suspensão cancela avisos futuros; alteração de intervalo preserva aplicações anteriores; dose
+ e unidade não são inferidas.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                    13
+ 13 / P1
+
+ Relatório para consulta
+ Seleção
+ 7/30/60/90 dias, desde última consulta ou intervalo livre. Escolher módulos e fotos por
+ data/posição. Modelos rápido, clínico, paciente e completo.
+
+ Conteúdo prioritário
+ Peso, gordura, massa muscular, cintura, tendências, exames, sintomas, execução de treino,
+ grupos musculares, cardio, mobilidade, água, sono e suplementação. Evitar repetir a ficha de
+ treino quando objetivo é avaliar execução.
+
+ Cobertura
+ Mostrar numerador, denominador e vigência. Exemplo: água 2,6 L nos dias registrados, 16/91
+ dias. Não apresentar média como representativa de todo período sem ressalva.
+
+ Fotos
+ Comparar imagens originais de datas selecionadas, frente/perfil/costas; sem gerar foto
+ faltante. Controle de acesso e consentimento; compartilhamento social separado.
+
+ Aceite
+ Relatório e dashboard usam mesma fonte e janela; PDF sem cortes; ausência de dados
+ explícita; resumo IA cita fontes e oferece perguntas para consulta.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                 14
+ 14 / P1
+
+ Management: financeiro e estoque
+ Financeiro
+ Preservar mensalidades, painel, vendas, atendimentos, pacotes, repasses, títulos, caixa e
+ cadastros. Unificar recebíveis e pagamentos com origem; separar previsto, recebido, vencido e
+ estornado.
+
+ Pacotes
+ Controlar sessões contratadas, realizadas, restantes, validade, parcelas e renovação. Não
+ confundir saldo de sessões com saldo financeiro. Repasses por regra contratual versionada.
+
+ IA financeira
+ Resumo de recebíveis, vencimentos, divergências, ocupação e tarefas de cobrança.
+ Rascunhar contato; não marcar pagamento ou movimentar caixa sem ação autorizada.
+ Receita em risco deve ter metodologia distinta de inatividade no app.
+
+ Estoque
+ Itens, lote, validade, unidade, entradas, saídas, inventário, transferência, alertas e relatórios.
+ Consumo sem saldo vira exceção para revisão, não estoque fictício.
+
+ Aceite
+ Testar pagamento parcial, estorno, pacote, repasse, lote vencido e divergência de inventário.
+ As telas atuais foram vistas, mas cálculos e backend não foram testados.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                       15
+ 15 / P1
+
+ Agenda e equipe
+ Agenda
+ Disponibilidade por profissional, serviço, unidade, duração, bloqueios e fuso. Link de
+ autoagendamento futuro ou encaminhamento à secretária. Confirmar disponibilidade no
+ servidor antes de reservar.
+
+ Integrações
+ Google Agenda: validar sincronização, origem e conflito. Não assumir que botão existente
+ significa integração operacional. Doctoralia: referência de experiência, não dependência
+ confirmada.
+
+ Equipe
+ Recepção acessa agenda e cadastro mínimo; financeiro acessa cobrança; profissionais
+ acessam pacientes vinculados e módulos de competência. Gestor não recebe prontuário
+ automaticamente.
+
+ Tarefas
+ Delegação, prazo, histórico, notificações e filtros por responsável. Resposta de paciente reabre
+ tarefa quando pertinente. Escalonar atraso conforme regra.
+
+ Aceite
+ Dois usuários tentam reservar mesmo horário: somente um confirma. Revogação de vínculo
+ bloqueia acesso imediatamente; logs registram alteração.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                 16
+ 16 / P0
+
+ Dados, segurança e estados de
+ interface
+ Modelo
+ IDs estáveis de clínica, paciente, profissional, atendimento, plano/versão, observação, tarefa,
+ evento, mensagem, consentimento, cobrança e lote. Eventos idempotentes e histórico
+ auditável.
+
+ Estados UX
+ Carregando, vazio, sem registro, não aplicável, erro técnico, sem permissão, rascunho e
+ publicado. Cada estado oferece próxima ação adequada; não exibir zero como substituto
+ universal.
+
+ Privacidade
+ LGPD e regras profissionais a validar com jurídico e responsável técnico. Minimização,
+ criptografia, MFA, isolamento, retenção, exportação, backups e incidentes. Marketing
+ separado de cuidado.
+
+ Operação
+ Filas com tentativas limitadas, deduplicação, registro de falha e reprocessamento. Não expor
+ conteúdo sensível em logs. Ambiente de homologação com dados sintéticos.
+
+ Design
+ Manter identidade laranja/preto/neutros; contraste, navegação consistente, acessibilidade,
+ filtros persistentes e feedback de ação. Protótipos dos anexos são referência, não layout final
+ obrigatório.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                    17
+ 17 / ENTREGA
+
+ Backlog e definição de pronto
+ P0 — confiabilidade
+ Parser, publicação, IA Hoje, indicadores/VRI, relatório, isolamento e regressão. Bloquear
+ liberação se houver erro crítico de identidade, dose, opções ou acesso.
+
+ P1 — rotina integrada
+ Prontuário, documentos, nutrição, treino, tratamento, Care, tarefas, migração, agenda,
+ comunicação e gestão. Priorizar fluxo completo antes de ampliar módulos.
+
+ P2 — diferenciação
+ Mapa muscular, mobilidade, evolução longitudinal, análise operacional e personalização. P3:
+ integrações ampliadas, gamificação e compartilhamento voluntário.
+
+ Definição de pronto
+ Design aprovado, estados vazios/erro, contrato de API, autorização no servidor, testes
+ unitários e ponta a ponta, auditoria, documentação e validação com usuário. Medir tempo
+ economizado e taxa de correção manual.
+
+ Pendências de decisão
+ Fórmula VRI, política de canais e consentimento, provedor WhatsApp/e-mail, assinatura,
+ integração agenda, custos, papéis, escopo de Patient e cronograma. Sem acesso ao código,
+ não estimar esforço nem afirmar correções realizadas.
+
+
+
+
+VERTEXA / INTERNO / CONSOLIDADO                                                                18
+ VERTEXA / DOCUMENTO MESTRE / 00
+
+
+ Documento Mestre de Produto
+ Visão estratégica • arquitetura funcional • experiência • especificações para design e engenharia
+
+
+
+
+ VERSÃO 0.1 | 29 NOV 2026 | MATERIAL INTERNO
+
+ Base de alinhamento para evolução do produto. As propostas não representam funcionalidades já
+ implementadas nem validação do backend.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                             1
+ VERTEXA / DOCUMENTO MESTRE / 01
+
+
+ Mapa do documento
+ Organização por frentes de trabalho, com separação entre evidência observada, proposta e validação
+ técnica.
+
+ Páginas             Frente
+
+ 3–5                 Posicionamento, ecossistema e inteligência artificial
+
+
+ 6–9                 Hoje, Care, jornada, agenda e gestão
+
+
+ 10–13               Adesão, performance, mobilidade e biblioteca
+
+
+ 14–17               Relatórios, consulta, evolução e fotos
+
+
+ 18–21               Importação, arquitetura de dados, segurança e roadmap
+
+
+ 22                  Critérios de aceite e decisões pendentes
+
+
+
+ Princípios
+ Uma informação registrada uma vez deve alimentar os ambientes autorizados. O sistema deve reduzir
+ trabalho manual, não criar novas obrigações. Dados ausentes não equivalem a falha clínica. A
+ experiência deve ser adaptável à especialidade.
+
+ Escopo
+ Interface profissional e clínica, IA transversal e integração com registros do paciente. Interface social,
+ gamificação e compartilhamento serão aprofundados em reunião própria.
+
+ Legenda de maturidade
+ Atual: observado nas telas. Correção: problema reproduzido ou aparente. Proposta: desenho
+ funcional a validar. Dependência: exige investigação técnica.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                      2
+ VERTEXA / DOCUMENTO MESTRE / 02
+
+
+ Visão estratégica
+ A Vertexa conecta os três ambientes do cuidado em um ecossistema integrado.
+
+
+
+
+ Posicionamento
+ Inteligência que acompanha. Tecnologia que cuida. Gestão clínica, acompanhamento personalizado e
+ inteligência artificial em um único ecossistema.
+
+ Fluxo de valor
+
+
+
+       Consulta            Plano aprovado       App paciente           Registros           Reavaliação
+
+
+
+ A informação circula com rastreabilidade e permissões. A consulta gera um plano; a execução registrada
+ retorna ao profissional e subsidia o próximo atendimento.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                  3
+ VERTEXA / DOCUMENTO MESTRE / 03
+
+
+ Arquitetura de produto
+ Manter os cinco pilares apresentados e tratar Performance como competência transversal, sem criar um
+ sexto produto obrigatório.
+
+
+
+
+ Clinical: fonte de decisões clínicas. Care: continuidade e relacionamento. Management: operação e gestão. Patient:
+ execução e comunicação. IA: camada transversal. Performance conecta Clinical e Patient com análise de exercício e
+ hábitos.
+
+ Navegação
+ Menu por contexto e permissões; busca global; paciente selecionado persistente; atalhos para ações
+ frequentes. Não duplicar cadastros entre módulos.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                              4
+ VERTEXA / DOCUMENTO MESTRE / 04
+
+
+ Vertexa IA
+ Uma assistente única, com roteamento por intenção e acesso a ferramentas autorizadas.
+
+ Competência                Responsabilidade
+
+ Clínica                    Resumo, exames, transcrição, rascunhos de evolução e preparação de consulta.
+
+
+ Care                       Pendências, contatos, retorno, check-ins e CRM.
+
+
+ Performance                Execução de treino, mobilidade, sono, água e nutrição.
+
+
+ Management                 Indicadores, estoque, financeiro e produtividade.
+
+
+ Operacional                Agenda, documentos, tarefas e importação.
+
+
+
+
+        Pergunta             Intenção                 Dados                     Resposta        Aprovação
+
+
+
+
+ Falha observada
+ A pergunta “Quem precisa de mim hoje?” não retorna resultado, embora Hoje mostre 14 pacientes em
+ atenção. Investigar roteamento, contexto, permissões, consulta e modo demonstração.
+
+ Contrato de resposta
+ Exibir período, fonte, resultado, limitações e próxima ação. Se não houver dados, explicar a lacuna; se
+ houver erro técnico, distinguir de resultado vazio. Nunca inventar dados.
+
+ Autonomia
+ Nível 1: leitura e sugestão. Nível 2: rascunho com confirmação. Nível 3: ações administrativas
+ previamente autorizadas, auditáveis e reversíveis quando possível. Prescrição e decisão clínica exigem
+ validação profissional.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                    5
+ VERTEXA / DOCUMENTO MESTRE / 05
+
+
+ Hoje: central de prioridades
+ Proposta de interface. Números abaixo são simulados.
+
+
+
+
+   5                                    3                                        8
+   Consultas hoje                       Prioridades                              Tarefas
+
+
+
+
+   4                                    6                                        3
+   Exames atrasados                     Retornos pendentes                       Mensagens novas
+
+
+
+ Foco do dia                                                  Ação
+
+ Revisar exames recebidos                                     Abrir fila de revisão
+
+
+ Organizar retornos                                           Ver pacientes e prazos
+
+
+ Atualizar planos                                             Abrir rascunhos
+
+
+ Aprovar mensagens                                            Revisar e enviar
+
+
+ Conferir financeiro                                          Abrir pendências
+
+
+
+ Regras de prioridade
+ Ordenar por prazo, criticidade definida pelo profissional e impacto operacional. Não converter falta de
+ registro em risco clínico. Cada cartão deve abrir a lista filtrada correspondente.
+
+ Resumo diário
+ Preparar consultas, listar pendências e oferecer rascunhos. Notificações opcionais por canal autorizado;
+ evitar duplicidade e respeitar horário de silêncio.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                    6
+ VERTEXA / DOCUMENTO MESTRE / 06
+
+
+ Vertexa Care
+ O cuidado continua depois da consulta.
+
+
+
+
+ Fluxo de acompanhamento
+
+
+
+        Evento                Regra                Tarefa                Contato               Registro
+
+
+
+ Exemplos: exame solicitado e não entregue na data prevista; retorno a agendar; paciente sem primeiro
+ registro após janela configurada. Criar tarefa com responsável, prazo, status e vínculo ao paciente.
+
+ Comunicação
+ Centralizar histórico de contatos no app e, quando integrados, WhatsApp e e-mail. Usar modelos
+ editáveis, consentimento e limites de frequência. Não enviar informações clínicas sensíveis por canal
+ inadequado.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                  7
+ VERTEXA / DOCUMENTO MESTRE / 07
+
+
+ Jornada e CRM
+ Separar etapa principal do acompanhamento de pendências simultâneas.
+
+
+
+
+           Novos                 Acompanhamento               Reavaliação                  Concluídos
+
+
+
+
+ Paciente fictício em acompanhamento                            Prazo / ação
+
+ Exames parcialmente entregues                                  Conferir itens faltantes
+
+
+ Atualizar treino                                               Em 12 dias
+
+
+ Fotos previstas                                                Em 8 dias
+
+
+ Retorno                                                        Em 25 dias
+
+
+
+ Regras
+ Colunas personalizáveis; marcos de 30/60/90 dias opcionais; prazo individual por serviço;
+ movimentação manual ou regra autorizada. Registrar origem, data, responsável e histórico. Reconhecer
+ um marco não deve apagar uma pendência.
+
+ Cadastro e filtros
+ Distinguir paciente ativo no cuidado, usuário ativo no app, aguardando primeiro registro e
+ acompanhamento encerrado. Filtros por profissional, programa, etapa, pendência e última atividade.
+ Exportação conforme permissão.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                8
+ VERTEXA / DOCUMENTO MESTRE / 08
+
+
+ Agenda e Management
+ Organização operacional conectada ao cuidado, sem confundir compromissos com tarefas.
+
+ Tipo                  Exemplo                            Comportamento
+
+ Compromisso           Consulta 09:00                     Reserva horário
+
+
+ Tarefa                Revisar exame                      Prazo e responsável
+
+
+ Automação             Lembrete de retorno                Gatilho e registro
+
+
+
+ Agenda
+ Visões dia, semana, mês e lista; duração por serviço, intervalos, bloqueios, lista de espera, confirmação
+ e reagendamento. Integração Google Agenda a validar, com fuso, deduplicação e prevenção de
+ conflitos.
+
+ Gestão
+ Financeiro: contas a receber, pagamentos confirmados, conciliação e indicadores. Estoque: entradas,
+ saídas, lote, validade e alertas. Equipe: papéis, tarefas e produtividade. A IA consulta e prepara ações;
+ não confirma pagamento nem movimenta caixa autonomamente.
+
+ Aceite
+ Eventos sincronizados não duplicam. Tarefas não bloqueiam horário salvo configuração. Alterações
+ financeiras exigem autorização e trilha de auditoria.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                     9
+ VERTEXA / DOCUMENTO MESTRE / 09
+
+
+ Adesão e VRI
+ Correção prioritária: o dashboard mostra 120% e o relatório apresenta VRI alto com baixa cobertura de
+ dados.
+
+ Métrica                          Regra proposta
+
+ Engajamento                      Dias com interação / dias elegíveis.
+
+
+ Treino                           Sessões concluídas / sessões previstas; excedentes separados.
+
+
+ Suplementação                    Doses confirmadas / doses previstas durante vigência.
+
+
+ Hidratação                       Média dos dias registrados + cobertura + meta individual.
+
+
+ Sono                             Duração e qualidade informadas + cobertura.
+
+
+ Cobertura                        Dias com dados válidos / dias elegíveis.
+
+
+
+ Estados explícitos
+ Realizado; parcialmente realizado; não realizado informado; sem registro; não aplicável; ainda não
+ previsto. Não usar zero para representar dado desconhecido.
+
+ VRI
+ Revisar fórmula, pesos, janela e critérios mínimos de cobertura. Não publicar classificação alta/baixa
+ sem explicar a metodologia. Exibir versão do cálculo e evitar comparar pacientes com metas
+ incompatíveis.
+
+ Exemplo: 5 sessões para meta de 4 = 100% de cumprimento + 1 extra; volume relativo 125%.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                  10
+ VERTEXA / DOCUMENTO MESTRE / 10
+
+
+ Performance: mapa muscular
+ Protótipo conceitual. Volume de séries registradas, não ativação fisiológica nem hipertrofia.
+
+
+                                                                       Peitoral                         16
+
+                                                                       Dorsais                          14
+
+                                                                       Ombros                           12
+
+                                                                       Tríceps                          8
+
+                                                                       Bíceps                           8
+
+                                                                       Quadríceps                       4
+
+                                                                       Posteriores                      3
+
+                                                                       Core                             2
+
+                                                                       Panturrilha                      0
+
+
+                    Anterior                      Posterior
+
+
+ Leitura da IA
+ Predomínio de membros superiores no exemplo. Menor volume registrado de inferiores. Comparar com
+ o planejamento individual antes de sugerir ajustes.
+
+ Implementação
+ Contar séries concluídas vinculadas ao exercício e músculo primário; mostrar participação secundária
+ separadamente. Não duplicar séries no total global. Permitir filtro semanal e histórico.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                     11
+ VERTEXA / DOCUMENTO MESTRE / 11
+
+
+ Mobilidade e semana de treino
+ Mobilidade como modalidade acompanhada, não apenas filtro da biblioteca.
+
+
+
+
+ Modalidade                               Realizado                        Meta
+
+ Força                                    3 sessões                        4 sessões
+
+
+ Cardio                                   65 min                           90 min
+
+
+ Mobilidade                               1 sessão                         3 sessões
+
+
+
+ Calendário semanal
+ Mostrar por dia: planejado, realizado, parcial, sem registro e descanso. Mobilidade pode integrar
+ aquecimento, final do treino ou sessão independente de 5, 10 ou 15 minutos.
+
+ Regiões e evolução
+ Quadril, tornozelo, coluna torácica, ombros, estabilidade de core e equilíbrio. Registrar duração,
+ exercícios e percepção de dificuldade. Avaliações funcionais e amplitude de movimento são expansão
+ futura, com método e profissional identificados.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                              12
+ VERTEXA / DOCUMENTO MESTRE / 12
+
+
+ Biblioteca e execução
+ A biblioteca atual possui 75 exercícios com demonstração. Transformar cada exercício em entidade
+ estruturada.
+
+ Campo                          Exemplo
+
+ Identidade                     ID estável, nome canônico, sinônimos
+
+
+ Classificação                  Força, cardio, mobilidade, equilíbrio, estabilidade
+
+
+ Anatomia                       Músculo primário, secundário, articulação, região
+
+
+ Execução                       Equipamento, vídeo, instruções, alternativas
+
+
+ Registro                       Séries, repetições, carga, duração, RPE, data
+
+
+ Plano                          Versão, vigência, frequência, descanso
+
+
+
+ Fluxo
+
+
+
+            Biblioteca               Prescrição                      Execução                 Análise
+
+
+
+ O paciente registra a sessão de forma simples; o profissional vê o que foi realizado e o que ficou
+ pendente. Alterações no plano não devem reescrever execuções históricas.
+
+ Recuperação
+ Usar autorrelato de dor muscular, fadiga, sono e esforço quando disponível. Não inferir recuperação
+ fisiológica a partir de calendário ou mapa muscular isoladamente.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                13
+ VERTEXA / DOCUMENTO MESTRE / 13
+
+
+ Auditoria do PDF atual
+ Fonte: relatório de paciente de 29/11/2026, seis páginas. Identidade omitida neste documento de
+ produto.
+
+ Págin      Achado                                        Ajuste
+ a
+
+ 1          Peso sem gráfico; sem avaliação corporal      Último registro, tendência e cobertura
+
+
+ 2          Sem execuções; prescrição ocupa página        Priorizar execução; prescrição opcional
+
+
+ 3          Horários alimentares sem adesão               Indicadores de cumprimento e água
+
+
+ 4          Textos sobrepostos em suplementos             Quebra de linha e paginação dinâmica
+
+
+ 5          VRI 91, 120% semanal; 12 doses                Revisar fórmula e vigência
+
+
+ 6          Fotos mesma data; uma ausente                 Validar pares e datas reais
+
+
+
+ Regra editorial
+ Separar prescrito, realizado e registrado. O relatório de consulta deve responder o que mudou, o que
+ está pendente e o que precisa ser confirmado. Não preencher páginas com tabelas vazias.
+
+ Privacidade
+ Não reproduzir fotos clínicas nem nomes de pacientes em documentos de produto. Exemplos de dados
+ reais são desidentificados; protótipos simulados são identificados.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                14
+ VERTEXA / DOCUMENTO MESTRE / 14
+
+
+ Relatório de evolução
+ Exemplo desidentificado baseado no PDF enviado; período de 31/08 a 29/11/2026.
+
+
+
+
+   72 kg                              -2 kg                                4
+   Último peso: 28/10                 Variação registrada                  Pesagens
+
+
+           74 kg
+
+                                  73 kg
+                                                              72.4 kg
+                                                                                      72 kg
+
+
+
+
+           22/09                  30/09                        08/10                  28/10
+
+
+ Indicador                        Resultado
+
+ Água                             2,6 L nos dias registrados; 16/91 dias
+
+
+ Treino / sono                    Sem registros de execução / sono
+
+
+ Suplementos                      12 doses marcadas em 3 dias
+
+
+ Composição corporal              Sem avaliação no período
+
+
+
+ Síntese para consulta
+ Redução de 2 kg entre pesagens; não é possível determinar composição da perda. Última pesagem há
+ 32 dias. Confirmar treino, alimentação, suplementação e sono. Verificar vigência antes de calcular
+ adesão às doses.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                              15
+ VERTEXA / DOCUMENTO MESTRE / 15
+
+
+ Configuração e evolução longitudinal
+ Relatórios selecionáveis por finalidade e período, com dados reais e datas de referência.
+
+ Modelo                        Conteúdo
+
+ Resumo rápido                 1 página: evolução, hábitos e pendências
+
+
+ Evolução clínica              2–4 páginas: indicadores, gráficos, exames
+
+
+ Paciente                      Visual, didático, metas e próximos passos
+
+
+ Completo                      Histórico detalhado e prescrições opcionais
+
+
+
+ Configuração
+ Período: 7, 30, 60, 90 dias, desde última consulta ou datas personalizadas. Selecionar peso,
+ composição, fotos, treino, músculos, cardio, mobilidade, nutrição, água, sono, suplementos, exames, PA
+ e FC. Prévia antes de exportar.
+
+ Indicador (simulado)                            90d             60d          30d            Atual
+
+ Peso (kg)                                       84              82           80             79
+
+
+ Gordura (%)                                     28              26           24             23
+
+
+ Massa muscular (kg)                             32              32,4         32,8           33
+
+
+ Cintura (cm)                                    96              93           91             89
+
+
+ Não interpolar medições ausentes. Informar data e método; sinalizar métodos não comparáveis. Para
+ hábitos, usar janelas não sobrepostas quando a intenção for comparar períodos.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                              16
+ VERTEXA / DOCUMENTO MESTRE / 16
+
+
+ Fotos e preparação de consulta
+ Duas experiências complementares: comparação visual e resumo clínico antes do atendimento.
+
+
+
+
+                    Avaliação inicial                                    Avaliação comparativa
+ Selecionar datas distintas e posição: frente, perfil, costas. Não gerar antes/depois se falta imagem;
+ preservar original, consentimento e controle de acesso.
+
+ Preparar consulta
+ Resumo desde último atendimento: objetivo, evolução, exames, sintomas, efeitos adversos,
+ medicamentos vigentes, execução dos hábitos, pendências e decisões anteriores. Gerar perguntas de
+ confirmação e checklist editável.
+
+ Após consulta
+ Condutas aprovadas geram cronograma, tarefas, lembretes e atualização de plano, sem duplicar
+ registros. O profissional revisa antes de publicar.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                 17
+ VERTEXA / DOCUMENTO MESTRE / 17
+
+
+ Importação de planos
+ Correção observada na importação de dieta em modo demonstração: opções interpretadas como
+ alimentos e quantidades compostas não reconhecidas.
+
+ Entrada                                        Resultado esperado
+
+ Café da manhã:                                 Cabeçalho de refeição
+
+
+ Horário: 07:00                                 Campo horário
+
+
+ Opção 1: / Opção 2:                            Grupos alternativos, não alimentos
+
+
+ Ovos - 2 unidades                              Item com quantidade e unidade
+
+
+ Claras - 2 unidades                            Item separado
+
+
+ Café - se tolerado                             Item opcional, sem inventar dose
+
+
+
+ Pipeline
+
+
+
+       Arquivo                Parser              Validação                Prévia               Salvar
+
+
+
+ Suportar cabeçalhos, unidades, medidas caseiras, alternativas com “ou”, observações e seções de
+ orientação. Não somar opções mutuamente exclusivas. Mostrar itens não reconhecidos e permitir edição
+ manual.
+
+ Treino
+ Vincular exercício ao ID da biblioteca por nome ou sinônimo; se ambíguo, solicitar revisão. Preservar
+ séries, repetições, descanso, cardio e mobilidade. Não inventar correspondências.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                 18
+ VERTEXA / DOCUMENTO MESTRE / 18
+
+
+ Arquitetura de dados
+ Proposta conceitual para engenharia; não pressupõe o banco atual.
+
+ Entidade                       Campos essenciais
+
+ Paciente / vínculo             ID, clínica, profissional, permissões, status
+
+
+ Plano / versão                 Tipo, autor, vigência, objetivo, status
+
+
+ Meta / agenda                  Frequência, unidade, prazo, janela, aplicabilidade
+
+
+ Registro                       Data, origem, valor, unidade, versão do plano
+
+
+ Exercício / sessão             ID, classificação, séries planejadas e executadas
+
+
+ Tarefa / evento                Gatilho, responsável, prazo, estado, deduplicação
+
+
+ Relatório / IA                 Período, fontes, versão de cálculo, aprovação
+
+
+
+ Consistência
+ Uma fonte de verdade para indicadores do dashboard, relatório e IA. APIs de leitura com filtros de
+ clínica, paciente, profissional e período. Estados vazio, erro e sem permissão distintos.
+
+ Observabilidade
+ Registrar falhas de roteamento, consultas e geração de PDF sem expor conteúdo clínico desnecessário.
+ Testar modo demonstração com dados sintéticos e mesmas regras funcionais.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                              19
+ VERTEXA / DOCUMENTO MESTRE / 19
+
+
+ Segurança e especialidades
+ A Vertexa deve se adaptar ao perfil profissional e ao contexto multiprofissional.
+
+ Módulo                           Médico                     Nutricionista             Personal
+
+ Exames                           Sim                        Conforme atuação          Restrito
+
+
+ Composição                       Sim                        Sim                       Sim
+
+
+ Alimentação                      Conforme atuação           Sim                       Restrito
+
+
+ Treino / mobilidade              Conforme atuação           Opcional                  Sim
+
+
+ Medicamentos                     Sim                        Consulta autorizada       Restrito
+
+
+ Agenda / CRM                     Sim                        Sim                       Sim
+
+
+
+ Controles
+ Isolamento por clínica, acesso por papel e vínculo, menor privilégio, trilha de auditoria, criptografia,
+ retenção e exportação conforme política. Revisar base legal e consentimentos aplicáveis à LGPD.
+
+ IA segura
+ Não misturar pacientes ou clínicas. Respostas com fontes internas e período. Rascunhos clínicos
+ revisáveis. Ações externas com confirmação ou autorização específica. Compartilhamento social
+ separado do prontuário, voluntário e com prévia.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                    20
+ VERTEXA / DOCUMENTO MESTRE / 20
+
+
+ Roadmap de implementação
+ Prioridades propostas por impacto e dependência, sem estimativa de prazo ou esforço.
+
+ Fase                             Entregas
+
+ P0 — confiabilidade              IA contextual; VRI; estados sem registro; PDF sem sobreposição; fotos; parser
+                                  de planos.
+
+
+ P1 — rotina clínica              Hoje acionável; Care; agenda e jornada integradas; vigência; relatório
+                                  inteligente; preparação de consulta.
+
+
+ P2 — diferenciação               Execução real; mapa muscular; mobilidade; comparativos; especialidades.
+
+
+ P3 — expansão                    Integrações de saúde; gamificação; compartilhamento; interface paciente
+                                  aprofundada.
+
+
+
+ Dependências
+ Corrigir modelo de dados e indicadores antes de gerar análises por IA. Estruturar biblioteca antes do
+ mapa muscular. Validar vigência antes de adesão. Definir permissões antes de automações externas.
+
+ Métricas de sucesso
+ Tempo para preparar consulta, taxa de importação sem correção, tarefas resolvidas, cobertura de
+ registros, frequência de uso e satisfação profissional. Definir baseline e metas após instrumentação.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                      21
+ VERTEXA / DOCUMENTO MESTRE / 21
+
+
+ Critérios de aceite e próximos passos
+ Checklist inicial para design, programação e validação com usuários.
+
+ Teste                                          Resultado esperado
+
+ Pergunta natural sobre Hoje                    Mesma lista autorizada do dashboard, com motivos
+
+
+ Paciente sem registro                          Estado desconhecido, não 0% automaticamente
+
+
+ 5 treinos / meta 4                             100% de cumprimento + 1 extra
+
+
+ Suplemento iniciado recentemente               Denominador respeita vigência
+
+
+ Foto ausente                                   Sem comparação falsa
+
+
+ Texto longo no PDF                             Sem sobreposição ou corte
+
+
+ Dieta com 3 opções                             Alternativas separadas e editáveis
+
+
+ Acesso entre clínicas                          Negado e auditado
+
+
+ Ação clínica da IA                             Rascunho, revisão e confirmação
+
+
+
+ Decisões pendentes
+ Fórmula VRI; critérios de prioridade; nomenclatura comercial de Performance; canais de comunicação;
+ política de consentimento; integração real da agenda; permissões e escopo por especialidade.
+
+ Fontes e limites
+ Discussões de produto nesta conversa, telas fornecidas em 29/11/2026 e relatório de paciente de seis
+ páginas. Não houve inspeção de código, banco ou APIs. Protótipos são referências de UX, não
+ especificação visual final nem prova de implementação.
+
+
+
+
+VERTEXA / INTERNO / V0.1                                                                                22
+

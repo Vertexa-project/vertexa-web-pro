@@ -10,6 +10,10 @@ export interface ReadGroup {
   id: string;
   title: string;
   subtitle?: string | null;
+  /** Dieta: opção 2+ de uma refeição aponta para a refeição (id do grupo da opção 1). */
+  parent?: string | null;
+  /** Dieta: número da opção (1 = a própria refeição). Ausente = refeição sem opções. */
+  option?: number | null;
 }
 
 export interface ReadField {

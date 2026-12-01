@@ -148,12 +148,23 @@ export function ConferencePanel(p: Props) {
       <div className="space-y-4">
         {groups.map((g) => {
           const fields = p.result.fields.filter((f) => f.group === g.id);
+          const optCount = g.option === 1 ? 1 + groups.filter((o) => o.parent === g.id).length : 0;
           return (
-            <section key={g.id} aria-label={g.title} className="space-y-2">
+            <section
+              key={g.id}
+              aria-label={g.subtitle ? `${g.title} · ${g.subtitle}` : g.title}
+              data-testid={g.parent ? "conf-opcao" : "conf-refeicao"}
+              className={g.parent ? "space-y-2 border-l-2 border-primary/30 pl-3" : "space-y-2"}
+            >
               <h4 className="text-sm font-semibold text-foreground">
                 {g.title}
                 {g.subtitle ? <span className="font-normal text-muted-foreground"> · {g.subtitle}</span> : null}
               </h4>
+              {optCount > 1 ? (
+                <p className="text-xs text-muted-foreground">
+                  {optCount} opções nesta refeição: o paciente segue uma delas, e as calorias não se somam.
+                </p>
+              ) : null}
               {p.kind === "dieta" ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {fields.map((f) => (

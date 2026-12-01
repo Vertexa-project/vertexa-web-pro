@@ -8,6 +8,8 @@ import { readDemo } from "./demo";
 import { normalizeModelOutput } from "./model";
 import { fmtNumberBR, parseDateBR, parseNumberBR } from "./numbers";
 import { NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, type DocKind, type DocReadResult, type ReadField } from "./types";
+import { buildMeals, initConference } from "../../../../src/lib/domain/docImport";
+import { energyLabel, planEnergy, planStructureIssues } from "../../../../src/lib/domain/planEnergy";
 import { applyRules, checkPatientName, crossCheckBio, validateValue, verifyAgainstText } from "./validate";
 
 const fx = (n: string): string[] => JSON.parse(readFileSync(`${__dirname}/fixtures/${n}.json`, "utf8"));
@@ -207,6 +209,79 @@ describe("modo demonstração — dieta (PDF de exemplo, 3 refeições)", () => 
   });
   it("não leva orientações gerais para dentro de uma refeição", () => {
     expect(r.fields.some((f) => /água/i.test(f.label))).toBe(false);
+  });
+});
+
+describe("Quadro #2114 — dieta com horário antes do nome e opções exclusivas (falha das capturas da cliente)", () => {
+  const r = readDemo({ kind: "dieta", pages: fx("dieta-horario-opcoes"), isImage: false, patientName: "Paciente Teste QA", today: TODAY });
+  const items = (gid: string) => r.fields.filter((f) => f.group === gid && /\.i\d+$/.test(f.key)).map((f) => `${f.label} | ${f.value}`);
+  it("'07:00 - Café da manhã - 365 kcal' vira refeição com horário e kcal (antes: 'Não encontrei refeições')", () => {
+    expect(r.notice).toBeNull();
+    expect(r.groups.filter((g) => !g.parent).map((g) => g.title)).toEqual(["Café da manhã", "Almoço", "Lanche da tarde", "Jantar"]);
+    expect(val(r, "m0.time")!.value).toBe("07:00");
+    expect(val(r, "m0.kcal")!.value).toBe("365");
+    expect(["m1", "m2", "m3"].map((m) => val(r, `${m}.time`)!.value)).toEqual(["12:30", "16:00", "19:30"]);
+  });
+  it("'Opção N' abre grupo exclusivo e nunca vira alimento", () => {
+    expect(r.fields.some((f) => /op[cç][aã]o/i.test(f.label))).toBe(false);
+    expect(r.groups.filter((g) => g.parent === "m0").map((g) => g.subtitle)).toEqual(["Opção 2", "Opção 3"]);
+    expect(r.groups.find((g) => g.id === "m0")!.subtitle).toBe("Opção 1");
+    expect(r.groups.find((g) => g.id === "m2")!.subtitle).toBeNull(); // lanche sem opções
+  });
+  it("'2 ovos inteiros + 2 claras' são dois itens; 'pão francês ou integral' é um item com troca; condição sem quantidade inventada", () => {
+    expect(items("m0")).toEqual([
+      "Ovos inteiros | 2 un",
+      "Claras | 2 un",
+      "Pão francês | 1 un (ou 2 fatias de pão integral)",
+      "Fruta | 1 porção",
+      "Café sem açúcar | se tolerado",
+    ]);
+    expect(items("m0o2")).toEqual(["Whey protein | 30 g", "Aveia | 20 g (2 colheres de sopa rasas)", "Banana média | 1 un", "Leite desnatado | 150 ml"]);
+    expect(val(r, "m0.i4")!.uncertain).toBe(false);
+  });
+  it("conferido, vira refeições com alternativas (opção 1 = itens; 2+ = options) sem somar opções", () => {
+    const meals = buildMeals(r, initConference(r));
+    expect(meals).toHaveLength(4);
+    expect(meals[0].items).toHaveLength(5);
+    expect(meals[0].options!.map((o) => o.items.length)).toEqual([4, 5]);
+    expect(meals[2].options).toBeUndefined();
+    expect(planEnergy(meals)).toEqual({ total: 1785, counted: 4, meals: 4 });
+  });
+});
+
+describe("Quadro #2114 — dieta 'Café da manhã:' + 'Opção 1:' + 'Ovos - 2 unidades + 2 claras'", () => {
+  const r = readDemo({ kind: "dieta", pages: fx("dieta-opcoes-dois-pontos"), isImage: false, patientName: "Paciente Teste QA", today: TODAY });
+  it("refeições e opções, quantidade composta separada, troca e 'conforme tolerância'", () => {
+    expect(r.groups.map((g) => `${g.title} · ${g.subtitle}`)).toEqual([
+      "Café da manhã · Opção 1", "Café da manhã · Opção 2", "Café da manhã · Opção 3",
+      "Almoço · Opção 1", "Almoço · Opção 2", "Almoço · Opção 3",
+    ]);
+    expect(r.fields.some((f) => /op[cç][aã]o|documento/i.test(f.label))).toBe(false);
+    expect(val(r, "m0.i0")).toMatchObject({ label: "Ovos inteiros", value: "2 unidades", uncertain: false });
+    expect(val(r, "m0.i1")).toMatchObject({ label: "Claras", value: "2 un" });
+    expect(val(r, "m0.i2")).toMatchObject({ label: "Pão francês", value: "1 unidade (ou pão integral - 2 fatias)" });
+    expect(val(r, "m1.i4")).toMatchObject({ label: "Salada verde", value: "conforme tolerância", uncertain: false });
+    expect(val(r, "m0.time")!.value).toBeNull(); // sem horário no PDF: fica vazio, não inventa
+  });
+  it("sem kcal no PDF: total 'não calculado', nunca 0", () => {
+    const meals = buildMeals(r, initConference(r));
+    expect(planEnergy(meals).total).toBeNull();
+    expect(energyLabel(planEnergy(meals))).toBe("Calorias não calculadas");
+  });
+});
+
+describe("Quadro #2114 — plano já salvo com opções misturadas bloqueia o envio", () => {
+  it("'Opção 2' como alimento e refeição vazia viram aviso; plano certo não", () => {
+    const bad = [{ name: "Café da manhã", items: ["Opção 1: Ovos inteiros — 2 unidades", "Opção 2: Whey protein — 30 g"], calories: null }, { name: "Almoço", items: [], calories: null }];
+    const issues = planStructureIssues(bad);
+    expect(issues).toHaveLength(2);
+    expect(issues[0]).toMatch(/Café da manhã: "Opção 1" está como alimento/);
+    expect(issues[1]).toMatch(/Almoço: sem alimentos/);
+    expect(planStructureIssues([{ name: "Jantar", items: ["Peixe — 120 g"], calories: 480 }])).toEqual([]);
+  });
+  it("kcal parcial mostra cobertura; nenhuma refeição com kcal não vira 0", () => {
+    expect(energyLabel(planEnergy([{ name: "a", items: ["x"], calories: 400 }, { name: "b", items: ["y"], calories: null }]))).toBe("≈ 400 kcal/dia · 1 de 2 refeições com calorias");
+    expect(energyLabel(planEnergy([{ name: "a", items: ["x"], calories: 1785 }]))).toBe("1.785 kcal/dia");
   });
 });
 

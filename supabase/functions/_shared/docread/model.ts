@@ -7,7 +7,7 @@ import { CONFIDENCE_MIN, NOTICE_UNREADABLE, type DocKind, type DocReadResult, ty
 
 const KEYS_HELP: Record<DocKind, string> = {
   bioimpedancia: `Chaves permitidas (group sempre null): ${BIO_DEFS.map((d) => d.key).join(", ")}. Data em dd/mm/aaaa; números com vírgula decimal e sem unidade (peso em kg, gordura em %, água em L, tmb em kcal, circunferências em cm).`,
-  dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade).',
+  dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade). "Opção 1/2/3" NUNCA é alimento: a Opção 1 são os itens do próprio group m0 (subtitle "Opção 1"); a Opção 2 é outro group {id:"m0o2",title:"Café da manhã",subtitle:"Opção 2"} com itens "m0o2.i0"… e "m0o2.kcal" se houver. "2 ovos + 2 claras" = dois itens. "A ou B" com quantidade dos dois = um item com value "1 un (ou 2 fatias de pão integral)".',
   treino: 'Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (label = "Nome do exercício · séries"/"· repetições"/"· carga"; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. 8–12): value null e options com os valores.',
 };
 
@@ -67,11 +67,15 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
   for (const g of raw.groups) {
     if (!isObj(g)) return null;
     const id = str(g.id, 12), title = str(g.title, 60);
-    if (!id || !title || !/^[md]\d{1,2}$/.test(id)) continue;
+    if (!id || !title || !/^(?:[md]\d{1,2}|m\d{1,2}o\d{1,2})$/.test(id)) continue;
     if (kind === "bioimpedancia") continue;
     if ((kind === "dieta") !== id.startsWith("m")) continue;
-    groups.push({ id, title, subtitle: str(g.subtitle, 80) });
+    const om = /^(m\d{1,2})o(\d{1,2})$/.exec(id);
+    if (om) groups.push({ id, title, subtitle: `Opção ${Number(om[2])}`, parent: om[1], option: Number(om[2]) });
+    else groups.push({ id, title, subtitle: str(g.subtitle, 80) });
   }
+  for (let i = groups.length - 1; i >= 0; i--) if (groups[i].parent && !groups.some((x) => x.id === groups[i].parent)) groups.splice(i, 1);
+  for (const g of groups) if (!g.parent && groups.some((o) => o.parent === g.id)) { g.subtitle = "Opção 1"; g.option = 1; }
   const gids = new Set(groups.map((g) => g.id));
   const seen = new Set<string>();
   const fields: ReadField[] = [];

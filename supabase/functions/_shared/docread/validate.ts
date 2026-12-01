@@ -29,8 +29,8 @@ export function ruleFor(kind: DocKind, key: string): Rule | null {
   if (kind === "bioimpedancia") return BIO_RULES[key] ?? null;
   if (kind === "dieta") {
     if (/^m\d{1,2}\.time$/.test(key)) return { type: "time" };
-    if (/^m\d{1,2}\.kcal$/.test(key)) return { type: "num", lo: 20, hi: 3000, unit: "kcal", integer: true };
-    if (/^m\d{1,2}\.i\d{1,2}$/.test(key)) return { type: "text", max: 80 };
+    if (/^m\d{1,2}(?:o\d{1,2})?\.kcal$/.test(key)) return { type: "num", lo: 20, hi: 3000, unit: "kcal", integer: true };
+    if (/^m\d{1,2}(?:o\d{1,2})?\.i\d{1,2}$/.test(key)) return { type: "text", max: 80 };
     return null;
   }
   if (/^d\d{1,2}\.e\d{1,2}\.sets$/.test(key)) return { type: "num", lo: 1, hi: 20, unit: "", integer: true };
