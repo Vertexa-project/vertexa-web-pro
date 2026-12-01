@@ -73,11 +73,16 @@ export function DashboardPage() {
   const stats = useMemo(() => {
     const list = data ?? [];
     const { emRisco, atencao, pendencias } = attentionKpis(list);
-    const rates = list.map((p) => p.snapshot?.weekly_completion_rate ?? 0);
-    const adesaoMedia = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : 0;
+    // BUG-04 (Quadro #2114): paciente sem cálculo de adesão não entra como 0%; acima da meta conta 100%.
+    const rates = list
+      .map((p) => p.snapshot?.weekly_completion_rate)
+      .filter((r): r is number => typeof r === "number" && Number.isFinite(r))
+      .map((r) => Math.min(100, r));
+    const adesaoMedia = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
+    const adesaoCobertura = { com: rates.length, total: list.length };
     // KPIs e "Foco do dia" leem da MESMA regra (lib/domain/attention).
     const foco = focusOrder(list).slice(0, 5);
-    return { total: list.length, emRisco, atencao, adesaoMedia, pendencias, foco };
+    return { total: list.length, emRisco, atencao, adesaoMedia, adesaoCobertura, pendencias, foco };
   }, [data]);
 
   return (
@@ -114,7 +119,7 @@ export function DashboardPage() {
             <StatCard
               icon={Gauge}
               label="Adesão média"
-              value={`${stats.adesaoMedia}%`}
+              value={stats.adesaoMedia == null ? "Sem registro" : `${stats.adesaoMedia}%`}
               tone="success"
             />
             <StatCard
