@@ -1,13 +1,15 @@
-import { ExternalLink, FileText, Loader2 } from "lucide-react";
+import { ExternalLink, FileText, Library, Loader2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { NativeSelect } from "@/components/fin/FinUi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  conferenceStatus, DEMO_BADGE, DOC_KIND_LABEL, fieldError, markChecked, pickOption, setFieldValue,
+  conferenceStatus, DEMO_BADGE, DOC_KIND_LABEL, fieldError, linkedExercise, LINK_NONE, markChecked, pickOption, setExerciseLink, setFieldValue,
   type ConferenceState, type DocKind, type DocReadResult, type ReadField,
 } from "@/lib/domain/docImport";
+import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { cn } from "@/lib/utils";
 import { PdfPagesPreview } from "./PdfPagesPreview";
 
@@ -20,6 +22,8 @@ interface Props {
   fileName: string;
   previewUrl: string | null;
   isImage: boolean;
+  /** Treino: catálogo da biblioteca de exercícios (para ligar cada exercício). */
+  library?: ExerciseLibraryItem[];
   /** PDF enviado: a prévia é desenhada a partir destes bytes (o iframe de PDF falha no celular). */
   pdfBytes?: ArrayBuffer | null;
   busy: boolean;
@@ -31,7 +35,70 @@ interface Props {
   onDiscard: () => void;
 }
 
-const SUB_LABEL: Record<string, string> = { sets: "Séries", reps: "Repetições", load: "Carga (kg)" };
+const SUB_LABEL: Record<string, string> = { sets: "Séries", reps: "Repetições", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação" };
+
+/** Vínculo de um exercício do treino com a biblioteca: ligado, a conferir (parecidos) ou fora do catálogo. */
+function LibraryLink({ ek, name, state, library, disabled, onChange }: {
+  ek: string; name: string; state: ConferenceState; library: ExerciseLibraryItem[]; disabled: boolean; onChange: (n: ConferenceState) => void;
+}) {
+  const match = state.matches?.[ek];
+  if (!match) return null;
+  const choice = state.links?.[ek];
+  const linked = linkedExercise(state, ek);
+  const unresolved = (match.status === "ambiguous" || match.status === "similar") && !choice;
+  const keep = choice === LINK_NONE || (match.status === "none" && !choice);
+  const value = choice ?? (match.status === "linked" && match.item ? match.item.id : "");
+  const groups = [...new Set(library.map((i) => i.groupLabel))];
+  const id = `lib-${ek}`;
+  return (
+    <div data-testid={`lib-${ek}`} data-state={linked ? "linked" : unresolved ? "pending" : "free"} className="mt-2 min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Library className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        {linked ? (
+          <Badge tone="success" className="max-w-full whitespace-normal break-words">Biblioteca: {linked.name}</Badge>
+        ) : (
+          <span className="text-xs font-semibold text-primary-ink">conferir</span>
+        )}
+        {linked && match.status === "linked" && match.via && match.via !== "nome" && !choice ? (
+          <span className="text-xs text-muted-foreground">reconhecido por {match.via}</span>
+        ) : null}
+      </div>
+      {unresolved ? (
+        <p className="text-xs text-primary-ink">
+          {match.status === "ambiguous" ? "Mais de um exercício da biblioteca combina" : "Achei exercícios parecidos na biblioteca"}: escolha um ou mantenha o nome do documento.
+        </p>
+      ) : null}
+      {!linked && match.status === "none" && !choice ? (
+        <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca. Fica como texto livre, sem animação; se quiser, escolha um da lista.</p>
+      ) : null}
+      <label htmlFor={id} className="sr-only">Exercício da biblioteca para {name}</label>
+      <NativeSelect
+        id={id}
+        className="h-9 text-xs"
+        disabled={disabled}
+        value={keep && !linked ? LINK_NONE : value}
+        onChange={(e) => onChange(setExerciseLink(state, ek, e.target.value))}
+      >
+        {unresolved ? <option value="">Escolha na biblioteca…</option> : null}
+        <option value={LINK_NONE}>Manter «{name}» como está no documento</option>
+        {match.candidates.length > 0 ? (
+          <optgroup label="Parecidos">
+            {match.candidates.map((c) => (
+              <option key={`c-${c.id}`} value={c.id}>{c.name}</option>
+            ))}
+          </optgroup>
+        ) : null}
+        {groups.map((g) => (
+          <optgroup key={g} label={g}>
+            {library.filter((i) => i.groupLabel === g).map((i) => (
+              <option key={i.id} value={i.id}>{i.name}</option>
+            ))}
+          </optgroup>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
 
 interface FieldBoxProps {
   kind: DocKind;
@@ -118,7 +185,7 @@ function FieldBox(props: FieldBoxProps) {
         id={id}
         value={value}
         disabled={disabled}
-        inputMode={field.options || /(time|data)$/.test(field.key) ? "text" : "decimal"}
+        inputMode={field.options || /(time|data|note)$/.test(field.key) ? "text" : "decimal"}
         aria-invalid={err ? true : undefined}
         aria-describedby={`${id}-info`}
         className={cn("mt-1.5 h-9", compact && "px-2", pending && "border-primary")}
@@ -146,6 +213,18 @@ export function ConferencePanel(p: Props) {
     }
     return (
       <div className="space-y-4">
+        {p.kind === "treino" ? (
+          <div data-testid="conf-divisoes" className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Divisões do treino">
+            <span className="text-xs text-muted-foreground">
+              {groups.length} {groups.length === 1 ? "divisão" : "divisões"} no documento:
+            </span>
+            {groups.map((g) => (
+              <Badge key={g.id} tone="muted" className="max-w-full whitespace-normal break-words">
+                {g.title}{g.subtitle ? ` · ${g.subtitle}` : ""} ({new Set(p.result.fields.filter((f) => f.group === g.id).map((f) => f.key.split(".")[1])).size})
+              </Badge>
+            ))}
+          </div>
+        ) : null}
         {groups.map((g) => {
           const fields = p.result.fields.filter((f) => f.group === g.id);
           const optCount = g.option === 1 ? 1 + groups.filter((o) => o.parent === g.id).length : 0;
@@ -178,17 +257,26 @@ export function ConferencePanel(p: Props) {
                   {[...new Set(fields.map((f) => f.key.split(".").slice(0, 2).join(".")))].map((ek) => {
                     const subs = fields.filter((f) => f.key.startsWith(`${ek}.`));
                     const name = subs[0]?.label.split(" · ")[0] ?? ek;
+                    const main = subs.filter((f) => /\.(sets|reps|load)$/.test(f.key));
+                    const extra = subs.filter((f) => /\.(rest|note)$/.test(f.key));
+                    const subLabel = (f: ReadField) => SUB_LABEL[f.key.split(".")[2]] ?? f.label;
                     return (
-                      <div key={ek} className="rounded-md border p-2" role="group" aria-label={name}>
+                      <div key={ek} className="min-w-0 rounded-md border p-2" role="group" aria-label={name}>
                         <p className="mb-2 break-words text-sm font-medium text-foreground">{name}</p>
                         <div className="grid grid-cols-3 gap-2">
-                          {subs.map((f) => (
-                            <FieldBox key={f.key} {...common} field={f} compact label={SUB_LABEL[f.key.split(".")[2]] ?? f.label} />
+                          {main.map((f) => (
+                            <FieldBox key={f.key} {...common} field={f} compact label={subLabel(f)} />
+                          ))}
+                          {extra.map((f) => (
+                            <div key={f.key} className={cn("min-w-0", f.key.endsWith(".note") ? "col-span-2" : "col-span-1")}>
+                              <FieldBox {...common} field={f} compact label={subLabel(f)} />
+                            </div>
                           ))}
                         </div>
                         {subs.filter((f) => f.uncertain && !p.state.checked[f.key]).map((f) => (
-                          <FieldExtras key={f.key} {...common} field={f} label={SUB_LABEL[f.key.split(".")[2]] ?? f.label} showSource={false} />
+                          <FieldExtras key={f.key} {...common} field={f} label={subLabel(f)} showSource={false} />
                         ))}
+                        {p.library ? <LibraryLink ek={ek} name={name} state={p.state} library={p.library} disabled={p.busy} onChange={p.onChange} /> : null}
                         {subs[0]?.source ? (
                           <p className="mt-1.5 break-words text-xs text-muted-foreground">
                             Fonte: {subs[0].page ? `página ${subs[0].page} · ` : ""}«{subs[0].source}»

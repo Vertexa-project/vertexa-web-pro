@@ -8,6 +8,8 @@ import { validateAssessment, type AssessmentForm, type ValidateResult } from "@/
 import { canWriteSurface, DISCIPLINE_REASON, type DisciplinePermissions, type ScopedSurface } from "@/lib/domain/disciplines";
 import type { MealInput } from "@/lib/api/planMutations";
 import type { WorkoutInput } from "@/lib/api/planMutations";
+import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
+import { buildExerciseMatcher, type ExerciseMatch } from "@/lib/domain/exerciseMatch";
 
 export type { DocKind, DocReadResult, ReadField };
 
@@ -55,7 +57,14 @@ export interface ConferenceState {
   values: Record<string, string>;
   /** Campo incerto que o profissional tocou e confirmou. */
   checked: Record<string, boolean>;
+  /** Treino: escolha do profissional para o vínculo de cada exercício com a biblioteca (id do item, ou LINK_NONE = manter o nome do documento). */
+  links?: Record<string, string>;
+  /** Treino: o que a correspondência com a biblioteca achou para cada exercício (chave "d0.e1"). Preenchido quando o catálogo carrega. */
+  matches?: Record<string, ExerciseMatch>;
 }
+
+/** Escolha "manter o nome como está no documento" (sem ligar à biblioteca). */
+export const LINK_NONE = "__none__";
 
 export function initConference(result: DocReadResult): ConferenceState {
   return {
@@ -70,7 +79,7 @@ export function setFieldValue(result: DocReadResult, st: ConferenceState, key: s
   if (!f) return st;
   const checked = { ...st.checked };
   if (f.uncertain) delete checked[key];
-  return { values: { ...st.values, [key]: value }, checked };
+  return { ...st, values: { ...st.values, [key]: value }, checked };
 }
 
 export function fieldError(kind: DocKind, f: ReadField, st: ConferenceState, today: string): string | null {
@@ -94,6 +103,8 @@ export interface ConferenceStatus {
   pending: string[];
   /** Campos (certos ou incertos) com valor recusado pelas regras. */
   invalid: string[];
+  /** Treino: exercícios com candidatos na biblioteca (parecidos/ambíguos) que o profissional ainda não resolveu. */
+  pendingLinks: string[];
   canConfirm: boolean;
   /** Mensagem do rodapé (como no protótipo: "Revise 2 campos para liberar"). */
   hint: string;
@@ -106,12 +117,62 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
   const invalid = result.fields.filter((f) => fieldError(kind, f, st, today) != null).map((f) => f.key);
   const nothing = result.fields.length === 0;
   const invalidOnly = invalid.filter((k) => !pending.includes(k));
+  const pendingLinks = kind === "treino" ? pendingExerciseLinks(st) : [];
   let hint = "";
   if (nothing) hint = "Nada foi lido neste arquivo. Cancele e monte à mão.";
   else if (pending.length > 0) hint = `Revise ${pending.length} ${plural(pending.length, "campo", "campos")} em laranja para liberar.`;
   else if (invalidOnly.length > 0) hint = `Corrija ${invalidOnly.length} ${plural(invalidOnly.length, "campo", "campos")} com valor inválido.`;
+  else if (pendingLinks.length > 0) hint = `Escolha na biblioteca ${pendingLinks.length} ${plural(pendingLinks.length, "exercício", "exercícios")} (ou mantenha o nome do documento) para liberar.`;
   else hint = kind === "bioimpedancia" ? "Tudo conferido. Nada foi salvo ainda." : "Tudo conferido. O plano atual será substituído ao confirmar.";
-  return { pending, invalid, canConfirm: !nothing && pending.length === 0 && invalid.length === 0, hint };
+  return { pending, invalid, pendingLinks, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0, hint };
+}
+
+// ───────────────────────── treino × biblioteca de exercícios
+/** Chaves de exercício ("d0.e1") do treino lido, na ordem do documento, com o nome escrito nele. */
+export function workoutExercises(result: DocReadResult): { key: string; group: string; name: string }[] {
+  const seen = new Set<string>();
+  const out: { key: string; group: string; name: string }[] = [];
+  for (const f of result.fields) {
+    const ek = f.key.split(".").slice(0, 2).join(".");
+    if (seen.has(ek) || !/\.sets$/.test(f.key)) continue;
+    seen.add(ek);
+    out.push({ key: ek, group: f.group ?? "", name: f.label.split(" · ")[0].trim() });
+  }
+  return out;
+}
+
+/** Correspondência de cada exercício do treino com a biblioteca (nome, apelido ou sinônimo simples). */
+export function matchWorkout(result: DocReadResult, library: ExerciseLibraryItem[]): Record<string, ExerciseMatch> {
+  const matcher = buildExerciseMatcher(library);
+  return Object.fromEntries(workoutExercises(result).map((e) => [e.key, matcher.match(e.name)]));
+}
+
+export function attachMatches(st: ConferenceState, matches: Record<string, ExerciseMatch> | undefined): ConferenceState {
+  return st.matches === matches ? st : { ...st, matches };
+}
+
+/** Item da biblioteca a que o exercício fica ligado: a escolha do profissional, ou o achado automático (só quando é um item certo). */
+export function linkedExercise(st: ConferenceState, ek: string): ExerciseLibraryItem | null {
+  const m = st.matches?.[ek];
+  if (!m) return null;
+  const choice = st.links?.[ek];
+  if (choice === LINK_NONE) return null;
+  if (choice) return [m.item, ...m.candidates].find((i) => i?.id === choice) ?? null;
+  return m.status === "linked" ? m.item : null;
+}
+
+/** Parecido/ambíguo sem escolha ainda (bloqueia o Confirmar). "Não achei" não bloqueia: fica como texto livre. */
+export function pendingExerciseLinks(st: ConferenceState): string[] {
+  return Object.entries(st.matches ?? {})
+    .filter(([ek, m]) => (m.status === "ambiguous" || m.status === "similar") && !st.links?.[ek])
+    .map(([ek]) => ek);
+}
+
+export function setExerciseLink(st: ConferenceState, ek: string, choice: string): ConferenceState {
+  const links = { ...(st.links ?? {}) };
+  if (choice) links[ek] = choice;
+  else delete links[ek];
+  return { ...st, links };
 }
 
 /** Quantos campos o profissional mudou em relação ao que foi lido (só o número, nunca os valores). */
@@ -210,18 +271,33 @@ export function inferMuscles(text: string): string[] {
 
 /** Treino → dias do plano de treino (os mesmos de saveWorkoutPlan). */
 export function buildWorkouts(result: DocReadResult, st: ConferenceState): WorkoutInput[] {
+  // Letra do dia: a do documento ("Treino B"); "Dia 1" / "Superiores" recebem a próxima letra livre, na ordem do documento.
+  const fixed = new Set(result.groups.map((g) => /^Treino ([A-F])$/.exec(g.title)?.[1]).filter((x): x is string => Boolean(x)));
+  const free = "ABCDEF".split("").filter((l) => !fixed.has(l));
   return result.groups.map((g) => {
-    const letter = /^Treino ([A-F])$/.exec(g.title)?.[1] ?? null;
+    const letter = /^Treino ([A-F])$/.exec(g.title)?.[1] ?? free.shift() ?? null;
     const exKeys = [...new Set(result.fields.filter((f) => f.group === g.id).map((f) => f.key.split(".").slice(0, 2).join(".")))];
     const exercises = exKeys.map((ek) => {
       const label = result.fields.find((f) => f.key === `${ek}.sets`)?.label ?? ek;
       const name = label.split(" · ")[0].trim();
       const int = (k: string) => parseNumberBR(st.values[`${ek}.${k}`] ?? "", { integer: true });
       const load = parseNumberBR(st.values[`${ek}.load`] ?? "");
-      return { name, muscle_groups: inferMuscles(name), sets: int("sets"), reps: int("reps"), load_kg: load != null && load > 0 ? load : null };
+      const lib = linkedExercise(st, ek);
+      const rest = int("rest");
+      const note = (st.values[`${ek}.note`] ?? "").trim();
+      const out: WorkoutInput["exercises"][number] = {
+        // ligado à biblioteca = o nome oficial do catálogo (é por ele que a animação aparece no app)
+        name: lib ? lib.name : name,
+        muscle_groups: lib && lib.muscleGroups.length > 0 ? lib.muscleGroups : inferMuscles(name),
+        sets: int("sets"), reps: int("reps"), load_kg: load != null && load > 0 ? load : null,
+      };
+      if (rest != null && rest > 0) out.rest_seconds = rest;
+      if (note) out.notes = note;
+      return out;
     });
     const main = inferMuscles(`${g.subtitle ?? ""} ${g.title}`)[0] ?? exercises.flatMap((e) => e.muscle_groups)[0] ?? null;
-    return { letter, name: g.subtitle?.trim() || g.title, primary_muscle_group: main, estimated_minutes: null, exercises };
+    const named = g.subtitle?.trim() ? (/^Treino [A-F]$/.test(g.title) ? g.subtitle.trim() : `${g.title} · ${g.subtitle.trim()}`) : g.title;
+    return { letter, name: named, primary_muscle_group: main, estimated_minutes: null, exercises };
   });
 }
 

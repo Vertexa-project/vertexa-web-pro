@@ -309,6 +309,67 @@ describe("modo demonstração — treino A/B (PDF de exemplo)", () => {
   });
 });
 
+describe("Quadro #2114 E5 — treino dividido em A/B/C/D com descanso e observação", () => {
+  const r = read("treino", "treino-abcd-dia-superiores");
+  it("acha as quatro divisões A, B, C e D, na ordem, com o subtítulo", () => {
+    expect(r.groups.map((g) => [g.title, g.subtitle])).toEqual([
+      ["Treino A", "Peito e tríceps"], ["Treino B", "Costas e bíceps"], ["Treino C", "Pernas"], ["Treino D", "Ombros e abdômen"],
+    ]);
+    expect(r.fields.filter((f) => /\.sets$/.test(f.key)).map((f) => f.group)).toEqual(["d0", "d0", "d0", "d1", "d1", "d2", "d2", "d3", "d3"]);
+  });
+  it("séries x repetições sem espaço (4x10), carga e descanso na mesma linha", () => {
+    expect(val(r, "d0.e0.sets")!.value).toBe("4");
+    expect(val(r, "d0.e0.reps")!.value).toBe("10");
+    expect(val(r, "d0.e0.load")!.value).toBe("20");
+    expect(val(r, "d0.e0.rest")).toMatchObject({ value: "60", unit: "s", uncertain: false });
+  });
+  it("observação entre parênteses ou 'Obs:' na linha de baixo vai para o exercício; a regra geral do treino não", () => {
+    expect(val(r, "d0.e1.note")!.value).toBe("pegada neutra");
+    expect(val(r, "d0.e2.note")!.value).toBe("cadência lenta na descida");
+    expect(r.fields.some((f) => /\.note$/.test(f.key) && /60 s|entre as s/i.test(f.value ?? ""))).toBe(false);
+    expect(val(r, "d3.e1.note")).toBeUndefined();
+  });
+  it("descanso: '1min30' = 90 s; '90 seg' na linha de baixo não duplica; número sem unidade vira incerto", () => {
+    expect(val(r, "d1.e0.rest")!.value).toBe("90");
+    expect(r.fields.filter((f) => f.key === "d1.e0.rest")).toHaveLength(1);
+    // "desc 45" sem unidade: lê 45 s mas pede conferência (nunca chuta a unidade em silêncio)
+    expect(val(r, "d3.e1.rest")).toMatchObject({ value: "45", uncertain: true });
+    expect(val(r, "d0.e0.rest")).toMatchObject({ uncertain: false });
+  });
+  it("faixa de repetições continua incerta e as linhas do rodapé não viram 'não entendi'", () => {
+    expect(val(r, "d1.e0.reps")).toMatchObject({ value: null, uncertain: true, options: ["8", "10", "12"] });
+    expect(r.unrecognized).toEqual([]);
+  });
+});
+
+describe("Quadro #2114 E5 — 'Dia 1/2' e 'Superiores/Inferiores'", () => {
+  it("Dia 1 e Dia 2, 'séries de' por extenso, 'carga: 30' e descanso entre aspas", () => {
+    const r = read("treino", "treino-dia-1-2");
+    expect(r.groups.map((g) => [g.title, g.subtitle])).toEqual([["Dia 1", "Peito e costas"], ["Dia 2", "Pernas"]]);
+    expect(val(r, "d0.e0.sets")!.value).toBe("3");
+    expect(val(r, "d0.e0.reps")!.value).toBe("12");
+    expect(val(r, "d0.e0.load")!.value).toBe("20");
+    expect(val(r, "d1.e0.load")!.value).toBe("30");
+    expect(val(r, "d1.e1.rest")!.value).toBe("60");
+    expect(r.unrecognized).toEqual([]);
+  });
+  it("Superiores / Inferiores (com subtítulo) e série na frente do nome (4x12 Cadeira extensora)", () => {
+    const r = read("treino", "treino-superiores-inferiores");
+    expect(r.groups.map((g) => [g.title, g.subtitle])).toEqual([["Superiores", null], ["Inferiores", "quadríceps e glúteos"]]);
+    expect(r.fields.filter((f) => /\.sets$/.test(f.key)).map((f) => f.label.split(" · ")[0])).toEqual([
+      "Supino inclinado com halteres", "Remada baixa sentada na polia", "Exercício Inventado Da Silva", "Cadeira extensora", "Elevação pélvica",
+    ]);
+    expect(val(r, "d1.e0.load")!.value).toBe("40");
+  });
+  it("descanso e observação passam pelas regras: faixa e tamanho", () => {
+    expect(validateValue("treino", "d0.e0.rest", "60", false)).toBeNull();
+    expect(validateValue("treino", "d0.e0.rest", "2", false)).toMatch(/Fora da faixa/);
+    expect(validateValue("treino", "d0.e0.rest", "1000", false)).toMatch(/Fora da faixa/);
+    expect(validateValue("treino", "d0.e0.note", "cadência lenta", false)).toBeNull();
+    expect(validateValue("treino", "d0.e0.note", "x".repeat(201), false)).toMatch(/longo demais/);
+  });
+});
+
 describe("modo com chave — saída do modelo nunca entra crua", () => {
   const pages = fx("bioimpedancia-mariana-teste");
   const good = (over: Record<string, unknown> = {}) => ({

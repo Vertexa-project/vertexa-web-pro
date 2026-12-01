@@ -6,8 +6,9 @@ import { readDemo } from "../../../supabase/functions/_shared/docread/demo";
 import type { DocKind, DocReadResult } from "../../../supabase/functions/_shared/docread/types";
 import {
   buildAssessment, buildMeals, buildWorkouts, conferenceStatus, correctedCount, documentTitle, importAccess, inferMuscles, initConference,
-  markChecked, pickOption, setFieldValue,
+  attachMatches, LINK_NONE, markChecked, matchWorkout, pickOption, setExerciseLink, setFieldValue,
 } from "./docImport";
+import type { ExerciseLibraryItem } from "./exerciseLibrary";
 
 const TODAY = "2026-11-16";
 const fx = (n: string): string[] => JSON.parse(readFileSync(`${__dirname}/../../../supabase/functions/_shared/docread/fixtures/${n}.json`, "utf8"));
@@ -149,5 +150,72 @@ describe("Conferência → caminhos existentes", () => {
   it("título do documento diz a origem (modo e data)", () => {
     expect(documentTitle("bioimpedancia", "demo", "2026-11-16")).toBe("Bioimpedância · lido pela Vertexa IA (demonstração), conferido em 16/11/2026");
     expect(documentTitle("dieta", "openai", "2026-11-16")).toBe("Plano alimentar · lido pela Vertexa IA, conferido em 16/11/2026");
+  });
+});
+
+const lib = (id: string, name: string, groupLabel: string, aliases: string[] = [], muscleGroups: string[] = []): ExerciseLibraryItem => ({
+  id, name, groupKey: groupLabel.toLowerCase(), groupLabel, groupOrder: 0, sortOrder: 0, aliases, muscleGroups, mediaUrl: "", gifUrl: "",
+});
+const LIBRARY = [
+  lib("peito_supino-reto-halteres", "Supino reto com halteres", "Peito", [], ["chest"]),
+  lib("peito_supino-inclinado-halteres", "Supino inclinado com halteres", "Peito", [], ["chest"]),
+  lib("costas_remada-baixa-polia", "Remada baixa na polia", "Costas", ["Remada baixa sentada na polia"], ["lats"]),
+  lib("biceps_rosca-scott", "Rosca Scott", "Bíceps"),
+];
+
+describe("Quadro #2114 E5 — treino ligado à biblioteca na Conferência", () => {
+  const r = read("treino", "treino-superiores-inferiores");
+  const matches = matchWorkout(r, LIBRARY);
+  it("liga sozinho o nome certo (apelido) e deixa 'conferir' o parecido e o que não existe", () => {
+    expect(matches["d0.e0"].status).toBe("linked"); // Supino inclinado com halteres = nome oficial
+    expect(matches["d0.e1"]).toMatchObject({ status: "linked", via: "apelido" }); // Remada baixa sentada na polia
+    expect(matches["d0.e2"].status).toBe("none"); // Exercício Inventado Da Silva
+    expect(matches["d1.e0"].status).toBe("none");
+  });
+  it("sem parecidos pendentes, o Confirmar fica livre: 'não achei' não bloqueia (texto livre)", () => {
+    const st = attachMatches(initConference(r), matches);
+    expect(conferenceStatus("treino", r, st, TODAY).pendingLinks).toEqual([]);
+    expect(conferenceStatus("treino", r, st, TODAY).canConfirm).toBe(true);
+  });
+  it("ligado: o treino salvo usa o nome oficial da biblioteca e os grupos musculares dela; não ligado mantém o nome do documento", () => {
+    const st = attachMatches(initConference(r), matches);
+    const w = buildWorkouts(r, st);
+    expect(w.map((d) => [d.letter, d.name])).toEqual([["A", "Superiores"], ["B", "Inferiores · quadríceps e glúteos"]]);
+    expect(w[0].exercises[1]).toMatchObject({ name: "Remada baixa na polia", muscle_groups: ["lats"] });
+    expect(w[0].exercises[2].name).toBe("Exercício Inventado Da Silva");
+  });
+  it("parecido sem escolha bloqueia; escolher um item ou 'manter como está' libera", () => {
+    const r3 = { ...r, fields: r.fields.map((f) => (f.key.startsWith("d0.e2.") ? { ...f, label: f.label.replace("Exercício Inventado Da Silva", "Supino reto") } : f)) };
+    const st = attachMatches(initConference(r3), matchWorkout(r3, LIBRARY));
+    expect(st.matches!["d0.e2"].status).toBe("similar");
+    const blocked = conferenceStatus("treino", r3, st, TODAY);
+    expect(blocked.pendingLinks).toEqual(["d0.e2"]);
+    expect(blocked.canConfirm).toBe(false);
+    expect(blocked.hint).toMatch(/Escolha na biblioteca 1 exercício/);
+    const picked = setExerciseLink(st, "d0.e2", "peito_supino-reto-halteres");
+    expect(conferenceStatus("treino", r3, picked, TODAY).canConfirm).toBe(true);
+    expect(buildWorkouts(r3, picked)[0].exercises[2].name).toBe("Supino reto com halteres");
+    const kept = setExerciseLink(st, "d0.e2", LINK_NONE);
+    expect(conferenceStatus("treino", r3, kept, TODAY).canConfirm).toBe(true);
+    expect(buildWorkouts(r3, kept)[0].exercises[2].name).toBe("Supino reto");
+  });
+  it("descanso e observação conferidos seguem para o plano (rest_seconds, notes); sem eles, nenhum campo extra", () => {
+    const r4 = read("treino", "treino-abcd-dia-superiores");
+    const w = buildWorkouts(r4, pickOption("treino", r4, initConference(r4), "d1.e0.reps", "10", TODAY));
+    expect(w[0].exercises[0]).toMatchObject({ rest_seconds: 60 });
+    expect(w[0].exercises[1]).toMatchObject({ notes: "pegada neutra" });
+    expect(w[1].exercises[0]).toMatchObject({ rest_seconds: 90, reps: 10 });
+    const plain = buildWorkouts(read("treino", "treino-mariana-teste"), initConference(read("treino", "treino-mariana-teste")));
+    expect("rest_seconds" in plain[0].exercises[0]).toBe(false);
+    expect("notes" in plain[0].exercises[0]).toBe(false);
+  });
+  it("Dia 1 / Dia 2 recebem as letras A e B; Treino C e D mantêm a própria", () => {
+    expect(buildWorkouts(read("treino", "treino-dia-1-2"), initConference(read("treino", "treino-dia-1-2"))).map((d) => [d.letter, d.name])).toEqual([["A", "Dia 1 · Peito e costas"], ["B", "Dia 2 · Pernas"]]);
+    const abcd = read("treino", "treino-abcd-dia-superiores");
+    expect(buildWorkouts(abcd, initConference(abcd)).map((d) => d.letter)).toEqual(["A", "B", "C", "D"]);
+  });
+  it("editar um campo não perde o vínculo escolhido", () => {
+    const st = setExerciseLink(attachMatches(initConference(r), matches), "d0.e1", LINK_NONE);
+    expect(setFieldValue(r, st, "d0.e1.sets", "5").links).toEqual({ "d0.e1": LINK_NONE });
   });
 });

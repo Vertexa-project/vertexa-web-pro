@@ -36,6 +36,8 @@ export function ruleFor(kind: DocKind, key: string): Rule | null {
   if (/^d\d{1,2}\.e\d{1,2}\.sets$/.test(key)) return { type: "num", lo: 1, hi: 20, unit: "", integer: true };
   if (/^d\d{1,2}\.e\d{1,2}\.reps$/.test(key)) return { type: "num", lo: 1, hi: 100, unit: "", integer: true };
   if (/^d\d{1,2}\.e\d{1,2}\.load$/.test(key)) return { type: "num", lo: 0, hi: 500, unit: "kg" };
+  if (/^d\d{1,2}\.e\d{1,2}\.rest$/.test(key)) return { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
+  if (/^d\d{1,2}\.e\d{1,2}\.note$/.test(key)) return { type: "text", max: 200 };
   return null;
 }
 

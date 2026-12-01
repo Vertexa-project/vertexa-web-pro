@@ -8,7 +8,7 @@ import { CONFIDENCE_MIN, NOTICE_UNREADABLE, type DocKind, type DocReadResult, ty
 const KEYS_HELP: Record<DocKind, string> = {
   bioimpedancia: `Chaves permitidas (group sempre null): ${BIO_DEFS.map((d) => d.key).join(", ")}. Data em dd/mm/aaaa; números com vírgula decimal e sem unidade (peso em kg, gordura em %, água em L, tmb em kcal, circunferências em cm).`,
   dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade). "Opção 1/2/3" NUNCA é alimento: a Opção 1 são os itens do próprio group m0 (subtitle "Opção 1"); a Opção 2 é outro group {id:"m0o2",title:"Café da manhã",subtitle:"Opção 2"} com itens "m0o2.i0"… e "m0o2.kcal" se houver. "2 ovos + 2 claras" = dois itens. "A ou B" com quantidade dos dois = um item com value "1 un (ou 2 fatias de pão integral)".',
-  treino: 'Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (label = "Nome do exercício · séries"/"· repetições"/"· carga"; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. 8–12): value null e options com os valores.',
+  treino: 'Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (label = "Nome do exercício · séries"/"· repetições"/"· carga"; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. 8–12): value null e options com os valores. Também, só quando o documento disser: "d0.e0.rest" (descanso em segundos, label "· descanso") e "d0.e0.note" (observação do exercício, label "· observação"). Fichas "Dia 1" ou "Superiores/Inferiores" também são dias (title = "Dia 1", "Superiores").',
 };
 
 export function buildSystemPrompt(): string {
@@ -92,7 +92,7 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
     const value = cleanValue(kind, key, str(f.value, 80));
     const isItemOrEx = !def;
     fields.push({
-      key, group, label: def?.label ?? str(f.label, 80) ?? key, value, unit: def?.unit ?? (key.endsWith(".kcal") ? "kcal" : key.endsWith(".load") ? "kg" : null),
+      key, group, label: def?.label ?? str(f.label, 80) ?? key, value, unit: def?.unit ?? (key.endsWith(".kcal") ? "kcal" : key.endsWith(".load") ? "kg" : key.endsWith(".rest") ? "s" : null),
       required: def?.required ?? false,
       uncertain: conf < CONFIDENCE_MIN || (isItemOrEx && value == null && /\.i\d+$/.test(key)),
       reason: conf < CONFIDENCE_MIN ? "Leitura com pouca certeza." : isItemOrEx && value == null && /\.i\d+$/.test(key) ? "O documento não traz a quantidade." : null,

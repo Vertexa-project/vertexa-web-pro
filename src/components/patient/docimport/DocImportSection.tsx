@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { FileUp, Loader2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConferencePanel } from "./ConferencePanel";
 import { preloadPdfRenderer } from "./pdfRenderer";
 import { GatedAction } from "../GatedAction";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
+import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
 import { useFinAccess } from "@/hooks/useFin";
 import { friendlyDocReadError, readDocument, warmDocReader } from "@/lib/api/docRead";
 import { confirmImport, ConferenceBlockedError, discardImport, freshProgress, ImportValidationError, type ConfirmProgress } from "@/lib/api/docImportConfirm";
@@ -14,7 +15,7 @@ import { getDocumentSignedUrl, removeDocumentObject, uploadPatientDocumentObject
 import { assessmentErrorMessage } from "@/lib/api/assessments";
 import { isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
 import {
-  DOC_KIND_SURFACE, IMPORT_BUTTON_LABEL, importAccess, initConference,
+  attachMatches, DOC_KIND_SURFACE, IMPORT_BUTTON_LABEL, importAccess, initConference, matchWorkout,
   type ConferenceState, type DocKind, type DocReadResult,
 } from "@/lib/domain/docImport";
 import { IMPORT_ACCEPT, prepareImportFile } from "@/lib/domain/docImportFile";
@@ -73,6 +74,16 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const today = todayIsoBR();
+  // Treino: liga cada exercício lido à biblioteca (quando o catálogo carrega, mesmo depois da leitura).
+  const library = useExerciseLibrary(kind === "treino");
+  const readResult = session?.result ?? null;
+  const matches = useMemo(
+    () => (kind === "treino" && readResult && library.items.length > 0 ? matchWorkout(readResult, library.items) : undefined),
+    [kind, readResult, library.items],
+  );
+  useEffect(() => {
+    if (matches) setSession((cur) => (cur && cur.result === readResult ? { ...cur, state: attachMatches(cur.state, matches) } : cur));
+  }, [matches, readResult]);
 
   if (!gate.visible) return null;
 
@@ -181,6 +192,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
         <ConferencePanel
           kind={kind} result={session.result} state={session.state} onChange={(s) => setSession((cur) => (cur ? { ...cur, state: s } : cur))}
           today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes}
+          library={kind === "treino" ? library.items : undefined}
           busy={busy} error={error} replaceWarning={replaceWarning} confirmLabel={CONFIRM_LABEL[kind]}
           onConfirm={() => void onConfirm()} onDiscard={() => void onDiscard()}
         />
