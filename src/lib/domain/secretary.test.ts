@@ -75,8 +75,9 @@ describe("dueInfo / textos", () => {
     expect(previewDue(null, null)).toBe("sem prazo");
   });
   it("normalizeQueue tolera resposta vazia ou malformada", () => {
-    expect(normalizeQueue(null)).toEqual({ clinical: false, today: "", return_days: 30, exams: [], returns: [], tasks: [] });
+    expect(normalizeQueue(null)).toEqual({ clinical: false, today: "", return_days: 30, exams: [], returns: [], tasks: [], care: [] });
     expect(normalizeQueue({ clinical: true, exams: "x", tasks: [{ id: "t" }] }).tasks).toHaveLength(1);
     expect(normalizeQueue({ clinical: true, exams: "x" }).exams).toEqual([]);
+    expect(normalizeQueue({ clinical: true, care: "x" }).care).toEqual([]);
   });
 });

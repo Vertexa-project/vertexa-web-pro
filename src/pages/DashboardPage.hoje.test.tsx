@@ -23,7 +23,7 @@ vi.mock("@/hooks/useSecretary", () => {
   const mut = () => ({ mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false });
   return {
     useSecretaryQueue: () => ({ data: hoisted.queue, isLoading: false, isError: false, refetch: vi.fn() }),
-    useSetExamItem: mut, useCompleteExamReminder: mut, useMarkReturnDone: mut, useCompleteTask: mut, useCreateTask: mut,
+    useSetExamItem: mut, useCompleteExamReminder: mut, useMarkReturnDone: mut, useCompleteTask: mut, useCreateTask: mut, useCompleteCareMilestone: mut,
   };
 });
 vi.mock("@/lib/api/secretary", () => ({ findPatientCandidates: vi.fn().mockResolvedValue([]) }));
@@ -129,9 +129,11 @@ describe("Hoje no formato do protótipo", () => {
       ],
       returns: [{ key: "gap:p-caio", source: "gap", reminder_id: null, patient_id: "p-caio", patient_name: "Caio Teste", due_on: "2026-11-30", last_visit_on: "2026-10-31" }],
       tasks: [{ id: "t1", title: "Ligar para o Bruno", due_on: "2026-12-02", patient_id: "p-bruno", patient_name: "Bruno Teste", created_at: "2026-12-01T10:00:00Z" }],
+      care: [{ id: "m15", patient_id: "p-dani", patient_name: "Dani Teste", title: "Checagem dos 15 dias", kind: "contact", day_offset: 15, due_on: "2026-12-01", exam_order_id: null, exam_total: null, exam_delivered: null }],
     };
     renderHoje();
     const card = screen.getByTestId("secretaria");
+    expect(within(within(card).getByRole("region", { name: "Cronograma" })).getByText("D15 · Checagem dos 15 dias")).toBeTruthy();
     for (const t of ["Exames pendentes", "Retornos a marcar", "Tarefas"]) expect(within(card).getByRole("region", { name: t })).toBeTruthy();
     const exames = within(card).getByRole("region", { name: "Exames pendentes" });
     expect(within(exames).getByText(/3 de 5 entregues · faltam 2/)).toBeTruthy();
