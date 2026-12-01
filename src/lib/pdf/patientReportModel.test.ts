@@ -105,7 +105,7 @@ describe("buildPatientReportModel — montagem do PDF a partir do JSON da RPC", 
     expect(m.photos.map((p) => p.pose)).toEqual(["front", null]);
   });
 
-  it("planos: workout_plan e nutrition_plan viram tabelas resumidas", () => {
+  it("planos: nutrition_plan vira tabela resumida e a ficha de treino (workout_plan) NÃO entra no relatório", () => {
     const m = buildPatientReportModel(
       rpc({
         sections: {
@@ -115,9 +115,8 @@ describe("buildPatientReportModel — montagem do PDF a partir do JSON da RPC", 
       }),
       NOW,
     );
-    expect(m.sections.find((s) => s.key === "workout_plan")?.table?.rows).toEqual([
-      { letter: "A", name: "Peito", muscle: "Peito", ex: "2" },
-    ]);
+    expect(m.sections.find((s) => s.key === "workout_plan")).toBeUndefined();
+    expect(JSON.stringify(m.sections)).not.toContain("Plano de treino");
     expect(m.sections.find((s) => s.key === "nutrition_plan")?.table?.rows).toEqual([
       { time: "08:00", name: "Café", cal: "400 kcal" },
     ]);
@@ -209,7 +208,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     const h = m.sections.find((s) => s.key === "hydration");
     expect(h?.title).toBe("Hidratação");
     expect(h?.kpis).toEqual([
-      { label: "Média por dia registrado", value: "2 L" },
+      { label: "Média por dia registrado", value: "2 L", sub: "Poucos registros (3 de 21 dias): a média pode não representar o período" },
       { label: "Dias com registro", value: "3 de 21" },
       { label: "Melhor dia", value: "3 L", sub: "02/06/2026" },
     ]);
@@ -252,13 +251,50 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     // possíveis = 3 suplementos × 21 dias = 63; marcadas = 6 → 10%
     expect(s?.kpis).toEqual([
       { label: "Doses marcadas", value: "6", sub: "de 63 possíveis" },
-      { label: "Adesão", value: "10%" },
+      { label: "Adesão", value: "10%", sub: "Poucos registros (3 de 21 dias): a média pode não representar o período" },
       { label: "Dias com marcação", value: "3 de 21" },
     ]);
     expect(s?.table?.rows).toEqual([
       { week: "01/06", taken: "5", days: "2" },
       { week: "08/06", taken: "1", days: "1" },
     ]);
+  });
+
+  it("suplementação: denominador usa `possible` da RPC (vigência ∩ período), não suplementos × dias", () => {
+    const m = withSections({
+      supplement_intakes: [
+        { day: "2026-06-01", taken: 1, total: 3, possible: 10 },
+        { day: "2026-06-02", taken: 1, total: 3, possible: 10 },
+      ],
+    });
+    const s = m.sections.find((x) => x.key === "supplement_intakes");
+    expect(s?.kpis?.[0]).toEqual({ label: "Doses marcadas", value: "2", sub: "de 10 possíveis" });
+    expect(s?.kpis?.[1].value).toBe("20%");
+  });
+
+  it("cobertura: ≥ 50% dos dias não leva aviso; < 50% leva em água, sono e suplementos; sem registro nunca vira 0", () => {
+    const days = Array.from({ length: 11 }, (_, i) => `2026-06-${String(i + 1).padStart(2, "0")}`); // 11 de 21 = 52%
+    const ok = withSections({
+      hydration: days.map((day) => ({ day, liters: 2, entries: 1 })),
+      sleep: days.map((day) => ({ day, hours: 7, quality: 4 })),
+      supplement_intakes: days.map((day) => ({ day, taken: 1, total: 1 })),
+    });
+    expect(JSON.stringify(ok.sections)).not.toContain("Poucos registros");
+    const low = withSections({
+      hydration: days.slice(0, 5).map((day) => ({ day, liters: 2, entries: 1 })),
+      sleep: days.slice(0, 5).map((day) => ({ day, hours: 7, quality: 4 })),
+      supplement_intakes: days.slice(0, 5).map((day) => ({ day, taken: 1, total: 1 })),
+    });
+    const notice = "Poucos registros (5 de 21 dias): a média pode não representar o período";
+    for (const k of ["hydration", "sleep", "supplement_intakes"]) {
+      expect(low.sections.find((x) => x.key === k)?.kpis?.some((kp) => kp.sub === notice)).toBe(true);
+    }
+    const none = withSections({ hydration: [], sleep: [], supplement_intakes: [] });
+    for (const k of ["hydration", "sleep", "supplement_intakes"]) {
+      const sec = none.sections.find((x) => x.key === k);
+      expect(sec?.kpis).toBeUndefined();
+      expect(sec?.emptyText).toMatch(/^Sem /);
+    }
   });
 
   it("suplementação: sem marcações → emptyText", () => {
@@ -277,7 +313,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     const x = m.sections.find((e) => e.key === "sleep");
     expect(x?.title).toBe("Sono");
     expect(x?.kpis).toEqual([
-      { label: "Média por noite registrada", value: "7 h" },
+      { label: "Média por noite registrada", value: "7 h", sub: "Poucos registros (3 de 21 dias): a média pode não representar o período" },
       { label: "Noites com registro", value: "3 de 21" },
       { label: "Maior sono", value: "8 h", sub: "02/06/2026" },
       { label: "Qualidade média", value: "3", sub: "escala de 1 a 5" },
@@ -341,28 +377,11 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     ]);
   });
 
-  it("grupo principal em português digitado pelo profissional aparece no PDF (achado D59)", () => {
-    const m = withSections({ workout_plan: { title: "T", workouts: [{ letter: "A", name: "Peito / Ombro", primary_muscle_group: "peito", exercises: [] }, { letter: "B", name: "X", primary_muscle_group: "braços", exercises: [] }] } });
-    const t = m.sections.find((x) => x.key === "workout_plan")?.table;
-    expect(t?.columns.map((c) => c.label)).toContain("Grupo");
-    expect(t?.rows.map((r) => r.muscle)).toEqual(["Peito", "Braços"]);
-  });
-
-  it("grupo do treino vem dos exercícios quando o dia não tem grupo principal; coluna some sem dado (achado D58)", () => {
-    const withEx = withSections({ workout_plan: { title: "T", workouts: [{ letter: "A", name: "X", primary_muscle_group: null, exercises: [{ muscle_groups: ["biceps"] }, { muscle_groups: ["triceps", "biceps"] }] }] } });
-    const t1 = withEx.sections.find((x) => x.key === "workout_plan")?.table;
-    expect(t1?.rows[0].muscle).toBe("Bíceps, Tríceps");
-    expect(t1?.columns.map((c) => c.label)).toContain("Grupo");
-    const none = withSections({ workout_plan: { title: "T", workouts: [{ letter: "A", name: "X", primary_muscle_group: null, exercises: [{}] }] } });
-    expect(none.sections.find((x) => x.key === "workout_plan")?.table?.columns.map((c) => c.label)).not.toContain("Grupo");
-  });
-
   it("nenhum enum cru em inglês no PDF completo (achado D57)", () => {
     const m = withSections({
       weight: [{ measured_at: "2026-06-01", weight_kg: 80, source: "web" }, { measured_at: "2026-06-02", weight_kg: 80, source: "xyz" }],
       anthropometry: [{ assessed_at: "2026-06-01", method: "bioimpedance", weight: 80, body_fat_pct: 20 }, { assessed_at: "2026-06-02", method: "skinfold", weight: 80, body_fat_pct: 20 }],
       adherence: { score: 70, level: "moderada", streak: 1, weekly_completion_rate: 50 },
-      workout_plan: { title: "T", workouts: [{ letter: "A", name: "X", primary_muscle_group: "abs", exercises: [] }, { letter: "B", name: "Y", primary_muscle_group: "biceps", exercises: [] }] },
       recovery: [
         { muscle_group: "abs", status: "weakened", last_trained_at: null },
         { muscle_group: "lower_back", status: "fatigued", last_trained_at: null },
@@ -378,7 +397,6 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     expect(cell("weight").map((r) => r.source)).toEqual(["Profissional", "—"]);
     expect(cell("anthropometry").map((r) => r.method)).toEqual(["Bioimpedância", "Dobras cutâneas"]);
     expect(m.sections.find((x) => x.key === "adherence")?.kpis?.[1].value).toBe("Moderada");
-    expect(cell("workout_plan").map((r) => r.muscle)).toEqual(["Abdômen", "Bíceps"]);
     expect(cell("recovery").map((r) => [r.muscle, r.status])).toEqual([
       ["Abdômen", "Enfraquecido"], ["Lombar", "Fadigado"], ["Bíceps", "Em recuperação"], ["Peito", "Recuperado"], ["Dorsais", "Neutro"],
     ]);

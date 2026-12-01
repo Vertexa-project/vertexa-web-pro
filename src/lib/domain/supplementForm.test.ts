@@ -13,7 +13,7 @@ describe("supplementForm", () => {
   });
   it("campos vazios viram null e valores são aparados", () => {
     const r = validateSupplement(f({ name: "  Creatina ", dose: " 5 g ", brand: "", notes: "  " }), "supplement");
-    expect(r.ok && r.value).toEqual({ name: "Creatina", dose: "5 g", timeLabel: null, brand: null, notes: null, reminderTime: null });
+    expect(r.ok && r.value).toEqual({ name: "Creatina", dose: "5 g", timeLabel: null, brand: null, notes: null, reminderTime: null, startsOn: null, endsOn: null });
   });
   it("limites de marca (80), observação (300) e dose (80)", () => {
     expect(validateSupplement(f({ name: "x", brand: "a".repeat(81) }), "supplement").ok).toBe(false);

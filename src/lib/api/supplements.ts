@@ -32,6 +32,9 @@ export interface CreateSupplementInput {
   notes?: string | null;
   /** "HH:MM:SS" ou null. */
   reminderTime?: string | null;
+  /** Vigência (YYYY-MM-DD, opcionais): o relatório só conta os dias dentro dela. */
+  startsOn?: string | null;
+  endsOn?: string | null;
   /** Posição na lista; se omitido, entra no fim (max(order_index)+1). */
   orderIndex?: number;
 }
@@ -62,6 +65,8 @@ export async function createSupplement(input: CreateSupplementInput): Promise<Su
       brand: input.brand?.trim() || null,
       notes: input.notes?.trim() || null,
       reminder_time: input.reminderTime || null,
+      starts_on: input.startsOn || null,
+      ends_on: input.endsOn || null,
       order_index: orderIndex,
     })
     .select("*")
@@ -78,6 +83,8 @@ export interface UpdateSupplementInput {
   brand?: string | null;
   notes?: string | null;
   reminderTime?: string | null;
+  startsOn?: string | null;
+  endsOn?: string | null;
   orderIndex?: number;
 }
 
@@ -89,6 +96,8 @@ export async function updateSupplement(input: UpdateSupplementInput): Promise<Su
   if (input.brand !== undefined) patch.brand = input.brand?.trim() || null;
   if (input.notes !== undefined) patch.notes = input.notes?.trim() || null;
   if (input.reminderTime !== undefined) patch.reminder_time = input.reminderTime || null;
+  if (input.startsOn !== undefined) patch.starts_on = input.startsOn || null;
+  if (input.endsOn !== undefined) patch.ends_on = input.endsOn || null;
   if (input.orderIndex !== undefined) patch.order_index = input.orderIndex;
 
   const { data, error } = await supabase

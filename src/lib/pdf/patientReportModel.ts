@@ -6,6 +6,7 @@ import { formatNumber } from "@/lib/domain/format";
 import { streakLabel } from "@/lib/domain/plural";
 import { methodLabel } from "@/lib/domain/anthropometry";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
+import { lowCoverageNotice } from "@/lib/domain/reportCoverage";
 import {
   activityTypeLabel,
   appointmentStatusLabel,
@@ -161,24 +162,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
         ] }
       : { key: "adherence", title: "Adesão (VRI)", emptyText: "Sem snapshot de adesão." });
   }
-  if ("workout_plan" in sec) {
-    const wp = obj(sec.workout_plan);
-    const workouts = arr(wp?.workouts);
-    // Grupo do dia: o principal gravado; sem ele, os grupos dos exercícios do dia. Coluna some se nenhum dia tiver grupo.
-    const groupOf = (w: Record<string, unknown>): string => {
-      if (w.primary_muscle_group) return muscleGroupLabelSafe(w.primary_muscle_group as string);
-      const keys = [...new Set(arr(w.exercises).flatMap((e) => (Array.isArray(e.muscle_groups) ? (e.muscle_groups as string[]) : [])))];
-      return keys.length ? keys.map((k) => muscleGroupLabelSafe(k)).join(", ") : "—";
-    };
-    const wRows = workouts.map((w) => ({ letter: (w.letter as string) || "—", name: (w.name as string) || "—", muscle: groupOf(w), ex: String(arr(w.exercises).length) }));
-    const hasGroup = wRows.some((r) => r.muscle !== "—");
-    push(wp
-      ? { key: "workout_plan", title: `Plano de treino${wp.title ? ` — ${wp.title}` : ""}`, table: {
-          columns: [{ key: "letter", label: "Dia" }, { key: "name", label: "Treino" }, ...(hasGroup ? [{ key: "muscle", label: "Grupo" }] : []), { key: "ex", label: "Exercícios", align: "right" as const }],
-          rows: wRows,
-        } }
-      : { key: "workout_plan", title: "Plano de treino", emptyText: "Sem plano de treino ativo." });
-  }
+  // A ficha de treino (workout_plan) NÃO entra: o relatório mostra evolução, não a ficha (BUG-05).
   if ("nutrition_plan" in sec) {
     const np = obj(sec.nutrition_plan);
     const meals = arr(np?.meals);
@@ -256,7 +240,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
         key: "hydration",
         title: "Hidratação",
         kpis: [
-          { label: "Média por dia registrado", value: `${dec(total / days.length)} L` },
+          { label: "Média por dia registrado", value: `${dec(total / days.length)} L`, sub: lowCoverageNotice(days.length, nDays) ?? undefined },
           { label: "Dias com registro", value: nDays > 0 ? `${days.length} de ${nDays}` : String(days.length) },
           { label: "Melhor dia", value: `${dec(best.liters)} L`, sub: fmtD(best.day) },
         ],
@@ -276,7 +260,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
       const best = nights.reduce((a, r) => (r.hours > a.hours ? r : a), nights[0]);
       const rated = nights.filter((r) => r.quality != null);
       const kpis: Array<{ label: string; value: string; sub?: string }> = [
-        { label: "Média por noite registrada", value: `${dec(avg)} h` },
+        { label: "Média por noite registrada", value: `${dec(avg)} h`, sub: lowCoverageNotice(nights.length, nDays) ?? undefined },
         { label: "Noites com registro", value: nDays > 0 ? `${nights.length} de ${nDays}` : String(nights.length) },
         { label: "Maior sono", value: `${dec(best.hours)} h`, sub: fmtD(best.day) },
       ];
@@ -306,16 +290,20 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
 
   if ("supplement_intakes" in sec) {
     const days = arr(sec.supplement_intakes)
-      .map((i) => ({ day: String(i.day ?? ""), taken: toNum(i.taken), total: toNum(i.total) }))
-      .filter((i): i is { day: string; taken: number; total: number | null } => i.day !== "" && i.taken != null);
+      .map((i) => ({ day: String(i.day ?? ""), taken: toNum(i.taken), total: toNum(i.total), possible: toNum(i.possible) }))
+      .filter((i): i is { day: string; taken: number; total: number | null; possible: number | null } => i.day !== "" && i.taken != null);
     if (days.length) {
       const taken = days.reduce((a, i) => a + i.taken, 0);
+      // Denominador: `possible` da RPC = por suplemento, só os dias da vigência ∩ período (sem vigência = desde o cadastro).
+      // Respostas antigas (sem `possible`) caem no cálculo anterior: maior total × dias do período.
+      const rpcPossible = Math.max(0, ...days.map((i) => i.possible ?? 0));
+      const hasPossible = days.some((i) => i.possible != null);
       const supplementsCount = Math.max(0, ...days.map((i) => i.total ?? 0));
-      const possible = supplementsCount * nDays;
+      const possible = hasPossible ? rpcPossible : supplementsCount * nDays;
       const kpis: Array<{ label: string; value: string; sub?: string }> = [
         possible > 0 ? { label: "Doses marcadas", value: String(taken), sub: `de ${possible} possíveis` } : { label: "Doses marcadas", value: String(taken) },
       ];
-      if (possible > 0) kpis.push({ label: "Adesão", value: `${Math.min(100, Math.round((taken / possible) * 100))}%` });
+      if (possible > 0) kpis.push({ label: "Adesão", value: `${Math.min(100, Math.round((taken / possible) * 100))}%`, sub: lowCoverageNotice(days.length, nDays) ?? undefined });
       kpis.push({ label: "Dias com marcação", value: nDays > 0 ? `${days.length} de ${nDays}` : String(days.length) });
       const weeks = new Map<string, { taken: number; n: number }>();
       for (const i of days) {
@@ -366,7 +354,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
 
   // Ordem de leitura do período: evolução → dados corporais → treino → alimentação/água → suplementos → adesão.
-  const ORDER = ["evolution", "weight", "anthropometry", "workout_execution", "workout_plan", "nutrition_plan", "hydration", "sleep", "supplements", "supplement_intakes", "adherence", "recovery", "documents", "appointments", "achievements", "timeline"];
+  const ORDER = ["evolution", "weight", "anthropometry", "workout_execution", "nutrition_plan", "hydration", "sleep", "supplements", "supplement_intakes", "adherence", "recovery", "documents", "appointments", "achievements", "timeline"];
   const rank = (k: string) => { const i = ORDER.indexOf(k); return i === -1 ? ORDER.length : i; };
   sections.sort((a, b) => rank(a.key) - rank(b.key));
 

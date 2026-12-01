@@ -25,14 +25,13 @@ export const REPORT_SECTIONS = [
 ] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 
-/** Conjunto padrão exportado pelo botão: identidade, evolução (peso/medidas/fotos), treino, água,
+/** Conjunto padrão exportado pelo botão: identidade, evolução (peso/medidas/fotos), execução de treino (sem a ficha), água,
  *  suplementação, planos e adesão — tudo no período escolhido. */
 export const DEFAULT_REPORT_SECTIONS: ReportSection[] = [
   "identity",
   "weight",
   "anthropometry",
   "photos",
-  "workout_plan",
   "workout_execution",
   "nutrition_plan",
   "hydration",
@@ -49,7 +48,6 @@ export const BATCH_REPORT_SECTIONS: ReportSection[] = [
   "identity",
   "weight",
   "anthropometry",
-  "workout_plan",
   "nutrition_plan",
   "supplements",
   "adherence",

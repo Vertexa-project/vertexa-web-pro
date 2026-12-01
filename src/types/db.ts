@@ -187,6 +187,9 @@ export interface Supplement {
   notes?: string | null;
   /** hora do lembrete no app ("HH:MM:SS") ou null. */
   reminder_time?: string | null;
+  /** Vigência opcional (migration 20261201160000): o relatório conta só os dias dentro dela. */
+  starts_on?: string | null;
+  ends_on?: string | null;
 }
 
 // Documento/exame do paciente (PDF/imagem) — bucket PRIVADO 'patient-documents' + URL assinada

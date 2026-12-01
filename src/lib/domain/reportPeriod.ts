@@ -11,3 +11,67 @@ export function validateCustomPeriod(from: string, to: string, today: string): s
   if (days > MAX_REPORT_WINDOW_DAYS) return "O período máximo é de 12 meses.";
   return null;
 }
+
+// ── Presets do relatório (Quadro #2114 · Entrega 4 · BUG-05) ─────────────────────────────────────────
+export const CUSTOM_PERIOD = "custom";
+/** Preset "Desde a última consulta": início = dia da última consulta concluída do paciente. */
+export const SINCE_LAST_CONSULT = "since-last";
+
+export interface PeriodPreset {
+  value: string;
+  label: string;
+  days: number;
+}
+/** Presets fixos, em ordem crescente: 7, 30, 60, 90, 180 e 365 dias. */
+export const PERIOD_PRESETS: PeriodPreset[] = [
+  { value: "7", label: "Últimos 7 dias", days: 7 },
+  { value: "30", label: "Últimos 30 dias", days: 30 },
+  { value: "60", label: "Últimos 60 dias", days: 60 },
+  { value: "90", label: "Últimos 90 dias", days: 90 },
+  { value: "180", label: "Últimos 6 meses", days: 180 },
+  { value: "365", label: "Últimos 12 meses", days: 365 },
+];
+
+export const SINCE_LAST_LABEL = "Desde a última consulta";
+export const SINCE_LAST_UNAVAILABLE = "Sem consulta concluída para este paciente: não há data de partida. Escolha outro período.";
+
+/** YYYY-MM-DD no fuso local do navegador. */
+export function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Estado do preset "desde a última consulta": habilitado só com uma consulta concluída conhecida. */
+export function sinceLastState(lastConsultYmd: string | null | undefined): { enabled: boolean; hint: string | null } {
+  return lastConsultYmd ? { enabled: true, hint: null } : { enabled: false, hint: SINCE_LAST_UNAVAILABLE };
+}
+
+export type ResolvedPeriod = { ok: true; from: string; to: string } | { ok: false; error: string };
+
+/**
+ * Resolve a escolha do usuário em from/to (YYYY-MM-DD). `now` injetável.
+ * - número (7/30/60/90/180/365): últimos N dias até hoje;
+ * - since-last: do dia da última consulta concluída até hoje (sem consulta → erro);
+ * - custom: datas informadas, validadas.
+ */
+export function resolveReportPeriod(
+  value: string,
+  now: Date,
+  opts: { customFrom?: string; customTo?: string; lastConsultYmd?: string | null } = {},
+): ResolvedPeriod {
+  const today = ymd(now);
+  if (value === CUSTOM_PERIOD) {
+    const from = opts.customFrom ?? "";
+    const to = opts.customTo ?? "";
+    const invalid = validateCustomPeriod(from, to, today);
+    return invalid ? { ok: false, error: invalid } : { ok: true, from, to };
+  }
+  if (value === SINCE_LAST_CONSULT) {
+    if (!opts.lastConsultYmd) return { ok: false, error: SINCE_LAST_UNAVAILABLE };
+    const invalid = validateCustomPeriod(opts.lastConsultYmd, today, today);
+    return invalid
+      ? { ok: false, error: invalid === "O período máximo é de 12 meses." ? "A última consulta foi há mais de 12 meses. Use “Personalizado” (máx. 12 meses)." : invalid }
+      : { ok: true, from: opts.lastConsultYmd, to: today };
+  }
+  const preset = PERIOD_PRESETS.find((p) => p.value === value) ?? PERIOD_PRESETS.find((p) => p.value === "90")!;
+  return { ok: true, from: ymd(new Date(now.getTime() - preset.days * 24 * 60 * 60 * 1000)), to: today };
+}

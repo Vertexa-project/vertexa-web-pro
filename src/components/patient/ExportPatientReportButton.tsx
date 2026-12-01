@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 
@@ -10,21 +11,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DEFAULT_REPORT_SECTIONS, isReportAuthzError } from "@/lib/api/report";
-import { validateCustomPeriod } from "@/lib/domain/reportPeriod";
+import { getLastFinalizedConsultAt } from "@/lib/api/lastConsultation";
+import {
+  CUSTOM_PERIOD as CUSTOM,
+  PERIOD_PRESETS as PERIODS,
+  SINCE_LAST_CONSULT,
+  SINCE_LAST_LABEL,
+  resolveReportPeriod,
+  sinceLastState,
+  ymd,
+} from "@/lib/domain/reportPeriod";
 import { captureException } from "@/lib/observability/sentry";
-
-// Janela ≤ 366 dias (limite da RPC). Sem "todo o período".
-const CUSTOM = "custom";
-const PERIODS: Array<{ value: string; label: string; days: number }> = [
-  { value: "30", label: "Últimos 30 dias", days: 30 },
-  { value: "90", label: "Últimos 90 dias", days: 90 },
-  { value: "180", label: "Últimos 6 meses", days: 180 },
-  { value: "365", label: "Últimos 12 meses", days: 365 },
-];
-
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /**
  * Botão "Relatório completo (PDF)". O ÚNICO caminho para o pacote é a RPC export_patient_report
@@ -38,27 +35,29 @@ export function ExportPatientReportButton({ patientId }: { patientId: string }) 
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Data da última consulta concluída (habilita "Desde a última consulta"); erro/sem consulta = desabilitado.
+  const lastConsult = useQuery({
+    queryKey: ["patient", patientId, "last-finalized-consult"],
+    queryFn: () => getLastFinalizedConsultAt(patientId),
+    enabled: Boolean(patientId),
+    staleTime: 60_000,
+  });
+  const lastConsultYmd = lastConsult.data ? ymd(new Date(lastConsult.data)) : null;
+  const sinceLast = sinceLastState(lastConsultYmd);
+
   async function handleExport() {
     setError(null);
     setGenerating(true);
     try {
       const now = new Date();
-      let fromYmd: string;
-      let toYmd: string;
-      if (periodValue === CUSTOM) {
-        const invalid = validateCustomPeriod(customFrom, customTo, ymd(now));
-        if (invalid) {
-          setError(invalid);
-          setGenerating(false);
-          return;
-        }
-        fromYmd = customFrom;
-        toYmd = customTo;
-      } else {
-        const period = PERIODS.find((p) => p.value === periodValue) ?? PERIODS[1];
-        fromYmd = ymd(new Date(now.getTime() - period.days * 24 * 60 * 60 * 1000));
-        toYmd = ymd(now);
+      const resolved = resolveReportPeriod(periodValue, now, { customFrom, customTo, lastConsultYmd });
+      if (!resolved.ok) {
+        setError(resolved.error);
+        setGenerating(false);
+        return;
       }
+      const fromYmd = resolved.from;
+      const toYmd = resolved.to;
       // Lazy: @react-pdf só entra no bundle ao exportar de fato.
       const { downloadPatientReport } = await import("@/lib/pdf/generatePatientReport");
       await downloadPatientReport(
@@ -83,7 +82,7 @@ export function ExportPatientReportButton({ patientId }: { patientId: string }) 
     <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
       <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
         <Select value={periodValue} onValueChange={setPeriodValue} disabled={generating}>
-          <SelectTrigger className="h-9 w-40" aria-label="Período do relatório">
+          <SelectTrigger className="h-9 w-52 max-w-full" aria-label="Período do relatório">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -92,6 +91,9 @@ export function ExportPatientReportButton({ patientId }: { patientId: string }) 
                 {p.label}
               </SelectItem>
             ))}
+            <SelectItem value={SINCE_LAST_CONSULT} disabled={!sinceLast.enabled}>
+              {SINCE_LAST_LABEL}
+            </SelectItem>
             <SelectItem value={CUSTOM}>Personalizado…</SelectItem>
           </SelectContent>
         </Select>
@@ -123,6 +125,9 @@ export function ExportPatientReportButton({ patientId }: { patientId: string }) 
           {generating ? "Gerando…" : "Relatório completo (PDF)"}
         </Button>
       </div>
+      {!sinceLast.enabled && !lastConsult.isLoading ? (
+        <p className="max-w-full text-xs text-muted-foreground">“{SINCE_LAST_LABEL}” indisponível: {sinceLast.hint}</p>
+      ) : null}
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </div>
   );

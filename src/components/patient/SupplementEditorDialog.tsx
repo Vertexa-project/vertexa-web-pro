@@ -68,6 +68,8 @@ export function SupplementEditorDialog({ patientId, existing, kind, open, onOpen
             brand: existing.brand ?? "",
             notes: existing.notes ?? "",
             reminderTime: reminderToInput(existing.reminder_time),
+            startsOn: existing.starts_on ?? "",
+            endsOn: existing.ends_on ?? "",
           }
         : emptySupplementForm(),
     );
@@ -158,6 +160,17 @@ export function SupplementEditorDialog({ patientId, existing, kind, open, onOpen
               <Label htmlFor="sup-reminder">Lembrete às</Label>
               <Input id="sup-reminder" type="time" value={form.reminderTime} onChange={(e) => set({ reminderTime: e.target.value })} />
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="sup-starts">Início do uso</Label>
+              <Input id="sup-starts" type="date" value={form.startsOn} max={form.endsOn || undefined} onChange={(e) => set({ startsOn: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sup-ends">Fim do uso</Label>
+              <Input id="sup-ends" type="date" value={form.endsOn} min={form.startsOn || undefined} onChange={(e) => set({ endsOn: e.target.value })} />
+            </div>
+            <p className="col-span-2 text-xs text-muted-foreground">Opcional. O relatório só conta a adesão nos dias dentro do uso; sem datas, vale desde o cadastro.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="sup-notes">Observação para o paciente</Label>

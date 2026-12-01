@@ -16,17 +16,8 @@ import {
 } from "@/components/ui/select";
 import { useListPatients } from "@/hooks/usePatients";
 import { BATCH_REPORT_SECTIONS, MAX_BATCH_PATIENTS } from "@/lib/api/report";
+import { PERIOD_PRESETS as PERIODS, SINCE_LAST_LABEL, resolveReportPeriod } from "@/lib/domain/reportPeriod";
 import { captureException } from "@/lib/observability/sentry";
-
-const PERIODS = [
-  { value: "90", label: "Últimos 90 dias", days: 90 },
-  { value: "180", label: "Últimos 6 meses", days: 180 },
-  { value: "365", label: "Últimos 12 meses", days: 365 },
-];
-
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /**
  * Exportação em LOTE (WP-REPORT B): seleciona VÁRIOS pacientes (dentre os que o profissional já vê) +
@@ -78,16 +69,19 @@ export function BatchReportPage() {
       setError(`Selecione no máximo ${MAX_BATCH_PATIENTS} pacientes por lote.`);
       return;
     }
-    const period = PERIODS.find((p) => p.value === periodValue) ?? PERIODS[0];
     const now = new Date();
-    const from = new Date(now.getTime() - period.days * 24 * 60 * 60 * 1000);
+    const resolved = resolveReportPeriod(periodValue, now);
+    if (!resolved.ok) {
+      setError(resolved.error);
+      return;
+    }
     setGenerating(true);
     setProgress({ done: 0, total: ids.length });
     try {
       const { downloadBatchReport, downloadBatchZip } = await import("@/lib/pdf/generateBatchReport");
       const run = format === "zip" ? downloadBatchZip : downloadBatchReport;
       const outcome = await run(
-        { patientIds: ids, from: ymd(from), to: ymd(now), sections: format === "zip" ? [] : BATCH_REPORT_SECTIONS, patientNames: nameById },
+        { patientIds: ids, from: resolved.from, to: resolved.to, sections: format === "zip" ? [] : BATCH_REPORT_SECTIONS, patientNames: nameById },
         (done, total) => setProgress({ done, total }),
         now,
       );
@@ -111,7 +105,7 @@ export function BatchReportPage() {
         title="Exportar relatórios em lote"
         description={format === "zip" ? "Selecione pacientes e baixe um arquivo ZIP com um relatório PDF por paciente." : "Selecione pacientes e gere um PDF único com um bloco por paciente."}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Select value={format} onValueChange={(v) => setFormat(v as "zip" | "single")} disabled={generating}>
               <SelectTrigger className="h-9 w-56" aria-label="Formato do relatório">
                 <SelectValue />
@@ -122,7 +116,7 @@ export function BatchReportPage() {
               </SelectContent>
             </Select>
             <Select value={periodValue} onValueChange={setPeriodValue} disabled={generating}>
-              <SelectTrigger className="h-9 w-40" aria-label="Período do relatório">
+              <SelectTrigger className="h-9 w-44 max-w-full" aria-label="Período do relatório">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -131,6 +125,9 @@ export function BatchReportPage() {
                     {p.label}
                   </SelectItem>
                 ))}
+                <SelectItem value="since-last" disabled>
+                  {SINCE_LAST_LABEL} (só no relatório individual)
+                </SelectItem>
               </SelectContent>
             </Select>
             <Button onClick={handleExport} disabled={generating || selected.size === 0 || overLimit}>
