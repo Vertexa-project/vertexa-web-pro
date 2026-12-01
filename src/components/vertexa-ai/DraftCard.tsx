@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, FileText, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,12 @@ export function DraftCard({
   const { draft, status } = view;
   const [text, setText] = useState(view.text);
   const closed = status === "usado" || status === "descartado";
+  const copiedRef = useRef<HTMLParagraphElement>(null);
+  const copied = status === "usado" && draft.kind !== "mensagem";
+  useEffect(() => {
+    // A confirmação fica onde estava o botão e entra na área visível do chat (achado D114).
+    if (copied) copiedRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [copied]);
 
   return (
     <div className={cn("mt-2 rounded-lg border bg-card p-3 text-sm", status === "descartado" ? "opacity-60" : "border-warning/50")}>
@@ -39,12 +45,6 @@ export function DraftCard({
           {STATUS_TEXT[status]}
         </span>
       </div>
-      {status === "usado" && draft.kind !== "mensagem" ? (
-        <p role="status" className="mt-1 flex items-center gap-1 text-xs text-success">
-          <Check className="h-3.5 w-3.5" aria-hidden />
-          Copiado para a área de transferência. Cole onde quiser.
-        </p>
-      ) : null}
 
       {draft.fields.length > 0 && draft.kind !== "mensagem" ? (
         <dl className="mt-2 space-y-1.5">
@@ -69,6 +69,18 @@ export function DraftCard({
         ) : (
           <p className="mt-2 whitespace-pre-line break-words rounded-md bg-muted p-2 text-foreground">“{view.text}”</p>
         )
+      ) : null}
+
+      {copied ? (
+        <p
+          ref={copiedRef}
+          role="status"
+          data-testid="draft-copiado"
+          className="mt-3 flex items-center gap-1.5 rounded-md bg-success/10 px-2 py-1.5 text-sm font-medium text-success"
+        >
+          <Check className="h-4 w-4 shrink-0" aria-hidden />
+          Copiado para a área de transferência. Cole onde quiser.
+        </p>
       ) : null}
 
       {!closed ? (
