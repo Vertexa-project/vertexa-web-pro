@@ -46,7 +46,7 @@ describe("WorkoutTab", () => {
     const longo = "Treino_A_superiores_peitoral_ombros_triceps_biceps_costas_antebraco_abdomen_lombar_gluteos_quadriceps";
     plan.data = { id: "pl", title: "Plano", goal: longo, workouts: [{ id: "w", workout_plan_id: "pl", letter: "A", name: longo, primary_muscle_group: "abs", day_index: 0, estimated_minutes: 40, workout_exercises: [ex("1")] }] };
     render(<WorkoutTab patient={{ id: "p" } as never} />);
-    const nome = screen.getAllByText(longo).find((e) => e.tagName === "SPAN" && e.className.includes("break-words")) as HTMLElement;
+    const nome = screen.getAllByText(longo).find((e) => e.tagName === "SPAN" && e.className.includes("break-words") && !e.className.includes("block")) as HTMLElement;
     expect(nome.className).toContain("min-w-0");
     const header = nome.closest("[class*='flex-row']") as HTMLElement;
     expect(header.className).toContain("flex-wrap");
