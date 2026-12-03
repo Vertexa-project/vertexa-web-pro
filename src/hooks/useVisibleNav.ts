@@ -3,6 +3,7 @@ import { useFinContext } from "@/hooks/useFin";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
 import { NO_FIN_ACCESS, type FinAccess } from "@/lib/domain/finAccess";
+import { canSeeExpedicoes } from "@/lib/domain/expedicoes";
 import { gestaoTabs } from "@/lib/domain/gestaoNav";
 
 /**
@@ -12,7 +13,9 @@ import { gestaoTabs } from "@/lib/domain/gestaoNav";
  */
 export function filterNav(items: NavItem[], isClinicAdmin: boolean, access: FinAccess = NO_FIN_ACCESS): NavItem[] {
   const tabs = gestaoTabs(isClinicAdmin, access);
+  const clinical = canSeeExpedicoes(isClinicAdmin || access.isAdmin, access.roles.map((r) => r.role));
   return items.flatMap((i) => {
+    if (i.expedicoes) return clinical ? [i] : [];
     if (!i.gestao) return [i];
     return tabs.length === 0 ? [] : [{ ...i, path: tabs[0].to }];
   });

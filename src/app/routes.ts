@@ -6,6 +6,7 @@ import {
   KanbanSquare,
   LifeBuoy,
   MessageSquare,
+  Mountain,
   Settings,
   Users,
   type LucideIcon,
@@ -26,6 +27,8 @@ export interface NavItem {
    * (mesma regra de papéis de antes: admin da clínica ou papel que alcança a área) e navega para a primeira delas.
    */
   gestao?: boolean;
+  /** Item «Expedições»: só aparece para quem tem acesso clínico (admin, profissional clínico ou gestor); Recepção/Financeiro/Estoque não veem. */
+  expedicoes?: boolean;
 }
 
 // Fonte única do menu (redesign P2 — ordem do guia, seção "Mapa do app"). «Vertexa IA» não é rota: é o painel lateral (VertexaAiButton no topo do menu e na barra superior).
@@ -44,6 +47,7 @@ export const mainNav: NavItem[] = [
     gestao: true,
     alsoActiveOn: ["/financeiro", "/estoque", "/documentos"],
   },
+  { path: "/expedicoes", label: "Expedições", icon: Mountain, expedicoes: true },
   { path: "/biblioteca", label: "Biblioteca", icon: Dumbbell },
   // "Modelos" (roadmap) fica FORA do menu até ficar pronto (redesign P1 · item 8).
 ];

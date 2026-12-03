@@ -8,6 +8,7 @@ function PatientsAlias() {
 }
 
 import { AppShell } from "@/layouts/AppShell";
+import { ExpedicoesLayout } from "@/layouts/ExpedicoesLayout";
 import { GestaoLayout } from "@/layouts/GestaoLayout";
 import { RelacionamentoLayout } from "@/layouts/RelacionamentoLayout";
 import { PlatformShell } from "@/layouts/PlatformShell";
@@ -40,6 +41,7 @@ const PatientProfilePage = lazy(() =>
 const PlansPage = lazy(() => import("@/pages/PlansPage").then((m) => ({ default: m.PlansPage })));
 const MessagesPage = lazy(() => import("@/pages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
 const CampaignsPage = lazy(() => import("@/pages/CampaignsPage").then((m) => ({ default: m.CampaignsPage })));
+const ExpedicoesModeracaoPage = lazy(() => import("@/pages/ExpedicoesModeracaoPage").then((m) => ({ default: m.ExpedicoesModeracaoPage })));
 const ManagementPage = lazy(() => import("@/pages/ManagementPage").then((m) => ({ default: m.ManagementPage })));
 const FinanceLayout = lazy(() => import("@/pages/finance/FinanceLayout").then((m) => ({ default: m.FinanceLayout })));
 const FinanceMensalidades = lazy(() => import("@/pages/finance/FinanceLayout").then((m) => ({ default: m.FinanceMensalidades })));
@@ -324,6 +326,14 @@ export const router = createBrowserRouter(
                 { path: "relacionamento/campanhas", element: <CampaignsPage /> },
                 { path: "mensagens", element: <MessagesPage /> },
                 { path: "campanhas", element: <CampaignsPage /> },
+              ],
+            },
+            {
+              // Expedições (Quadro #2280): uma página com abas. Hoje Moderação; a Entrega 5 (ligar, criar, acompanhar) entra como novas abas aqui.
+              element: <ExpedicoesLayout />,
+              children: [
+                { path: "expedicoes", element: <Navigate to="/expedicoes/moderacao" replace /> },
+                { path: "expedicoes/moderacao", element: <ExpedicoesModeracaoPage /> },
               ],
             },
             {

@@ -21,8 +21,8 @@ describe("menu", () => {
     expect(all.some((i) => /modelos/i.test(i.label))).toBe(false);
   });
 
-  it("ordem do guia: Hoje, Pacientes, Agenda, Jornada, Relacionamento, Gestão, Biblioteca + Configurações no rodapé", () => {
-    expect(labels(mainNav)).toEqual(["Hoje", "Pacientes", "Agenda", "Jornada", "Relacionamento", "Gestão", "Biblioteca"]);
+  it("ordem do guia: Hoje, Pacientes, Agenda, Jornada, Relacionamento, Gestão, Expedições, Biblioteca + Configurações no rodapé", () => {
+    expect(labels(mainNav)).toEqual(["Hoje", "Pacientes", "Agenda", "Jornada", "Relacionamento", "Gestão", "Expedições", "Biblioteca"]);
     expect(labels(footerNav)).toEqual(["Configurações", "Ajuda e suporte"]);
     expect(mainNav.map((i) => i.path).slice(0, 3)).toEqual(["/", "/pacientes", "/agenda"]);
     // Os itens antigos saíram do menu (as rotas seguem montadas): Dashboard, Mensagens, Campanhas, Financeiro, Estoque, Documentos.
@@ -31,7 +31,7 @@ describe("menu", () => {
     }
   });
 
-  it("admin vê os 7 itens e Gestão abre na Visão geral", () => {
+  it("admin vê os 8 itens e Gestão abre na Visão geral", () => {
     const items = nav(true);
     expect(labels(items)).toEqual(labels(mainNav));
     expect(items.find((i) => i.gestao)?.path).toBe("/gestao");
@@ -50,7 +50,23 @@ describe("menu", () => {
     expect(nav(false, PROFISSIONAL).find((i) => i.gestao)?.path).toBe("/documentos");
     const none = nav(false);
     expect(none.some((i) => i.gestao)).toBe(false);
-    expect(labels(none)).toEqual(["Hoje", "Pacientes", "Agenda", "Jornada", "Relacionamento", "Biblioteca"]);
+    expect(labels(none)).toEqual(["Hoje", "Pacientes", "Agenda", "Jornada", "Relacionamento", "Expedições", "Biblioteca"]);
+  });
+});
+
+describe("menu · Expedições (Moderação do mural)", () => {
+  it("admin, profissional clínico e gestor veem o item; Recepção, Financeiro e Estoque (sozinhos) não", () => {
+    expect(labels(nav(true))).toContain("Expedições");
+    expect(labels(nav(false, PROFISSIONAL))).toContain("Expedições");
+    expect(labels(nav(false, { roles: [{ role: "gestor", all_units: true, unit_ids: [] }], can: {} }))).toContain("Expedições");
+    expect(labels(nav(false, { roles: [{ role: "recepcao", all_units: true, unit_ids: [] }, { role: "gestor", all_units: true, unit_ids: [] }], can: {} }))).toContain("Expedições");
+    for (const raw of [RECEPCAO, FINANCEIRO, ESTOQUISTA]) expect(labels(nav(false, raw))).not.toContain("Expedições");
+  });
+  it("o item leva a /expedicoes e fica ativo nas abas (Moderação hoje; a Entrega 5 reaproveita)", () => {
+    const it2 = mainNav.find((i) => i.label === "Expedições")!;
+    expect(it2.path).toBe("/expedicoes");
+    for (const p of ["/expedicoes", "/expedicoes/moderacao", "/expedicoes/painel"]) expect(isNavActive(it2, p)).toBe(true);
+    expect(isNavActive(it2, "/expedicoesx")).toBe(false);
   });
 });
 
