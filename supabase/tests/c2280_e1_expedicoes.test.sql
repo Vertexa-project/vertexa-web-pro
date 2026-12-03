@@ -85,7 +85,9 @@ begin
   perform pg_temp.chk('D2 Natal está aberta (janela 1 a 24/12) e Ano Novo em breve', (select c->>'status' from jsonb_array_elements(h->'catalog') c where c->>'slug' = 'natal') = 'aberta'
     and (select c->>'status' from jsonb_array_elements(h->'catalog') c where c->>'slug' = 'ano-novo') = 'em_breve', null);
   perform pg_temp.chk('D3 paciente lê só as próprias tabelas: comunidade da clínica dela (1) e catálogo (17)', (select count(*) from public.communities) = 1 and (select count(*) from public.expeditions) = 17, null);
-  perform pg_temp.expect('D4 modo cordada recusado nesta entrega', '22023', format('select public.join_expedition(%L, ''cordada'')', natal));
+  if to_regclass('public.cordadas') is null then   -- a partir da E3 'cordada' cria uma cordada (provado em c2280_e3_cordada.test.sql)
+    perform pg_temp.expect('D4 modo cordada recusado nesta entrega', '22023', format('select public.join_expedition(%L, ''cordada'')', natal));
+  end if;
   perform pg_temp.expect('D5 expedição só de cordada (Mães) recusada no solo', '22023', format('select public.join_expedition(%L, ''solo'')', maes));
   perform pg_temp.expect('D6 janela ainda não aberta (Ano Novo) recusada', '22023', format('select public.join_expedition(%L, ''solo'')', ano));
   perform pg_temp.expect('D7 expedição inexistente', 'P0002', format('select public.join_expedition(%L, ''solo'')', gen_random_uuid()));

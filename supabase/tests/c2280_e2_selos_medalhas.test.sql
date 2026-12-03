@@ -54,10 +54,13 @@ begin
   ---------------------------------------------------------------- A) estrutura, catálogo, grants
   perform pg_temp.chk('A1 catálogo do servidor: 24 medalhas e 23 selos, ids únicos', (select count(*) from private.achievement_catalog() where kind = 'medalha') = 24
     and (select count(*) from private.achievement_catalog() where kind = 'selo') = 23 and (select count(distinct key) from private.achievement_catalog()) = 47, null);
-  perform pg_temp.chk('A2 14 medalhas e 22 selos têm concessão; 10 medalhas e 1 selo (exp-cume-coletivo) sem dado',
-    (select count(*) from private.achievement_catalog() where kind = 'medalha' and awardable) = 14 and (select count(*) from private.achievement_catalog() where kind = 'selo' and awardable) = 22
+  perform pg_temp.chk('A2 medalhas e selos com concessão; o resto sem dado',
+    (select count(*) from private.achievement_catalog() where kind = 'medalha' and awardable) = case when to_regclass('public.cordadas') is null then 14 else 17 end
+    and (select count(*) from private.achievement_catalog() where kind = 'selo' and awardable) = 22
     and (select string_agg(key, ',' order by key) from private.achievement_catalog() where not awardable) =
-        'agua-em-dia,coracao-em-dia,corpo-livre,exp-cume-coletivo,guia,lider-de-cordada,maratona,milhao-de-passos,passos-10k,segurou-a-corda,semana-10k', null);
+        case when to_regclass('public.cordadas') is null
+             then 'agua-em-dia,coracao-em-dia,corpo-livre,exp-cume-coletivo,guia,lider-de-cordada,maratona,milhao-de-passos,passos-10k,segurou-a-corda,semana-10k'
+             else 'agua-em-dia,coracao-em-dia,corpo-livre,exp-cume-coletivo,maratona,milhao-de-passos,passos-10k,semana-10k' end, null);
   perform pg_temp.chk('A3 bônus por nível = PDF: Trilha +100, Altitude +300, Cume +600, Lendário +1.000 (nenhuma medalha fora disso)',
     not exists (select 1 from private.achievement_catalog() where kind = 'medalha' and bonus <> case nivel when 1 then 100 when 2 then 300 when 3 then 600 when 4 then 1000 end)
     and (select count(*) from private.achievement_catalog() where kind = 'medalha' and nivel = 4) = 1, null);
@@ -135,7 +138,7 @@ begin
   mm := public.my_achievements();
   perform pg_temp.chk('C1 my_achievements: 3 itens, todos sem visto_em; medal_animated_today = false; catálogo de 47 com 36 concedíveis',
     (mm->>'enabled')::boolean and jsonb_array_length(mm->'items') = 3 and not exists (select 1 from jsonb_array_elements(mm->'items') i where i->>'visto_em' is not null) and not (mm->>'medal_animated_today')::boolean
-    and jsonb_array_length(mm->'catalog') = 47 and (select count(*) from jsonb_array_elements(mm->'catalog') c where (c->>'awardable')::boolean) = 36, left(mm::text, 200));
+    and jsonb_array_length(mm->'catalog') = 47 and (select count(*) from jsonb_array_elements(mm->'catalog') c where (c->>'awardable')::boolean) = case when to_regclass('public.cordadas') is null then 36 else 39 end, left(mm::text, 200));
   perform pg_temp.chk('C2 progresso para a barra: 7 dias seguidos = 7 de 7 (cheia); 30 dias = 7 de 30; escaladas 1 de 5',
     mm->'progress'->'sequencia-7' = '[7,7]'::jsonb and mm->'progress'->'sequencia-30' = '[7,30]'::jsonb and mm->'progress'->'escalada-5' = '[1,5]'::jsonb, mm->>'progress');
   r := public.mark_achievements_seen(array['exp-primeira-trilha', 'sequencia-7', 'nao-existe']);
