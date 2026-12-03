@@ -41,6 +41,8 @@ const PatientProfilePage = lazy(() =>
 const PlansPage = lazy(() => import("@/pages/PlansPage").then((m) => ({ default: m.PlansPage })));
 const MessagesPage = lazy(() => import("@/pages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
 const CampaignsPage = lazy(() => import("@/pages/CampaignsPage").then((m) => ({ default: m.CampaignsPage })));
+const ExpedicoesListaPage = lazy(() => import("@/pages/ExpedicoesListaPage").then((m) => ({ default: m.ExpedicoesListaPage })));
+const ExpedicoesAcompanhamentoPage = lazy(() => import("@/pages/ExpedicoesAcompanhamentoPage").then((m) => ({ default: m.ExpedicoesAcompanhamentoPage })));
 const ExpedicoesModeracaoPage = lazy(() => import("@/pages/ExpedicoesModeracaoPage").then((m) => ({ default: m.ExpedicoesModeracaoPage })));
 const ManagementPage = lazy(() => import("@/pages/ManagementPage").then((m) => ({ default: m.ManagementPage })));
 const FinanceLayout = lazy(() => import("@/pages/finance/FinanceLayout").then((m) => ({ default: m.FinanceLayout })));
@@ -329,10 +331,12 @@ export const router = createBrowserRouter(
               ],
             },
             {
-              // Expedições (Quadro #2280): uma página com abas. Hoje Moderação; a Entrega 5 (ligar, criar, acompanhar) entra como novas abas aqui.
+              // Expedições (Quadro #2280): uma página com abas: Expedições (ligar, criar, editar), Acompanhamento e Moderação.
               element: <ExpedicoesLayout />,
               children: [
-                { path: "expedicoes", element: <Navigate to="/expedicoes/moderacao" replace /> },
+                { path: "expedicoes", element: <Navigate to="/expedicoes/lista" replace /> },
+                { path: "expedicoes/lista", element: <ExpedicoesListaPage /> },
+                { path: "expedicoes/acompanhamento", element: <ExpedicoesAcompanhamentoPage /> },
                 { path: "expedicoes/moderacao", element: <ExpedicoesModeracaoPage /> },
               ],
             },

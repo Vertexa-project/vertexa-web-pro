@@ -62,10 +62,10 @@ describe("menu · Expedições (Moderação do mural)", () => {
     expect(labels(nav(false, { roles: [{ role: "recepcao", all_units: true, unit_ids: [] }, { role: "gestor", all_units: true, unit_ids: [] }], can: {} }))).toContain("Expedições");
     for (const raw of [RECEPCAO, FINANCEIRO, ESTOQUISTA]) expect(labels(nav(false, raw))).not.toContain("Expedições");
   });
-  it("o item leva a /expedicoes e fica ativo nas abas (Moderação hoje; a Entrega 5 reaproveita)", () => {
+  it("o item leva a /expedicoes e fica ativo nas abas (Expedições, Acompanhamento, Moderação)", () => {
     const it2 = mainNav.find((i) => i.label === "Expedições")!;
     expect(it2.path).toBe("/expedicoes");
-    for (const p of ["/expedicoes", "/expedicoes/moderacao", "/expedicoes/painel"]) expect(isNavActive(it2, p)).toBe(true);
+    for (const p of ["/expedicoes", "/expedicoes/lista", "/expedicoes/acompanhamento", "/expedicoes/moderacao"]) expect(isNavActive(it2, p)).toBe(true);
     expect(isNavActive(it2, "/expedicoesx")).toBe(false);
   });
 });
