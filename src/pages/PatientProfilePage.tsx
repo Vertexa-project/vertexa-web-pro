@@ -25,6 +25,7 @@ import { ErrorState } from "@/components/feedback/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CommunicationsTab } from "@/components/comms/CommunicationsTab";
+import { MedicationsTab } from "@/components/medication/MedicationsTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAdherenceSnapshot } from "@/hooks/useAdherenceSnapshot";
 import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
@@ -205,7 +206,7 @@ export function PatientProfilePage() {
 
         <TabsContent value="resumo">
           {/* O Resumo abre outras abas pelos valores antigos (workout, nutrition…): goTo mapeia para aba + sub-aba. */}
-          <OverviewTab patient={patient} snapshot={snapshot} onGoToTab={(v) => goTo(v)} />
+          <OverviewTab patient={patient} snapshot={snapshot} onGoToTab={(v) => (v === "medications" ? goTo("planos", "medicamentos") : goTo(v))} />
         </TabsContent>
         <TabsContent value="timeline">
           <TimelineTab patientId={patient.id} />
@@ -223,6 +224,9 @@ export function PatientProfilePage() {
             </TabsContent>
             <TabsContent value="treino">
               <WorkoutTab patient={patient} />
+            </TabsContent>
+            <TabsContent value="medicamentos">
+              <MedicationsTab patientId={patient.id} clinicId={patient.clinic_id ?? null} />
             </TabsContent>
           </SubTabs>
         </TabsContent>

@@ -7,7 +7,7 @@ vi.mock("./RiskSignalsPanel", () => ({ RiskSignalsPanel: () => null }));
 vi.mock("./ReengagementLine", () => ({ ReengagementLine: () => null }));
 vi.mock("./WeeklyNoteCard", () => ({ WeeklyNoteCard: () => null }));
 vi.mock("./PreConsultaCard", () => ({ PreConsultaCard: () => <h3>PRE-CONSULTA</h3> })); // tem teste próprio
-vi.mock("@/components/medication/MedicationCard", () => ({ MedicationCard: () => null })); // tem teste próprio
+vi.mock("@/components/medication/MedicationSummaryCard", () => ({ MedicationSummaryCard: () => null })); // tem teste próprio
 vi.mock("./RemindersCard", () => ({ RemindersCard: ({ patientName }: { patientName: string }) => <h3>LEMBRETES de {patientName}</h3> })); // tem teste próprio
 vi.mock("@/components/care/CareScheduleCard", () => ({ CareScheduleCard: ({ patientName }: { patientName: string }) => <h3>CRONOGRAMA de {patientName}</h3> })); // tem teste próprio (E7)
 vi.mock("./ExamOrdersCard", () => ({ ExamOrdersCard: () => null })); // tem teste próprio (E6)

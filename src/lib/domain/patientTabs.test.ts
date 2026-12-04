@@ -7,7 +7,7 @@ describe("ficha do paciente: 6 abas + Comunicações (E8)", () => {
     expect(PATIENT_TABS.map((t) => t.label)).toEqual(["Resumo", "Timeline", "Prontuário", "Planos", "Evolução", "Documentos", "Comunicações"]);
   });
   it("Planos e Evolução trazem as sub-abas", () => {
-    expect(PATIENT_TABS.find((t) => t.id === "planos")?.subs?.map((s) => s.label)).toEqual(["Plano alimentar", "Suplementos", "Treino"]);
+    expect(PATIENT_TABS.find((t) => t.id === "planos")?.subs?.map((s) => s.label)).toEqual(["Plano alimentar", "Suplementos", "Treino", "Medicamentos"]);
     expect(PATIENT_TABS.find((t) => t.id === "evolucao")?.subs?.map((s) => s.label)).toEqual(["Antropometria", "Evolução/Fotos", "Recuperação"]);
   });
   it("as 10 abas antigas existem como aba ou sub-aba (nada sumiu)", () => {
