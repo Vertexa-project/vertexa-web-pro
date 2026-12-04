@@ -8,7 +8,7 @@ import {
   buildAssessment, buildMeals, buildWorkouts, conferenceStatus, correctedCount, documentTitle, importAccess, inferMuscles, initConference,
   attachMatches, LINK_NONE, markChecked, matchWorkout, pickOption, setExerciseLink, setFieldValue,
 } from "./docImport";
-import type { ExerciseLibraryItem } from "./exerciseLibrary";
+import { UNCLASSIFIED, type ExerciseLibraryItem } from "./exerciseLibrary";
 
 const TODAY = "2026-11-16";
 const fx = (n: string): string[] => JSON.parse(readFileSync(`${__dirname}/../../../supabase/functions/_shared/docread/fixtures/${n}.json`, "utf8"));
@@ -154,7 +154,7 @@ describe("Conferência → caminhos existentes", () => {
 });
 
 const lib = (id: string, name: string, groupLabel: string, aliases: string[] = [], muscleGroups: string[] = []): ExerciseLibraryItem => ({
-  id, name, groupKey: groupLabel.toLowerCase(), groupLabel, groupOrder: 0, sortOrder: 0, aliases, muscleGroups, mediaUrl: "", gifUrl: "",
+  id, name, groupKey: groupLabel.toLowerCase(), groupLabel, groupOrder: 0, sortOrder: 0, aliases, muscleGroups, mediaUrl: "", gifUrl: "", ...UNCLASSIFIED,
 });
 const LIBRARY = [
   lib("peito_supino-reto-halteres", "Supino reto com halteres", "Peito", [], ["chest"]),

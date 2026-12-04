@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
+import { UNCLASSIFIED, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { buildExerciseMatcher, exerciseTokens, matchExercise } from "@/lib/domain/exerciseMatch";
 
 const item = (id: string, name: string, groupLabel: string, aliases: string[] = [], sortOrder = 0): ExerciseLibraryItem => ({
-  id, name, groupKey: groupLabel.toLowerCase(), groupLabel, groupOrder: 0, sortOrder, aliases, muscleGroups: [], mediaUrl: "", gifUrl: "",
+  id, name, groupKey: groupLabel.toLowerCase(), groupLabel, groupOrder: 0, sortOrder, aliases, muscleGroups: [], mediaUrl: "", gifUrl: "", ...UNCLASSIFIED,
 });
 const LIB = [
   item("peito_supino-reto-halteres", "Supino reto com halteres", "Peito"),

@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildExerciseIndex,
   exerciseMediaUrl,
+  filterExercises,
   findLibraryExercise,
   groupExercises,
   normalizeExerciseName,
   searchExercises,
   type ExerciseLibraryItem,
+  UNCLASSIFIED,
 } from "./exerciseLibrary";
 
 const item = (over: Partial<ExerciseLibraryItem>): ExerciseLibraryItem => ({
@@ -21,6 +23,7 @@ const item = (over: Partial<ExerciseLibraryItem>): ExerciseLibraryItem => ({
   muscleGroups: [],
   mediaUrl: "m",
   gifUrl: "g",
+  ...UNCLASSIFIED,
   ...over,
 });
 
@@ -86,3 +89,37 @@ describe("biblioteca de exercícios", () => {
     );
   });
 });
+
+describe("filtros da biblioteca (cartão 2055)", () => {
+  const lib = [
+    item({ id: "a", name: "Supino reto", modality: "forca", primaryMuscle: "chest", secondaryMuscles: ["triceps", "shoulders"], equipment: "halteres", status: "classificado" }),
+    item({ id: "b", name: "Rosca Scott", modality: "forca", primaryMuscle: "biceps", status: "pendente" }),
+    item({ id: "c", name: "Quadril 90/90", modality: "mobilidade", equipment: "colchonete", mobilityRegions: ["quadril"], status: "classificado" }),
+    item({ id: "d", name: "Gato-camelo", modality: "mobilidade", equipment: "colchonete", mobilityRegions: ["coluna_toracica", "core"], status: "classificado" }),
+  ];
+  const ids = (f: Parameters<typeof filterExercises>[1]) => filterExercises(lib, f).map((i) => i.id);
+  it("filtra por modalidade, equipamento e região", () => {
+    expect(ids({ modality: "mobilidade" })).toEqual(["c", "d"]);
+    expect(ids({ equipment: "halteres" })).toEqual(["a"]);
+    expect(ids({ region: "quadril" })).toEqual(["c"]);
+  });
+  it("músculo casa primário e secundário", () => {
+    expect(ids({ muscle: "triceps" })).toEqual(["a"]);
+    expect(ids({ muscle: "chest" })).toEqual(["a"]);
+    expect(ids({ muscle: "biceps" })).toEqual(["b"]);
+  });
+  it("pendentes de classificação e combinação de filtros", () => {
+    expect(ids({ pendingOnly: true })).toEqual(["b"]);
+    expect(ids({ modality: "mobilidade", region: "core" })).toEqual(["d"]);
+    expect(ids({ modality: "forca", region: "quadril" })).toEqual([]);
+    expect(ids({ modality: "todas", muscle: "todos", equipment: "todos", region: "todas" })).toHaveLength(4);
+  });
+  it("busca por nome continua valendo junto com os filtros", () => {
+    expect(ids({ query: "quadril", modality: "mobilidade" })).toEqual(["c"]);
+    expect(ids({ query: "scott" })).toEqual(["b"]);
+  });
+  it("exercício sem mídia não monta URL", () => {
+    expect(exerciseMediaUrl("https://x.supabase.co", null)).toBe("");
+  });
+});
+

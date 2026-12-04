@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { readDemo } from "../../../../supabase/functions/_shared/docread/demo";
 import { attachMatches, initConference, matchWorkout, type ConferenceState } from "@/lib/domain/docImport";
-import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
+import { UNCLASSIFIED, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { ConferencePanel } from "./ConferencePanel";
 
 const pages: string[] = JSON.parse(readFileSync(`${__dirname}/../../../../supabase/functions/_shared/docread/fixtures/treino-superiores-inferiores.json`, "utf8"));
 const item = (id: string, name: string, groupLabel: string, aliases: string[] = []): ExerciseLibraryItem => ({
-  id, name, groupKey: groupLabel, groupLabel, groupOrder: 0, sortOrder: 0, aliases, muscleGroups: [], mediaUrl: "", gifUrl: "",
+  id, name, groupKey: groupLabel, groupLabel, groupOrder: 0, sortOrder: 0, aliases, muscleGroups: [], mediaUrl: "", gifUrl: "", ...UNCLASSIFIED,
 });
 const LIBRARY = [
   item("a", "Supino inclinado com halteres", "Peito"),

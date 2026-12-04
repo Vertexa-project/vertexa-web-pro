@@ -4,10 +4,17 @@ import { Search } from "lucide-react";
 import { AsyncSection } from "@/components/patient/AsyncSection";
 import { ExerciseMedia } from "@/components/exercise/ExerciseMedia";
 import { PageHeader } from "@/components/PageHeader";
+import { ExerciseClassificationForm } from "@/components/exercise/ExerciseClassificationForm";
+import { ExerciseFilterBar } from "@/components/exercise/ExerciseFilterBar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
-import { groupExercises, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
+import { useCanEditExerciseLibrary } from "@/hooks/useExerciseLibraryEdit";
+import { filterExercises, groupExercises, type ExerciseFilters } from "@/lib/domain/exerciseLibrary";
+import { equipmentLabel, modalityLabel, patternLabel, regionLabel } from "@/lib/domain/exerciseTaxonomy";
+import { muscleLabel } from "@/lib/domain/muscles";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,12 +25,19 @@ export function ExerciseLibraryPage() {
   const { items, isLoading, isError, refetch } = useExerciseLibrary();
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<string>("todos");
-  const [open, setOpen] = useState<ExerciseLibraryItem | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ExerciseFilters>({});
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const canEdit = useCanEditExerciseLibrary();
+  // o exercício aberto vem sempre da lista atual: depois de salvar, a versão nova aparece sem reabrir
+  const open = openId ? items.find((i) => i.id === openId) ?? null : null;
 
   const allGroups = useMemo(() => groupExercises(items), [items]);
+  const pendingCount = useMemo(() => items.filter((i) => i.status === "pendente").length, [items]);
   const groups = useMemo(
-    () => groupExercises(items, query).filter((g) => group === "todos" || g.key === group),
-    [items, query, group],
+    () => groupExercises(filterExercises(items, { ...filters, query })).filter((g) => group === "todos" || g.key === group),
+    [items, filters, query, group],
   );
   const shown = groups.reduce((n, g) => n + g.items.length, 0);
 
@@ -31,7 +45,7 @@ export function ExerciseLibraryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Biblioteca de exercícios"
-        description={`${items.length} exercícios com demonstração. Ao montar o treino, escolha o nome da lista para o paciente ver a animação no app.`}
+        description={`${items.length} exercícios, classificados por modalidade, músculo, equipamento e região. Ao montar o treino, escolha o nome da lista para o paciente ver a animação no app.`}
       />
 
       <div className="space-y-3">
@@ -45,6 +59,7 @@ export function ExerciseLibraryPage() {
             className="pl-9"
           />
         </div>
+        <ExerciseFilterBar filters={filters} onChange={setFilters} pendingCount={pendingCount} />
         <div className="flex flex-wrap gap-2" role="group" aria-label="Grupos">
           {[{ key: "todos", label: "Todos", count: items.length }, ...allGroups.map((g) => ({ key: g.key, label: g.label, count: g.items.length }))].map(
             (g) => (
@@ -74,7 +89,7 @@ export function ExerciseLibraryPage() {
         onRetry={() => refetch()}
         emptyIcon={Search}
         emptyTitle="Nenhum exercício encontrado"
-        emptyDescription="Tente outro nome ou escolha outro grupo."
+        emptyDescription="Tente outro nome, outro filtro ou outro grupo."
       >
         <div className="space-y-8">
           {groups.map((g) => (
@@ -87,12 +102,16 @@ export function ExerciseLibraryPage() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      onClick={() => setOpen(item)}
+                      onClick={() => { setOpenId(item.id); setEditing(false); setNotice(null); }}
                       className="group w-full overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       data-testid={`exercicio-${item.id}`}
                     >
                       <ExerciseMedia item={item} className="aspect-[4/3] w-full" />
-                      <span className="block px-3 py-2 text-sm font-medium leading-snug text-foreground">{item.name}</span>
+                      <span className="block px-3 pt-2 text-sm font-medium leading-snug text-foreground">{item.name}</span>
+                      <span className="flex flex-wrap gap-1 px-3 pb-2 pt-1">
+                        {item.status === "pendente" ? <Badge tone="warning">Pendente</Badge> : <Badge tone="muted">{modalityLabel(item.modality)}</Badge>}
+                        {item.primaryMuscle ? <Badge tone="outline">{muscleLabel(item.primaryMuscle)}</Badge> : null}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -102,16 +121,38 @@ export function ExerciseLibraryPage() {
         </div>
       </AsyncSection>
 
-      <Dialog open={open !== null} onOpenChange={(v) => !v && setOpen(null)}>
+      <Dialog open={open !== null} onOpenChange={(v) => { if (!v) { setOpenId(null); setEditing(false); } }}>
         <DialogContent>
           {open ? (
             <>
               <DialogHeader>
                 <DialogTitle>{open.name}</DialogTitle>
-                <DialogDescription>{open.groupLabel}</DialogDescription>
+                <DialogDescription>{open.groupLabel} · versão {open.version}</DialogDescription>
               </DialogHeader>
               <DialogBody>
                 <ExerciseMedia item={open} lazy={false} className="aspect-[4/3] w-full rounded-lg" />
+                {!open.mediaUrl && !open.gifUrl ? <p className="mt-2 text-xs text-muted-foreground">Sem demonstração ainda; o app mostra um ícone no lugar.</p> : null}
+                {notice ? <p role="status" className="mt-3 text-sm text-success">{notice}</p> : null}
+                {editing ? (
+                  <div className="mt-4">
+                    <ExerciseClassificationForm item={open} onCancel={() => setEditing(false)} onDone={(m) => { setEditing(false); setNotice(m); }} />
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={open.status === "pendente" ? "warning" : "success"}>{open.status === "pendente" ? "Pendente de classificação" : "Classificado"}</Badge>
+                      {canEdit ? <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(true); setNotice(null); }}>Editar classificação</Button> : null}
+                    </div>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+                      <div><dt className="text-xs text-muted-foreground">Modalidade</dt><dd>{open.modality ? modalityLabel(open.modality) : "Pendente"}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Músculo primário</dt><dd>{open.primaryMuscle ? muscleLabel(open.primaryMuscle) : "—"}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Músculos secundários</dt><dd>{open.secondaryMuscles.length ? open.secondaryMuscles.map(muscleLabel).join(", ") : "—"}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Equipamento</dt><dd>{open.equipment ? equipmentLabel(open.equipment) : "Pendente"}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Padrão de movimento</dt><dd>{open.movementPattern ? patternLabel(open.movementPattern) : "Pendente"}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Região de mobilidade</dt><dd>{open.mobilityRegions.length ? open.mobilityRegions.map(regionLabel).join(", ") : "—"}</dd></div>
+                    </dl>
+                  </div>
+                )}
               </DialogBody>
             </>
           ) : null}

@@ -1,3 +1,6 @@
+import type { ClassificationStatus, Equipment, MobilityRegion, Modality, MovementPattern } from "./exerciseTaxonomy";
+import type { MuscleKey } from "./muscles";
+
 /**
  * Biblioteca de exercícios (Oficina #581). Catálogo global (tabela exercise_library) com a mídia
  * enviada pela cliente no bucket público `exercise-library`. O exercício prescrito continua sendo
@@ -16,10 +19,49 @@ export interface ExerciseLibraryItem {
   aliases: string[];
   /** Grupos musculares (chaves da ficha: chest, biceps, lats...); vazio em cardio/mobilidade. */
   muscleGroups: string[];
-  /** URL pública da animação leve (webp animado), usada na tela. */
+  /** URL pública da animação leve (webp animado), usada na tela. Vazia quando o exercício ainda não tem mídia (placeholder). */
   mediaUrl: string;
-  /** URL pública do GIF original, alternativa quando o webp não carrega. */
+  /** URL pública do GIF original, alternativa quando o webp não carrega. Vazia sem mídia. */
   gifUrl: string;
+  /** Classificação estruturada (Quadro #2055, Entrega 1). null = ainda sem classificar. */
+  modality: Modality | null;
+  primaryMuscle: MuscleKey | null;
+  secondaryMuscles: MuscleKey[];
+  equipment: Equipment | null;
+  movementPattern: MovementPattern | null;
+  mobilityRegions: MobilityRegion[];
+  /** Sobe a cada edição da classificação; a execução registrada guarda a versão que o paciente viu. */
+  version: number;
+  status: ClassificationStatus;
+}
+
+/** Sem classificação nenhuma (fixtures e itens vindos de fora do banco). */
+export const UNCLASSIFIED = {
+  modality: null, primaryMuscle: null, secondaryMuscles: [], equipment: null, movementPattern: null, mobilityRegions: [], version: 1, status: "pendente",
+} as const satisfies Pick<ExerciseLibraryItem, "modality" | "primaryMuscle" | "secondaryMuscles" | "equipment" | "movementPattern" | "mobilityRegions" | "version" | "status">;
+
+export interface ExerciseFilters {
+  query?: string;
+  modality?: Modality | "todas";
+  /** casa o músculo primário OU um dos secundários */
+  muscle?: MuscleKey | "todos";
+  equipment?: Equipment | "todos";
+  region?: MobilityRegion | "todas";
+  pendingOnly?: boolean;
+}
+
+/** Filtros da Biblioteca: todos combinam (E). Modalidade, músculo, equipamento e região do banco; "pendentes" mostra só o que falta classificar. */
+export function filterExercises(items: ExerciseLibraryItem[], f: ExerciseFilters): ExerciseLibraryItem[] {
+  const term = normalizeExerciseName(f.query ?? "");
+  return items.filter((i) => {
+    if (f.pendingOnly && i.status !== "pendente") return false;
+    if (f.modality && f.modality !== "todas" && i.modality !== f.modality) return false;
+    if (f.muscle && f.muscle !== "todos" && i.primaryMuscle !== f.muscle && !i.secondaryMuscles.includes(f.muscle)) return false;
+    if (f.equipment && f.equipment !== "todos" && i.equipment !== f.equipment) return false;
+    if (f.region && f.region !== "todas" && !i.mobilityRegions.includes(f.region)) return false;
+    if (term && !(normalizeExerciseName(i.name).includes(term) || normalizeExerciseName(i.groupLabel).includes(term) || i.aliases.some((a) => normalizeExerciseName(a).includes(term)))) return false;
+    return true;
+  });
 }
 
 export interface ExerciseLibraryGroup {
@@ -37,7 +79,8 @@ export function normalizeExerciseName(name: string): string {
     .trim();
 }
 
-export function exerciseMediaUrl(supabaseUrl: string | undefined, path: string): string {
+export function exerciseMediaUrl(supabaseUrl: string | undefined, path: string | null | undefined): string {
+  if (!path) return "";
   const base = (supabaseUrl ?? "").replace(/\/+$/, "");
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   return `${base}/storage/v1/object/public/${EXERCISE_LIBRARY_BUCKET}/${encoded}`;

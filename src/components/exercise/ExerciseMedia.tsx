@@ -21,7 +21,8 @@ export function ExerciseMedia({
   lazy?: boolean;
   zoom?: boolean;
 }) {
-  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  // sem mídia (exercício novo): vai direto ao ícone neutro, sem pedir URL vazia
+  const [stage, setStage] = useState<0 | 1 | 2>(item.mediaUrl ? 0 : item.gifUrl ? 1 : 2);
   const [loaded, setLoaded] = useState(false);
   const placeholder = (
     <span className="absolute inset-0 flex items-center justify-center text-neutral-500" data-testid="exercise-media-icon">
