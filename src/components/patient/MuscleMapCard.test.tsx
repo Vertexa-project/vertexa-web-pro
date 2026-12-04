@@ -49,10 +49,10 @@ describe("MuscleMapCard (ficha)", () => {
     render(<MuscleMapCard patientId="p" />);
     expect(screen.getByTestId("mm-delta-chest")).toHaveTextContent("3 a mais que o anterior");
   });
-  it("não classificado: N séries, à parte do mapa", () => {
+  it("Não classificado: N séries, à parte do mapa", () => {
     state.error = false; state.map = base({ current: period({ unclassified_sets: 5 }) });
     render(<MuscleMapCard patientId="p" />);
-    expect(screen.getByTestId("mm-unclassified")).toHaveTextContent("não classificado: 5 séries");
+    expect(screen.getByTestId("mm-unclassified")).toHaveTextContent("Não classificado: 5 séries");
   });
   it("mobilidade por região fica separada, em sessões e minutos; só mobilidade não pinta mapa", () => {
     state.error = false;

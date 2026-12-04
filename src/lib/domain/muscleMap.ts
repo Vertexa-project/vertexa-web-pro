@@ -59,7 +59,7 @@ export const sessionsText = (n: number) => `${n} ${n === 1 ? "sessão" : "sessõ
 export const EMPTY_TEXT = "Sem treino registrado no período";
 export const isEmptyPeriod = (p: MusclePeriodData) => !p.has_strength && !p.mobility.has_data;
 
-export function unclassifiedText(n: number): string { return `não classificado: ${n} ${n === 1 ? "série" : "séries"}`; }
+export function unclassifiedText(n: number): string { return `Não classificado: ${n} ${n === 1 ? "série" : "séries"}`; }
 export function sourceText(p: MusclePeriodData): string {
   const { sets_logged: l, sets_planned: pl } = p;
   if (p.source === "registrada") return `Fonte: ${setsText(l)} registradas durante o treino.`;
@@ -81,7 +81,7 @@ export function deltaOf(cur: number, prev: number): Delta {
 }
 export function compareNote(m: MuscleMap): string {
   const c = m.current.days; const p = m.previous.days;
-  const base = `Comparado com a ${PERIOD_COMPARE[m.period]}`;
+  const base = `Comparado com ${m.period === "4weeks" ? "as" : "a"} ${PERIOD_COMPARE[m.period]}`;
   return c !== p ? `${base}: ${c} dias contra ${p} dias, então olhe a tendência, não a diferença exata.` : `${base}.`;
 }
 

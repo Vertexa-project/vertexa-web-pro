@@ -23,7 +23,7 @@ describe("faixas de intensidade (por semana)", () => {
 });
 
 describe("textos", () => {
-  it("não classificado: N séries (singular e plural)", () => { expect(unclassifiedText(5)).toBe("não classificado: 5 séries"); expect(unclassifiedText(1)).toBe("não classificado: 1 série"); });
+  it("Não classificado: N séries (singular e plural)", () => { expect(unclassifiedText(5)).toBe("Não classificado: 5 séries"); expect(unclassifiedText(1)).toBe("Não classificado: 1 série"); });
   it("a fonte diz de onde vêm as séries", () => {
     expect(sourceText(period())).toMatch(/registradas durante o treino/);
     expect(sourceText(period({ source: "prevista", sets_logged: 0, sets_planned: 7 }))).toMatch(/previstas nos treinos concluídos/);
