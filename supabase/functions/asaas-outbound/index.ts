@@ -135,6 +135,22 @@ function hostedIntentFromPrepared(raw: unknown): HostedCardCheckoutIntent | null
   };
 }
 
+/** Fecha a tentativa de checkout de cartão que parou antes de qualquer escrita no Asaas. */
+async function releaseHostedCardAttempt(
+  adminClient: ReturnType<typeof supabaseAdmin>,
+  attemptId: string,
+  category: string,
+): Promise<void> {
+  try {
+    await adminClient.rpc("fail_my_clinic_hosted_card_checkout", {
+      p_attempt_id: attemptId,
+      p_error_category: category,
+    });
+  } catch {
+    // A tentativa expira sozinha; não mascarar o erro original da clínica.
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
   if (req.method !== "POST") {
@@ -365,6 +381,7 @@ Deno.serve(async (req: Request) => {
         billingProvince: ctx.billing_province,
       });
     } catch {
+      await releaseHostedCardAttempt(adminClient, intent.attemptId, "identity_incomplete");
       return jsonResponse(409, { error: "identity_incomplete" });
     }
     const customer = await ensureCustomer({
@@ -377,6 +394,9 @@ Deno.serve(async (req: Request) => {
       requireCheckoutReady: true,
     });
     if (!customer.ok || !customer.externalCustomerId) {
+      // Nenhum checkout foi pedido ao Asaas ainda: liberar a tentativa para a clínica tentar de novo
+      // (sem isso ela fica presa em 'creating' até expirar). Quadro #1568, achado D143.
+      await releaseHostedCardAttempt(adminClient, intent.attemptId, "customer_not_ready");
       return jsonResponse(502, { error: "provider_error", category: customer.errorCode ?? "customer_not_ready" });
     }
     intent.externalCustomerId = customer.externalCustomerId;
