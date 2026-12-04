@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain/billingCheckout";
 import {
   billingHubErrorMessage,
+  contractStatusLabel,
   financialSituationCopy,
   nextChargeCopy,
   paymentStateLabel,
@@ -101,7 +102,7 @@ export function BillingHubOverview({
           />
         </div>
         <div className="grid gap-2 text-sm sm:grid-cols-2">
-          <StateRow label="Contrato comercial" value={four?.commercialContractStatus ?? "—"} />
+          <StateRow label="Contrato comercial" value={contractStatusLabel(four?.commercialContractStatus)} />
           <StateRow
             label="Pix Automático"
             value={pixProductLabel(four?.pixAuthorizationStatus ?? checkout.pixAuthorizationStatus)}

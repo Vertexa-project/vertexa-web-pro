@@ -146,6 +146,18 @@ export function chargeStateLabel(state: ChargeDisplayState): string {
   return labels[state];
 }
 
+const CONTRACT_STATUS_LABELS: Record<string, string> = {
+  pending: "aguardando início",
+  active: "ativo",
+  ended: "encerrado",
+  cancelled: "cancelado",
+};
+
+export function contractStatusLabel(status: string | null | undefined): string {
+  if (!status) return "—";
+  return CONTRACT_STATUS_LABELS[status] ?? status;
+}
+
 export function paymentStateLabel(state: PaymentDisplayState): string {
   const labels: Record<PaymentDisplayState, string> = {
     pending: "Pendente",

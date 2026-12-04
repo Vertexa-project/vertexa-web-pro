@@ -138,8 +138,7 @@ export function BillingProfilePage() {
           <CardHeader>
             <CardTitle className="text-base">Forma de pagamento</CardTitle>
             <CardDescription>
-              Plano {contract.planDisplayName}. Escolha Pix Automático ou cartão de crédito. Contrato comercial{" "}
-              {contract.status} não significa pagamento recebido nem acesso liberado.
+              Plano {contract.planDisplayName}. Escolha Pix Automático ou cartão de crédito.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
