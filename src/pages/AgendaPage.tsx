@@ -1,14 +1,34 @@
+import { useMemo } from "react";
+import { ShieldAlert } from "lucide-react";
+
+import { AgendaTabs } from "@/components/agenda/AgendaTabs";
+import { agendaTabsFor } from "@/lib/domain/agendaOnline";
 import { AgendaCard } from "@/components/dashboard/AgendaCard";
 import { PageHeader } from "@/components/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { useAgendaAccess, useAgendaRequests } from "@/hooks/useAgendaOnline";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 
-/** Agenda em tela própria: o mesmo componente que continua na tela Hoje. */
+/** Agenda em tela própria: o mesmo componente que continua na tela Hoje, com as abas de pedidos de agendamento e disponibilidade (E7). */
 export function AgendaPage() {
   const { data: professional } = useCurrentProfessional();
+  const clinicId = professional?.clinicId ?? null;
+  const access = useAgendaAccess(clinicId);
+  const a = access.data;
+  const open = useAgendaRequests(a?.can_manage ? clinicId : null);
+  const tabs = useMemo(() => agendaTabsFor(a, open.data?.length ?? 0), [a, open.data]);
+  // Financeiro e Estoque não acessam a agenda (a regra já vigente no banco); só some o calendário vazio e explica.
+  const noAccess = Boolean(a && !a.can_manage && !a.is_admin && a.professional_id === null);
+  const roleOnly = Boolean(a && !a.can_manage && !a.is_admin && a.professional_id !== null && !a.can_config_own);
   return (
     <div className="space-y-6">
       <PageHeader title="Agenda" description="Compromissos da clínica e do seu Google Agenda." />
-      <AgendaCard clinicId={professional?.clinicId ?? null} defaultProfessionalId={professional?.id ?? null} />
+      <AgendaTabs tabs={tabs} />
+      {noAccess || roleOnly ? (
+        <Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não acessa a agenda da clínica.</CardContent></Card>
+      ) : (
+        <AgendaCard clinicId={clinicId} defaultProfessionalId={professional?.id ?? null} viaRpc={Boolean(a?.can_manage && !a.is_admin)} />
+      )}
     </div>
   );
 }

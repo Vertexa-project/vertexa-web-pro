@@ -14,6 +14,7 @@ import { MedicationReminderRow } from "@/components/settings/MedicationReminderR
 import { PlanDraftSettingsRow } from "@/components/settings/PlanDraftSettingsRow";
 import { PageHeader } from "@/components/PageHeader";
 import { useFinContext } from "@/hooks/useFin";
+import { useAgendaAccess } from "@/hooks/useAgendaOnline";
 import { FIN_ROLE_LABEL } from "@/lib/domain/finAccess";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,6 +108,7 @@ export function SettingsPage() {
   const staffRole = finAccess.roles[0]?.role;
   const roleLabel = role === "other" && staffRole ? FIN_ROLE_LABEL[staffRole] : baseRoleLabel;
   const { isClinicAdmin } = useIsClinicAdmin(professional?.clinicId ?? null);
+  const agendaAccess = useAgendaAccess(professional?.clinicId ?? null);
   const clinic = useClinic(professional?.clinicId ?? null);
   const team = useClinicProfessionals(professional?.clinicId ?? null);
   // Indicador de fila (WP-JOIN-1). Só a CONTAGEM: a tela de aprovação com a lista é o WP-2.
@@ -208,6 +210,13 @@ export function SettingsPage() {
             <SettingRow label="Modelos de prontuário">
               <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/modelos-prontuario")}>
                 Gerenciar
+              </Button>
+            </SettingRow>
+          ) : null}
+          {agendaAccess.data?.can_manage ? (
+            <SettingRow label="Agenda online">
+              <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/agenda-online")}>
+                Configurar
               </Button>
             </SettingRow>
           ) : null}

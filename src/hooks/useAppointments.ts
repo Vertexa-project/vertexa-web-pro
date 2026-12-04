@@ -9,6 +9,7 @@ import {
   type AppointmentInput,
 } from "@/lib/api/appointments";
 import { listCalendarEvents } from "@/lib/api/calendar";
+import { listAgendaViaRpc } from "@/lib/api/agendaOnline";
 import { useCalendarConnection } from "@/hooks/useCalendarConnection";
 import { qk } from "@/lib/queryKeys";
 import type { AgendaItem, AppointmentView, CalendarEventCache } from "@/types/db";
@@ -23,10 +24,12 @@ export function useAppointments(
   clinicId: string | null | undefined,
   fromISO: string | null,
   toISO: string | null,
+  /** Recepção e Gestor leem a agenda pela RPC da equipe (traz os nomes sem abrir a ficha do paciente). */
+  viaRpc = false,
 ) {
   return useQuery({
-    queryKey: qk.appointments(clinicId ?? "none", fromISO ?? "none", toISO ?? "none"),
-    queryFn: () => listAppointments(clinicId as string, fromISO as string, toISO as string),
+    queryKey: viaRpc ? [...qk.appointments(clinicId ?? "none", fromISO ?? "none", toISO ?? "none"), "equipe"] : qk.appointments(clinicId ?? "none", fromISO ?? "none", toISO ?? "none"),
+    queryFn: () => (viaRpc ? listAgendaViaRpc(clinicId as string, fromISO as string, toISO as string) : listAppointments(clinicId as string, fromISO as string, toISO as string)),
     enabled: Boolean(clinicId && fromISO && toISO),
     // Faixa muda a cada navegação/troca de view (re-chaveia a query). Manter os eventos da janela
     // anterior visíveis durante o fetch evita que o calendário pisque vazio (Sessão 12 / revisão).
@@ -94,8 +97,9 @@ export function useAgenda(
   professionalId: string | null | undefined,
   fromISO: string | null,
   toISO: string | null,
+  viaRpc = false,
 ) {
-  const appts = useAppointments(clinicId, fromISO, toISO);
+  const appts = useAppointments(clinicId, fromISO, toISO, viaRpc);
   const connection = useCalendarConnection(clinicId, professionalId);
   const events = useCalendarEvents(
     clinicId,

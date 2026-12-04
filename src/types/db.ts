@@ -355,6 +355,14 @@ export interface Appointment {
   type: AppointmentType; // NOT NULL no banco (default 'consulta')
   status: AppointmentStatus; // NOT NULL no banco (default 'confirmado')
   created_at: string;
+  // Agenda online (Quadro #2055 · E7): quem marcou, serviço/unidade, confirmação do paciente e cancelamento. Opcionais para não quebrar quem monta compromisso à mão.
+  origin?: "painel" | "paciente" | "pedido";
+  service_id?: string | null;
+  unit_id?: string | null;
+  timezone?: string;
+  patient_confirmed_at?: string | null;
+  canceled_at?: string | null;
+  canceled_by?: "paciente" | "equipe" | null;
 }
 
 // Compromisso com nomes resolvidos (paciente/profissional) para a lista da agenda.

@@ -33,6 +33,9 @@ const ExerciseLibraryPage = lazy(() =>
 );
 const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const AgendaPage = lazy(() => import("@/pages/AgendaPage").then((m) => ({ default: m.AgendaPage })));
+const AgendaRequestsPage = lazy(() => import("@/pages/AgendaRequestsPage").then((m) => ({ default: m.AgendaRequestsPage })));
+const AgendaAvailabilityPage = lazy(() => import("@/pages/AgendaAvailabilityPage").then((m) => ({ default: m.AgendaAvailabilityPage })));
+const AgendaOnlineSettingsPage = lazy(() => import("@/pages/AgendaOnlineSettingsPage").then((m) => ({ default: m.AgendaOnlineSettingsPage })));
 const PatientsPage = lazy(() => import("@/pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
 const EncounterPage = lazy(() => import("@/pages/EncounterPage").then((m) => ({ default: m.EncounterPage })));
 const PatientProfilePage = lazy(() =>
@@ -321,6 +324,8 @@ export const router = createBrowserRouter(
             { path: "planos", element: <PlansPage /> },
             { path: "biblioteca", element: <ExerciseLibraryPage /> },
             { path: "agenda", element: <AgendaPage /> },
+            { path: "agenda/pedidos", element: <AgendaRequestsPage /> },
+            { path: "agenda/disponibilidade", element: <AgendaAvailabilityPage /> },
             {
               // Relacionamento (redesign P2): sub-abas Mensagens e Campanhas. /mensagens e /campanhas (e
               // /mensagens?patient=ID) seguem montadas com a mesma moldura — deep link não quebra.
@@ -409,6 +414,7 @@ export const router = createBrowserRouter(
             { path: "configuracoes/jornada", element: <JourneyColumnsAdminPage /> },
             { path: "configuracoes/auditoria", element: <ReportAuditPage /> },
             { path: "configuracoes/pre-consulta", element: <PreConsultaSettingsPage /> },
+            { path: "configuracoes/agenda-online", element: <AgendaOnlineSettingsPage /> },
             { path: "configuracoes/modelos-prontuario", element: <ClinicalTemplatesPage /> },
             { path: "relatorios/lote", element: <BatchReportPage /> },
             { path: "*", element: <NotFoundPage /> },

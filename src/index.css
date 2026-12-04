@@ -250,3 +250,6 @@
     text-decoration: line-through;
   }
 }
+
+/* Agenda online (E7): marca em texto no evento da agenda ("Pelo paciente", "✓ Paciente confirmou"). */
+.vtx-cal .vtx-evt-tag { font-weight: 600; opacity: 0.9; }

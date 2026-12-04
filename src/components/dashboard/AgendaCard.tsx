@@ -72,9 +72,12 @@ function Legend({ title, items }: { title: string; items: { key: string; label: 
 export function AgendaCard({
   clinicId,
   defaultProfessionalId,
+  viaRpc = false,
 }: {
   clinicId: string | null;
   defaultProfessionalId: string | null;
+  /** Recepção e Gestor: lista pela RPC da equipe (com nomes). */
+  viaRpc?: boolean;
 }) {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -87,6 +90,7 @@ export function AgendaCard({
     defaultProfessionalId,
     range?.from ?? null,
     range?.to ?? null,
+    viaRpc,
   );
   const update = useUpdateAppointment(clinicId ?? "none");
 
@@ -165,7 +169,7 @@ export function AgendaCard({
           {/* Resumo da faixa visível (densidade útil) — número + rótulo, discreto. */}
           <p className="tnum text-xs text-muted-foreground">{summaryText(summary)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <IntegrationsMenu clinicId={clinicId} professionalId={defaultProfessionalId} />
           <Button size="sm" onClick={openCreate} disabled={!clinicId}>
             <CalendarPlus className="h-4 w-4" />
@@ -219,6 +223,7 @@ export function AgendaCard({
         <div className="mt-3 flex flex-col gap-2 border-t pt-3 text-xs sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-8">
           <Legend title="Tipos de evento" items={typeLegend} />
           <Legend title="Status do agendamento" items={statusLegend} />
+          <p className="text-muted-foreground"><span className="font-medium">Marcas:</span> “Pelo paciente” = o paciente marcou no app · “A pedido” = a Recepção marcou a pedido do paciente · “✓ Paciente confirmou” = presença confirmada no app.</p>
         </div>
       </CardContent>
 

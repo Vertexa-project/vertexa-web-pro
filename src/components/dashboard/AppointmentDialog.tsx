@@ -201,6 +201,13 @@ export function AppointmentDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
+          {existing && existing.origin && existing.origin !== "painel" ? (
+            <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="origem-paciente">
+              {existing.origin === "paciente" ? "Marcada pelo paciente no app." : "Marcada pela Recepção a pedido do paciente."}
+              {existing.patient_confirmed_at ? " Presença confirmada pelo paciente." : ""}
+              {existing.canceled_by === "paciente" ? " Cancelada pelo paciente." : ""}
+            </p>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="ap-title">
               Título <span className="text-destructive">*</span>
