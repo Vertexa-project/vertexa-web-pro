@@ -1,6 +1,7 @@
 // Consulta assistida — camada de dados. Escritas só por RPC (security definer); leituras sob RLS
 // (só equipe clínica com acesso ao paciente). Telas NÃO chamam o Supabase direto.
 import { supabase } from "@/lib/supabase";
+import type { StartEncounterChoice } from "@/lib/api/clinicalTemplates";
 import type { RecordFields } from "../../../supabase/functions/_shared/clinical/record";
 import type { TemplateSnapshot } from "../../../supabase/functions/_shared/clinical/template";
 
@@ -25,6 +26,9 @@ export interface Encounter {
   audio_delete_after: string | null;
   audio_deleted_at: string | null;
   agreements_sent_at: string | null;
+  kind: "inicial" | "retorno";
+  template_version: number | null;
+  reused_from_encounter_id: string | null;
 }
 
 export interface EncounterListItem {
@@ -36,6 +40,10 @@ export interface EncounterListItem {
   professional_name: string | null;
   is_demo: boolean;
   agreements_sent_at: string | null;
+  kind: "inicial" | "retorno";
+  template_name: string | null;
+  template_version: number | null;
+  reused: boolean;
 }
 
 export interface TranscriptSegment {
@@ -83,6 +91,9 @@ const ERROR_TEXT: Record<string, string> = {
   ENCOUNTER_NOT_EDITABLE: "Este atendimento já foi finalizado ou cancelado.",
   ENCOUNTER_FINALIZED: "Este atendimento já foi finalizado.",
   ENCOUNTER_NOT_READY: "Termine a gravação e o processamento antes de finalizar.",
+  INVALID_VALUE: "O valor não combina com o campo (número, escolha ou sim/não).",
+  TEMPLATE_NOT_FOUND: "Esse modelo não está mais disponível. Escolha outro.",
+  REUSE_ONLY_RETURN: "Só dá para reaproveitar a consulta anterior em um retorno com modelo.",
 };
 
 /** Traduz o código do banco/função para texto de tela. */
@@ -98,13 +109,20 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const startEncounter = (patientId: string) => rpc<string>("clinical_start_encounter", { p_patient: patientId });
+export const startEncounter = (patientId: string, choice: StartEncounterChoice = {}) =>
+  rpc<string>("clinical_start_encounter", {
+    p_patient: patientId,
+    p_template: choice.templateId ?? null,
+    p_kind: choice.kind ?? null,
+    p_blank: choice.blank ?? false,
+    p_reuse: choice.reuse ?? false,
+  });
 
 export async function getEncounter(id: string): Promise<Encounter | null> {
   const { data, error } = await supabase
     .from("clinical_encounters")
     .select(
-      "id,clinic_id,patient_id,professional_id,template_snapshot,status,started_at,recording_started_at,ended_at,finalized_at,consent_version,consent_text,consent_given_at,is_demo,processing_error,audio_delete_after,audio_deleted_at,agreements_sent_at",
+      "id,clinic_id,patient_id,professional_id,template_snapshot,status,started_at,recording_started_at,ended_at,finalized_at,consent_version,consent_text,consent_given_at,is_demo,processing_error,audio_delete_after,audio_deleted_at,agreements_sent_at,kind,template_version,reused_from_encounter_id",
     )
     .eq("id", id)
     .maybeSingle();

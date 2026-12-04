@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEncounters } from "@/hooks/useClinical";
 import { purgeAudio, type EncounterStatus } from "@/lib/api/clinical";
 import { formatDateTimeBr } from "@/lib/clinical/display";
+import { KIND_LABEL } from "@/lib/clinical/templateDraft";
 
 const LABEL: Record<EncounterStatus, { label: string; tone: "muted" | "destructive" | "warning" | "success" | "info" }> = {
   rascunho: { label: "Rascunho", tone: "info" },
@@ -41,7 +42,7 @@ export function ClinicalRecordTab({ patientId }: { patientId: string }) {
           isEmpty={(q.data ?? []).length === 0}
           onRetry={() => void q.refetch()}
           emptyTitle="Nenhum atendimento ainda"
-          emptyDescription="Use “Iniciar atendimento” para gravar a consulta e preencher o prontuário automaticamente."
+          emptyDescription="Use “Iniciar atendimento” para escolher o modelo, gravar a consulta e preencher o prontuário."
         >
           {
             <ul className="divide-y rounded-md border" data-testid="encounter-list">
@@ -52,6 +53,14 @@ export function ClinicalRecordTab({ patientId }: { patientId: string }) {
                     <span className="text-sm font-medium">{formatDateTimeBr(e.started_at)}</span>
                     <span className="text-sm text-muted-foreground">{e.professional_name ?? "—"}</span>
                     <Badge tone={LABEL[e.status].tone}>{LABEL[e.status].label}</Badge>
+                    <Badge tone="outline">{KIND_LABEL[e.kind ?? "inicial"]}</Badge>
+                    {e.template_name ? (
+                      <span className="text-sm text-muted-foreground">
+                        {e.template_name}
+                        {e.template_version ? ` (versão ${e.template_version})` : ""}
+                      </span>
+                    ) : null}
+                    {e.reused ? <Badge tone="warning">Com dados da consulta anterior</Badge> : null}
                     {e.is_demo ? <Badge tone="warning">Demonstração</Badge> : null}
                     {e.agreements_sent_at ? <Badge tone="primary">Combinados enviados</Badge> : null}
                   </Link>

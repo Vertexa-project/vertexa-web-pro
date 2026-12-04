@@ -2,9 +2,19 @@
 // Puro (sem Deno/DOM): usado pelas Edge Functions e pela web. O seed da migration
 // 20261113130000 (modelo v2) deve ser IGUAL a DEFAULT_SECTIONS (há teste que compara os dois).
 
+export type FieldType = "text" | "number" | "choice" | "yesno";
+/** O que o campo registra: só o relato pode voltar no retorno (achado, hipótese e plano nunca). */
+export type FieldNature = "relato" | "achado" | "hipotese" | "plano";
 export interface TemplateField {
   id: string;
   label: string;
+  /** Ausente = texto (modelos antigos). O valor gravado no prontuário é sempre texto. */
+  type?: FieldType;
+  unit?: string;
+  options?: string[];
+  nature?: FieldNature;
+  /** Pode ser reaproveitado da última consulta no retorno (só se for relato). */
+  reuse?: boolean;
 }
 export interface TemplateSection {
   id: string;
@@ -17,6 +27,9 @@ export interface TemplateSnapshot {
   name: string;
   version: number;
   sections: TemplateSection[];
+  /** Consulta inicial ou retorno (ausente nos atendimentos anteriores à Entrega 5). */
+  kind?: "inicial" | "retorno";
+  scope?: "platform" | "institutional" | "personal" | "blank";
 }
 
 export const DEFAULT_SECTIONS: TemplateSection[] = [

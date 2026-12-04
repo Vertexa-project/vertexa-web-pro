@@ -28,6 +28,7 @@ import {
   useCurrentProfessionalName,
 } from "@/hooks/useCurrentProfessional";
 import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
+import { useTemplatesAccess } from "@/hooks/useTemplatesAccess";
 import { shortName } from "@/lib/domain/format";
 import { deriveRole, roleLabel as labelForRole } from "@/lib/domain/roles";
 import { cn } from "@/lib/utils";
@@ -111,6 +112,7 @@ export function SettingsPage() {
   // Indicador de fila (WP-JOIN-1). Só a CONTAGEM: a tela de aprovação com a lista é o WP-2.
   const pendingJoinRequests = usePendingJoinRequestCount(professional?.clinicId ?? null, isClinicAdmin);
   const navigate = useNavigate();
+  const templatesAccess = useTemplatesAccess();
 
   // Retorno do OAuth do Google Calendar (.../configuracoes?calendar=connected|error): mostra um aviso
   // e limpa o param para não re-disparar em refresh/re-render.
@@ -198,6 +200,13 @@ export function SettingsPage() {
           {isClinicAdmin ? (
             <SettingRow label="Colunas da jornada">
               <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/jornada")}>
+                Gerenciar
+              </Button>
+            </SettingRow>
+          ) : null}
+          {templatesAccess.canOpen ? (
+            <SettingRow label="Modelos de prontuário">
+              <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/modelos-prontuario")}>
                 Gerenciar
               </Button>
             </SettingRow>

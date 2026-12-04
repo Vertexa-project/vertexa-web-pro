@@ -138,6 +138,7 @@ export function EncounterPage() {
         </Button>
         <h1 className="min-w-0 break-words text-xl font-semibold">Atendimento · {patientName}</h1>
         <Badge tone={st.tone}>{st.label}</Badge>
+        <Badge tone="outline">{enc.kind === "retorno" ? "Retorno" : "Primeira consulta"}</Badge>
         <span className="text-sm text-muted-foreground">{formatDateTimeBr(enc.started_at)}</span>
       </div>
 

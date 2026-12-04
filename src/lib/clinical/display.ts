@@ -7,6 +7,10 @@ export function formatDateTimeBr(iso: string): string {
   return format(parseISO(iso), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
 }
 
+export function formatDateBr(iso: string): string {
+  return format(parseISO(iso), "dd/MM/yyyy", { locale: ptBR });
+}
+
 const TYPE_LABEL: Record<string, string> = {
   nutritionist: "Nutricionista",
   physio: "Fisioterapeuta",

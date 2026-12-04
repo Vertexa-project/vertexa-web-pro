@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { Lock, Sparkles, Unlock } from "lucide-react";
+import { History, Lock, Sparkles, Unlock } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/clinical/templates/NativeSelect";
 import type { EncounterPeople } from "@/lib/api/clinical";
 import type { RecordFields } from "../../../supabase/functions/_shared/clinical/record";
-import { fieldKey, type TemplateSection } from "../../../supabase/functions/_shared/clinical/template";
-import { formatDateTimeBr, professionalSectionValues } from "@/lib/clinical/display";
+import { fieldKey, type TemplateField, type TemplateSection } from "../../../supabase/functions/_shared/clinical/template";
+import { formatDateBr, formatDateTimeBr, professionalSectionValues } from "@/lib/clinical/display";
 
 interface Props {
   sections: TemplateSection[];
@@ -23,9 +25,9 @@ interface Props {
   startedAt: string;
 }
 
-function FieldBox({ k, label, field, readOnly, ordIndex, onSave, onUnlock, onSourceClick }: {
+function FieldBox({ k, def, field, readOnly, ordIndex, onSave, onUnlock, onSourceClick }: {
   k: string;
-  label: string;
+  def: TemplateField;
   field: RecordFields[string] | undefined;
   readOnly: boolean;
   ordIndex: Map<number, number>;
@@ -33,6 +35,8 @@ function FieldBox({ k, label, field, readOnly, ordIndex, onSave, onUnlock, onSou
   onUnlock: Props["onUnlock"];
   onSourceClick: Props["onSourceClick"];
 }) {
+  const label = def.label;
+  const type = def.type ?? "text";
   const server = field?.value ?? "";
   const [draft, setDraft] = useState(server);
   const [dirty, setDirty] = useState(false);
@@ -58,14 +62,33 @@ function FieldBox({ k, label, field, readOnly, ordIndex, onSave, onUnlock, onSou
     }
   }
 
+  // escolha e sim/não gravam na hora; texto e número gravam ao sair do campo
+  async function pick(value: string) {
+    setDraft(value);
+    setState("saving");
+    try {
+      await onSave(k, value);
+      setState("saved");
+    } catch {
+      setDraft(server);
+      setState("error");
+    }
+  }
+
   const id = `f-${k}`;
+  const carried = field?.by === "carried";
+  const carriedDate = carried && field?.carried_from?.date ? formatDateBr(field.carried_from.date) : null;
   return (
     <div className="space-y-1" data-field={k}>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
-        {field?.locked ? (
+        {carried ? (
+          <Badge tone="warning" className="gap-1 whitespace-normal" data-testid="carried-badge">
+            <History className="h-3 w-3 shrink-0" aria-hidden /> {carriedDate ? `Trazido da consulta de ${carriedDate}` : "Trazido da consulta anterior"}
+          </Badge>
+        ) : field?.locked ? (
           <Badge tone="info" className="gap-1">
             <Lock className="h-3 w-3" aria-hidden /> Editado por você
           </Badge>
@@ -76,7 +99,36 @@ function FieldBox({ k, label, field, readOnly, ordIndex, onSave, onUnlock, onSou
         ) : null}
       </div>
       {readOnly ? (
-        <p className="whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2 text-sm">{server || <span className="text-muted-foreground">Sem informação</span>}</p>
+        <p className="whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2 text-sm">
+          {server ? `${server}${type === "number" && def.unit ? ` ${def.unit}` : ""}` : <span className="text-muted-foreground">Sem informação</span>}
+        </p>
+      ) : type === "choice" || type === "yesno" ? (
+        <NativeSelect id={id} value={draft} onChange={(e) => void pick(e.target.value)}>
+          <option value="">Sem informação</option>
+          {(type === "yesno" ? ["Sim", "Não"] : def.options ?? []).map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+          {draft && !(type === "yesno" ? ["Sim", "Não"] : def.options ?? []).includes(draft) ? <option value={draft}>{draft}</option> : null}
+        </NativeSelect>
+      ) : type === "number" ? (
+        <div className="flex items-center gap-2">
+          <Input
+            id={id}
+            inputMode="decimal"
+            className="max-w-[10rem]"
+            value={draft}
+            placeholder="Sem informação"
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setDirty(true);
+              setState("idle");
+            }}
+            onBlur={() => void commit()}
+          />
+          {def.unit ? <span className="text-sm text-muted-foreground">{def.unit}</span> : null}
+        </div>
       ) : (
         <Textarea
           id={id}
@@ -109,7 +161,7 @@ function FieldBox({ k, label, field, readOnly, ordIndex, onSave, onUnlock, onSou
         ) : null}
         {state === "saving" ? <span>Salvando…</span> : null}
         {state === "saved" ? <span className="text-success">Salvo</span> : null}
-        {state === "error" ? <span className="text-destructive">Não salvou. Tente de novo.</span> : null}
+        {state === "error" ? <span className="text-destructive">{type === "number" ? "Não salvou. Use só números, como 72,5." : "Não salvou. Tente de novo."}</span> : null}
       </div>
     </div>
   );
@@ -145,7 +197,7 @@ export function RecordEditor({ sections, fields, readOnly, ordIndex, onSave, onU
                   <FieldBox
                     key={k}
                     k={k}
-                    label={f.label}
+                    def={f}
                     field={fields[k]}
                     readOnly={readOnly}
                     ordIndex={ordIndex}

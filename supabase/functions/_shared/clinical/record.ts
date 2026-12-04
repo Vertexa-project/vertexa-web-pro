@@ -8,8 +8,10 @@ export interface RecordField {
   /** `ord` dos trechos da transcrição que originaram o valor (para o profissional conferir). */
   sources: number[];
   locked: boolean;
-  by?: "ai" | "manual";
+  by?: "ai" | "manual" | "carried";
   updated_at?: string;
+  /** Presente quando o valor veio da consulta anterior (reaproveitado no retorno): de qual atendimento e quando foi finalizado. */
+  carried_from?: { encounter_id: string; date: string | null };
 }
 export type RecordFields = Record<string, RecordField>;
 
