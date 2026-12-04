@@ -50,6 +50,7 @@ function GoalsForm({ patientId, week }: { patientId: string; week: TrainingWeek 
   const set = (k: "s" | "c" | "m", val: string) => setDraft({ ...v, [k]: val });
   return (
     <form
+      noValidate
       className="space-y-2 rounded-lg border p-3" aria-label="Definir as metas da semana"
       onSubmit={(e) => { e.preventDefault(); if (invalid) return; save.mutate({ strength: s, cardio: c, mobility: m, mobilityChanged: v.m !== initial.m }, { onSuccess: () => setDraft(null) }); }}
     >
@@ -118,11 +119,11 @@ export function TrainingWeekCard({ patientId }: { patientId: string }) {
             {week.days.map((d) => {
               const Icon = STATE_ICON[d.state];
               return (
-                <li key={d.date} aria-label={dayAria(d)} data-state={d.state} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-0.5 py-1.5 text-center ${STATE_CLASS[d.state]} ${d.is_today ? "ring-2 ring-primary" : ""}`}>
+                <li key={d.date} aria-label={dayAria(d)} data-state={d.state} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-0 py-1.5 text-center ${STATE_CLASS[d.state]} ${d.is_today ? "ring-2 ring-primary" : ""}`}>
                   <span className="text-[10px] font-medium uppercase">{WEEKDAY_SHORT[d.dow - 1]}</span>
                   <span className="text-xs font-semibold">{dayBR(d.date).slice(0, 2)}</span>
                   <Icon className="h-4 w-4" aria-hidden />
-                  <span className="w-full break-words text-[10px] leading-tight">{STATE_LABEL[d.state]}</span>
+                  <span className="w-full whitespace-pre-line text-[9px] leading-tight tracking-tight [overflow-wrap:normal] [word-break:keep-all] sm:text-[10px]">{STATE_LABEL[d.state].replace(" ", "\n")}</span>
                 </li>
               );
             })}
