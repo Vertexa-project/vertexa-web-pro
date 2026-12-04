@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
-const state = vi.hoisted(() => ({ week: null as unknown, save: vi.fn() }));
+const state = vi.hoisted(() => ({ week: null as unknown }));
 vi.mock("@/hooks/useMobility", () => ({
   useMobilityWeek: () => ({ data: state.week, isLoading: false, isError: false, refetch: vi.fn() }),
-  useSetMobilityGoal: () => ({ mutate: state.save, isPending: false, isError: false }),
 }));
 
 import { MobilityWeekCard } from "./MobilityWeekCard";
@@ -37,23 +36,10 @@ describe("MobilityWeekCard", () => {
     expect(screen.getByText(/2 além da meta/)).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
   });
-  it("quem pode define a meta; número inválido não salva; tirar meta manda nulo", () => {
-    state.save.mockClear();
+  it("a meta não se define mais aqui (fica na Semana de treinamento)", () => {
     state.week = { ...base, goal: 3, pct: 0, done: 0 };
     render(<MobilityWeekCard patientId="p" />);
-    const input = screen.getByLabelText(/Meta semanal/);
-    fireEvent.change(input, { target: { value: "20" } });
-    expect(screen.getByRole("button", { name: "Salvar meta" })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent("1 a 14");
-    fireEvent.change(input, { target: { value: "4" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
-    expect(state.save).toHaveBeenCalledWith(4, expect.anything());
-    fireEvent.click(screen.getByRole("button", { name: "Tirar meta" }));
-    expect(state.save).toHaveBeenCalledWith(null, expect.anything());
-  });
-  it("quem não pode não vê o campo da meta", () => {
-    state.week = { ...base, can_set_goal: false };
-    render(<MobilityWeekCard patientId="p" />);
     expect(screen.queryByLabelText(/Meta semanal/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Salvar meta" })).toBeNull();
   });
 });

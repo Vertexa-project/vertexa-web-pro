@@ -7,6 +7,7 @@ import { DocImportSection } from "./docimport/DocImportSection";
 import { ExerciseMedia } from "@/components/exercise/ExerciseMedia";
 import { GatedAction } from "./GatedAction";
 import { MobilityWeekCard } from "./MobilityWeekCard";
+import { TrainingWeekCard } from "./TrainingWeekCard";
 import { PublishWorkoutDialog } from "./PublishWorkoutDialog";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
@@ -56,6 +57,9 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
           {sentNotice}
         </p>
       ) : null}
+      <div className="mb-4">
+        <TrainingWeekCard patientId={patient.id} />
+      </div>
       <div className="mb-4">
         <MobilityWeekCard patientId={patient.id} />
       </div>
