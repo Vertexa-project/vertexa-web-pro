@@ -34,7 +34,7 @@ export interface ClinicPixReissueResult {
   operationId: string | null;
 }
 
-async function invokeOutbound<T>(body: Record<string, unknown>): Promise<T> {
+export async function invokeOutbound<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke("asaas-outbound", { body });
   if (error) {
     let code = "pix_outbound_failed";

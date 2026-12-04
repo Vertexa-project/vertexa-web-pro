@@ -4,6 +4,7 @@ import {
   getMyClinicBillingIdentity,
   upsertMyClinicBillingIdentity,
 } from "@/lib/api/billingProfile";
+import type { BillingAddressInput } from "@/lib/domain/billingProfile";
 import { qk } from "@/lib/queryKeys";
 
 export function useClinicBillingIdentity(clinicId: string | null, enabled: boolean) {
@@ -23,6 +24,7 @@ export function useUpsertClinicBillingIdentity(clinicId: string | null) {
       taxId: string;
       email: string;
       mobilePhone: string | null;
+      billingAddress?: BillingAddressInput | null;
     }) => {
       if (!clinicId) throw new Error("BILLING_CLINIC_REQUIRED");
       return upsertMyClinicBillingIdentity({ clinicId, ...input });

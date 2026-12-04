@@ -7,7 +7,7 @@ export type BillingPaymentStrategy = (typeof BILLING_PAYMENT_STRATEGIES)[number]
 export const BILLING_PAYMENT_STATUS = {
   pix_automatic: "MVP_RECOMMENDED",
   pix_manual: "MVP_AVAILABLE",
-  credit_card: "PLANNED_NEXT",
+  credit_card: "MVP_AVAILABLE",
 } as const;
 
 export const PIX_AUTOMATIC_POLICY = {

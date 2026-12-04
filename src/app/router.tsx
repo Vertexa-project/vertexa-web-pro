@@ -398,6 +398,8 @@ export const router = createBrowserRouter(
             { path: "retencao", element: <RetentionPage /> },
             { path: "configuracoes", element: <SettingsPage /> },
             { path: "configuracoes/faturamento", element: <BillingProfilePage /> },
+            // Volta do checkout de cartão do Asaas (success | cancel | expired): mesma tela de faturamento.
+            { path: "configuracoes/faturamento/checkout/:result", element: <BillingProfilePage /> },
             { path: "configuracoes/equipe", element: <TeamAdminPage /> },
             { path: "configuracoes/unidades", element: <UnitsPage /> },
             { path: "configuracoes/disciplinas", element: <DisciplinesAdminPage /> },

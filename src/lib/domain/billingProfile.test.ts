@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   billingProfileErrorMessage,
+  formatPostalCode,
   isExpectedBillingProfileError,
   maskTaxId,
   normalizeBillingEmail,
   normalizeTaxId,
   taxIdLooksValid,
+  validateBillingAddress,
   validateBillingEmail,
   validateLegalName,
   validateTaxId,
@@ -69,5 +71,40 @@ describe("erros de RPC", () => {
     expect(isExpectedBillingProfileError(err)).toBe(true);
     expect(billingProfileErrorMessage(err)).not.toMatch(/\d{11}/);
     expect(billingProfileErrorMessage(err)).toContain("CPF ou CNPJ");
+  });
+});
+
+describe("endereço de cobrança (cartão, Quadro #1568)", () => {
+  const empty = { address: "", number: "", postalCode: "", province: "", phone: null as string | null };
+  const full = { address: "Rua A", number: "10", postalCode: "01310-100", province: "Bela Vista", phone: "11912345678" };
+
+  it("tudo vazio vale: o cadastro segue sem endereço", () => {
+    expect(validateBillingAddress(empty)).toEqual({ ok: true, value: null });
+  });
+  it("completo normaliza o CEP", () => {
+    expect(validateBillingAddress(full)).toEqual({
+      ok: true,
+      value: { address: "Rua A", number: "10", postalCode: "01310100", province: "Bela Vista" },
+    });
+  });
+  it.each([
+    [{ ...full, address: " " }, /endereço/i],
+    [{ ...full, number: "" }, /número/i],
+    [{ ...full, province: "" }, /bairro/i],
+    [{ ...full, postalCode: "123" }, /CEP/],
+    [{ ...full, phone: null }, /telefone/i],
+  ])("preenchido pela metade pede o que falta", (input, message) => {
+    const result = validateBillingAddress(input);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(message);
+  });
+  it("formata o CEP salvo", () => {
+    expect(formatPostalCode("01310100")).toBe("01310-100");
+    expect(formatPostalCode(null)).toBe("");
+  });
+  it("erros do banco sobre telefone e endereço viram português", () => {
+    expect(billingProfileErrorMessage({ hint: "BILLING_ADDRESS_REQUIRED" })).toMatch(/endereço/i);
+    expect(billingProfileErrorMessage({ hint: "BILLING_INVALID_POSTAL_CODE" })).toMatch(/CEP/);
+    expect(billingProfileErrorMessage({ hint: "BILLING_PHONE_REQUIRED" })).toMatch(/telefone/i);
   });
 });

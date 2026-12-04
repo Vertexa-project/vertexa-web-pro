@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import { Loader2, ShieldAlert } from "lucide-react";
 
+import { BillingCardCheckoutPanel, BILLING_DATA_SECTION_ID } from "@/components/billing/BillingCardCheckoutPanel";
 import { BillingCommercialUsagePanel } from "@/components/billing/BillingCommercialUsagePanel";
 import { BillingHubCharges } from "@/components/billing/BillingHubCharges";
 import { BillingHubOverview } from "@/components/billing/BillingHubOverview";
@@ -28,6 +30,7 @@ import {
   isExpectedBillingCheckoutError,
   type SellableBillingPlan,
 } from "@/lib/domain/billingCheckout";
+import { parseCardCheckoutReturn } from "@/lib/domain/billingCardCheckout";
 import { captureException } from "@/lib/observability/sentry";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +41,8 @@ const STEPS = [
 ] as const;
 
 export function BillingProfilePage() {
+  const { result } = useParams();
+  const cardReturn = parseCardCheckoutReturn(result);
   const { data: me } = useCurrentProfessional();
   const clinicId = me?.clinicId ?? null;
   const { isClinicAdmin, isLoading: adminLoading } = useIsClinicAdmin(clinicId);
@@ -122,7 +127,7 @@ export function BillingProfilePage() {
       <div className="space-y-6">
         <PageHeader
           title="Assinatura e faturamento"
-          description="Acompanhe o plano, o Pix Automático e as cobranças da clínica."
+          description="Acompanhe o plano, a forma de pagamento e as cobranças da clínica."
         />
         {clinicId ? <BillingHubOverview clinicId={clinicId} checkout={checkout.data} /> : null}
         {clinicId ? <BillingCommercialUsagePanel clinicId={clinicId} /> : null}
@@ -131,17 +136,18 @@ export function BillingProfilePage() {
         {clinicId ? <BillingHubTimeline clinicId={clinicId} /> : null}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Pix Automático</CardTitle>
+            <CardTitle className="text-base">Forma de pagamento</CardTitle>
             <CardDescription>
-              Autorização bancária do plano {contract.planDisplayName}. Contrato comercial {contract.status}{" "}
-              não significa pagamento recebido nem acesso liberado.
+              Plano {contract.planDisplayName}. Escolha Pix Automático ou cartão de crédito. Contrato comercial{" "}
+              {contract.status} não significa pagamento recebido nem acesso liberado.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="grid gap-4 md:grid-cols-2">
             {clinicId ? <BillingPixCheckoutPanel clinicId={clinicId} checkout={checkout.data} /> : null}
+            {clinicId ? <BillingCardCheckoutPanel clinicId={clinicId} returned={cardReturn} /> : null}
           </CardContent>
         </Card>
-        <Card>
+        <Card id={BILLING_DATA_SECTION_ID}>
           <CardHeader>
             <CardTitle className="text-base">Dados de cobrança</CardTitle>
             <CardDescription>Usados na cobrança da assinatura da clínica. Não são nota fiscal.</CardDescription>
@@ -219,7 +225,7 @@ export function BillingProfilePage() {
           <CardContent className="space-y-4">
             <SelectedPlanHint plan={selectedPlan} />
             <p className="text-sm text-muted-foreground">
-              Depois desta confirmação, a próxima etapa será configurar o Pix Automático. Isso ainda não acontece agora.
+              Depois desta confirmação, a próxima etapa é escolher a forma de pagamento: Pix Automático ou cartão de crédito. Isso ainda não acontece agora.
             </p>
             {confirmError ? (
               <p role="alert" className="text-sm text-destructive">

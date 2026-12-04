@@ -110,6 +110,48 @@ export function validateBillingPhone(raw: string): BillingPhoneValidation {
   return { ok: true, value };
 }
 
+/** Endereço de cobrança: necessário para pagar por cartão. Sem endereço, o cadastro segue só com nome, CPF/CNPJ e e-mail. */
+export interface BillingAddressInput {
+  address: string;
+  number: string;
+  postalCode: string;
+  province: string;
+}
+
+export type BillingAddressValidation =
+  | { ok: true; value: BillingAddressInput | null }
+  | { ok: false; message: string };
+
+export function normalizePostalCode(raw: string): string {
+  return raw.replace(/\D/g, "");
+}
+
+export function formatPostalCode(raw: string | null | undefined): string {
+  const digits = normalizePostalCode(raw ?? "");
+  return digits.length === 8 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : (raw ?? "");
+}
+
+/** Tudo vazio = sem endereço (vale). Qualquer campo preenchido exige os quatro e o telefone. */
+export function validateBillingAddress(input: {
+  address: string;
+  number: string;
+  postalCode: string;
+  province: string;
+  phone: string | null;
+}): BillingAddressValidation {
+  const address = input.address.trim();
+  const number = input.number.trim();
+  const province = input.province.trim();
+  const postalCode = normalizePostalCode(input.postalCode);
+  if (!address && !number && !province && !postalCode) return { ok: true, value: null };
+  if (!address) return { ok: false, message: "Informe o endereço de cobrança (rua ou avenida)." };
+  if (!number) return { ok: false, message: "Informe o número do endereço de cobrança." };
+  if (!province) return { ok: false, message: "Informe o bairro do endereço de cobrança." };
+  if (postalCode.length !== 8) return { ok: false, message: "Informe o CEP com 8 números." };
+  if (!input.phone) return { ok: false, message: "Informe o telefone de cobrança para cadastrar o endereço." };
+  return { ok: true, value: { address, number, postalCode, province } };
+}
+
 const HINT_MESSAGES: Record<string, string> = {
   BILLING_NOT_AUTHENTICATED: "Sua sessão expirou. Entre novamente para continuar.",
   BILLING_NOT_CLINIC_ADMIN: "Apenas o administrador da clínica gerencia os dados de faturamento.",
@@ -117,6 +159,12 @@ const HINT_MESSAGES: Record<string, string> = {
   BILLING_INVALID_TAX_ID: "CPF ou CNPJ inválido. Confira os números.",
   BILLING_INVALID_LEGAL_NAME: "Informe um nome ou razão social válido.",
   BILLING_INVALID_EMAIL: "Informe um e-mail de cobrança válido.",
+  BILLING_PHONE_REQUIRED: "Informe o telefone de cobrança.",
+  BILLING_INVALID_MOBILE_PHONE: "Informe um telefone com DDD, por exemplo (11) 91234-5678.",
+  BILLING_ADDRESS_REQUIRED: "Informe o endereço de cobrança.",
+  BILLING_ADDRESS_NUMBER_REQUIRED: "Informe o número do endereço de cobrança.",
+  BILLING_INVALID_POSTAL_CODE: "Informe o CEP com 8 números.",
+  BILLING_PROVINCE_REQUIRED: "Informe o bairro do endereço de cobrança.",
 };
 
 export function billingProfileErrorHint(error: unknown): string | null {
@@ -146,5 +194,9 @@ export interface ClinicBillingIdentity {
   taxIdMasked: string | null;
   email: string | null;
   mobilePhone: string | null;
+  billingAddress?: string | null;
+  billingAddressNumber?: string | null;
+  billingPostalCode?: string | null;
+  billingProvince?: string | null;
   updatedAt: string | null;
 }

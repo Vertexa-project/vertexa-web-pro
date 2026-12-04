@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const fixtures = vi.hoisted(() => ({
   emptyIdentity: {
@@ -113,6 +115,9 @@ vi.mock("@/hooks/useBillingPixCheckout", () => ({
   usePrepareClinicPixAuthorization: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useExecuteClinicPixAuthorization: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReissueClinicPixAuthorization: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@/hooks/useBillingCardCheckout", () => ({
+  useCreateHostedCardCheckout: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useBillingCommercial", () => ({
   useClinicCommercialUsage: () => ({
@@ -293,7 +298,11 @@ describe("BillingProfilePage commercial checkout", () => {
       currency: "BRL",
       billingCycle: "monthly",
     };
-    render(<BillingProfilePage />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BillingProfilePage />
+      </QueryClientProvider>,
+    );
     expect(screen.getByText("Situação da assinatura")).toBeInTheDocument();
     expect(screen.getByText("Cobranças")).toBeInTheDocument();
     expect(screen.getByText("Pagamentos")).toBeInTheDocument();
@@ -302,7 +311,67 @@ describe("BillingProfilePage commercial checkout", () => {
     expect(screen.getByText("Uso e valor comercial")).toBeInTheDocument();
     expect(screen.getByText(/não é cobrança Asaas/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /configurar pix automático/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Assinar com cartão" })).toBeEnabled();
+    expect(screen.getByText("Forma de pagamento")).toBeInTheDocument();
     expect(screen.queryByText(/cus_/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /criar cobrança/i })).not.toBeInTheDocument();
+  });
+
+  describe("cartão de crédito ao lado do Pix (Quadro #1568)", () => {
+    function activeContract() {
+      fixtures.identityExists = true;
+      fixtures.checkout.identityComplete = true;
+      fixtures.checkout.commercialContract = {
+        id: "cc1",
+        status: "active",
+        planId: "plan-pulse",
+        planVersionId: "ver-pulse",
+        planCode: "pulse",
+        planDisplayName: "Pulse",
+        priceCents: 39000,
+        currency: "BRL",
+        billingCycle: "monthly",
+      };
+    }
+    function renderAt(path: string) {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/configuracoes/faturamento" element={<BillingProfilePage />} />
+              <Route path="/configuracoes/faturamento/checkout/:result" element={<BillingProfilePage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    }
+
+    it("Pix e cartão aparecem lado a lado com contrato ativo", () => {
+      activeContract();
+      renderAt("/configuracoes/faturamento");
+      expect(screen.getByRole("button", { name: /configurar pix automático/i })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Assinar com cartão" })).toBeEnabled();
+    });
+
+    it("na volta do Asaas (success) mostra Pagamento em confirmação", () => {
+      activeContract();
+      renderAt("/configuracoes/faturamento/checkout/success");
+      expect(screen.getByText("Pagamento em confirmação")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /configurar pix automático/i })).toBeEnabled();
+    });
+
+    it("na volta cancelada deixa tentar de novo", () => {
+      activeContract();
+      renderAt("/configuracoes/faturamento/checkout/cancel");
+      expect(screen.getByText(/Nada foi cobrado/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Assinar com cartão" })).toBeEnabled();
+    });
+
+    it("não-admin não vê o cartão", () => {
+      activeContract();
+      fixtures.isClinicAdmin = false;
+      renderAt("/configuracoes/faturamento");
+      expect(screen.queryByRole("button", { name: "Assinar com cartão" })).toBeNull();
+    });
   });
 });

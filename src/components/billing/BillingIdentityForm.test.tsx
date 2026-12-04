@@ -31,4 +31,34 @@ describe("BillingIdentityForm — Editar (cartão 1568)", () => {
     expect(screen.getByLabelText("Razão social / nome legal")).not.toBeDisabled();
     expect(screen.getByRole("button", { name: "Salvar dados de cobrança" })).toBeInTheDocument();
   });
+
+  it("sem endereço, salva só os dados básicos (Pix segue igual)", () => {
+    render(<BillingIdentityForm clinicId="c1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar dados de cobrança" }));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0][0]).not.toHaveProperty("billingAddress");
+  });
+
+  it("endereço pela metade pede o que falta e não salva", () => {
+    render(<BillingIdentityForm clinicId="c1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Endereço"), { target: { value: "Rua A" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar dados de cobrança" }));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/número/i);
+  });
+
+  it("endereço completo vai junto, com CEP só em números", () => {
+    render(<BillingIdentityForm clinicId="c1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Endereço"), { target: { value: "Rua A" } });
+    fireEvent.change(screen.getByLabelText("Número"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Bairro"), { target: { value: "Centro" } });
+    fireEvent.change(screen.getByLabelText("CEP"), { target: { value: "01310-100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar dados de cobrança" }));
+    expect(mutate.mock.calls[0][0]).toMatchObject({
+      billingAddress: { address: "Rua A", number: "10", province: "Centro", postalCode: "01310100" },
+    });
+  });
 });

@@ -9,6 +9,8 @@ import {
   billingProfileErrorMessage,
   isExpectedBillingProfileError,
   maskTaxId,
+  formatPostalCode,
+  validateBillingAddress,
   validateBillingEmail,
   validateBillingPhone,
   validateLegalName,
@@ -29,6 +31,10 @@ export function BillingIdentityForm({
   const [taxId, setTaxId] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [addressNumber, setAddressNumber] = useState("");
+  const [province, setProvince] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [editing, setEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -40,10 +46,14 @@ export function BillingIdentityForm({
     setTaxId(identity.taxId ?? "");
     setEmail(identity.email ?? "");
     setPhone(identity.mobilePhone ?? "");
+    setAddress(identity.billingAddress ?? "");
+    setAddressNumber(identity.billingAddressNumber ?? "");
+    setProvince(identity.billingProvince ?? "");
+    setPostalCode(formatPostalCode(identity.billingPostalCode));
     setEditing(!identity.exists);
     // Só quando os dados salvos mudam de fato: um refetch com o mesmo conteúdo não pode fechar a edição.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identity?.exists, identity?.legalName, identity?.taxId, identity?.email, identity?.mobilePhone]);
+  }, [identity?.exists, identity?.legalName, identity?.taxId, identity?.email, identity?.mobilePhone, identity?.billingAddress, identity?.billingAddressNumber, identity?.billingProvince, identity?.billingPostalCode]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -68,6 +78,18 @@ export function BillingIdentityForm({
       return;
     }
 
+    const addressCheck = validateBillingAddress({
+      address,
+      number: addressNumber,
+      postalCode,
+      province,
+      phone: phoneCheck.value,
+    });
+    if (!addressCheck.ok) {
+      setFormError(addressCheck.message);
+      return;
+    }
+
     setFormError(null);
     setSaved(false);
     save.mutate(
@@ -76,6 +98,7 @@ export function BillingIdentityForm({
         taxId: taxCheck.value,
         email: emailCheck.value,
         mobilePhone: phoneCheck.value,
+        ...(addressCheck.value ? { billingAddress: addressCheck.value } : {}),
       },
       {
         onSuccess: () => {
@@ -163,7 +186,7 @@ export function BillingIdentityForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="billing-phone">Telefone (opcional)</Label>
+        <Label htmlFor="billing-phone">Telefone (obrigatório para pagar com cartão)</Label>
         <Input
           id="billing-phone"
           type="tel"
@@ -173,6 +196,51 @@ export function BillingIdentityForm({
           disabled={busy || showMasked}
         />
       </div>
+
+      <fieldset className="space-y-3 rounded-lg border p-3">
+        <legend className="px-1 text-sm font-medium">Endereço de cobrança (necessário para pagar com cartão)</legend>
+        <div className="space-y-1.5">
+          <Label htmlFor="billing-address">Endereço</Label>
+          <Input
+            id="billing-address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            autoComplete="street-address"
+            disabled={busy || showMasked}
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="billing-address-number">Número</Label>
+            <Input
+              id="billing-address-number"
+              value={addressNumber}
+              onChange={(e) => setAddressNumber(e.target.value)}
+              disabled={busy || showMasked}
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="billing-province">Bairro</Label>
+            <Input
+              id="billing-province"
+              value={province}
+              onChange={(e) => setProvince(e.target.value)}
+              disabled={busy || showMasked}
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5 sm:max-w-[50%]">
+          <Label htmlFor="billing-postal-code">CEP</Label>
+          <Input
+            id="billing-postal-code"
+            value={postalCode}
+            onChange={(e) => setPostalCode(e.target.value)}
+            inputMode="numeric"
+            autoComplete="postal-code"
+            disabled={busy || showMasked}
+          />
+        </div>
+      </fieldset>
 
       {formError ? (
         <p role="alert" className="text-sm text-destructive">

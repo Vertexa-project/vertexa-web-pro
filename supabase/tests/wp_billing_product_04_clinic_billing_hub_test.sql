@@ -182,6 +182,19 @@ begin
   if private.billing_hub_payment_display_state('pending', date '2026-09-01', v_today) <> 'overdue' then
     raise exception 'BP04 T2 FAIL: payment overdue display';
   end if;
+  -- Quadro #1568: cartão aprovado (confirmed) é pago, mesmo antes do repasse e mesmo após a data.
+  if private.billing_hub_payment_display_state('confirmed', date '2026-10-18', v_today) <> 'received'
+     or private.billing_hub_payment_display_state('confirmed', date '2026-09-01', v_today) <> 'received' then
+    raise exception 'BP04 T2 FAIL: confirmed card payment must display as received';
+  end if;
+  if private.billing_hub_charge_state_from_payment('confirmed', date '2026-10-18', v_today) <> 'PAID'
+     or private.billing_hub_charge_state_from_payment('confirmed', date '2026-09-01', v_today) <> 'PAID' then
+    raise exception 'BP04 T2 FAIL: confirmed card charge must be PAID';
+  end if;
+  if private.billing_hub_payment_display_state('authorized', date '2026-10-18', v_today) <> 'pending'
+     or private.billing_hub_charge_state_from_payment('authorized', date '2026-10-18', v_today) <> 'PENDING' then
+    raise exception 'BP04 T2 FAIL: authorized stays pending';
+  end if;
   if private.billing_hub_payment_method('PIX') <> 'PIX'
      or private.billing_hub_payment_method('boleto') <> 'BOLETO'
      or private.billing_hub_payment_method('CREDIT_CARD') <> 'CREDIT_CARD'

@@ -163,6 +163,84 @@ describe("drainBillingEvents", () => {
     expect(apply?.params.p_external_customer_id).toBe("cus_1");
   });
 
+  it("#1568 cartão: PAYMENT_CONFIRMED CREDIT_CARD com assinatura já ligada grava pagamento confirmado com tipo CREDIT_CARD", async () => {
+    const { result, calls } = await run(
+      {
+        events: [makeEvent({ event_type: "PAYMENT_CONFIRMED" })],
+        resolve: { found: true, external_customer_id: "cus_1" },
+        apply: { outcome: "applied", billing_payment_id: "bp_card" },
+      },
+      async () => jsonResponse(200, {
+        id: "pay_1",
+        customer: "cus_1",
+        subscription: "sub_1",
+        billingType: "CREDIT_CARD",
+        status: "CONFIRMED",
+        value: 390,
+        dueDate: "2026-12-03",
+        confirmedDate: "2026-12-03",
+      }),
+    );
+    expect(result.processed).toBe(1);
+    const apply = findCall(calls, "apply_billing_payment_snapshot");
+    expect(apply?.params).toMatchObject({
+      p_billing_type: "CREDIT_CARD",
+      p_financial_state: "confirmed",
+      p_value_cents: 39000,
+      p_external_subscription_id: "sub_1",
+      p_event_type: "PAYMENT_CONFIRMED",
+    });
+  });
+
+  it("#1568 cartão: PAYMENT_RECEIVED CREDIT_CARD (repasse) grava recebido", async () => {
+    const { result, calls } = await run(
+      {
+        events: [makeEvent({ event_type: "PAYMENT_RECEIVED" })],
+        resolve: { found: true, external_customer_id: "cus_1" },
+        apply: { outcome: "applied", billing_payment_id: "bp_card" },
+      },
+      async () => jsonResponse(200, {
+        id: "pay_1",
+        customer: "cus_1",
+        subscription: "sub_1",
+        billingType: "CREDIT_CARD",
+        status: "RECEIVED",
+        value: 390,
+        paymentDate: "2027-01-04",
+      }),
+    );
+    expect(result.processed).toBe(1);
+    expect(findCall(calls, "apply_billing_payment_snapshot")?.params).toMatchObject({
+      p_billing_type: "CREDIT_CARD",
+      p_financial_state: "received",
+    });
+  });
+
+  it("#1568 cartão: primeira cobrança do checkout hospedado (CONFIRMED CREDIT_CARD sem assinatura local) liga pela sessão do checkout", async () => {
+    const { result, calls } = await run(
+      {
+        events: [makeEvent({ event_type: "PAYMENT_CONFIRMED" })],
+        resolve: { found: false },
+        fallback: { outcome: "applied", fallback: "checkout_session" },
+      },
+      async () => jsonResponse(200, {
+        id: "pay_1",
+        customer: "cus_1",
+        subscription: "sub_1",
+        checkoutSession: "checkout_1",
+        billingType: "CREDIT_CARD",
+        status: "CONFIRMED",
+        value: 390,
+      }),
+    );
+    expect(result.processed).toBe(1);
+    expect(findCall(calls, "apply_hosted_card_payment_with_customer_adoption")?.params).toMatchObject({
+      p_provider_checkout_id: "checkout_1",
+      p_billing_type: "CREDIT_CARD",
+      p_financial_state: "confirmed",
+    });
+  });
+
   it("A04-28: subscription-only — payment SEM subscription -> ignored_non_subscription_payment, ZERO apply, ZERO resolve", async () => {
     const { result, calls } = await run(
       { events: [makeEvent()] },

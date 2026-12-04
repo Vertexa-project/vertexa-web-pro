@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addCalendarMonths,
   isBillingPaymentStrategy,
+  BILLING_PAYMENT_STATUS,
   PIX_AUTOMATIC_POLICY,
   pixAutomaticContractId,
 } from "./billingPayment";
@@ -14,6 +15,12 @@ describe("payment strategy", () => {
     expect(isBillingPaymentStrategy("credit_card")).toBe(true);
     expect(isBillingPaymentStrategy("PIX")).toBe(false);
     expect(isBillingPaymentStrategy("boleto")).toBe(false);
+  });
+
+  it("cartão de crédito está disponível na tela de planos (Quadro #1568)", () => {
+    expect(BILLING_PAYMENT_STATUS.credit_card).toBe("MVP_AVAILABLE");
+    expect(BILLING_PAYMENT_STATUS.pix_manual).toBe("MVP_AVAILABLE");
+    expect(BILLING_PAYMENT_STATUS.pix_automatic).toBe("MVP_RECOMMENDED");
   });
 
   it("congela a política Pix Automático", () => {
