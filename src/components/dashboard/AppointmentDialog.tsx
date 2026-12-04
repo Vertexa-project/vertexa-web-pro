@@ -239,6 +239,11 @@ export function AppointmentDialog({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ap-patient">Paciente</Label>
+              {isEdit ? (
+                <p id="ap-patient" className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                  {existing?.patient_name ?? (existing?.patient_id ? "Paciente" : "Sem paciente")}
+                </p>
+              ) : (
               <Select value={form.patientId} onValueChange={(v) => set("patientId", v)}>
                 <SelectTrigger id="ap-patient">
                   <SelectValue placeholder="Selecione" />
@@ -252,6 +257,7 @@ export function AppointmentDialog({
                   ))}
                 </SelectContent>
               </Select>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ap-prof">Profissional</Label>

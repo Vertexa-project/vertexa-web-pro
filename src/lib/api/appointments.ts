@@ -66,6 +66,15 @@ function toRow(input: AppointmentInput) {
   };
 }
 
+/**
+ * Campos que a equipe pode alterar num compromisso existente. Clínica e paciente
+ * não mudam depois de criado (o banco só libera UPDATE nestas colunas).
+ */
+export function toUpdateRow(input: AppointmentInput) {
+  const { clinic_id: _c, patient_id: _p, ...row } = toRow(input);
+  return row;
+}
+
 export async function createAppointment(input: AppointmentInput): Promise<Appointment> {
   if (!input.clinicId) throw new Error("Sem clínica para vincular o compromisso.");
   if (!input.title.trim()) throw new Error("Dê um título ao compromisso.");
@@ -78,7 +87,7 @@ export async function updateAppointment(id: string, input: AppointmentInput): Pr
   if (!input.title.trim()) throw new Error("Dê um título ao compromisso.");
   const { data, error } = await supabase
     .from("appointments")
-    .update(toRow(input))
+    .update(toUpdateRow(input))
     .eq("id", id)
     .select("*")
     .single();
