@@ -7,6 +7,7 @@ vi.mock("./docimport/DocImportSection", () => ({ DocImportSection: () => null })
 vi.mock("@/hooks/usePlans", () => ({ useNutritionPlan: () => ({ data: plan.data, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditNutrition: plan.canNutri, canEditWorkout: false } }) }));
 vi.mock("./NutritionPlanEditor", () => ({ NutritionPlanEditor: () => null }));
+vi.mock("./NutritionSimulatorCard", () => ({ NutritionSimulatorCard: (p: { planId: string; canEdit: boolean }) => <p data-testid="sim-stub">simulador {p.planId} {String(p.canEdit)}</p> })); // E4: tem teste próprio
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pr1" } }), useCurrentProfessionalName: () => ({ data: "Ana Nutri" }) }));
 vi.mock("./SendToPatientDialog", () => ({ SendToPatientDialog: (p: { open: boolean; kind: string; planTitle: string }) => (p.open ? <p>dialogo enviar {p.kind} {p.planTitle}</p> : null) }));
 
@@ -34,6 +35,18 @@ describe("NutritionTab — vírgula decimal (D57)", () => {
     fireEvent.click(b);
     expect(screen.queryByText(/dialogo enviar/)).toBeNull();
     expect(screen.getAllByText("Requer a disciplina Nutricionista.").length).toBeGreaterThan(0);
+    plan.canNutri = true;
+  });
+
+  it("o simulador aparece na aba Dieta, ligado ao plano atual, e só vira editável com a disciplina de nutrição", () => {
+    plan.data = { id: "plano-9", title: "Plano", status: "active", meals: [] };
+    plan.canNutri = true;
+    const { unmount } = render(<NutritionTab patient={{ id: "p" } as never} />);
+    expect(screen.getByTestId("sim-stub")).toHaveTextContent("simulador plano-9 true");
+    unmount();
+    plan.canNutri = false;
+    render(<NutritionTab patient={{ id: "p" } as never} />);
+    expect(screen.getByTestId("sim-stub")).toHaveTextContent("simulador plano-9 false");
     plan.canNutri = true;
   });
 });

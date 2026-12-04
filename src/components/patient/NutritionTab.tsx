@@ -7,6 +7,7 @@ import { AsyncSection } from "./AsyncSection";
 import { DocImportSection } from "./docimport/DocImportSection";
 import { GatedAction } from "./GatedAction";
 import { NutritionPlanEditor } from "./NutritionPlanEditor";
+import { NutritionSimulatorCard } from "./NutritionSimulatorCard";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
 import { preparePlanPdf, warmPdfEngines } from "@/lib/pdf/preparePlanPdf";
@@ -162,6 +163,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
               </Card>
             ))}
           </div>
+          <NutritionSimulatorCard key={data.id} patientId={patient.id} planId={data.id} canEdit={canEdit} />
         </div>
       ) : null}
       </AsyncSection>
