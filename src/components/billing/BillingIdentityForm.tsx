@@ -84,6 +84,7 @@ export function BillingIdentityForm({
       postalCode,
       province,
       phone: phoneCheck.value,
+      hasSavedAddress: Boolean(identity?.billingAddress),
     });
     if (!addressCheck.ok) {
       setFormError(addressCheck.message);

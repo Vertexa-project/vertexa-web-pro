@@ -108,3 +108,14 @@ describe("endereço de cobrança (cartão, Quadro #1568)", () => {
     expect(billingProfileErrorMessage({ hint: "BILLING_PHONE_REQUIRED" })).toMatch(/telefone/i);
   });
 });
+
+describe("endereço já salvo não some em silêncio (Quadro #1568, D143)", () => {
+  it("tudo em branco com endereço salvo vira aviso, não 'salvo'", () => {
+    const r = validateBillingAddress({ address: "", number: "", postalCode: "", province: "", phone: "11987654321", hasSavedAddress: true });
+    expect(r.ok).toBe(false);
+  });
+  it("tudo em branco sem endereço salvo continua valendo", () => {
+    const r = validateBillingAddress({ address: "", number: "", postalCode: "", province: "", phone: null });
+    expect(r).toEqual({ ok: true, value: null });
+  });
+});

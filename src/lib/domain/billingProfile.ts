@@ -138,12 +138,22 @@ export function validateBillingAddress(input: {
   postalCode: string;
   province: string;
   phone: string | null;
+  /** Já existe endereço salvo: deixar tudo em branco não apaga (o servidor mantém), então avisamos. */
+  hasSavedAddress?: boolean;
 }): BillingAddressValidation {
   const address = input.address.trim();
   const number = input.number.trim();
   const province = input.province.trim();
   const postalCode = normalizePostalCode(input.postalCode);
-  if (!address && !number && !province && !postalCode) return { ok: true, value: null };
+  if (!address && !number && !province && !postalCode) {
+    if (input.hasSavedAddress) {
+      return {
+        ok: false,
+        message: "O endereço de cobrança já cadastrado não pode ficar em branco. Corrija os campos em vez de apagá-los.",
+      };
+    }
+    return { ok: true, value: null };
+  }
   if (!address) return { ok: false, message: "Informe o endereço de cobrança (rua ou avenida)." };
   if (!number) return { ok: false, message: "Informe o número do endereço de cobrança." };
   if (!province) return { ok: false, message: "Informe o bairro do endereço de cobrança." };
