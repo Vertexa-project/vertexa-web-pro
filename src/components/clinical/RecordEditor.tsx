@@ -62,6 +62,15 @@ function FieldBox({ k, def, field, readOnly, ordIndex, onSave, onUnlock, onSourc
     }
   }
 
+  // texto e número também gravam sozinhos 1,2 s depois de parar de digitar (número só quando já é um número completo)
+  useEffect(() => {
+    if (!dirty || readOnly || draft === server) return;
+    if (type === "number" && draft.trim() !== "" && !/^\d+([.,]\d+)?$/.test(draft.trim())) return;
+    const t = window.setTimeout(() => void commit(), 1200);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty]);
+
   // escolha e sim/não gravam na hora; texto e número gravam ao sair do campo
   async function pick(value: string) {
     setDraft(value);

@@ -23,6 +23,10 @@ function fieldCount(row: TemplateRow): number {
   return row.sections.filter((s) => !s.system).reduce((n, s) => n + s.fields.length, 0);
 }
 
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 export function TemplateCard({ row, disciplineLabel, canDuplicatePersonal, canDuplicateInstitutional, onEdit, onDuplicate, onToggleDefault, onToggleArchive, onDelete, onVersions }: Props) {
   const archived = row.archived_at !== null;
   const slot = `${row.kind === "retorno" ? "retorno" : "primeira consulta"}${disciplineLabel ? ` de ${disciplineLabel}` : ""}`;
@@ -46,7 +50,7 @@ export function TemplateCard({ row, disciplineLabel, canDuplicatePersonal, canDu
           </div>
           {row.description ? <p className="text-sm text-muted-foreground">{row.description}</p> : null}
           <p className="text-xs text-muted-foreground">
-            {fieldCount(row)} campos em {row.sections.filter((s) => !s.system).length} seções
+            {plural(fieldCount(row), "campo", "campos")} em {plural(row.sections.filter((s) => !s.system).length, "seção", "seções")}
             {row.used_count > 0 ? ` · usado em ${row.used_count} ${row.used_count === 1 ? "atendimento" : "atendimentos"}` : " · ainda não usado"}
             {row.is_default ? ` · padrão ${row.kind === "retorno" ? "do" : "da"} ${slot}` : ""}
           </p>

@@ -46,6 +46,20 @@ describe("RecordEditor — campos do modelo", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith("historia.peso", "72,5"));
   });
 
+  it("número grava sozinho depois de parar de digitar, sem sair do campo", async () => {
+    const onSave = setup({});
+    const input = screen.getByLabelText("Peso");
+    fireEvent.change(input, { target: { value: "81,5" } });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("historia.peso", "81,5"), { timeout: 2500 });
+  });
+
+  it("número incompleto não é gravado enquanto digita", async () => {
+    const onSave = setup({});
+    fireEvent.change(screen.getByLabelText("Peso"), { target: { value: "81," } });
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("sim/não e escolha gravam na hora, com as opções do modelo", async () => {
     const onSave = setup({});
     fireEvent.change(screen.getByLabelText("Fuma?"), { target: { value: "Sim" } });
