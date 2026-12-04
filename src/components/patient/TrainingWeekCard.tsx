@@ -115,7 +115,7 @@ export function TrainingWeekCard({ patientId }: { patientId: string }) {
         </div>
 
         <div className="space-y-2">
-          <ul className="grid grid-cols-7 gap-1" aria-label="Calendário da semana" data-testid="tw-calendar">
+          <ul className="grid grid-cols-7 gap-0.5 sm:gap-1" aria-label="Calendário da semana" data-testid="tw-calendar">
             {week.days.map((d) => {
               const Icon = STATE_ICON[d.state];
               return (

@@ -37,7 +37,7 @@ export const CARDIO_GOAL_MIN = 10;
 export const CARDIO_GOAL_MAX = 1500;
 
 export const WEEKDAY_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
-export const STATE_LABEL: Record<DayState, string> = { realizado: "Feito", parcial: "Parcial", planejado: "Previsto", sem_registro: "Sem registro", descanso: "Descanso", nada_previsto: "Sem previsão" };
+export const STATE_LABEL: Record<DayState, string> = { realizado: "Feito", parcial: "Parcial", planejado: "Previsto", sem_registro: "Sem registro", descanso: "Folga", nada_previsto: "Livre" };
 export const STATE_HELP: Record<DayState, string> = {
   realizado: "treino feito",
   parcial: "começou ou fez só parte do que estava previsto",

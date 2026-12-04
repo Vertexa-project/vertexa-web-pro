@@ -47,7 +47,7 @@ describe("TrainingWeekCard (ficha)", () => {
     render(<TrainingWeekCard patientId="p" />);
     const items = screen.getAllByRole("listitem");
     expect(items.map((i) => i.getAttribute("data-state"))).toEqual(["realizado", "parcial", "planejado", "sem_registro", "descanso", "planejado", "planejado"]);
-    for (const t of ["Feito", "Parcial", "Previsto", "Sem registro", "Descanso"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+    for (const t of ["Feito", "Parcial", "Previsto", "Sem registro", "Folga"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
     expect(screen.getByTestId("tw-legend")).toHaveTextContent("Sem registro: tinha treino previsto e nada foi registrado");
   });
   it("cobertura aparece e a nota diz que falta de registro não prova falta de treino", () => {
