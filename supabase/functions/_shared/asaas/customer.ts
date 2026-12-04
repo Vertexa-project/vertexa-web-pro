@@ -63,6 +63,11 @@ function optionalText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+function providerCityText(value: unknown): string | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return String(value);
+  return optionalText(value);
+}
+
 function phoneDigits(value: unknown): string | null {
   const text = optionalText(value);
   return text ? text.replace(/\D/g, "") || null : null;
@@ -219,7 +224,8 @@ export async function getAuthoritativeCustomerIdentity(params: {
       addressNumber: optionalText(customer.addressNumber),
       postalCode: normalizePostalCode(customer.postalCode),
       province: optionalText(customer.province),
-      city: optionalText(customer.city),
+      // O Asaas devolve `city` como id numérico (ex.: 15873) e o nome em `cityName` (Quadro #1568, D142).
+      city: providerCityText(customer.city) ?? optionalText(customer.cityName),
       cityName: optionalText(customer.cityName),
       state: optionalText(customer.state),
     },
@@ -409,6 +415,8 @@ export async function ensureCustomer(params: {
     ...(fixture.phone ? { phone: fixture.phone } : {}),
     ...(fixture.address ? { address: fixture.address } : {}),
     ...(fixture.addressNumber ? { addressNumber: fixture.addressNumber } : {}),
+    ...(fixture.postalCode ? { postalCode: fixture.postalCode } : {}),
+    ...(fixture.province ? { province: fixture.province } : {}),
     externalReference,
   });
 

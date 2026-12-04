@@ -653,3 +653,29 @@ describe("ensureCustomer", () => {
     expect(failCall?.params.p_error_category).toBe("reconciliation_lookup_failed");
   });
 });
+
+
+describe("Asaas devolve a cidade como id numérico (Quadro #1568, D142)", () => {
+  it("cliente com city numérico e cityName conta como pronto para o checkout", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, {
+      id: "cus_1", cpfCnpj: "99991111140", name: "QA", email: "qa@vertexa.test", mobilePhone: "11987654321",
+      address: "Avenida Paulista", addressNumber: "1000", postalCode: "01310100", province: "Bela Vista",
+      city: 15873, cityName: "São Paulo", state: "SP",
+    })));
+    const r = await getAuthoritativeCustomerIdentity({ creds, environment, externalCustomerId: "cus_1" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.customer.city).toBe("15873");
+    expect(isCustomerCheckoutReady(r.customer)).toBe(true);
+  });
+
+  it("sem city e sem cityName continua não pronto", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, {
+      id: "cus_1", cpfCnpj: "99991111140", mobilePhone: "11987654321",
+      address: "Avenida Paulista", addressNumber: "1000", postalCode: "01310100", province: "Bela Vista",
+      city: null, cityName: null,
+    })));
+    const r = await getAuthoritativeCustomerIdentity({ creds, environment, externalCustomerId: "cus_1" });
+    expect(r.ok && isCustomerCheckoutReady(r.customer)).toBe(false);
+  });
+});
