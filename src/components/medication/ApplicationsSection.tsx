@@ -1,5 +1,5 @@
 // Agenda de aplicações (próximas) e histórico. Prevista, realizada, atrasada, cancelada e reagendada; relato do paciente fica separado até a equipe validar.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FlaskConical, Syringe } from "lucide-react";
 
 import { ConfirmApplicationDialog } from "./ConfirmApplicationDialog";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMedMutations, usePendingExams } from "@/hooks/useMedication";
-import { AUDIT_LABEL as AUDIT, dateBR, formatDose, lateText, PLACE_LABEL, treatmentError, type MedApp, type MedOverview } from "@/lib/domain/treatment";
+import { AUDIT_LABEL as AUDIT, dateBR, formatDose, lateText, PLACE_LABEL, sortHistory, treatmentError, type MedApp, type MedOverview } from "@/lib/domain/treatment";
 
 type Dlg = { kind: "confirm" | "reschedule" | "cancel" | "dismiss" | "exam"; app: MedApp } | null;
 
@@ -98,7 +98,8 @@ export function ApplicationsSection({ d, patientId }: { d: MedOverview; patientI
 
 export function HistorySection({ d }: { d: MedOverview }) {
   const [all, setAll] = useState(false);
-  const rows = all ? d.history : d.history.slice(0, 6);
+  const history = useMemo(() => sortHistory(d.history), [d.history]);
+  const rows = all ? history : history.slice(0, 6);
   return (
     <Card>
       <CardHeader className="space-y-0"><CardTitle className="text-base">Histórico das aplicações</CardTitle></CardHeader>
@@ -115,7 +116,7 @@ export function HistorySection({ d }: { d: MedOverview }) {
             ))}
           </ul>
         )}
-        {d.history.length > 6 ? <button type="button" className="min-h-10 text-xs underline text-primary-ink" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : `Ver todas (${d.history.length})`}</button> : null}
+        {history.length > 6 ? <button type="button" className="min-h-10 text-xs underline text-primary-ink" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : `Ver todas (${history.length})`}</button> : null}
         <details className="text-sm">
           <summary className="min-h-10 cursor-pointer py-2 text-muted-foreground">Quem fez o quê (auditoria)</summary>
           <ul className="space-y-1">

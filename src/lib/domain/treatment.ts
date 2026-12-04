@@ -182,3 +182,11 @@ export function treatmentError(err: unknown): string {
   if (e?.code === "42501" || has("forbidden")) return "Seu perfil não pode fazer isso. Prescrever medicamento é com quem é médico; suplemento, com nutricionista.";
   return "Não foi possível salvar. Tente de novo.";
 }
+
+// o que aconteceu de fato (realizada, reagendada) vem antes das canceladas; dentro de cada grupo, a mais recente primeiro
+const HISTORY_RANK: Record<MedApp["status"], number> = { done: 0, rescheduled: 1, planned: 1, cancelled: 2 };
+export function sortHistory(list: MedApp[]): MedApp[] {
+  const when = (a: MedApp) => a.done_on ?? a.scheduled_on;
+  return [...list].sort((a, b) => HISTORY_RANK[a.status] - HISTORY_RANK[b.status] || when(b).localeCompare(when(a)));
+}
+
