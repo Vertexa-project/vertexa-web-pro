@@ -5,6 +5,7 @@ const plan = vi.hoisted(() => ({ data: null as unknown, canEdit: true }));
 vi.mock("./AiFirstDraftSection", () => ({ AiFirstDraftSection: () => null })); // A8: tem teste próprio
 vi.mock("./MobilityWeekCard", () => ({ MobilityWeekCard: () => null })); // mobilidade tem teste próprio
 vi.mock("./TrainingWeekCard", () => ({ TrainingWeekCard: () => null })); // semana de treinamento tem teste próprio
+vi.mock("./MuscleMapCard", () => ({ MuscleMapCard: () => null })); // mapa muscular tem teste próprio
 vi.mock("./docimport/DocImportSection", () => ({ DocImportSection: () => null })); // importação com Conferência tem teste próprio
 vi.mock("@/hooks/usePlans", () => ({ useWorkoutPlan: () => ({ data: plan.data, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useExerciseLibrary", () => ({ useExerciseLibrary: () => ({ index: new Map(), items: [] }) }));
