@@ -222,9 +222,9 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-muted-foreground sm:px-4">
+                        <td className="px-3 py-3 text-muted-foreground sm:whitespace-nowrap sm:px-4">
                           {isExtraBlock(ex.kind) ? (
-                            <span data-testid="bloco-resumo">
+                            <span data-testid="bloco-resumo" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 break-words">
                               <Badge tone="muted">{BLOCK_KIND_LABEL[kindOf(ex)]}</Badge>{" "}
                               {blockSummary(ex) || "—"}
                             </span>

@@ -93,6 +93,14 @@ describe("Conferência: cada item mostra o tipo e os campos do tipo", () => {
     expect(item("d1.e3").textContent).toContain("Parece um comentário");
     expect(screen.getByTestId("field-d1.e3.tipo").getAttribute("data-uncertain")).toBe("true");
   });
+  it("comentário sugerido como 'Não importar' se confirma com um toque em 'Conferido, está certo' (D164)", () => {
+    const { onChange } = setup("treino-c2660-cardio-semanal-tabela");
+    expect(within(item("d1.e3")).getByText("A conferir")).toBeTruthy();
+    fireEvent.click(within(item("d1.e3")).getByRole("button", { name: /Conferido, está certo: /i }));
+    const st = onChange.mock.calls.at(-1)[0];
+    expect(st.values["d1.e3.tipo"]).toBe("ignorar");
+    expect(st.checked["d1.e3.tipo"]).toBe(true);
+  });
   it("'Não importar' avisa que a linha não vai para o plano e esconde os campos", () => {
     setup("treino-c2660-cardio-semanal-tabela", (r) => {
       const st = attachMatches(initConference(r), matchWorkout(r, LIBRARY));

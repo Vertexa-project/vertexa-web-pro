@@ -188,6 +188,12 @@ function ChoiceBox({ field, label, options, placeholder, common, today }: {
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </NativeSelect>
       {pending && field.reason ? <p className="mt-1 text-xs text-primary-ink">{field.reason}</p> : null}
+      {pending && value !== "" && options.some(([v]) => v === value) ? (
+        <Button type="button" size="sm" variant="outline" className="mt-1.5" aria-label={`Conferido, está certo: ${label}`} disabled={disabled}
+          onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
+          Conferido, está certo
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -305,7 +311,7 @@ export function ConferencePanel(p: Props) {
                     return (
                       <div key={ek} data-testid={`item-${ek}`} data-tipo={tipo || "sem-tipo"} className="min-w-0 rounded-md border p-2" role="group" aria-label={name}>
                         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <Badge tone={tipo === "forca" || tipo === "" || tipo === "ignorar" ? "muted" : "success"}>{tipo === "" ? "A conferir" : ITEM_TYPE_LABEL[tipo as keyof typeof ITEM_TYPE_LABEL] ?? tipo}</Badge>
+                          <Badge tone={tipo === "forca" || tipo === "" || tipo === "ignorar" ? "muted" : "success"}>{tipo === "" || (tipoField?.uncertain && !p.state.checked[tipoField.key]) ? "A conferir" : ITEM_TYPE_LABEL[tipo as keyof typeof ITEM_TYPE_LABEL] ?? tipo}</Badge>
                           <p className="min-w-0 break-words text-sm font-medium text-foreground">{name}</p>
                         </div>
                         {tipoField ? (
