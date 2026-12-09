@@ -4,6 +4,7 @@
 // "Café, se tolerado" guarda a condição sem inventar quantidade. Opção 1 = a própria refeição; opções 2+ = alternativas (group com parent).
 import { foldKeepLength, parseNumberBR } from "./numbers.ts";
 import { applyRules } from "./validate.ts";
+import { DISH_ROW_RE, isTableHeader, parseDishRow, splitIngredients, splitTrailingKcal } from "./dietTable.ts";
 import type { ReadField, ReadGroup } from "./types.ts";
 
 const MEAL_NAMES = "cafe da manha|desjejum|lanche da manha|colacao|almoco|lanche da tarde|lanche da noite|lanche|pre[- ]?treino|pos[- ]?treino|jantar|ceia|refeicao\\s*\\d+";
@@ -11,7 +12,7 @@ const MEAL_NAMES = "cafe da manha|desjejum|lanche da manha|colacao|almoco|lanche
 const MEAL_RE = new RegExp(String.raw`^(?:\d+[.)]\s*)?(?:(\d{1,2})[:h](\d{2})\s*(?:[-–—|·:]\s*)?)?(${MEAL_NAMES})\b(.*)$`);
 const OPTION_RE = /^(?:[-–•*·▪]\s*)?op(?:cao|t)\s*(\d{1,2})\b\s*[:.)\-–—]?\s*(.*)$/;
 const OR_LINE_RE = /^(?:ou|ou entao)\s*:?$/;
-const STOP_RE = /^(?:substitu|orienta|observa|obs\b|total|recomenda|hidrata|suplement|assinatura|nutricionista|crn|documento\b|paciente\s*:|data\s*:)/;
+const STOP_RE = /^(?:alternativas|substitu|orienta|observa|obs\b|total|recomenda|hidrata|suplement|assinatura|nutricionista|crn|documento\b|paciente\s*:|data\s*:)/;
 const HOUSEHOLD = /\b(colher(?:es)?|colher de sopa|xicaras?|copos?|conchas?|porcoes?|porcao|escumadeiras?)\b/;
 const FREE = /\b(a vontade|livre|a gosto)\b/;
 const CONDITION = /(?:\s*[,\-–—]\s*|\s+)(se tolerad[oa]|conforme tolerancia|se desejar|opcional)\s*$/;
@@ -21,6 +22,11 @@ const UNIT_WORDS = "(?:g|gramas?|kg|ml|l|un|unid(?:ades?)?|fatias?|colher(?:es)?
 const LEAD_QTY = new RegExp(String.raw`^(\d+(?:[.,]\d+)?)\s*(${UNIT_WORDS})\b\s*(?:de\s+)?(.+)$`);
 const LEAD_COUNT = /^(\d{1,2})\s+([a-z].+)$/;
 const TAIL_QTY = new RegExp(String.raw`^(.+?)\s*[-–—:]\s*(\d+(?:[.,]\d+)?\s*${UNIT_WORDS}\b.*)$`);
+
+const TAIL_SPACE = new RegExp(String.raw`^(.+?)\s+(\d+(?:[.,]\d+)?\s*${UNIT_WORDS}\b.*)$`);
+const TAIL_BARE = /^([a-z].*?[a-z])\s+(\d+(?:[.,]\d+)?)$/;
+/** Troca escrita com "ou" fora de parênteses: "150 g ou carne magra - 130 g" → "150 g (ou carne magra - 130 g)". */
+const swapOut = (q: string) => { const m = /^(?![^()]*\()(.+?)\s+ou\s+(.+)$/i.exec(q); return m ? `${m[1]} (ou ${m[2]})` : q; };
 
 const clip = (s: string, n = 80) => s.replace(/\s+/g, " ").trim().slice(0, n);
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -57,7 +63,7 @@ function kcalOf(s: string): string | null {
 }
 
 /** Uma linha de alimento → nome + quantidade escrita. Nunca inventa quantidade: sem número = null (incerto). */
-export function parseItem(rawIn: string): ParsedItem | null {
+export function parseItem(rawIn: string, opts: { bareNumber?: boolean } = {}): ParsedItem | null {
   let raw = rawIn.replace(/^[-–•*·▪]\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
   if (raw.length < 2) return null;
   // troca dentro do item: "1 pão francês ou 2 fatias de pão integral" → item principal + "(ou 2 fatias de pão integral)"
@@ -72,10 +78,11 @@ export function parseItem(rawIn: string): ParsedItem | null {
   let paren = "";
   const pm = /\(([^)]*\d[^)]*|\s*ou\s[^)]*)\)\s*$/.exec(raw);
   if (pm) { paren = pm[1].trim(); raw = raw.slice(0, pm.index).trim(); f = foldKeepLength(raw); }
-  let name: string, qty: string | null = null;
+  let name: string, qty: string | null = null, bareUnit = false;
   const lead = LEAD_QTY.exec(f);
-  const tail = lead ? null : TAIL_QTY.exec(f);
-  const count = lead || tail ? null : LEAD_COUNT.exec(f);
+  const tail = lead ? null : TAIL_QTY.exec(f) ?? TAIL_SPACE.exec(f);
+  const bare = lead || tail || !opts.bareNumber ? null : TAIL_BARE.exec(f);
+  const count = lead || tail || bare ? null : LEAD_COUNT.exec(f);
   if (lead) {
     const n = parseNumberBR(lead[1]);
     const at = f.indexOf(lead[2], lead[1].length);
@@ -87,7 +94,11 @@ export function parseItem(rawIn: string): ParsedItem | null {
     qty = `${n != null ? String(n).replace(".", ",") : lead[1]} ${u}`.trim();
   } else if (tail) {
     name = raw.slice(0, tail[1].length).trim();
-    qty = raw.slice(raw.length - tail[2].length).trim();
+    qty = swapOut(raw.slice(raw.length - tail[2].length).trim());
+  } else if (bare) {
+    // "Legumes 150": número sem unidade — mantém o que está escrito, mas pede conferência (nunca chuta g/ml)
+    name = raw.slice(0, bare[1].length).trim(); qty = raw.slice(raw.length - bare[2].length).trim();
+    bareUnit = true;
   } else if (count) {
     // "2 claras", "1 banana média": contagem sem unidade = unidades
     name = raw.slice(raw.length - count[2].length).trim();
@@ -101,12 +112,30 @@ export function parseItem(rawIn: string): ParsedItem | null {
   if (qty == null && cond) qty = cond;
   else if (cond) qty = `${qty}, ${cond}`;
   if (qty == null) { uncertain = true; reason = "O PDF não traz a quantidade."; }
+  else if (bareUnit) { uncertain = true; reason = "O PDF não traz a unidade (g, ml, un): confirme."; }
   else {
     if (paren) qty = `${qty} (${paren})`;
     if (swap) qty = `${qty} (ou ${swap})`;
     if (!cond && !paren && HOUSEHOLD.test(foldKeepLength(qty)) && !/\d\s*(g|ml|kg)\b/.test(qty)) { uncertain = true; reason = "Medida caseira sem peso: confirme a conversão."; }
   }
   return { name: cap(name), qty, uncertain, reason };
+}
+
+/** Rodapé "Horários sugeridos: café 07:00; almoço 12:00; lanche 16:00; jantar 19:30": preenche o horário vazio da refeição que casa com UM só nome. */
+function applyDeclaredTimes(lines: Line[], meals: ReadGroup[], fields: ReadField[]): void {
+  const hl = lines.find((l) => /^horarios?(?:\s+sugeridos?)?\s*:/.test(l.fold));
+  if (!hl) return;
+  const body = hl.raw.slice(hl.raw.indexOf(":") + 1);
+  for (const part of body.split(/\s*[;,]\s*/)) {
+    const m = /^([^\d]+?)\s*[:\-–]?\s*(\d{1,2})[:h](\d{2})[.\s]*$/.exec(part.trim());
+    if (!m) continue;
+    const key = foldKeepLength(m[1]).trim();
+    const hit = meals.filter((g) => { const t = foldKeepLength(g.title); return t === key || t.startsWith(key + " ") || key.startsWith(t + " "); });
+    if (hit.length !== 1) continue;
+    const f = fields.find((x) => x.key === `${hit[0].id}.time`);
+    if (!f || f.value != null) continue;
+    Object.assign(f, { value: `${m[2].padStart(2, "0")}:${m[3]}`, source: clip(hl.raw), page: hl.page, confidence: 0.9 });
+  }
 }
 
 interface Cur { meal: number; gid: string; option: number; items: number }
@@ -123,13 +152,41 @@ export function extractDiet(pages: string[]): { groups: ReadGroup[]; fields: Rea
     const g = groups.find((x) => x.id === base);
     if (g) { g.subtitle = "Opção 1"; g.option = 1; }
   };
-  const pushItems = (text: string, L: Line) => {
+  const pushParsed = (it: ParsedItem, source: string, page: number) => {
     if (!cur) return;
-    for (const part of splitItems(text)) {
-      const it = parseItem(part);
-      if (!it) continue;
-      fields.push({ key: `${cur.gid}.i${cur.items++}`, group: cur.gid, label: it.name, value: it.qty, unit: null, required: false, uncertain: it.uncertain, reason: it.reason, options: null, source: clip(L.raw), page: L.page, confidence: it.uncertain ? 0.5 : 0.95 });
+    fields.push({ key: `${cur.gid}.i${cur.items++}`, group: cur.gid, label: it.name, value: it.qty, unit: null, required: false, uncertain: it.uncertain, reason: it.reason, options: null, source: clip(source), page, confidence: it.uncertain ? 0.5 : 0.95 });
+  };
+  const pushItems = (text: string, L: Line) => {
+    for (const part of splitItems(text)) { const it = parseItem(part); if (it) pushParsed(it, L.raw, L.page); }
+  };
+  const dishOf = new Map<string, string>();
+  const stopped: string[] = [];
+  let afterStop = false;
+  /** Linha de tabela "B1 - Prato | ingredientes | kcal": remonta as linhas quebradas pela célula e vira uma opção da refeição. */
+  const readDish = (at: number): number => {
+    const L0 = lines[at];
+    let text = L0.raw, k = at + 1;
+    for (; k < lines.length && k - at < 9; k++) {
+      const nl = lines[k];
+      const unitNext = /^(g|ml|kg|un|unid\w*|fatias?|colheres?|xicaras?|copos?|porcoes?|conchas?)\b/.test(nl.fold);
+      if (!unitNext) {
+        if (nl.page !== L0.page || splitTrailingKcal(text).kcal != null) break;
+        if (DISH_ROW_RE.test(nl.fold) || (MEAL_RE.test(nl.fold) && !LEAD_QTY.test(nl.fold)) || isTableHeader(nl.fold) || STOP_RE.test(nl.fold) || OPTION_RE.test(nl.fold)) break;
+      }
+      text += ` ${nl.raw}`;
     }
+    const row = parseDishRow(text);
+    if (!row || !cur) return at;
+    openOption(cur.option + 1, L0, "");
+    dishOf.set(cur.gid, `${row.code} - ${row.name}`);
+    if (row.kcal && !fields.some((f) => f.key === `${cur!.gid}.kcal`)) fields.push({ key: `${cur.gid}.kcal`, group: cur.gid, label: "Calorias", value: row.kcal, unit: "kcal", required: false, uncertain: false, reason: null, options: null, source: clip(text), page: L0.page, confidence: 0.95 });
+    splitIngredients(row.ingredients).forEach((seg, n) => {
+      const it = parseItem(seg, { bareNumber: true });
+      if (!it) return;
+      if (n === 0 && row.nameUnsure && !it.uncertain) { it.uncertain = true; it.reason = "Confira onde termina o nome do prato e começam os ingredientes."; }
+      pushParsed(it, text, L0.page);
+    });
+    return k - 1;
   };
   const openOption = (n: number, L: Line, rest: string) => {
     if (!cur) return;
@@ -147,17 +204,19 @@ export function extractDiet(pages: string[]): { groups: ReadGroup[]; fields: Rea
     const kc = kcalOf(rest);
     if (kc && cur.gid !== base) fields.push({ key: `${cur.gid}.kcal`, group: cur.gid, label: "Calorias", value: kc, unit: "kcal", required: false, uncertain: false, reason: null, options: null, source: clip(L.raw), page: L.page, confidence: 0.95 });
     // item na mesma linha: "Opção 2: Whey protein - 30 g"
-    const inline = rest.replace(/[(\-–—\s]*\d{1,2}\.?\d{2,3}\s*kcal\)?/i, "").replace(/^[\s:\-–—()]+|[\s()]+$/g, "");
+    const inline = rest.replace(/\s*[(\-–—]*\s*\d{1,2}\.?\d{2,3}\s*kcal\s*\)?/i, "").replace(/^[\s:\-–—]+|[\s\-–—]+$/g, "");
     if (inline.length >= 2) pushItems(inline, L);
   };
 
   for (let i = 0; i < lines.length; i++) {
     const L = lines[i];
+    if (isTableHeader(L.fold)) continue; // cabeçalho da tabela nunca vira campo
     const mm = MEAL_RE.exec(L.fold);
     if (mm && !LEAD_QTY.test(L.fold)) {
       const meal = meals++;
       const gid = `m${meal}`;
       cur = { meal, gid, option: 0, items: 0 };
+      afterStop = false;
       const at = L.fold.length - mm[3].length - mm[4].length;
       mealTitle = cap(L.raw.slice(at, at + mm[3].length).trim().toLowerCase());
       const rest = L.raw.slice(at + mm[3].length);
@@ -174,8 +233,12 @@ export function extractDiet(pages: string[]): { groups: ReadGroup[]; fields: Rea
       if (kcal) fields.push({ key: `${gid}.kcal`, group: gid, label: "Calorias", value: kcal, unit: "kcal", required: false, uncertain: false, reason: null, options: null, source: clip(L.raw), page: L.page, confidence: 0.95 });
       continue;
     }
-    if (!cur) continue;
-    if (STOP_RE.test(L.fold)) { cur = null; continue; }
+    if (!cur) {
+      if (afterStop && /:$/.test(L.raw) && stopped.length < 10) stopped.push(clip(L.raw));
+      continue;
+    }
+    if (STOP_RE.test(L.fold)) { cur = null; afterStop = true; continue; }
+    if (DISH_ROW_RE.test(L.fold) && !LEAD_QTY.test(L.fold)) { i = readDish(i); continue; }
     const om = OPTION_RE.exec(L.fold);
     if (om) {
       openOption(Number(om[1]), L, om[2] ? L.raw.slice(L.raw.length - om[2].length) : "");
@@ -192,6 +255,12 @@ export function extractDiet(pages: string[]): { groups: ReadGroup[]; fields: Rea
   for (const g of keepGroups) {
     if (!g.parent && g.option === 1 && !keepGroups.some((o) => o.parent === g.id)) { g.subtitle = null; delete g.option; }
   }
+  // prato de tabela: "Opção 2 · J3 - Omelete com arroz" (sem opções: só o nome do prato)
+  for (const g of keepGroups) {
+    const d = dishOf.get(g.id);
+    if (d) g.subtitle = g.option ? `Opção ${g.option} · ${d}` : d;
+  }
+  applyDeclaredTimes(lines, keepGroups.filter((g) => !g.parent), fields);
   const keepIds = new Set(keepGroups.map((g) => g.id));
-  return { groups: keepGroups, fields: applyRules("dieta", fields.filter((f) => f.group && keepIds.has(f.group))), unrecognized: [] };
+  return { groups: keepGroups, fields: applyRules("dieta", fields.filter((f) => f.group && keepIds.has(f.group))), unrecognized: stopped };
 }

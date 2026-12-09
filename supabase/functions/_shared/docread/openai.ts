@@ -29,7 +29,7 @@ async function chatJson(apiKey: string, system: string, userText: string, file: 
   return JSON.parse(body.choices?.[0]?.message?.content ?? "null");
 }
 
-export const openaiRead = (apiKey: string, kind: DocKind, file: FilePayload, text: string | null): Promise<unknown> =>
+export const openaiRead = (apiKey: string, kind: DocKind, file: FilePayload | null, text: string | null): Promise<unknown> =>
   chatJson(apiKey, buildSystemPrompt(), buildUserPrompt(kind, text), file, "vertexa_doc_read", DOC_JSON_SCHEMA);
 
 /** Suplementos e manipulados: PDF/foto (file) e/ou texto (colado ou extraído do PDF). */

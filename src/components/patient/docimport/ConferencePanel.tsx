@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  conferenceStatus, DEMO_BADGE, DOC_KIND_LABEL, fieldError, libraryForTipo, linkedExercise, LINK_NONE, markChecked, pickOption, setExerciseLink, setFieldValue,
+  conferenceStatus, DEMO_BADGE, DOC_KIND_LABEL, emptyDietItem, fieldError, libraryForTipo, linkedExercise, LINK_NONE, markChecked, pickOption, setExerciseLink, setFieldValue,
   type ConferenceState, type DocKind, type DocReadResult, type ReadField,
 } from "@/lib/domain/docImport";
 import { BLOCK_REGIONS, ITEM_TYPES, ITEM_TYPE_LABEL, REGION_NAME } from "../../../../supabase/functions/_shared/docread/blocks";
@@ -27,6 +27,8 @@ interface Props {
   library?: ExerciseLibraryItem[];
   /** PDF enviado: a prévia é desenhada a partir destes bytes (o iframe de PDF falha no celular). */
   pdfBytes?: ArrayBuffer | null;
+  /** DOCX: texto extraído, no lugar da prévia do PDF. */
+  docText?: string | null;
   busy: boolean;
   error: string | null;
   /** Aviso fixo acima do rodapé (ex.: "o plano atual será substituído"). */
@@ -122,13 +124,13 @@ interface FieldBoxProps {
 
 /** Detalhes de um campo: motivo, alternativas, "Conferido" e fonte (página/trecho). */
 function FieldExtras({ kind, result, state, field, today, label, disabled, onChange, showSource = true }: Omit<FieldBoxProps, "compact"> & { showSource?: boolean }) {
-  const pending = field.uncertain && !state.checked[field.key];
+  const pending = (field.uncertain && !state.checked[field.key]) || emptyDietItem(kind, state, field.key);
   const err = fieldError(kind, field, state, today);
   const value = state.values[field.key] ?? "";
   const id = `conf-${field.key}`;
   return (
     <div id={`${id}-info`} className="mt-1.5 space-y-1">
-      {pending && field.reason ? <p className="text-xs text-primary-ink">{label ? `${label}: ` : ""}{field.reason}</p> : null}
+      {pending ? <p className="text-xs text-primary-ink">{label ? `${label}: ` : ""}{field.reason ?? "Preencha a quantidade."}</p> : null}
       {err && value.trim() !== "" ? (
         <p className="text-xs text-destructive" role="alert">
           {err}
@@ -150,7 +152,7 @@ function FieldExtras({ kind, result, state, field, today, label, disabled, onCha
         </div>
       ) : null}
       {pending ? (
-        <Button type="button" size="sm" variant="outline" aria-label={`Conferido, está certo: ${label}`} disabled={disabled || Boolean(err) || (field.required && value.trim() === "")} onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
+        <Button type="button" size="sm" variant="outline" aria-label={`Conferido, está certo: ${label}`} disabled={disabled || Boolean(err) || (field.required && value.trim() === "") || emptyDietItem(kind, state, field.key)} onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
           Conferido, está certo
         </Button>
       ) : null}
@@ -201,8 +203,8 @@ function ChoiceBox({ field, label, options, placeholder, common, today }: {
 /** Um campo: valor editável, fonte (página/trecho) e, se incerto, laranja + "conferir" até o profissional confirmar. */
 function FieldBox(props: FieldBoxProps) {
   const { kind, result, state, field, today, label, disabled, onChange, compact } = props;
-  const pending = field.uncertain && !state.checked[field.key];
-  const done = field.uncertain && state.checked[field.key];
+  const pending = (field.uncertain && !state.checked[field.key]) || emptyDietItem(kind, state, field.key);
+  const done = field.uncertain && state.checked[field.key] && !emptyDietItem(kind, state, field.key);
   const err = fieldError(kind, field, state, today);
   const id = `conf-${field.key}`;
   const value = state.values[field.key] ?? "";
@@ -395,6 +397,8 @@ export function ConferencePanel(p: Props) {
             <div className="relative overflow-hidden rounded-md border bg-muted/30">
               {p.previewUrl && p.isImage ? (
                 <img src={p.previewUrl} alt="Documento enviado" className="max-h-[480px] w-full object-contain" />
+              ) : p.docText ? (
+                <pre data-testid="conf-doc-text" className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 text-xs text-foreground lg:max-h-[480px]">{p.docText}</pre>
               ) : p.pdfBytes ? (
                 <PdfPagesPreview bytes={p.pdfBytes} />
               ) : p.previewUrl ? (

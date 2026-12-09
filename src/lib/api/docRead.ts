@@ -7,6 +7,8 @@ export interface DocReadAnswer {
   mode: "demo" | "openai";
   read_id: string;
   result: DocReadResult;
+  /** DOCX: texto extraído para mostrar ao lado dos campos (não é gravado). */
+  doc_text?: string;
 }
 
 async function invokeFn<T>(body: Record<string, unknown>): Promise<T> {
@@ -58,7 +60,7 @@ const MESSAGES: Record<string, string> = {
   sem_disciplina: "Você não tem a disciplina necessária para importar este tipo de documento.",
   file_not_found: "Não encontrei o arquivo enviado. Tente de novo.",
   file_too_large: "Arquivo muito grande. O limite é 15 MB.",
-  unsupported_type: "Formato não suportado. Envie PDF, JPG ou PNG.",
+  unsupported_type: "Formato não suportado. Envie PDF, DOCX, JPG ou PNG.",
   unreadable_file: "Não consegui abrir este arquivo. Tente outro.",
   empty_text: "Cole o texto da suplementação antes de ler.",
   text_too_long: "Texto muito grande. Cole até 20 mil caracteres por vez.",

@@ -35,6 +35,8 @@ interface Session {
   isImage: boolean;
   /** Bytes do PDF enviado, para desenhar a prévia sem depender do leitor de PDF do navegador. */
   pdfBytes: ArrayBuffer | null;
+  /** DOCX: texto extraído, mostrado no lugar da prévia do PDF. */
+  docText: string | null;
 }
 
 const CONFIRM_LABEL: Record<DocKind, string> = {
@@ -101,12 +103,12 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
       const [answer, previewUrl, pdfBytes] = await Promise.all([
         readDocument(patient.id, kind, path),
         getDocumentSignedUrl(path).catch(() => null),
-        isImage || typeof ready.arrayBuffer !== "function" ? Promise.resolve(null) : ready.arrayBuffer().catch(() => null),
+        isImage || ready.type !== "application/pdf" || typeof ready.arrayBuffer !== "function" ? Promise.resolve(null) : ready.arrayBuffer().catch(() => null),
       ]);
       progress.current = freshProgress();
       setSession({
         readId: answer.read_id, path, fileName: ready.name, mime: ready.type || null, size: ready.size,
-        result: answer.result, state: initConference(answer.result), previewUrl, isImage, pdfBytes,
+        result: answer.result, state: initConference(answer.result), previewUrl, isImage, pdfBytes, docText: answer.doc_text ?? null,
       });
     } catch (e) {
       if (path) void removeDocumentObject(path);
@@ -191,7 +193,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
       {session ? (
         <ConferencePanel
           kind={kind} result={session.result} state={session.state} onChange={(s) => setSession((cur) => (cur ? { ...cur, state: s } : cur))}
-          today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes}
+          today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText}
           library={kind === "treino" ? library.items : undefined}
           busy={busy} error={error} replaceWarning={replaceWarning} confirmLabel={CONFIRM_LABEL[kind]}
           onConfirm={() => void onConfirm()} onDiscard={() => void onDiscard()}

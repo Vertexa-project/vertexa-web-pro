@@ -5,11 +5,13 @@
 // campos foram corrigidos), sem os valores. Arquivo lido pelo JWT do usuário (RLS do Storage); sem OPENAI_API_KEY = modo demonstração.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@1.9.1";
+import mammoth from "npm:mammoth@1.8.0";
+import { Buffer } from "node:buffer";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
-import { canReadDocFor, canReadSupplementsFor, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
+import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo } from "../_shared/docread/demo.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
@@ -40,6 +42,17 @@ async function pdfPages(bytes: Uint8Array): Promise<string[] | null> {
     const { text } = await extractText(pdf, { mergePages: false });
     const pages = (Array.isArray(text) ? text : [String(text)]).slice(0, MAX_PAGES);
     return pages.some((p) => p.trim()) ? pages : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** DOCX → texto corrido (Quadro #2663): um parágrafo por linha, o mesmo formato que o leitor de regras espera de um PDF. */
+async function docxPages(bytes: Uint8Array): Promise<string[] | null> {
+  try {
+    const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+    const text = value.replace(/\n{2,}/g, "\n").trim();
+    return text ? [text] : null;
   } catch (_e) {
     return null;
   }
@@ -179,8 +192,10 @@ Deno.serve(async (req: Request) => {
     mime = sniffMime(bytes);
     if (!mime) return jsonResponse({ error: "unsupported_type" }, 415);
   }
-  const isImage = !isText && mime !== "application/pdf";
-  const pages = isText ? [pasted] : isImage ? null : await pdfPages(bytes);
+  const isDocx = mime === DOCX_MIME;
+  const isImage = !isText && mime !== "application/pdf" && !isDocx;
+  const pages = isText ? [pasted] : isImage ? null : isDocx ? await docxPages(bytes) : await pdfPages(bytes);
+  if (isDocx && pages === null) return jsonResponse({ error: "unreadable_file" }, 422);
   if (!isText && !isImage && pages === null && bytes.length > 0 && !new TextDecoder("latin1").decode(bytes.subarray(0, 2048)).includes("%PDF-")) {
     return jsonResponse({ error: "unreadable_file" }, 422);
   }
@@ -196,7 +211,7 @@ Deno.serve(async (req: Request) => {
       let providerDown = false;
       for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
         try {
-          const file = isText ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" };
+          const file = isText || isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" };
           const raw = await openaiReadSupplements(key, file, pages ? pages.join("\n\f\n") : null);
           const parsed = normalizeSupplementsOutput(raw, { sourceText: pages ? pages.join("\n") : null });
           if (parsed) { result = parsed; break; }
@@ -216,7 +231,7 @@ Deno.serve(async (req: Request) => {
     let providerDown = false;
     for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
       try {
-        const raw = await openaiRead(key, kind, { mime: mime as string, base64: toBase64(bytes), name: "documento" }, pages ? pages.join("\n\f\n") : null);
+        const raw = await openaiRead(key, kind, isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" }, pages ? pages.join("\n\f\n") : null);
         const parsed = normalizeModelOutput(kind, raw, { pages, today, patientName });
         if (parsed) { result = parsed; break; }
       } catch (_e) {
@@ -253,5 +268,6 @@ Deno.serve(async (req: Request) => {
     id: readId, clinic_id: clinicId, patient_id: patientId, kind, mode: result.mode, status: "lido", uploaded_by: profileId, doc_path: path || null,
     fields_total: total, fields_uncertain: uncertain,
   }).then(({ error }) => { if (error) throw new Error(error.code ?? "insert"); }));
-  return jsonResponse({ mode: result.mode, read_id: readId, result });
+  // DOCX: o texto lido volta só para a tela mostrar ao lado dos campos (não é gravado em lugar nenhum)
+  return jsonResponse({ mode: result.mode, read_id: readId, result, ...(isDocx && pages ? { doc_text: pages.join("\n") } : {}) });
 });

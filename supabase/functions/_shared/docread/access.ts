@@ -27,9 +27,13 @@ export const canReadDocFor = (kind: DocKind, disciplines: readonly string[]): bo
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 /** Tipo REAL pelo conteúdo (não confia no nome nem no mime enviado). */
-export function sniffMime(b: Uint8Array): "application/pdf" | "image/jpeg" | "image/png" | "image/webp" | null {
+export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+export function sniffMime(b: Uint8Array): "application/pdf" | typeof DOCX_MIME | "image/jpeg" | "image/png" | "image/webp" | null {
   const at = (i: number) => b[i] ?? 0;
   if (at(0) === 0x25 && at(1) === 0x50 && at(2) === 0x44 && at(3) === 0x46) return "application/pdf";
+  // DOCX = zip ("PK\x03\x04"); a função confere abrindo com o mammoth (zip que não é Word vira "não consegui abrir")
+  if (at(0) === 0x50 && at(1) === 0x4b && at(2) === 0x03 && at(3) === 0x04) return DOCX_MIME;
   if (at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return "image/jpeg";
   if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return "image/png";
   if (at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46 && at(8) === 0x57 && at(9) === 0x45) return "image/webp";

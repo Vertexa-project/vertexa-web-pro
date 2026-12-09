@@ -88,10 +88,14 @@ export function fieldError(kind: DocKind, f: ReadField, st: ConferenceState, tod
   return validateValue(kind, f.key, st.values[f.key], f.required, today);
 }
 
-/** Confirma um incerto (só se o valor atual é aceito pelas regras). */
+/** Alimento de refeição ("m0.i2", "m1o2.i0"): nunca fica conferido com a quantidade vazia (Quadro #2663). */
+export const isDietItemKey = (kind: DocKind, key: string) => kind === "dieta" && /^m\d+(?:o\d+)?\.i\d+$/.test(key);
+export const emptyDietItem = (kind: DocKind, st: ConferenceState, key: string) => isDietItemKey(kind, key) && (st.values[key] ?? "").trim() === "";
+
+/** Confirma um incerto (só se o valor atual é aceito pelas regras e, em alimento, não está vazio). */
 export function markChecked(kind: DocKind, result: DocReadResult, st: ConferenceState, key: string, today: string): ConferenceState {
   const f = result.fields.find((x) => x.key === key);
-  if (!f || fieldError(kind, f, st, today)) return st;
+  if (!f || fieldError(kind, f, st, today) || emptyDietItem(kind, st, key)) return st;
   return { ...st, checked: { ...st.checked, [key]: true } };
 }
 
@@ -115,7 +119,8 @@ export interface ConferenceStatus {
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export function conferenceStatus(kind: DocKind, result: DocReadResult, st: ConferenceState, today: string): ConferenceStatus {
-  const pending = result.fields.filter((f) => f.uncertain && !st.checked[f.key]).map((f) => f.key);
+  // alimento com quantidade vazia nunca está conferido, mesmo que o selo tenha sido posto antes
+  const pending = result.fields.filter((f) => (f.uncertain && !st.checked[f.key]) || emptyDietItem(kind, st, f.key)).map((f) => f.key);
   const invalid = result.fields.filter((f) => fieldError(kind, f, st, today) != null).map((f) => f.key);
   const nothing = result.fields.length === 0;
   const invalidOnly = invalid.filter((k) => !pending.includes(k));

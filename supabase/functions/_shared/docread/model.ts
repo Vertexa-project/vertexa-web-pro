@@ -2,12 +2,14 @@
 // só chaves permitidas, faixas fisiológicas, confiança mínima, trecho de origem e (quando há texto) o número tem que aparecer no documento.
 import { BIO_DEFS, emptyBioFields } from "./bio.ts";
 import { fmtNumberBR, parseNumberBR } from "./numbers.ts";
+import { isTableHeader } from "./dietTable.ts";
+import { foldKeepLength } from "./numbers.ts";
 import { applyRules, checkPatientName, crossCheckBio, ruleFor, verifyAgainstText } from "./validate.ts";
 import { CONFIDENCE_MIN, NOTICE_UNREADABLE, type DocKind, type DocReadResult, type ReadField, type ReadGroup } from "./types.ts";
 
 const KEYS_HELP: Record<DocKind, string> = {
   bioimpedancia: `Chaves permitidas (group sempre null): ${BIO_DEFS.map((d) => d.key).join(", ")}. Data em dd/mm/aaaa; números com vírgula decimal e sem unidade (peso em kg, gordura em %, água em L, tmb em kcal, circunferências em cm).`,
-  dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade). "Opção 1/2/3" NUNCA é alimento: a Opção 1 são os itens do próprio group m0 (subtitle "Opção 1"); a Opção 2 é outro group {id:"m0o2",title:"Café da manhã",subtitle:"Opção 2"} com itens "m0o2.i0"… e "m0o2.kcal" se houver. "2 ovos + 2 claras" = dois itens. "A ou B" com quantidade dos dois = um item com value "1 un (ou 2 fatias de pão integral)".',
+  dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade). "Opção 1/2/3" NUNCA é alimento: a Opção 1 são os itens do próprio group m0 (subtitle "Opção 1"); a Opção 2 é outro group {id:"m0o2",title:"Café da manhã",subtitle:"Opção 2"} com itens "m0o2.i0"… e "m0o2.kcal" se houver. "2 ovos + 2 claras" = dois itens. "A ou B" com quantidade dos dois = um item com value "1 un (ou 2 fatias de pão integral)". Calorias SEMPRE no campo próprio \"mX.kcal\" / \"mXoN.kcal\" (inteiro, só o número, só se o documento declarar para aquela refeição ou opção); NUNCA no label nem no value de um item (\"Azeite, 5 g 591\" = item Azeite, value \"5 g\", e 591 vai em kcal). Nunca some kcal de opções diferentes e nunca escreva 0 para kcal ausente (campo ausente = não gere a chave). Tabela \"Código / prato | Ingredientes (quantidade) | kcal\": cada linha (ex.: \"B1 - Vitamina banana\") é uma opção da refeição da seção (café, almoço, lanche, jantar), seu código e nome vão no subtitle (\"Opção 2 · B2 - Ovos e pão\"), cada ingrediente é um item com SUA quantidade (\"Whey 30 g, Banana 100 g\" = dois itens), e a linha quebrada pela célula (\"Arroz e\" + \"feijão 150 g\") é UM item só: junte antes de responder. IGNORE o cabeçalho da tabela (\"Código / prato Ingredientes (quantidade) kcal\", \"Dia Café Almoço Lanche Jantar kcal\"), o cardápio semanal-resumo, títulos, rodapés e orientações: nada disso é item. Horário só se escrito (\"Horários sugeridos: café 07:00\" vale para o café). Item sem número = value null (o profissional confere); número sem unidade = copie como está e use confidence menor que 0,8.',
   treino: 'Quadro #2660 — além da musculação, o treino traz AQUECIMENTO, CARDIO e MOBILIDADE. Todo item que NÃO é musculação leva a chave "dX.eN.tipo" (value: "aquecimento", "cardio" ou "mobilidade"; label "Nome · tipo"); musculação não leva ".tipo". Campos do bloco (todos opcionais, só quando o documento disser): ".min" (tempo em minutos, decimal com vírgula), ".sec" (tempo em segundos, inteiro; use quando o documento escreve "30s"), ".km" (distância em km), ".intensity" (zona ou palavra: "Zona 2", "Leve", "Moderada"), ".hr" (frequência cardíaca "120-140" ou "130", em bpm), ".sets"/".reps" (ex.: "2x30s" = sets 2 + sec 30; "10 rep" = reps 10), ".region" (só mobilidade: quadril, tornozelo, coluna_toracica, ombros, core ou equilibrio), ".note". Bloco da SEMANA toda ("Cardio 3x por semana 30 min", "Mobilidade todos os dias") vai em um group {id:"w0",title:"Na semana"} com chaves "w0.e0.tipo", "w0.e0.min", "w0.e0.freq" (vezes por semana, 1 a 7)… Linha do dia que você NÃO entendeu vira um item com ".tipo" value null e ".name" = texto original copiado (o profissional decide). Nunca descarte linha em silêncio. Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (label = "Nome do exercício · séries"/"· repetições"/"· carga"; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. 8–12): value null e options com os valores. Também, só quando o documento disser: "d0.e0.rest" (descanso em segundos, label "· descanso") e "d0.e0.note" (observação do exercício, label "· observação"). Fichas "Dia 1" ou "Superiores/Inferiores" também são dias (title = "Dia 1", "Superiores").',
 };
 
@@ -34,7 +36,7 @@ export const DOC_JSON_SCHEMA = {
         type: "object", additionalProperties: false,
         required: ["key", "group", "label", "value", "source", "page", "confidence", "options"],
         properties: {
-          key: { type: "string", description: "Treino: dX.eN.sets|reps|load|rest|note (musculação) e, para aquecimento/cardio/mobilidade, dX.eN.tipo|min|sec|km|intensity|hr|region|note e wN.eN.freq (bloco da semana)." }, group: { type: ["string", "null"] }, label: { type: "string" }, value: { type: ["string", "null"] },
+          key: { type: "string", description: "Dieta: mX.time|kcal|iN e mXoN.kcal|iN (kcal em campo próprio, nunca dentro do item). Treino: dX.eN.sets|reps|load|rest|note (musculação) e, para aquecimento/cardio/mobilidade, dX.eN.tipo|min|sec|km|intensity|hr|region|note e wN.eN.freq (bloco da semana)." }, group: { type: ["string", "null"] }, label: { type: "string" }, value: { type: ["string", "null"] },
           source: { type: ["string", "null"] }, page: { type: ["integer", "null"] }, confidence: { type: "number" },
           options: { type: ["array", "null"], items: { type: "string" } },
         },
@@ -58,6 +60,25 @@ function cleanValue(kind: DocKind, key: string, v: string | null): string | null
     return n == null ? v : rule.integer ? String(n) : fmtNumberBR(n, 2);
   }
   return v;
+}
+
+/** Rede de segurança do contrato da dieta: cabeçalho de tabela não é item; kcal grudado no valor ("5 g 591") vai para o campo próprio. */
+function cleanDietFields(fields: ReadField[]): ReadField[] {
+  const out: ReadField[] = [];
+  const kcalByGroup = new Set(fields.filter((f) => f.key.endsWith(".kcal")).map((f) => f.key));
+  for (const f of fields) {
+    if (!/\.i\d+$/.test(f.key)) { out.push(f); continue; }
+    if (isTableHeader(foldKeepLength(`${f.label} ${f.value ?? ""}`.trim()))) continue;
+    const m = f.value ? /^(\d.*\b(?:g|ml|un|kg|fatias?|colheres?)\b(?:[^)]*\))?)\s+(\d{2,4})$/i.exec(f.value.trim()) : null;
+    if (!m) { out.push(f); continue; }
+    out.push({ ...f, value: m[1] });
+    const kk = `${f.group}.kcal`;
+    if (!kcalByGroup.has(kk) && f.group) {
+      kcalByGroup.add(kk);
+      out.push({ ...f, key: kk, label: "Calorias", value: m[2], unit: "kcal", required: false, options: null, uncertain: true, reason: "Estava junto da quantidade; confirme as calorias.", confidence: 0.6 });
+    }
+  }
+  return out;
 }
 
 export interface ModelCtx { pages: string[] | null; today?: string; patientName?: string | null }
@@ -101,6 +122,7 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
       options: options && options.length ? options : null, source: str(f.source, 100), page: typeof f.page === "number" && f.page >= 1 && f.page <= 200 ? Math.trunc(f.page) : null, confidence: conf,
     });
   }
+  if (kind === "dieta") fields.splice(0, fields.length, ...cleanDietFields(fields));
   // bioimpedância: todo campo conhecido aparece (os obrigatórios ausentes nascem incertos)
   let all = fields;
   if (kind === "bioimpedancia") {
