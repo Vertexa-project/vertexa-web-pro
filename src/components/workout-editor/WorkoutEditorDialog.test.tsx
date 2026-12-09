@@ -2,15 +2,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { buildEditorIndex, prepareLibrary } from "@/lib/domain/workoutEditor";
-import { sampleLibrary } from "@/lib/domain/workoutEditor.testdata";
+import { sampleLibrary, suggestLibrary } from "@/lib/domain/workoutEditor.testdata";
+import type { Keyword } from "@/lib/domain/workoutSuggest";
 
 type Opts = { onSuccess?: () => void; onError?: (e: unknown) => void };
 const lib = sampleLibrary();
+const sugLib = suggestLibrary();
+const KW: Keyword[] = [{ keyword: "costas", groups: ["Costas"] }, { keyword: "biceps", groups: ["Bíceps"] }, { keyword: "peito", groups: ["Peito"] }, { keyword: "posterior de coxa", groups: ["Posterior"] }];
 const h = vi.hoisted(() => ({
   save: vi.fn(), draftSave: vi.fn(), discard: vi.fn(), stored: null as unknown, canEdit: true, saveError: null as unknown,
+  suggest: false, history: new Map<string, number>(), events: vi.fn(),
 }));
 vi.mock("@/hooks/useEditorLibrary", () => ({
-  useEditorLibrary: () => ({ items: lib, prepared: prepareLibrary(lib), index: buildEditorIndex(lib), byId: new Map(lib.map((i) => [i.id, i])), isSuccess: true, isError: false }),
+  useEditorLibrary: () => {
+    const l = h.suggest ? sugLib : lib;
+    return { items: l, prepared: prepareLibrary(l), index: buildEditorIndex(l), byId: new Map(l.map((i) => [i.id, i])), isSuccess: true, isError: false };
+  },
+}));
+vi.mock("@/hooks/useWorkoutSuggest", () => ({
+  useMuscleKeywords: () => (h.suggest ? KW : []),
+  useSuggestHistory: () => h.history,
+  useSuggestionEvents: () => h.events,
 }));
 vi.mock("@/hooks/usePlanMutations", () => ({
   useSaveWorkoutPlan: () => ({ mutate: (i: unknown, o: Opts) => { h.save(i); if (h.saveError) o.onError?.(h.saveError); else o.onSuccess?.(); }, isPending: false }),
@@ -36,7 +48,7 @@ const item = (name: string) => within(screen.getByRole("list", { name: "Exercíc
 const cards = () => screen.queryAllByTestId("exercise-card");
 const type = (label: string, value: string, i = 0) => fireEvent.change(screen.getAllByLabelText(label)[i], { target: { value } });
 
-beforeEach(() => { for (const f of [h.save, h.draftSave, h.discard]) f.mockClear(); h.stored = null; h.canEdit = true; h.saveError = null; });
+beforeEach(() => { for (const f of [h.save, h.draftSave, h.discard, h.events]) f.mockClear(); h.suggest = false; h.history = new Map(); h.stored = null; h.canEdit = true; h.saveError = null; });
 
 describe("editor de treino em duas colunas", () => {
   it("clicar adiciona com os padrões e ✓; clicar de novo remove; avisa 'Adicionado ao treino A'", () => {
@@ -281,3 +293,88 @@ describe("editor de treino em duas colunas", () => {
   });
 });
 
+
+describe("caixa de sugestão pelo nome do treino (#2695)", () => {
+  const box = () => screen.queryByTestId("sugestao");
+  const names = () => within(box() as HTMLElement).getAllByRole("listitem").map((li) => li.querySelector(".font-semibold")?.textContent);
+  const nameIt = (v: string) => { h.suggest = true; open(); type("Título", "Plano"); type("Nome do treino", v); };
+
+  it("'Costas e bíceps' mostra o detectado, costas primeiro (multiarticular antes do isolado) e filtra a biblioteca pelos mesmos grupos", () => {
+    nameIt("Costas e bíceps");
+    expect(box()).toHaveTextContent(/Detectado no nome:\s*Costas\s*Bíceps/);
+    expect(names()).toEqual(["Puxada frontal aberta na polia", "Puxada com triângulo na polia", "Remada baixa na polia", "Remada curvada com barra", "Rosca direta com barra", "Rosca martelo com halteres", "Rosca inclinada com halteres", "Rosca na máquina"]);
+    expect(within(box() as HTMLElement).getByRole("button", { name: "Adicionar todos (8)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Costas" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Bíceps" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Peito" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getAllByTestId("library-item").every((b) => /Costas|Bíceps/.test(b.textContent ?? ""))).toBe(true);
+    expect(cards()).toHaveLength(0); // nada entra sem clique
+    expect(h.events).toHaveBeenCalledWith({ kind: "shown", n: 8 });
+  });
+
+  it("nome sem grupo reconhecido: a caixa não aparece e a biblioteca não é filtrada", () => {
+    nameIt("Treino do domingo");
+    expect(box()).toBeNull();
+    expect(screen.getByRole("button", { name: "Costas" })).toHaveAttribute("aria-pressed", "false");
+    expect(h.events).not.toHaveBeenCalled();
+  });
+
+  it("Adicionar todos (N) põe tudo no fim do treino com o aviso e conta como 'added_all'; a caixa passa a dizer que já está tudo", () => {
+    nameIt("Costas e bíceps");
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar todos (8)" }));
+    expect(cards()).toHaveLength(8);
+    expect(screen.getByTestId("toast")).toHaveTextContent("Sugestão adicionada ao treino A");
+    expect(box()).toHaveTextContent("Tudo que sugerimos já está no treino.");
+    expect(h.events).toHaveBeenCalledWith({ kind: "added_all", n: 8 });
+    expect(screen.getByTestId("workout-groups")).toHaveTextContent(/Costas.*Bíceps/);
+  });
+
+  it("item a item: + Adicionar entra no treino, some da sugestão e o botão 'Adicionar todos' encolhe", () => {
+    nameIt("Costas e bíceps");
+    fireEvent.click(within(box() as HTMLElement).getByRole("button", { name: "Adicionar Remada baixa na polia" }));
+    expect(cards()).toHaveLength(1);
+    expect(screen.getByTestId("toast")).toHaveTextContent("Adicionado ao treino A");
+    expect(names()).not.toContain("Remada baixa na polia");
+    expect(within(box() as HTMLElement).getByRole("button", { name: "Adicionar todos (7)" })).toBeInTheDocument();
+    expect(h.events).toHaveBeenCalledWith({ kind: "added", libraryId: "c3" });
+    fireEvent.click(within(box() as HTMLElement).getByRole("button", { name: "Adicionar todos (7)" }));
+    expect(cards()).toHaveLength(8);
+  });
+
+  it("Trocar lista só o mesmo padrão fora do treino (outro equipamento antes), troca no lugar e registra 'swapped'", () => {
+    nameIt("Costas");
+    fireEvent.click(screen.getByRole("button", { name: "Trocar Puxada frontal aberta na polia" }));
+    const alts = within(screen.getByTestId("alternativas")).getAllByRole("button").map((b) => b.textContent);
+    expect(alts).toEqual(["Barra fixa pronada · Peso corporal"]); // puxar_vertical fora da caixa e do treino (pulldown e triângulo já estão na caixa)
+    fireEvent.click(within(screen.getByTestId("alternativas")).getByRole("button", { name: /Barra fixa pronada/ }));
+    expect(names()?.[0]).toBe("Barra fixa pronada");
+    expect(names()).not.toContain("Puxada frontal aberta na polia");
+    expect(h.events).toHaveBeenCalledWith({ kind: "swapped", libraryId: "c7", fromLibraryId: "c1" });
+    fireEvent.click(within(box() as HTMLElement).getByRole("button", { name: "Adicionar Barra fixa pronada" }));
+    expect(cards()).toHaveLength(1);
+  });
+
+  it("o que já está no treino não aparece nas alternativas", () => {
+    nameIt("Costas");
+    fireEvent.click(within(screen.getByRole("list", { name: "Exercícios da biblioteca" })).getByRole("button", { name: "Adicionar Barra fixa pronada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trocar Puxada frontal aberta na polia" }));
+    expect(within(screen.getByTestId("alternativas")).queryByRole("button", { name: /Barra fixa/ })).toBeNull();
+    expect(screen.getByTestId("alternativas")).toHaveTextContent("Sem outra opção");
+  });
+
+  it("histórico do profissional passa na frente e a fonte avisa", () => {
+    h.history = new Map([["c6", 5]]);
+    nameIt("Costas");
+    expect(names()?.[names().length - 1]).toBe("Pulldown com corda"); // usado, mas isolado: depois dos multiarticulares
+    expect(box()).toHaveTextContent("Baseado nos exercícios que você mais usa");
+  });
+
+  it("Salvar plano registra o tempo de montagem (saved, em ms) e quantos exercícios", () => {
+    nameIt("Costas e bíceps");
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar todos (8)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+    const saved = h.events.mock.calls.map((c) => c[0]).find((e: { kind: string }) => e.kind === "saved");
+    expect(saved).toMatchObject({ kind: "saved", n: 8 });
+    expect(saved.ms).toBeGreaterThanOrEqual(0);
+  });
+});

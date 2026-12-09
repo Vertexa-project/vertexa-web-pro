@@ -7,7 +7,7 @@ export function makeItem(name: string, group: MuscleGroupPt | null, equipmentPt:
   n += 1;
   return {
     ...UNCLASSIFIED, id: extra.id ?? `lib_${n}`, name, groupKey: (group ?? "x").toLowerCase(), groupLabel: group ?? "Outro", groupOrder: 0, sortOrder: n, aliases: [], muscleGroups: [],
-    mediaUrl: "", gifUrl: "", modality: "forca", group, equipmentPt, defaultSets: null, defaultRestS: null, defaultRir: null, isCompound: false, clinicId: null, ...extra,
+    mediaUrl: "", gifUrl: "", modality: "forca", group, equipmentPt, defaultSets: null, defaultRestS: null, defaultRir: null, isCompound: false, clinicId: null, swapPattern: null, suggestRank: null, ...extra,
   };
 }
 const W: SetEntry[] = [{ type: "working", count: 3, reps: "10-15", technique: null }];
@@ -41,4 +41,43 @@ export function bigLibrary(count = 154): EditorItem[] {
   const groups = ["Peito", "Costas", "Ombro", "Bíceps", "Tríceps", "Quadríceps", "Posterior", "Glúteo", "Panturrilha", "Core", "Mobilidade"] as const;
   const eq = ["Máquina", "Halter", "Barra", "Polia", "Peso corporal", "Elástico"] as const;
   return Array.from({ length: count }, (_, i) => makeItem(`Exercício número ${i} de ${groups[i % 11]} com ${eq[i % 6]}`, groups[i % 11], eq[i % 6], { id: `big_${i}`, aliases: [`alias ${i}`, `sinonimo ${i} em ingles`], isCompound: i % 3 === 0 }));
+}
+
+// ───────── Sugestão (Quadro #2695)
+/** Costas, Bíceps, Quadríceps, Posterior e Glúteo com padrão de movimento e ordem do padrão Vertexa, como a migração grava. */
+export function suggestLibrary(): EditorItem[] {
+  const s = (name: string, group: MuscleGroupPt, eq: EquipmentPt, pattern: string, rank: number, compound: boolean, id: string) =>
+    makeItem(name, group, eq, { id, swapPattern: pattern, suggestRank: rank, isCompound: compound, muscleGroups: [] });
+  return [
+    s("Rosca direta com barra", "Bíceps", "Barra", "flexao_cotovelo", 1, false, "b1"),
+    s("Rosca martelo com halteres", "Bíceps", "Halter", "flexao_cotovelo", 2, false, "b2"),
+    s("Rosca inclinada com halteres", "Bíceps", "Halter", "flexao_cotovelo", 3, false, "b3"),
+    s("Rosca na máquina", "Bíceps", "Máquina", "flexao_cotovelo", 4, false, "b4"),
+    s("Rosca Scott", "Bíceps", "Barra", "flexao_cotovelo", 5, false, "b5"),
+    s("Rosca na polia", "Bíceps", "Polia", "flexao_cotovelo", 6, false, "b6"),
+    s("Pulldown com corda", "Costas", "Polia", "puxar_vertical", 6, false, "c6"),
+    s("Puxada frontal aberta na polia", "Costas", "Polia", "puxar_vertical", 1, true, "c1"),
+    s("Puxada com triângulo na polia", "Costas", "Polia", "puxar_vertical", 2, true, "c2"),
+    s("Remada baixa na polia", "Costas", "Polia", "puxar_horizontal", 3, true, "c3"),
+    s("Remada curvada com barra", "Costas", "Barra", "puxar_horizontal", 4, true, "c4"),
+    s("Remada unilateral com halter", "Costas", "Halter", "puxar_horizontal", 5, true, "c5"),
+    s("Barra fixa pronada", "Costas", "Peso corporal", "puxar_vertical", 7, true, "c7"),
+    s("Agachamento livre com barra", "Quadríceps", "Barra", "agachar", 1, true, "q1"),
+    s("Leg press 45°", "Quadríceps", "Máquina", "agachar", 2, true, "q2"),
+    s("Afundo com halteres", "Quadríceps", "Halter", "agachar", 3, true, "q3"),
+    s("Cadeira extensora", "Quadríceps", "Máquina", "extensao_joelho", 4, false, "q4"),
+    s("Stiff com barra", "Posterior", "Barra", "dobrar_quadril", 1, true, "p1"),
+    s("Stiff com halteres", "Posterior", "Halter", "dobrar_quadril", 2, true, "p2"),
+    s("Cadeira flexora", "Posterior", "Máquina", "flexao_joelho", 3, false, "p3"),
+    s("Mesa flexora", "Posterior", "Máquina", "flexao_joelho", 4, false, "p4"),
+    s("Elevação pélvica no banco", "Glúteo", "Peso corporal", "extensao_quadril", 1, true, "g1"),
+    s("Glúteo na polia (coice)", "Glúteo", "Polia", "extensao_quadril", 2, false, "g2"),
+    s("Abdução na máquina", "Glúteo", "Máquina", "abducao_quadril", 3, false, "g3"),
+    s("Supino reto com barra", "Peito", "Barra", "empurrar_horizontal", 1, true, "h1"),
+    s("Supino inclinado com halteres", "Peito", "Halter", "empurrar_inclinado", 2, true, "h2"),
+    s("Crucifixo máquina", "Peito", "Máquina", "aducao_ombro", 3, false, "h3"),
+    s("Desenvolvimento com halteres", "Ombro", "Halter", "empurrar_vertical", 1, true, "o1"),
+    s("Elevação lateral com halteres", "Ombro", "Halter", "abducao_ombro", 2, false, "o2"),
+    s("Tríceps corda na polia", "Tríceps", "Polia", "extensao_cotovelo", 1, false, "t1"),
+  ];
 }

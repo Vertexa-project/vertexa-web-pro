@@ -11,8 +11,10 @@ interface EditorRow extends ExerciseLibraryRow {
   default_rest_s: number | null;
   default_rir: string | null;
   is_compound: boolean | null;
+  swap_pattern: string | null;
+  suggest_rank: number | null;
 }
-const COLUMNS = `${EXERCISE_LIBRARY_COLUMNS}, clinic_id, muscle_primary_pt, equipment_pt, default_sets, default_rest_s, default_rir, is_compound`;
+const COLUMNS = `${EXERCISE_LIBRARY_COLUMNS}, clinic_id, muscle_primary_pt, equipment_pt, default_sets, default_rest_s, default_rir, is_compound, swap_pattern, suggest_rank`;
 
 export function mapEditorRow(r: EditorRow): EditorItem {
   return {
@@ -24,6 +26,8 @@ export function mapEditorRow(r: EditorRow): EditorItem {
     defaultRir: r.default_rir ?? null,
     isCompound: r.is_compound ?? false,
     clinicId: r.clinic_id ?? null,
+    swapPattern: r.swap_pattern ?? null,
+    suggestRank: r.suggest_rank ?? null,
   };
 }
 

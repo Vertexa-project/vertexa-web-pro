@@ -84,6 +84,9 @@ export interface EditorItem extends ExerciseLibraryItem {
   defaultRir: string | null;
   isCompound: boolean;
   clinicId: string | null;
+  /** Quadro #2695: padrão de movimento do PDF (base do "Trocar") e ordem do padrão Vertexa (menor = primeiro). */
+  swapPattern: string | null;
+  suggestRank: number | null;
 }
 export interface PreparedItem { item: EditorItem; nameN: string; hay: string; aliasN: string[] }
 

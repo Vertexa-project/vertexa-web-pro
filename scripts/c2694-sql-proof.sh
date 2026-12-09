@@ -2,7 +2,7 @@
 # Prova SQL do cartão #2694 (editor de treino) num Postgres LOCAL descartável (nunca produção).
 # Aplica stubs + biblioteca + P6 + 2055 E1 + 2660 E1 + #2693 + a migration do #2694 (DUAS vezes: idempotência), roda supabase/tests/c2694_editor_treino.test.sql
 # (e, se existir, c2695_sugestao.test.sql com a migration da sugestão, também 2x) e apaga tudo.
-# Uso: scripts/c2694-sql-proof.sh [porta]. MIGRATION=<arquivo> troca a migration do #2694 (prova de mutação).
+# Uso: scripts/c2694-sql-proof.sh [porta]. MIGRATION=<arquivo> / MIGRATION95=<arquivo> trocam as migrations (prova de mutação).
 set -euo pipefail
 PORT="${1:-55694}"
 BIN="$(dirname "$(ls /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")"
@@ -18,7 +18,7 @@ P=(psql -h 127.0.0.1 -p "$PORT" -U postgres -q -v ON_ERROR_STOP=1)
 "${P[@]}" -d e94 -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if; end \$\$" >/dev/null
 M="$ROOT/supabase/migrations"; T="$ROOT/supabase/tests"
 MIG="${MIGRATION:-$M/20261209235000_c2694_editor_treino.sql}"
-S95="$M/20261209236000_c2695_sugestao.sql"
+S95="${MIGRATION95:-$M/20261209236000_c2695_sugestao.sql}"
 FILES=("$T/fin_local_stub.sql" "$T/p6_stub.sql" "$T/c2694_stub.sql"
   "$M/20261111140000_exercise_library.sql" "$M/20261111160000_exercise_library_reference_groups.sql" "$M/20261111180000_exercise_library_v5.sql" "$M/20261111200000_exercise_library_muscle_groups.sql"
   "$M/20260702240000_workout_execution_logs.sql" "$M/20261122100000_redesign_p6_treino_envio_lembretes.sql" "$M/20261204100000_c2055_e1_biblioteca_mobilidade.sql"

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { AiDraftBanner } from "@/components/patient/AiDraftBanner";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { useEditorLibrary } from "@/hooks/useEditorLibrary";
+import { useMuscleKeywords, useSuggestHistory, useSuggestionEvents } from "@/hooks/useWorkoutSuggest";
 import { useSaveWorkoutPlan } from "@/hooks/usePlanMutations";
 import { useDiscardWorkoutPlanDraft, useSaveWorkoutPlanDraft, useWorkoutPlanDraft } from "@/hooks/useWorkoutPlanDraft";
 import { emptyWorkoutMessage, nextWorkoutLetter, parseEmptyWorkout, workoutLabel } from "@/lib/domain/workoutEmpty";
@@ -15,12 +16,14 @@ import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib
 import { captureException } from "@/lib/observability/sentry";
 import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
 import {
-  addExercise, duplicateExercise, emptyExercise, emptyPlan, emptyWorkout, filterLibrary, inputsFromPlan, libraryIdsIn, moveExercise,
-  patchExercise, payloadFromLegacyForm, planFromInputs, removeExercise, toDraftPayload, toSaveInput, toggleLibraryItem, validatePlan,
+  addExercise, duplicateExercise, emptyExercise, exerciseFromItem, hasLibraryItem, emptyPlan, emptyWorkout, filterLibrary, inputsFromPlan, libraryIdsIn, moveExercise,
+  patchExercise, payloadFromLegacyForm, planFromInputs, removeExercise, toDraftPayload, toSaveInput, toggleLibraryItem, validatePlan, workoutSummary,
   type EditorExercise, type EditorItem, type EditorPlan, type EditorWorkout,
 } from "@/lib/domain/workoutEditor";
 import type { PatientDetail, WorkoutPlanFull } from "@/types/db";
+import { alternativesFor, detectGroups, suggestExercises, withoutInWorkout } from "@/lib/domain/workoutSuggest";
 import { LibraryPanel, type LibraryFilters } from "./LibraryPanel";
+import { SuggestionBox } from "./SuggestionBox";
 import { WorkoutPanel } from "./WorkoutPanel";
 
 /** "09/12 14:05" em horário de Brasília. */
@@ -56,12 +59,17 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const [toast, setToast] = useState<string | null>(null);
   const [stored, setStored] = useState<{ saved_at: string; saved_by_name: string } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [swaps, setSwaps] = useState<Record<string, EditorItem>>({});
+  const openedAt = useRef(0);
+  const shownSig = useRef("");
   const touched = useRef(false);
   const initialised = useRef(false);
   const storedApplied = useRef(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   const freeNameRef = useRef(new Map<string, HTMLInputElement | null>());
 
+  const keywords = useMuscleKeywords(open);
+  const record = useSuggestionEvents(patient.id);
   const save = useSaveWorkoutPlan(patient.id);
   const saveDraft = useSaveWorkoutPlanDraft(patient.id);
   const discard = useDiscardWorkoutPlanDraft(patient.id);
@@ -96,6 +104,7 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     initialised.current = true;
     touched.current = false;
     setPlanRaw(build());
+    openedAt.current = Date.now(); shownSig.current = ""; setSwaps({});
     setActive(0); setFilters(NO_FILTERS); setError(null); setEmptyAt(null); setStored(null); setConfirmDiscard(false);
   }, [open, libReady, build]);
 
@@ -114,6 +123,17 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const wi = plan.workouts.indexOf(w);
   const inWorkout = useMemo(() => libraryIdsIn(w), [w]);
   const results = useMemo(() => filterLibrary(lib.prepared, filters), [lib.prepared, filters]);
+  const detected = useMemo(() => detectGroups(w?.name ?? "", keywords), [w?.name, keywords]);
+  const history = useSuggestHistory(detected, open && canEdit);
+  const baseSuggestion = useMemo(() => suggestExercises(detected, lib.items, history), [detected, lib.items, history]);
+  const suggestion = useMemo(() => withoutInWorkout(baseSuggestion.map((s) => (swaps[s.item.id] ? { ...s, item: swaps[s.item.id], fromHistory: false } : s)), inWorkout), [baseSuggestion, swaps, inWorkout]);
+  const sig = `${w?.key}|${detected.join(",")}`;
+  // 'shown': a caixa apareceu com itens (uma vez por treino e conjunto de grupos)
+  useEffect(() => {
+    if (!open || !canEdit || detected.length === 0 || baseSuggestion.length === 0 || shownSig.current === sig) return;
+    shownSig.current = sig;
+    record({ kind: "shown", n: baseSuggestion.length });
+  }, [open, canEdit, detected.length, baseSuggestion.length, sig, record]);
 
   const updateWorkout = (fn: (x: EditorWorkout) => EditorWorkout) => setPlan((p) => ({ ...p, workouts: p.workouts.map((x, i) => (i === wi ? fn(x) : x)) }));
 
@@ -121,6 +141,27 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     const r = toggleLibraryItem(w, item);
     setPlan((p) => ({ ...p, workouts: p.workouts.map((x, i) => (i === wi ? r.workout : x)) }));
     say(`${r.added ? "Adicionado ao" : "Removido do"} treino ${w.letter.trim() || wi + 1}`);
+  }
+  function onPatchWorkout(patch: Partial<EditorWorkout>) {
+    updateWorkout((x) => ({ ...x, ...patch }));
+    if (patch.name !== undefined) {
+      setSwaps({});
+      const g = detectGroups(patch.name, keywords);
+      if (g.length > 0) setFilters((f) => ({ ...f, query: "", groups: new Set(g) })); // a biblioteca ao lado filtra pelos mesmos grupos
+    }
+  }
+  function addSuggested(items: EditorItem[], kind: "added" | "added_all") {
+    const label = w.letter.trim() || String(wi + 1);
+    const fresh = items.filter((i) => !hasLibraryItem(w, i.id));
+    if (fresh.length === 0) return;
+    updateWorkout((x) => fresh.reduce((acc, i) => addExercise(acc, exerciseFromItem(i)), x));
+    say(kind === "added" ? `Adicionado ao treino ${label}` : `Sugestão adicionada ao treino ${label}`);
+    if (kind === "added") record({ kind: "added", libraryId: fresh[0].id });
+    else record({ kind: "added_all", n: fresh.length });
+  }
+  function swapSuggested(from: EditorItem, to: EditorItem) {
+    setSwaps((m) => ({ ...m, [from.id]: to }));
+    record({ kind: "swapped", libraryId: to.id, fromLibraryId: from.id });
   }
   function onFree() {
     const ex = emptyExercise();
@@ -168,6 +209,7 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     save.mutate(toSaveInput(plan, patient.id, patient.professionals[0]?.id ?? null), {
       onSuccess: () => {
         if (draft) onDraftSaved?.(draft);
+        record({ kind: "saved", ms: Math.max(0, Date.now() - openedAt.current), n: plan.workouts.reduce((a, x) => a + workoutSummary(x).exercises, 0) });
         onSaved?.(publishedFlow || replacesPublished ? "Plano salvo. O paciente já vê esta versão no app." : "Plano salvo como rascunho. Publique para o paciente ver.");
         onOpenChange(false);
       },
@@ -265,12 +307,19 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
               </div>
               <WorkoutPanel
                 workouts={plan.workouts} active={wi} onActive={setActive}
-                onPatchWorkout={(patch) => updateWorkout((x) => ({ ...x, ...patch }))}
+                onPatchWorkout={onPatchWorkout}
                 onAddWorkout={addWorkout} onRemoveWorkout={removeWorkout}
                 onPatchExercise={(next: EditorExercise) => updateWorkout((x) => patchExercise(x, next.key, next))}
                 onDuplicate={(key) => updateWorkout((x) => duplicateExercise(x, key))}
                 onRemoveExercise={(key) => updateWorkout((x) => removeExercise(x, key))}
                 onMove={(from, to) => updateWorkout((x) => moveExercise(x, from, to))}
+                suggestion={detected.length > 0 ? (
+                  <SuggestionBox
+                    groups={detected} items={suggestion} allInWorkout={baseSuggestion.length > 0 && suggestion.length === 0} fromHistory={suggestion.some((x) => x.fromHistory)} disabled={!canEdit}
+                    alternatives={(it) => alternativesFor(it, lib.items, { inWorkout, shown: new Set([...baseSuggestion.map((b) => b.item.id), ...Object.values(swaps).map((x) => x.id)]), history })}
+                    onAdd={(it) => addSuggested([it], "added")} onAddAll={() => addSuggested(suggestion.map((x) => x.item), "added_all")} onSwap={swapSuggested}
+                  />
+                ) : null}
                 byId={lib.byId} emptyMessage={emptyAt?.wi === wi ? emptyAt.message : null} disabled={!canEdit}
                 nameRef={(key, el) => { freeNameRef.current.set(key, el); }}
               />

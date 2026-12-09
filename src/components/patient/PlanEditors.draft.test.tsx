@@ -12,6 +12,7 @@ vi.mock("@/hooks/useWorkoutPlanDraft", () => ({
   useDiscardWorkoutPlanDraft: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditNutrition: true, canEditWorkout: true } }) }));
+vi.mock("@/hooks/useWorkoutSuggest", () => ({ useMuscleKeywords: () => [], useSuggestHistory: () => new Map(), useSuggestionEvents: () => () => undefined }));
 vi.mock("@/hooks/useEditorLibrary", () => ({ useEditorLibrary: () => ({ items: [], prepared: [], index: new Map(), byId: new Map(), isSuccess: true, isError: false }) }));
 vi.mock("@/lib/observability/sentry", () => ({ captureException: vi.fn() }));
 vi.mock("@/components/exercise/ExerciseMedia", () => ({ ExerciseMedia: () => null }));
