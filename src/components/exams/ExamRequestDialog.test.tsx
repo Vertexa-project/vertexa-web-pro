@@ -13,7 +13,8 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", isLoading: false, access: { isAdmin: false, roles: [], can: {} } }) }));
 vi.mock("@/hooks/useClinicalDocs", () => ({ useDocContext: () => ({ clinicId: "c1", access: h.access, isLoading: false }), useDocMutations: () => ({ refresh: async () => undefined }) }));
-vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: h.rows, isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: h.rows, isLoading: false, isError: false, refetch: vi.fn() }), useSaveExamTemplate: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
+vi.mock("@/lib/api/examLabFavorites", () => ({ listLabFavorites: async () => [], toggleLabFavorite: async () => true }));
 vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue }));
 vi.mock("@/lib/api/clinicalDocs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/clinicalDocs")>()), getDocument: h.getDocument }));
 vi.mock("@/lib/pdf/generateClinicalDocumentPdf", () => ({ downloadClinicalDocumentPdf: h.download }));
