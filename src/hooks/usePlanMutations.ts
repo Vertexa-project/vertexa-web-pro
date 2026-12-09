@@ -21,6 +21,8 @@ export function useSaveWorkoutPlan(patientId: string) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.workoutPlan(patientId) });
+      // salvar de verdade apaga o rascunho guardado no servidor (Quadro #2693)
+      qc.invalidateQueries({ queryKey: qk.workoutPlanDraft(patientId) });
       qc.invalidateQueries({ queryKey: qk.allPlans });
     },
   });

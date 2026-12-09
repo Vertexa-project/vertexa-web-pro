@@ -2,6 +2,7 @@
 // com a animação da Biblioteca e a instrução do exercício. Rascunho nunca aparece no app (o banco esconde só do próprio paciente).
 // Plano que já existia antes do recurso conta como publicado (is_draft nasce false).
 import { isDisciplineDenied, DISCIPLINE_REASON, type DisciplinePermissions } from "./disciplines";
+import { emptyWorkoutMessage, parseEmptyWorkout, workoutLabel } from "./workoutEmpty";
 
 export type Publication = "publicado" | "rascunho";
 
@@ -79,6 +80,8 @@ export function canPublishWorkout(perms: Pick<DisciplinePermissions, "canEditWor
 
 export function publishErrorMessage(err: unknown): string {
   const msg = (err as { message?: string } | null)?.message ?? "";
+  const empty = parseEmptyWorkout(err);
+  if (empty) return emptyWorkoutMessage(workoutLabel(empty.letter, empty.name));
   if (/workout_plan_empty/i.test(msg)) return "Adicione ao menos um exercício antes de publicar.";
   if (isDisciplineDenied(err)) return DISCIPLINE_REASON.workout;
   return "Não foi possível publicar agora. Tente novamente.";

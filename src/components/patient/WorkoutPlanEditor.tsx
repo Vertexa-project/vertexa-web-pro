@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { ExerciseMedia } from "@/components/exercise/ExerciseMedia";
@@ -16,77 +16,28 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSaveWorkoutPlan } from "@/hooks/usePlanMutations";
+import { useDiscardWorkoutPlanDraft, useSaveWorkoutPlanDraft, useWorkoutPlanDraft } from "@/hooks/useWorkoutPlanDraft";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
 import { findLibraryExercise } from "@/lib/domain/exerciseLibrary";
 import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
 import { captureException } from "@/lib/observability/sentry";
 import { validateRepsInput } from "@/lib/domain/workoutDisplay";
-import type { SaveWorkoutPlanInput, WeekBlockInput, WorkoutExerciseInput } from "@/lib/api/planMutations";
-import { BLOCK_KIND_LABEL, blockSummary, isExtraBlock, kindOf, type WeekBlock } from "@/lib/domain/trainingBlocks";
+import type { SaveWorkoutPlanInput } from "@/lib/api/planMutations";
+import { BLOCK_KIND_LABEL, blockSummary, kindOf } from "@/lib/domain/trainingBlocks";
+import { buildWeekBlockInputs, buildWorkoutInputs, emptyExercise, emptyWorkout, formFromDraftPayload, fromExisting, type ExerciseForm, type PlanForm, type WorkoutForm } from "@/lib/domain/workoutPlanForm";
+import { emptyWorkoutMessage, namedExerciseCount, parseEmptyWorkout, workoutLabel } from "@/lib/domain/workoutEmpty";
+import { cn } from "@/lib/utils";
 import { AiDraftBanner } from "./AiDraftBanner";
 import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
 import type { PatientDetail, WorkoutPlanFull } from "@/types/db";
 
-interface ExerciseForm {
-  name: string;
-  muscleGroups: string;
-  sets: string;
-  reps: string;
-  load: string;
-  /** Instrução do exercício (texto livre, o paciente lê no app). */
-  notes: string;
-  /** Intervalo em segundos. */
-  rest: string;
-  /** Quadro #2660: tipo e campos de aquecimento, cardio e mobilidade — o editor não mexe, só devolve como estavam ao salvar. */
-  block?: Pick<WorkoutExerciseInput, "kind" | "duration_seconds" | "distance_m" | "intensity" | "hr_min" | "hr_max" | "mobility_region" | "library_id">;
-}
-interface WorkoutForm {
-  letter: string;
-  name: string;
-  muscle: string;
-  minutes: string;
-  exercises: ExerciseForm[];
-}
-interface PlanForm {
-  title: string;
-  goal: string;
-  workouts: WorkoutForm[];
-  /** Blocos da semana toda: preservados como estão. */
-  weekBlocks?: WeekBlock[];
-}
-
-const emptyExercise = (): ExerciseForm => ({ name: "", muscleGroups: "", sets: "", reps: "", load: "", notes: "", rest: "" });
-const emptyWorkout = (): WorkoutForm => ({ letter: "", name: "", muscle: "", minutes: "", exercises: [emptyExercise()] });
-
-function fromExisting(plan: WorkoutPlanFull | null): PlanForm {
-  if (!plan) return { title: "", goal: "", workouts: [emptyWorkout()] };
-  return {
-    title: plan.title,
-    goal: plan.goal ?? "",
-    weekBlocks: plan.week_blocks ?? [],
-    workouts: plan.workouts.map((w) => ({
-      letter: w.letter ?? "",
-      name: w.name,
-      muscle: w.primary_muscle_group ?? "",
-      minutes: w.estimated_minutes?.toString() ?? "",
-      exercises: w.workout_exercises.length
-        ? w.workout_exercises.map((ex) => ({
-            name: ex.name,
-            muscleGroups: (ex.muscle_groups ?? []).join(", "),
-            sets: ex.sets?.toString() ?? "",
-            reps: ex.reps?.toString() ?? "",
-            load: ex.load_kg?.toString() ?? "",
-            notes: ex.notes ?? "",
-            rest: ex.rest_seconds?.toString() ?? "",
-            ...(isExtraBlock(ex.kind)
-              ? { block: { kind: kindOf(ex), duration_seconds: ex.duration_seconds ?? null, distance_m: ex.distance_m ?? null, intensity: ex.intensity ?? null, hr_min: ex.hr_min ?? null, hr_max: ex.hr_max ?? null, mobility_region: ex.mobility_region ?? null, library_id: ex.library_id ?? null } }
-              : {}),
-          }))
-        : [emptyExercise()],
-    })),
-  };
-}
+/** "09/12 14:05" em horário de Brasília. */
+const draftStamp = (iso: string): string => {
+  const p = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return `${g("day")}/${g("month")} ${g("hour")}:${g("minute")}`;
+};
 
 interface Props {
   patient: PatientDetail;
@@ -103,19 +54,54 @@ const initialForm = (existing: WorkoutPlanFull | null, draft: AiPlanDraft | null
   draft && draft.payload.kind === "treino" ? workoutFormFromPayload(draft.payload) : fromExisting(existing);
 
 export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved }: Props) {
-  const [form, setForm] = useState<PlanForm>(() => initialForm(existing, draft));
+  const [form, setFormRaw] = useState<PlanForm>(() => initialForm(existing, draft));
   const [error, setError] = useState<string | null>(null);
+  /** Treino com nome e sem exercício com nome: qual é e o que dizer (o cartão fica marcado). */
+  const [emptyError, setEmptyError] = useState<{ wi: number; message: string } | null>(null);
+  const [stored, setStored] = useState<{ saved_at: string; saved_by_name: string } | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const touched = useRef(false);
+  const applied = useRef(false);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const save = useSaveWorkoutPlan(patient.id);
+  const saveDraft = useSaveWorkoutPlanDraft(patient.id);
+  const discard = useDiscardWorkoutPlanDraft(patient.id);
   const { perms } = useDisciplinePermissions();
   const canEdit = perms.canEditWorkout;
   const library = useExerciseLibrary();
+  /** Plano que o paciente já vê (e não é rascunho da IA): ganha "Salvar rascunho" e o rascunho guardado. */
+  const publishedFlow = existing != null && existing.is_draft !== true && !draft;
+  const storedQ = useWorkoutPlanDraft(patient.id, open && publishedFlow);
+  const busy = save.isPending || saveDraft.isPending || discard.isPending;
+
+  const setForm = (u: SetStateAction<PlanForm>) => {
+    touched.current = true;
+    setEmptyError(null);
+    setFormRaw(u);
+  };
 
   useEffect(() => {
     if (open) {
-      setForm(initialForm(existing, draft));
+      touched.current = false;
+      applied.current = false;
+      setFormRaw(initialForm(existing, draft));
       setError(null);
+      setEmptyError(null);
+      setStored(null);
+      setConfirmDiscard(false);
     }
   }, [open, existing, draft]);
+
+  // Abre o rascunho guardado uma vez por abertura, depois que a leitura terminou (e só se ainda não digitou nada).
+  const storedData = storedQ.data;
+  useEffect(() => {
+    if (!open || !publishedFlow || applied.current || !storedQ.isSuccess || storedQ.isFetching) return;
+    applied.current = true;
+    if (storedData && !touched.current) {
+      setFormRaw(formFromDraftPayload(storedData.payload));
+      setStored({ saved_at: storedData.saved_at, saved_by_name: storedData.saved_by_name });
+    }
+  }, [open, publishedFlow, storedQ.isSuccess, storedQ.isFetching, storedData]);
 
   function patchWorkout(i: number, patch: Partial<WorkoutForm>) {
     setForm((f) => ({ ...f, workouts: f.workouts.map((w, idx) => (idx === i ? { ...w, ...patch } : w)) }));
@@ -131,6 +117,35 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
     }));
   }
 
+  function showEmpty(wi: number) {
+    const w = form.workouts[wi];
+    setError(null);
+    setEmptyError({ wi, message: emptyWorkoutMessage(workoutLabel(w?.letter, w?.name)) });
+    // treinos empilhados, sem abas: leva até o cartão e põe o cursor no primeiro exercício
+    const el = cardRefs.current[wi];
+    el?.scrollIntoView?.({ behavior: "auto", block: "center" });
+    el?.querySelector<HTMLInputElement>('input[aria-label="Nome do exercício"]')?.focus({ preventScroll: true });
+  }
+
+  /** Erro do servidor → mensagem amigável; EMPTY_WORKOUT marca o mesmo cartão. */
+  function failWith(err: unknown, fallback: string) {
+    if (isDisciplineDenied(err)) {
+      captureException(err, { source: "authz", scope: "workout" });
+      setError(writeDeniedMessage(err, "workout"));
+      return;
+    }
+    const empty = parseEmptyWorkout(err);
+    if (empty) {
+      const wi = form.workouts.findIndex((w) => w.name.trim() === empty.name && w.letter.trim() === empty.letter);
+      if (wi >= 0) showEmpty(wi);
+      else setError(emptyWorkoutMessage(workoutLabel(empty.letter, empty.name)));
+      return;
+    }
+    setError(fallback);
+  }
+
+  const muscleFallback = (name: string) => findLibraryExercise(library.index, name)?.muscleGroups ?? [];
+
   function handleSave() {
     if (!canEdit) {
       setError(DISCIPLINE_REASON.workout);
@@ -145,6 +160,12 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
       setError("Adicione ao menos um treino com nome.");
       return;
     }
+    // Quadro #2693: treino com nome e nenhum exercício com nome não é salvo (o paciente veria um treino vazio)
+    const emptyAt = form.workouts.findIndex((w) => w.name.trim() && namedExerciseCount(w.exercises) === 0);
+    if (emptyAt >= 0) {
+      showEmpty(emptyAt);
+      return;
+    }
     const badReps = workouts.flatMap((w) => w.exercises).filter((e) => e.name.trim()).find((e) => validateRepsInput(e.reps) !== null);
     if (badReps) {
       setError(`${badReps.name.trim()}: repetições devem ser um número inteiro maior que zero.`);
@@ -155,45 +176,55 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
       professionalId: patient.professionals[0]?.id ?? null,
       title: form.title.trim(),
       goal: form.goal.trim() || null,
-      workouts: workouts.map((w) => ({
-        letter: w.letter.trim() || null,
-        name: w.name.trim(),
-        primary_muscle_group: w.muscle.trim() || null,
-        estimated_minutes: w.minutes ? Number(w.minutes) : null,
-        exercises: w.exercises
-          .filter((e) => e.name.trim())
-          .map((e) => ({
-            name: e.name.trim(),
-            muscle_groups: (() => {
-              const typed = e.muscleGroups.split(",").map((s) => s.trim()).filter(Boolean);
-              if (typed.length > 0) return typed;
-              return findLibraryExercise(library.index, e.name)?.muscleGroups ?? [];
-            })(),
-            sets: e.sets ? Number(e.sets) : null,
-            reps: e.reps ? Number(e.reps) : null, // já validado (inteiro ≥ 1)
-            load_kg: e.load ? Number(e.load) : null,
-            notes: e.notes.trim() || null,
-            rest_seconds: e.rest ? Number(e.rest) : null,
-            ...(e.block ?? {}),
-          })),
-      })),
-      weekBlocks: (form.weekBlocks ?? []).map((b): WeekBlockInput => ({
-        ...b, kind: b.kind as WeekBlockInput["kind"], muscle_groups: [], sets: b.sets ?? null, reps: b.reps ?? null, load_kg: null,
-      })),
+      workouts: buildWorkoutInputs(form.workouts, muscleFallback),
+      weekBlocks: buildWeekBlockInputs(form.weekBlocks),
     };
+    setError(null);
     save.mutate(input, {
       onSuccess: () => {
         if (draft) onDraftSaved?.(draft);
         onOpenChange(false);
       },
-      onError: (err) => {
-        if (isDisciplineDenied(err)) {
-          captureException(err, { source: "authz", scope: "workout" });
-          setError(writeDeniedMessage(err, "workout"));
-        } else {
-          setError("Não foi possível salvar o plano. Tente novamente.");
-        }
+      onError: (err) => failWith(err, "Não foi possível salvar o plano. Tente novamente."),
+    });
+  }
+
+  /** Guarda a edição sem publicar. Aceita treino vazio; ignora linha de exercício sem nome; exige só o título. */
+  function handleSaveDraft() {
+    if (!canEdit) {
+      setError(DISCIPLINE_REASON.workout);
+      return;
+    }
+    if (!form.title.trim()) {
+      setError("Dê um título ao plano.");
+      return;
+    }
+    setError(null);
+    saveDraft.mutate(
+      { title: form.title.trim(), goal: form.goal.trim() || null, workouts: buildWorkoutInputs(form.workouts, muscleFallback), weekBlocks: buildWeekBlockInputs(form.weekBlocks) },
+      {
+        onSuccess: () => onOpenChange(false),
+        onError: (err) => {
+          const msg = (err as { message?: string } | null)?.message ?? "";
+          if (/NO_PUBLISHED_PLAN/.test(msg)) setError("Este plano ainda não está publicado: use Salvar plano.");
+          else if (/DRAFT_TOO_LARGE/.test(msg)) setError("O rascunho ficou grande demais para guardar. Remova algum item e tente de novo.");
+          else failWith(err, "Não foi possível guardar o rascunho. Tente novamente.");
+        },
       },
+    );
+  }
+
+  function handleDiscard() {
+    discard.mutate(undefined, {
+      onSuccess: () => {
+        touched.current = false;
+        setFormRaw(fromExisting(existing));
+        setEmptyError(null);
+        setStored(null);
+        setConfirmDiscard(false);
+        setError(null);
+      },
+      onError: () => setError("Não foi possível descartar o rascunho. Tente novamente."),
     });
   }
 
@@ -208,13 +239,29 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
                 ? "Já existe um treino publicado: ao salvar, este rascunho passa a valer na hora no lugar dele. Revise tudo antes."
                 : "Revise e ajuste. Ao salvar, o treino fica como rascunho; o paciente só vê depois de Publicar treino."
               : existing && existing.is_draft !== true
-              ? "Este plano já está publicado: o que você salvar vale na hora para o paciente."
+              ? "Este plano já está publicado. Salvar rascunho guarda sem mudar o que o paciente vê; Salvar plano publica na hora."
               : "Salve como rascunho e use Publicar treino quando estiver pronto. Escolha o exercício pela lista da Biblioteca para o paciente ver a animação."}
           </DialogDescription>
         </DialogHeader>
 
         <DialogBody className="space-y-5">
           {draft ? <AiDraftBanner draft={draft} hasPublished={existing != null && existing.is_draft !== true} /> : null}
+          {stored ? (
+            <div data-testid="rascunho-guardado" role="status" className="min-w-0 space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+              <p className="break-words text-foreground">
+                Rascunho salvo em {draftStamp(stored.saved_at)} por {stored.saved_by_name}. O paciente ainda vê a versão publicada.
+              </p>
+              {confirmDiscard ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground">Descartar o rascunho e voltar ao plano publicado?</span>
+                  <Button size="sm" variant="destructive" onClick={handleDiscard} disabled={busy}>Sim, descartar</Button>
+                  <Button size="sm" variant="outline" onClick={() => setConfirmDiscard(false)} disabled={busy}>Manter rascunho</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => setConfirmDiscard(true)} disabled={busy || !canEdit}>Descartar rascunho</Button>
+              )}
+            </div>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="wp-title">Título</Label>
@@ -239,7 +286,18 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
           </div>
 
           {form.workouts.map((w, wi) => (
-            <div key={wi} className="space-y-3 rounded-lg border p-4">
+            <div
+              key={wi}
+              ref={(el) => { cardRefs.current[wi] = el; }}
+              data-testid="cartao-treino"
+              aria-invalid={emptyError?.wi === wi ? true : undefined}
+              className={cn("space-y-3 rounded-lg border p-4", emptyError?.wi === wi && "border-destructive ring-1 ring-destructive")}
+            >
+              {emptyError?.wi === wi ? (
+                <p className="text-sm font-medium text-destructive" role="alert">
+                  {emptyError.message}
+                </p>
+              ) : null}
               <div className="flex items-center gap-2">
                 <Input
                   className="w-14"
@@ -406,10 +464,16 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
         </DialogBody>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={save.isPending}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancelar
           </Button>
-          <Button onClick={handleSave} disabled={!canEdit || save.isPending} aria-busy={save.isPending}>
+          {publishedFlow ? (
+            <Button variant="outline" onClick={handleSaveDraft} disabled={!canEdit || busy} aria-busy={saveDraft.isPending}>
+              {saveDraft.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+              {saveDraft.isPending ? "Guardando…" : "Salvar rascunho"}
+            </Button>
+          ) : null}
+          <Button onClick={handleSave} disabled={!canEdit || busy} aria-busy={save.isPending}>
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {save.isPending ? "Salvando…" : draft ? (existing && existing.is_draft !== true ? "Salvar e substituir o publicado" : "Salvar rascunho do treino") : "Salvar plano"}
           </Button>

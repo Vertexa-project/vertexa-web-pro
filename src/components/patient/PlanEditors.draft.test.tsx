@@ -6,6 +6,11 @@ vi.mock("@/hooks/usePlanMutations", () => ({
   useSaveNutritionPlan: () => ({ mutate: (i: unknown, o: { onSuccess?: () => void }) => { m.nutri(i); o.onSuccess?.(); }, isPending: false }),
   useSaveWorkoutPlan: () => ({ mutate: (i: unknown, o: { onSuccess?: () => void }) => { m.work(i); o.onSuccess?.(); }, isPending: false }),
 }));
+vi.mock("@/hooks/useWorkoutPlanDraft", () => ({
+  useWorkoutPlanDraft: () => ({ data: null, isSuccess: false, isFetching: false }),
+  useSaveWorkoutPlanDraft: () => ({ mutate: vi.fn(), isPending: false }),
+  useDiscardWorkoutPlanDraft: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditNutrition: true, canEditWorkout: true } }) }));
 vi.mock("@/hooks/useExerciseLibrary", () => ({ useExerciseLibrary: () => ({ index: new Map(), items: [] }) }));
 vi.mock("@/lib/observability/sentry", () => ({ captureException: vi.fn() }));

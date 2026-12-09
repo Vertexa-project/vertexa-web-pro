@@ -17,6 +17,7 @@ import { WorkoutPlanEditor } from "./WorkoutPlanEditor";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkoutPlan } from "@/hooks/usePlans";
+import { useWorkoutPlanDraft } from "@/hooks/useWorkoutPlanDraft";
 import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
 import { findLibraryExercise } from "@/lib/domain/exerciseLibrary";
 import { formatNumber, formatWeight } from "@/lib/domain/format";
@@ -45,6 +46,8 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
   const canEdit = perms.canEditWorkout;
   const library = useExerciseLibrary();
   const state = publicationOf(data);
+  // Quadro #2693: edição guardada de um plano já publicado (o paciente ainda vê a versão publicada)
+  const { data: storedDraft } = useWorkoutPlanDraft(patient.id, Boolean(data) && state === "publicado");
   const summary = data ? summarizePublish(data.workouts, (name, gif) => Boolean(gif) || Boolean(findLibraryExercise(library.index, name))) : null;
   const patientName = patient.profile?.full_name ?? "Paciente";
   const prewarm = () => {
@@ -151,6 +154,15 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
               </div>
             </div>
 
+          {storedDraft ? (
+            <div data-testid="aviso-rascunho" role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+              <span className="min-w-0 break-words text-muted-foreground">Há um rascunho não publicado deste plano. O paciente continua vendo a versão publicada.</span>
+              <GatedAction canEdit={canEdit} reason={DISCIPLINE_REASON.workout} wrapperClassName="items-end" variant="outline" size="sm" className="shrink-0" onClick={() => setEditing(true)}>
+                <Pencil className="h-4 w-4" />
+                Continuar editando
+              </GatedAction>
+            </div>
+          ) : null}
           {(data.week_blocks ?? []).length > 0 ? (
             <Card data-testid="blocos-semana">
               <CardHeader className="space-y-0">
@@ -186,6 +198,12 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                   {w.estimated_minutes ? ` · ${w.estimated_minutes} min` : ""}
                 </span>
               </CardHeader>
+              {w.workout_exercises.length === 0 ? (
+                <CardContent data-testid="treino-vazio" className="space-y-1 pb-6 pt-2 text-sm">
+                  <p className="font-medium text-foreground">Nenhum exercício neste treino.</p>
+                  <p className="text-muted-foreground">O paciente não vê este treino no app. Edite o plano para adicionar exercícios ou remova o treino.</p>
+                </CardContent>
+              ) : (
               <CardContent className="relative overflow-x-auto p-0">
                 <table className="w-full text-left text-sm">
                   <thead className="border-y bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -253,6 +271,7 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                   </tbody>
                 </table>
               </CardContent>
+              )}
             </Card>
             );
           })}

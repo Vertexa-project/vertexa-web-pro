@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-const plan = vi.hoisted(() => ({ data: null as unknown, canEdit: true }));
+const plan = vi.hoisted(() => ({ data: null as unknown, canEdit: true, stored: null as unknown }));
 vi.mock("./AiFirstDraftSection", () => ({ AiFirstDraftSection: () => null })); // A8: tem teste próprio
 vi.mock("./MobilityWeekCard", () => ({ MobilityWeekCard: () => null })); // mobilidade tem teste próprio
 vi.mock("./TrainingWeekCard", () => ({ TrainingWeekCard: () => null })); // semana de treinamento tem teste próprio
 vi.mock("./MuscleMapCard", () => ({ MuscleMapCard: () => null })); // mapa muscular tem teste próprio
 vi.mock("./docimport/DocImportSection", () => ({ DocImportSection: () => null })); // importação com Conferência tem teste próprio
 vi.mock("@/hooks/usePlans", () => ({ useWorkoutPlan: () => ({ data: plan.data, isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useWorkoutPlanDraft", () => ({ useWorkoutPlanDraft: (_p: string, enabled: boolean) => ({ data: enabled ? plan.stored : null }) }));
 vi.mock("@/hooks/useExerciseLibrary", () => ({ useExerciseLibrary: () => ({ index: new Map(), items: [] }) }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditWorkout: plan.canEdit, canEditNutrition: false } }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pr1" } }), useCurrentProfessionalName: () => ({ data: "Dr. Edu" }) }));
@@ -110,5 +111,29 @@ describe("WorkoutTab", () => {
     const week = screen.getByTestId("blocos-semana");
     expect(week.textContent).toContain("Cardio · 3 vezes por semana · 30 min · Moderada");
     expect(week.textContent).toContain("caminhada ou bike");
+  });
+  it("treino sem exercício mostra estado vazio, não a tabela só com o cabeçalho (#2693)", () => {
+    plan.data = { id: "pl", title: "Plano", goal: null, workouts: [
+      { id: "w1", workout_plan_id: "pl", letter: "A", name: "Treino A", primary_muscle_group: null, day_index: 0, estimated_minutes: null, workout_exercises: [ex("1")] },
+      { id: "w2", workout_plan_id: "pl", letter: "C", name: "Pernas e glúteo", primary_muscle_group: null, day_index: 1, estimated_minutes: null, workout_exercises: [] },
+    ] };
+    render(<WorkoutTab patient={{ id: "p" } as never} />);
+    expect(screen.getAllByRole("table")).toHaveLength(1); // só o treino A tem tabela
+    const vazio = screen.getByTestId("treino-vazio");
+    expect(vazio).toHaveTextContent("Nenhum exercício neste treino.");
+    expect(vazio).toHaveTextContent("Edite o plano para adicionar exercícios ou remova o treino.");
+    expect(screen.getAllByRole("columnheader", { name: "Exercício" })).toHaveLength(1);
+  });
+  it("com rascunho guardado do plano publicado avisa e 'Continuar editando' abre o editor; sem rascunho não avisa", () => {
+    plan.data = { id: "pl", title: "Plano", goal: null, is_draft: false, workouts: [{ id: "w", workout_plan_id: "pl", letter: "A", name: "Treino A", primary_muscle_group: null, day_index: 0, estimated_minutes: null, workout_exercises: [ex("1")] }] };
+    plan.stored = null;
+    const { unmount } = render(<WorkoutTab patient={{ id: "p" } as never} />);
+    expect(screen.queryByTestId("aviso-rascunho")).toBeNull();
+    unmount();
+    plan.stored = { saved_at: "2026-12-09T17:05:00Z", saved_by_name: "Edu", payload: { title: "x", goal: null, workouts: [] } };
+    render(<WorkoutTab patient={{ id: "p" } as never} />);
+    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent("Há um rascunho não publicado deste plano");
+    expect(screen.getByRole("button", { name: /Continuar editando/ })).toBeInTheDocument();
+    plan.stored = null;
   });
 });
