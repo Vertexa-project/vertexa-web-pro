@@ -13,6 +13,7 @@ import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo } from "../_shared/docread/demo.ts";
+import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
 import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
@@ -42,6 +43,21 @@ async function pdfPages(bytes: Uint8Array): Promise<string[] | null> {
     const { text } = await extractText(pdf, { mergePages: false });
     const pages = (Array.isArray(text) ? text : [String(text)]).slice(0, MAX_PAGES);
     return pages.some((p) => p.trim()) ? pages : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** Treino em PDF: itens de texto com posição (x/y) para ler a tabela por colunas, em vez do texto corrido. null = sem tabela de exercícios. */
+async function pdfLayoutPages(bytes: Uint8Array): Promise<LayoutPage[] | null> {
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    const out: LayoutPage[] = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, MAX_PAGES); i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      out.push(toLayoutPage(tc.items as Array<{ str?: string; transform?: number[]; width?: number; height?: number }>));
+    }
+    return hasExerciseTable(out) ? out : null;
   } catch (_e) {
     return null;
   }
@@ -196,6 +212,10 @@ Deno.serve(async (req: Request) => {
   const isImage = !isText && mime !== "application/pdf" && !isDocx;
   const pages = isText ? [pasted] : isImage ? null : isDocx ? await docxPages(bytes) : await pdfPages(bytes);
   if (isDocx && pages === null) return jsonResponse({ error: "unreadable_file" }, 422);
+  // Quadro #2689: treino em tabela lê por posição (colunas); o texto corrido continua para o aviso de nome e a conferência do que a IA devolve
+  const layout = kind === "treino" && !isText && !isImage && !isDocx && pages ? await pdfLayoutPages(bytes) : null;
+  const rulesPages = layout ? layoutPagesForRules(layout) : pages;
+  const modelPages = layout ? layoutPagesForModel(layout) : pages;
   if (!isText && !isImage && pages === null && bytes.length > 0 && !new TextDecoder("latin1").decode(bytes.subarray(0, 2048)).includes("%PDF-")) {
     return jsonResponse({ error: "unreadable_file" }, 422);
   }
@@ -225,13 +245,13 @@ Deno.serve(async (req: Request) => {
       }
     }
   } else if (!key) {
-    result = readDemo({ kind, pages, isImage, patientName, today });
+    result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
   } else {
     result = unreadable(kind);
     let providerDown = false;
     for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
       try {
-        const raw = await openaiRead(key, kind, isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" }, pages ? pages.join("\n\f\n") : null);
+        const raw = await openaiRead(key, kind, isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" }, modelPages ? modelPages.join("\n\f\n") : null);
         const parsed = normalizeModelOutput(kind, raw, { pages, today, patientName });
         if (parsed) { result = parsed; break; }
       } catch (_e) {
@@ -239,7 +259,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (providerDown) {
-      result = readDemo({ kind, pages, isImage, patientName, today });
+      result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
       result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto do PDF pelas regras básicas. Confira tudo com atenção.";
     }
   }

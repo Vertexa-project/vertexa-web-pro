@@ -43,6 +43,10 @@ export function ruleFor(kind: DocKind, key: string): Rule | null {
   switch (item[2]) {
     case "sets": return { type: "num", lo: 1, hi: 20, unit: "", integer: true };
     case "reps": return { type: "num", lo: 1, hi: 100, unit: "", integer: true };
+    // Quadro #2689: faixa de repetições / descanso (máximo) e RIR (mínimo e máximo)
+    case "repsmax": return week ? null : { type: "num", lo: 1, hi: 100, unit: "", integer: true };
+    case "restmax": return week ? null : { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
+    case "rir": case "rirmax": return week ? null : { type: "num", lo: 0, hi: 10, unit: "", integer: true };
     case "load": return { type: "num", lo: 0, hi: 500, unit: "kg" };
     case "rest": return week ? null : { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
     case "note": return { type: "text", max: 200 };
@@ -152,14 +156,20 @@ export function verifyAgainstText(fields: ReadField[], pages: string[]): ReadFie
   });
 }
 
-/** Nome do paciente no documento difere do paciente aberto? Compara o primeiro nome. */
+/** Campo de nome sem nome ("Nome: ______ Início: ___/___/___") é vazio: só traço, underline, ponto ou barra. */
+const BLANK_NAME = /^[\s_\-–—.·•/\\*:]*$/;
+const NEXT_LABEL = /\s+(?:in[ií]cio|data|objetivo|n[ií]vel|idade|peso|altura|nascimento|profissional|validade|tel\w*|cpf)\s*:.*$/i;
+
+/** Nome do paciente no documento difere do paciente aberto? Compara o primeiro nome. Campo em branco não gera aviso. */
 export function checkPatientName(pages: string[], patientName: string | null | undefined): string | null {
   if (!patientName) return null;
   const text = pages.join("\n");
   const m = /(?:^|\n)\s*(?:nome(?: do paciente)?|paciente|cliente|name)\s*[:-]\s*([^\n\d]{3,60})/i.exec(text);
   if (!m) return null;
-  const doc = stripAccents(m[1]).trim().split(/\s+/)[0];
+  const typed = m[1].replace(NEXT_LABEL, "").trim();
+  if (BLANK_NAME.test(typed) || !/[a-zà-ÿ]/i.test(typed)) return null;
+  const doc = stripAccents(typed).trim().split(/\s+/)[0];
   const mine = stripAccents(patientName).trim().split(/\s+/)[0];
   if (!doc || !mine || doc === mine) return null;
-  return `O nome no documento (${m[1].trim()}) é diferente do paciente desta ficha. Confira se é o arquivo certo.`;
+  return `O nome no documento (${typed}) é diferente do paciente desta ficha. Confira se é o arquivo certo.`;
 }

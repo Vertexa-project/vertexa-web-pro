@@ -5,10 +5,15 @@
 import { fmtNumberBR, foldKeepLength, parseNumberBR } from "./numbers.ts";
 import { applyRules } from "./validate.ts";
 import { keywordKind, looksLikeProse, parseBlock, sectionHead, type BlockKind, type BlockSpec } from "./blocks.ts";
+import { ROW_MARK } from "./pdfLayout.ts";
+import { rowFields, type RowCells } from "./workoutRow.ts";
 import type { ReadField, ReadGroup } from "./types.ts";
 
 /** "Treino A", "Ficha B - Costas", "Dia 1: Peito". */
-const DAY_RE = /^(?:treino|ficha|dia)\s+([a-f]|\d{1,2})\b\s*[-–—:|]?\s*(.*)$/;
+const DAY_RE = /^(?:treino|ficha|dia)\s+([a-f]|\d{1,2})\b\s*[-–—:|·•]?\s*(.*)$/;
+/** "DIA 1 · SEGUNDA": o dia da semana é parte do nome do dia, não o subtítulo (Quadro #2689). */
+const WEEKDAY_RE = /^(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:\s*-?\s*feira)?$/;
+const WEEKDAY_NAME: Record<string, string> = { segunda: "Segunda", terca: "Terça", quarta: "Quarta", quinta: "Quinta", sexta: "Sexta", sabado: "Sábado", domingo: "Domingo" };
 /** "Superiores", "Treino Inferior - Pernas". */
 const SPLIT_RE = /^(?:treino\s+|ficha\s+)?(superior(?:es)?|inferior(?:es)?)\b\s*[-–—:|]?\s*(.*)$/;
 const SETS_REPS = /(\d{1,2})\s*(?:x|×|series?\s*(?:x|de)|sets?\s*(?:x|de))\s*(\d{1,3})(?:\s*(?:-|–|—|a|ate)\s*(\d{1,3}))?(?:\s*(?:rep|repeticoes|reps))?/;
@@ -51,7 +56,9 @@ function dayHeading(raw: string, f: string): DayHead | null {
     const key = dm[1];
     const kind = f.startsWith("dia") ? "Dia" : "Treino";
     const label = /^[a-f]$/.test(key) ? key.toUpperCase() : key;
-    const sub = raw.slice(raw.length - dm[2].length).trim().replace(/^[-–—:|\s]+/, "");
+    const sub = raw.slice(raw.length - dm[2].length).trim().replace(/^[-–—:|·•\s]+/, "");
+    const wd = WEEKDAY_RE.exec(foldKeepLength(sub).replace(/[.\s]+$/, ""));
+    if (wd) return { title: `${kind} ${label} · ${WEEKDAY_NAME[wd[1]]}`, subtitle: null };
     return { title: `${kind} ${label}`, subtitle: sub || null };
   }
   const sm = SPLIT_RE.exec(f);
@@ -101,6 +108,10 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
   let last: ExState | null = null;
   let section: BlockKind | null = null;
   let cols: string[] | null = null;
+  // Leitura por posição (Quadro #2689): as linhas da tabela chegam prontas, por coluna, com o marcador ROW_MARK.
+  const layoutMode = pages.some((p) => p.includes(ROW_MARK));
+  let awaitSub = false;
+  let tableInDay = false;
   const nextKey = (gid: string) => { const n = counters.get(gid) ?? 0; counters.set(gid, n + 1); return `${gid}.e${n}`; };
   const weekGroup = (): string => {
     if (!week) { week = "w0"; groups.push({ id: week, title: "Na semana", subtitle: "Vale para a semana toda" }); }
@@ -109,6 +120,23 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
   const addDay = (title: string, subtitle: string | null) => {
     cur = groups.filter((g) => g.id !== week).length;
     groups.splice(groups.length - (week ? 1 : 0), 0, { id: `d${cur}`, title, subtitle });
+    awaitSub = subtitle == null;
+    tableInDay = false;
+  };
+  const dayGroupRef = () => groups.find((g) => g.id === `d${cur}`);
+  /** Linha de tabela já separada por colunas (leitura por posição). */
+  const emitRow = (json: string, pi: number) => {
+    let row: { c: RowCells; s: string };
+    try { row = JSON.parse(json); } catch { return; }
+    const name = (row.c.ex ?? "").replace(/\s+/g, " ").trim();
+    if (name.length < 2) { if (unrecognized.length < 10) unrecognized.push(clip(row.s)); return; }
+    const gid = dayGroup(), k = nextKey(gid);
+    const common: Common = { group: gid, unit: null, required: false, source: clip(row.s, 100), page: pi + 1 };
+    const st: ExState = { k, name, common, hasRest: true, hasNote: true };
+    fields.push(...rowFields(row.c, { k, gid, name, source: common.source, page: common.page }));
+    last = st;
+    tableInDay = true;
+    awaitSub = false;
   };
   const dayGroup = (): string => {
     if (cur < 0) addDay("Treino", null);
@@ -183,7 +211,14 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
     for (const rawLine of p.split(/\r?\n/)) {
       const raw = rawLine.trim();
       if (!raw) continue;
+      if (raw.startsWith(ROW_MARK)) { emitRow(raw.slice(ROW_MARK.length), pi); continue; }
       const f = foldKeepLength(raw);
+      // ficha em tabela: a linha logo abaixo de "DIA 5 · SÁBADO" é o subtítulo do dia, mesmo que comece com "Superiores:" (nunca uma divisão nova)
+      if (layoutMode && awaitSub && cur >= 0 && !DAY_RE.test(f) && raw.length >= 3 && raw.length <= 90) {
+        awaitSub = false;
+        const g = dayGroupRef();
+        if (g) { g.subtitle = raw.replace(/\s+/g, " ").trim(); continue; }
+      }
       const head = SETS_REPS.test(f) ? null : dayHeading(raw, f);
       if (head) {
         addDay(head.title, head.subtitle);
@@ -196,6 +231,17 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
       let fb = foldKeepLength(body);
       const th = tableHeader(fb);
       if (th) { cols = th; continue; }
+      if (layoutMode) {
+        // ficha em tabela: texto antes do 1º dia (cabeçalho do paciente, orientações) e texto depois da tabela (rodapé) não são exercício
+        awaitSub = false;
+        if (cur < 0) continue;
+        // depois da tabela: rodapé e orientação não são exercício (cardio/mobilidade/aquecimento seguem para a leitura de blocos)
+        if (tableInDay && !sectionHead(body) && !keywordKind(fb)) { last = null; if (!/p[aá]gina\s+\d+|^\W*$/i.test(raw) && unrecognized.length < 10) unrecognized.push(clip(raw)); continue; }
+      } else if (awaitSub) {
+        awaitSub = false;
+        const g = dayGroupRef();
+        if (g && cur >= 0 && !g.subtitle && !/\d/.test(raw) && raw.length >= 3 && raw.length <= 80 && !sectionHead(body) && !keywordKind(fb) && !NOTE_KEY.test(fb) && !REST_LINE.test(fb)) { g.subtitle = raw.replace(/\s+/g, " ").trim(); continue; }
+      }
 
       // seções e linhas de aquecimento / cardio / mobilidade
       const sh = sectionHead(body);

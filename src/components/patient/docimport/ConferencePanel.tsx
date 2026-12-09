@@ -39,7 +39,7 @@ interface Props {
 }
 
 const SUB_LABEL: Record<string, string> = {
-  sets: "Séries", reps: "Repetições", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação",
+  sets: "Séries", reps: "Repetições", repsmax: "Repetições até", rir: "RIR", rirmax: "RIR até", restmax: "Descanso até (s)", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação",
   tipo: "Tipo", min: "Tempo (min)", sec: "Tempo (s)", km: "Distância (km)", intensity: "Intensidade", hr: "Freq. cardíaca (bpm)", region: "Região do corpo",
   freq: "Vezes por semana", name: "Texto do documento",
 };
@@ -304,9 +304,9 @@ export function ConferencePanel(p: Props) {
                     const tipo = tipoField ? (p.state.values[tipoField.key] ?? "") : "forca";
                     const name = (p.state.values[`${ek}.name`] ?? "").trim() || subs[0]?.label.split(" · ")[0] || ek;
                     const suffix = (f: ReadField) => f.key.split(".")[2];
-                    const main = subs.filter((f) => /^(?:sets|reps|load|min|sec|km|freq)$/.test(suffix(f)));
+                    const main = subs.filter((f) => /^(?:sets|reps|repsmax|rir|rirmax|load|min|sec|km|freq)$/.test(suffix(f)));
                     const mid = subs.filter((f) => /^(?:intensity|hr)$/.test(suffix(f)));
-                    const extra = subs.filter((f) => /^(?:rest|note|name)$/.test(suffix(f)));
+                    const extra = subs.filter((f) => /^(?:rest|restmax|note|name)$/.test(suffix(f)));
                     const regionField = subs.find((f) => suffix(f) === "region");
                     const subLabel = (f: ReadField) => SUB_LABEL[suffix(f)] ?? f.label;
                     const itemLibrary = p.library ? libraryForTipo(tipo, p.library) : undefined;

@@ -317,6 +317,8 @@ const BLOCK_KIND_SET: readonly string[] = ["aquecimento", "cardio", "mobilidade"
 
 /** Um item do treino lido e conferido → exercício do plano (musculação) ou bloco de aquecimento/cardio/mobilidade. null = "Não importar". */
 function itemToExercise(result: DocReadResult, st: ConferenceState, ek: string): WorkoutExerciseInput | null {
+  // leitura em tabela (Quadro #2689): o documento trouxe faixa de repetições/descanso ou RIR → séries por tipo (set_plan) e RIR do editor novo
+  const tableRead = result.fields.some((f) => /\.(?:repsmax|restmax|rir)$/.test(f.key));
   const hasTipo = result.fields.some((f) => f.key === `${ek}.tipo`);
   const tipo = hasTipo ? (st.values[`${ek}.tipo`] ?? "").trim() : "forca";
   if (tipo === "ignorar" || tipo === "") return null;
@@ -329,14 +331,28 @@ function itemToExercise(result: DocReadResult, st: ConferenceState, ek: string):
   if (tipo === "forca") {
     const load = num("load");
     const rest = num("rest", true);
+    const restMax = num("restmax", true);
+    const sets = num("sets", true);
+    const reps = num("reps", true);
+    const repsMax = num("repsmax", true);
     const out: WorkoutExerciseInput = {
       // ligado à biblioteca = o nome oficial do catálogo (é por ele que a animação aparece no app)
       name: lib ? lib.name : name,
       muscle_groups: lib && lib.muscleGroups.length > 0 ? lib.muscleGroups : inferMuscles(name),
-      sets: num("sets", true), reps: num("reps", true), load_kg: load != null && load > 0 ? load : null,
+      // sets/reps continuam preenchidos para o app atual (reps = o mínimo da faixa); a faixa inteira vai no set_plan
+      sets, reps, load_kg: load != null && load > 0 ? load : null,
     };
+    if (sets != null && sets > 0 && tableRead) {
+      const text = reps == null ? null : repsMax != null && repsMax > reps ? `${reps}-${repsMax}` : String(reps);
+      out.set_plan = [{ type: "working", count: Math.min(20, sets), reps: text }];
+    }
+    const rir = rangeText(st.values[`${ek}.rir`], st.values[`${ek}.rirmax`]);
+    if (rir) out.rir = rir;
     if (rest != null && rest > 0) out.rest_seconds = rest;
-    if (note) out.notes = note;
+    // descanso em faixa: a coluna do banco guarda um número (o mínimo); a faixa inteira segue na instrução do exercício
+    const restRange = rest != null && restMax != null && restMax > rest ? `Descanso: ${restText(rest, restMax)}.` : "";
+    const notes = [note, restRange].filter(Boolean).join(" ");
+    if (notes) out.notes = notes;
     return out;
   }
   if (!BLOCK_KIND_SET.includes(tipo)) return null;
@@ -363,19 +379,31 @@ function itemToExercise(result: DocReadResult, st: ConferenceState, ek: string):
   return out;
 }
 
+/** "1" + "2" → "1-2"; só o mínimo → "1"; vazio → null. */
+function rangeText(lo: string | undefined, hi: string | undefined): string | null {
+  const a = (lo ?? "").trim(), b = (hi ?? "").trim();
+  if (!a) return null;
+  return b && b !== a ? `${a}-${b}` : a;
+}
+/** 120 e 180 s → "2-3 min"; 60 e 90 s → "60-90 s". */
+function restText(lo: number, hi: number): string {
+  return lo % 60 === 0 && hi % 60 === 0 ? `${lo / 60}-${hi / 60} min` : `${lo}-${hi} s`;
+}
+
 const exerciseKeys = (result: DocReadResult, gid: string) => [...new Set(result.fields.filter((f) => f.group === gid).map((f) => f.key.split(".").slice(0, 2).join(".")))];
 
 /** Treino → dias do plano de treino (os mesmos de saveWorkoutPlan). Blocos do dia (aquecimento, cardio, mobilidade) entram na ordem do documento. */
 export function buildWorkouts(result: DocReadResult, st: ConferenceState): WorkoutInput[] {
   const days = result.groups.filter((g) => !g.id.startsWith("w"));
   // Letra do dia: a do documento ("Treino B"); "Dia 1" / "Superiores" recebem a próxima letra livre, na ordem do documento.
-  const fixed = new Set(days.map((g) => /^Treino ([A-F])$/.exec(g.title)?.[1]).filter((x): x is string => Boolean(x)));
+  const fixed = new Set(days.map((g) => /^Treino ([A-F])\b/.exec(g.title)?.[1]).filter((x): x is string => Boolean(x)));
   const free = "ABCDEF".split("").filter((l) => !fixed.has(l));
   return days.map((g) => {
-    const letter = /^Treino ([A-F])$/.exec(g.title)?.[1] ?? free.shift() ?? null;
+    const letter = /^Treino ([A-F])\b/.exec(g.title)?.[1] ?? free.shift() ?? null;
     const exercises = exerciseKeys(result, g.id).map((ek) => itemToExercise(result, st, ek)).filter((e): e is WorkoutExerciseInput => e != null);
     const main = inferMuscles(`${g.subtitle ?? ""} ${g.title}`)[0] ?? exercises.flatMap((e) => e.muscle_groups)[0] ?? null;
-    const named = g.subtitle?.trim() ? (/^Treino [A-F]$/.test(g.title) ? g.subtitle.trim() : `${g.title} · ${g.subtitle.trim()}`) : g.title;
+    // "Treino A", "Treino A · Segunda" e "Dia 1 · Segunda": a letra identifica o dia, então o subtítulo do documento é o nome do dia
+    const named = g.subtitle?.trim() ? (/^Treino [A-F]$|^(?:Treino [A-F]|Dia \d{1,2}) · /.test(g.title) ? g.subtitle.trim() : `${g.title} · ${g.subtitle.trim()}`) : g.title;
     return { letter, name: named, primary_muscle_group: main, estimated_minutes: null, exercises };
   });
 }

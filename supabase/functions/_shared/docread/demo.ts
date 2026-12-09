@@ -9,6 +9,8 @@ export interface ReadInput {
   kind: DocKind;
   /** Texto por página (PDF com camada de texto). null = foto ou arquivo sem texto. */
   pages: string[] | null;
+  /** Texto corrido das mesmas páginas (para o aviso de nome) quando `pages` vem da leitura por posição. */
+  plainPages?: string[] | null;
   isImage: boolean;
   patientName?: string | null;
   today?: string;
@@ -27,7 +29,7 @@ export function readDemo(i: ReadInput): DocReadResult {
   if (i.isImage || !i.pages) return empty(i.kind, NOTICE_PHOTO_NEEDS_AI);
   const total = i.pages.reduce((n, p) => n + p.replace(/\s/g, "").length, 0);
   if (total < 30) return empty(i.kind, NOTICE_NO_TEXT);
-  const warn = checkPatientName(i.pages, i.patientName);
+  const warn = checkPatientName(i.plainPages ?? i.pages, i.patientName);
   const warnings = warn ? [warn] : [];
   if (i.kind === "bioimpedancia") {
     return { kind: i.kind, mode: "demo", groups: [], fields: extractBio(i.pages, i.today), notice: null, warnings, unrecognized: [], legible: true };
