@@ -44,6 +44,18 @@ const basicsOf = (p: Row | null): PatientBasics => ({
   targetWeight: p?.target_weight != null ? Number(p.target_weight) : null, heightCm: p?.height_cm != null ? Number(p.height_cm) : null,
 });
 
+/** verify_jwt=true: o gateway já validou a assinatura; aqui só lemos o `sub` (economiza uma ida ao Auth). */
+function jwtSub(token: string): string | null {
+  try {
+    const part = token.split(".")[1] ?? "";
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const p = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")));
+    return p?.role === "authenticated" && typeof p.sub === "string" ? p.sub : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
@@ -51,8 +63,8 @@ Deno.serve(async (req: Request) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^bearer\s+/i, "").trim();
   if (!token) return jsonResponse({ error: "unauthenticated" }, 401);
   const user = supabaseUser(req);
-  const [{ data: u }, body] = await Promise.all([user.auth.getUser(token), req.json().catch(() => null) as Promise<Row | null>]);
-  const uid = u.user?.id;
+  const body = await (req.json().catch(() => null) as Promise<Row | null>);
+  const uid = jwtSub(token);
   if (!uid) return jsonResponse({ error: "unauthenticated" }, 401);
   if (!body || body.action !== "generate") return jsonResponse({ error: "invalid_request" }, 400);
   const kind = body.kind;
@@ -61,6 +73,31 @@ Deno.serve(async (req: Request) => {
   if ((kind !== "pre_consulta" && kind !== "retorno") || !UUID_RE.test(patientId) || (kind === "pre_consulta" && !UUID_RE.test(preId ?? ""))) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
+
+  // Desempenho: as leituras do paciente saem junto com a checagem de acesso (RLS do usuário em todas);
+  // nada delas é usado nem devolvido antes de o acesso clínico ser confirmado.
+  const admin = supabaseAdmin();
+  let lastQ = admin.from("patient_ai_summaries").select("id, mode, content, sources, generated_at").eq("patient_id", patientId).eq("kind", kind);
+  lastQ = preId ? lastQ.eq("pre_consulta_id", preId) : lastQ.is("pre_consulta_id", null);
+  const lastP = lastQ.maybeSingle();
+  const patP = user.from("patients").select("id, goal, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle();
+  const preP = kind === "pre_consulta"
+    ? Promise.all([
+      user.from("pre_consultas").select("id, status, questions, answers, sent_at, answered_at").eq("id", preId).eq("patient_id", patientId).maybeSingle(),
+      user.from("pre_consulta_files").select("document_id, created_at, doc:patient_documents ( title, file_path, mime_type )").eq("pre_consulta_id", preId).order("created_at", { ascending: true }).limit(MAX_FILES),
+    ])
+    : null;
+  const retP = kind === "retorno"
+    ? Promise.all([
+      user.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields")
+        .eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null)
+        .order("finalized_at", { ascending: false }).limit(3),
+      user.from("exam_orders").select("id, title, created_at, items:exam_order_items ( name, status )").eq("patient_id", patientId).order("created_at", { ascending: false }).limit(3),
+      user.from("weight_logs").select("weight_kg, measured_at").eq("patient_id", patientId).order("measured_at", { ascending: false }).limit(12),
+    ])
+    : null;
+  // Evita aviso de promessa rejeitada sem dono quando a checagem recusa antes.
+  for (const p of [lastP, patP, preP, retP]) if (p) Promise.resolve(p).catch(() => null);
 
   // ---- quem chama e se pode ver dado clínico deste paciente (tudo em paralelo)
   const mePromise = user.from("professionals")
@@ -74,28 +111,22 @@ Deno.serve(async (req: Request) => {
   const roles: string[] = ((acc?.roles ?? []) as Row[]).map((r) => String(r.role));
   if (!hasClinicalAccess(Boolean(acc?.is_admin), roles) || chk.error || chk.data !== true) return jsonResponse({ error: "sem_acesso" }, 403);
 
-  const admin = supabaseAdmin();
   // Clique duplo / reenvio rápido: reaproveita o resumo recém-gerado.
   {
-    let q = admin.from("patient_ai_summaries").select("id, mode, content, sources, generated_at").eq("patient_id", patientId).eq("kind", kind);
-    q = preId ? q.eq("pre_consulta_id", preId) : q.is("pre_consulta_id", null);
-    const { data: last } = await q.maybeSingle();
+    const { data: last } = await lastP;
     if (last && Date.now() - new Date(String(last.generated_at)).getTime() < REUSE_MS) {
       return jsonResponse({ mode: last.mode, saved: { id: last.id, generated_at: last.generated_at }, content: last.content, sources: last.sources, reused: true });
     }
   }
 
   // ---- dados do paciente (RLS do usuário)
-  const { data: pat } = await user.from("patients").select("id, goal, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle();
+  const { data: pat } = await patP;
   if (!pat) return jsonResponse({ error: "sem_acesso" }, 403);
   const basics = basicsOf(pat as Row);
   let set: FactSet;
 
   if (kind === "pre_consulta") {
-    const [{ data: pc }, { data: fileRows }] = await Promise.all([
-      user.from("pre_consultas").select("id, status, questions, answers, sent_at, answered_at").eq("id", preId).eq("patient_id", patientId).maybeSingle(),
-      user.from("pre_consulta_files").select("document_id, created_at, doc:patient_documents ( title, file_path, mime_type )").eq("pre_consulta_id", preId).order("created_at", { ascending: true }).limit(MAX_FILES),
-    ]);
+    const [{ data: pc }, { data: fileRows }] = await preP!;
     if (!pc) return jsonResponse({ error: "not_found" }, 404);
     const files: ExamFile[] = await Promise.all(((fileRows ?? []) as Row[]).filter((f) => f.doc).map(async (f): Promise<ExamFile> => {
       const path = String(f.doc.file_path);
@@ -117,13 +148,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "sem_dados" }, 422);
     }
   } else {
-    const [{ data: encs }, { data: orders }, { data: wts }] = await Promise.all([
-      user.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields")
-        .eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null)
-        .order("finalized_at", { ascending: false }).limit(3),
-      user.from("exam_orders").select("id, title, created_at, items:exam_order_items ( name, status )").eq("patient_id", patientId).order("created_at", { ascending: false }).limit(3),
-      user.from("weight_logs").select("weight_kg, measured_at").eq("patient_id", patientId).order("measured_at", { ascending: false }).limit(12),
-    ]);
+    const [{ data: encs }, { data: orders }, { data: wts }] = await retP!;
     const encounters: EncounterInput[] = ((encs ?? []) as Row[]).map((e) => ({
       id: String(e.id), finalizedAt: String(e.finalized_at), sections: Array.isArray(e.template_snapshot?.sections) ? e.template_snapshot.sections : [], fields: (e.final_fields ?? {}) as Row,
     }));

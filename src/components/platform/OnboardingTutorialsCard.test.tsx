@@ -79,4 +79,23 @@ describe("OnboardingTutorialsCard — link do YouTube", () => {
       isActive: true,
     });
   });
+
+  it("apagar o link de um vídeo ligado: a oferta desliga junto e salva sem erro", async () => {
+    const user = userEvent.setup();
+    state.list = [{ ...base, youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", isActive: true }];
+    render(<OnboardingTutorialsCard enabled />);
+    const checkbox = screen.getByLabelText(/Oferecer o vídeo no botão Tutorial/);
+    expect(checkbox).toBeChecked();
+    await user.clear(screen.getByLabelText(/link de um vídeo do YouTube/i));
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Salvar tutorial" }));
+    expect(state.mutate).toHaveBeenCalledWith({
+      audience: "patient",
+      title: "",
+      videoPath: null,
+      youtubeUrl: null,
+      isActive: false,
+    });
+  });
 });

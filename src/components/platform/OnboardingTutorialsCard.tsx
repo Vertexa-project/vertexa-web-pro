@@ -28,7 +28,9 @@ import { youtubeEmbedUrl, youtubeId } from "@/lib/onboarding/youtube";
 import { formatDate } from "@/lib/domain/format";
 
 function errorText(error: unknown): string {
-  const msg = error instanceof Error ? error.message : String(error ?? "");
+  // Erro do banco chega como objeto simples { message, code }: ler a mensagem, nunca "[object Object]".
+  const raw = error as { message?: unknown } | null | undefined;
+  const msg = error instanceof Error ? error.message : typeof raw?.message === "string" ? raw.message : typeof error === "string" ? error : "";
   if (/video_required/.test(msg))
     return "Envie o vídeo ou informe o link do YouTube antes de ligar.";
   if (/invalid_video_url/.test(msg))
@@ -66,11 +68,13 @@ function TutorialEditor({
   // Guardamos o endereço limpo (sem ?si=, &t= etc.); vazio = só o arquivo.
   const cleanLink = ytId ? `https://www.youtube.com/watch?v=${ytId}` : null;
   const hasVideo = Boolean(videoPath) || Boolean(cleanLink);
+  // Sem vídeo não há o que oferecer: apagar o link desliga a oferta junto.
+  const activeToSave = isActive && hasVideo;
   const dirty =
     title !== tutorial.title ||
     videoPath !== tutorial.videoPath ||
     (cleanLink ?? "") !== (tutorial.youtubeUrl ?? "") ||
-    isActive !== tutorial.isActive;
+    activeToSave !== tutorial.isActive;
   const inputId = `tutorial-file-${tutorial.audience}`;
   const label = TUTORIAL_AUDIENCE_LABEL[tutorial.audience];
 
@@ -218,7 +222,7 @@ function TutorialEditor({
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <input
           type="checkbox"
-          checked={isActive}
+          checked={activeToSave}
           disabled={!hasVideo}
           onChange={(e) => setIsActive(e.target.checked)}
         />
@@ -243,7 +247,7 @@ function TutorialEditor({
             title: title.trim(),
             videoPath: cleanLink ? null : videoPath,
             youtubeUrl: cleanLink,
-            isActive,
+            isActive: activeToSave,
           })
         }
       >
