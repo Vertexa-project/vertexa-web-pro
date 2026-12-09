@@ -1,3 +1,4 @@
+import { ExamRequestButton } from "@/components/exams/ExamRequestButton";
 import { NewDocumentButton } from "@/components/documents/NewDocumentButton";
 import { DocumentsList } from "@/components/documents/DocumentsList";
 import { PrescribedItemsCard } from "@/components/documents/PrescribedItemsCard";
@@ -13,7 +14,10 @@ export function ClinicalDocumentsPanel({ patientId, patientName, encounterId, ap
     <section className="min-w-0 space-y-3" aria-label={heading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{heading}</h3>
-        <NewDocumentButton patientId={patientId} patientName={patientName} encounterId={encounterId} appointmentId={appointmentId} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ExamRequestButton patientId={patientId} patientName={patientName} encounterId={encounterId} />
+          <NewDocumentButton patientId={patientId} patientName={patientName} encounterId={encounterId} appointmentId={appointmentId} />
+        </div>
       </div>
       <DocumentsList filter={{ patientId, encounterId, appointmentId }} />
       <PrescribedItemsCard patientId={patientId} encounterId={encounterId} appointmentId={appointmentId} />

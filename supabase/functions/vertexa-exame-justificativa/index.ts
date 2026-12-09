@@ -1,0 +1,103 @@
+// vertexa-exame-justificativa — escreve a justificativa individual de cada exame do pedido, a partir da impressão clínica/hipóteses, queixa, peso e
+// medidas do atendimento. verify_jwt=true.
+// Entrada: { patient_id, encounter_id?, template_ids: [uuid] (1 a 15) }. Sem encounter_id usa o atendimento mais recente do paciente.
+// Saída: { mode:"demo"|"openai", encounter_date, facts:[{label,text}], items:[{template_id, justification, mode, notes}] }.
+// Só LÊ (modelos e atendimento, com o JWT do usuário); não grava nada e não emite o pedido: quem emite é a RPC exam_request_issue, depois que o
+// profissional revisa e edita. Só quem tem acesso clínico ao paciente chama (Recepção/Financeiro/Estoque não).
+// Sem OPENAI_API_KEY = modo demonstração (justificativa base + dados registrados, sem inventar). Com chave, número que não esteja nos dados derruba a resposta da IA.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { jsonResponse, preflight } from "../_shared/cors.ts";
+import { supabaseUser } from "../_shared/supabaseUser.ts";
+import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
+import { hasClinicalAccess } from "../_shared/docread/access.ts";
+import { examContext, type EncounterFields } from "../_shared/exame/facts.ts";
+import { justifyAll, type AskModel } from "../_shared/exame/justify.ts";
+import { openaiJustification } from "../_shared/exame/openai.ts";
+import type { ExamTemplateInput } from "../_shared/exame/types.ts";
+
+// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+const MAX_TEMPLATES = 15;
+
+function jwtSub(token: string): string | null {
+  try {
+    const part = token.split(".")[1] ?? "";
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const p = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")));
+    return p?.role === "authenticated" && typeof p.sub === "string" ? p.sub : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return preflight();
+  if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const token = (req.headers.get("Authorization") ?? "").replace(/^bearer\s+/i, "").trim();
+  const uid = token ? jwtSub(token) : null;
+  if (!uid) return jsonResponse({ error: "unauthenticated" }, 401);
+  const body = await (req.json().catch(() => null) as Promise<Row | null>);
+  const patientId = String(body?.patient_id ?? "");
+  const encounterId = body?.encounter_id == null || body.encounter_id === "" ? null : String(body.encounter_id);
+  const ids: string[] = Array.isArray(body?.template_ids) ? [...new Set((body!.template_ids as unknown[]).map(String))] : [];
+  if (!UUID_RE.test(patientId) || (encounterId && !UUID_RE.test(encounterId)) || ids.length === 0 || ids.length > MAX_TEMPLATES || ids.some((i) => !UUID_RE.test(i))) {
+    return jsonResponse({ error: "invalid_request" }, 400);
+  }
+
+  const user = supabaseUser(req);
+  // leituras (RLS do usuário) junto com a checagem de acesso; nada delas é usado antes de o acesso clínico ser confirmado
+  const tplP = user.from("exam_request_templates").select("id, title, requests, base_justification").in("id", ids);
+  const patP = user.from("patients").select("id, goal, current_weight, height_cm").eq("id", patientId).maybeSingle();
+  let encQ = user.from("clinical_encounters").select("id, status, started_at, finalized_at, template_snapshot, final_fields").eq("patient_id", patientId).neq("status", "cancelado");
+  encQ = encounterId ? encQ.eq("id", encounterId) : encQ.order("started_at", { ascending: false }).limit(1);
+  const encP = encQ.maybeSingle();
+  for (const p of [tplP, patP, encP]) Promise.resolve(p).catch(() => null);
+
+  const mePromise = user.from("professionals")
+    .select("id, clinic_id, profile:profiles!professionals_profile_id_fkey!inner ( auth_user_id )")
+    .eq("profile.auth_user_id", uid)
+    .then(({ data }) => (data ?? []).find((p: Row) => p.clinic_id) as Row | undefined);
+  const chkPromise = user.rpc("vertexa_ai_can_access_patient", { p_patient: patientId }).then((r) => r);
+  const me = await mePromise;
+  if (!me) return jsonResponse({ error: "forbidden" }, 403);
+  const [{ data: acc }, chk] = await Promise.all([user.rpc("fin_my_access", { p_clinic: me.clinic_id }), chkPromise]);
+  const roles: string[] = ((acc?.roles ?? []) as Row[]).map((r) => String(r.role));
+  if (!hasClinicalAccess(Boolean(acc?.is_admin), roles) || chk.error || chk.data !== true) return jsonResponse({ error: "sem_acesso" }, 403);
+
+  const [{ data: tpls }, { data: pat }, { data: enc }] = await Promise.all([tplP, patP, encP]);
+  if (!pat) return jsonResponse({ error: "sem_acesso" }, 403);
+  if (encounterId && !enc) return jsonResponse({ error: "not_found" }, 404);
+  const byId = new Map(((tpls ?? []) as Row[]).map((t) => [String(t.id), t]));
+  const templates: ExamTemplateInput[] = ids.filter((i) => byId.has(i)).map((i) => {
+    const t = byId.get(i)!;
+    return { id: i, title: String(t.title), requests: String(t.requests), baseJustification: String(t.base_justification ?? "") };
+  });
+  if (templates.length !== ids.length) return jsonResponse({ error: "modelo_indisponivel" }, 404);
+
+  // campos do atendimento: finalizado guarda final_fields; em andamento, clinical_records.fields (rascunho)
+  let fields: Row = {};
+  if (enc) {
+    if (enc.status === "finalizado") fields = (enc.final_fields ?? {}) as Row;
+    else {
+      const { data: rec } = await user.from("clinical_records").select("fields").eq("encounter_id", enc.id).maybeSingle();
+      fields = (rec?.fields ?? {}) as Row;
+    }
+  }
+  const encFields: EncounterFields | null = enc
+    ? { date: String(enc.finalized_at ?? enc.started_at ?? ""), sections: Array.isArray(enc.template_snapshot?.sections) ? enc.template_snapshot.sections : [], fields }
+    : null;
+  const ctx = examContext(encFields, {
+    goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null,
+  });
+
+  const key = aiKey();
+  const ask: AskModel | null = key ? (system, userPrompt) => openaiJustification(key, system, userPrompt) : null;
+  const items = await justifyAll(templates, ctx, ask);
+  return jsonResponse({
+    mode: items.some((i) => i.mode === "openai") ? "openai" : "demo",
+    encounter_date: ctx.encounterDate,
+    facts: ctx.facts.map((f) => ({ label: f.label, text: f.text })),
+    items: items.map((i) => ({ template_id: i.templateId, justification: i.text, mode: i.mode, notes: i.notes })),
+  });
+});

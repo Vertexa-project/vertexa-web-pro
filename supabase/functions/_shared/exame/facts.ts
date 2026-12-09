@@ -1,0 +1,79 @@
+// Pedido de exames (#2660 E3): monta os FATOS do atendimento (impressão clínica, hipóteses, queixa, peso e medidas). Puro e determinístico.
+import type { ExamContext, ExamFact } from "./types.ts";
+
+type FieldMap = Record<string, { value?: unknown } | string | null | undefined>;
+interface SectionLike { id?: unknown; fields?: Array<{ id?: unknown; label?: unknown }> }
+export interface EncounterFields { date: string | null; sections: SectionLike[]; fields: FieldMap }
+export interface PatientBasics { goal: string | null; currentWeight: number | null; heightCm: number | null }
+
+export const oneLine = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
+const EMPTY = /^(n[aã]o informado|sem informa[cç][aã]o|nada a registrar|n\/a|-|—)\.?$/i;
+const usable = (v: unknown): string | null => { const t = oneLine(v); return t && !EMPTY.test(t) ? t : null; };
+
+export function clip(s: string, max: number): string {
+  const one = oneLine(s);
+  if (one.length <= max) return one;
+  const cut = one.slice(0, max);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("; "));
+  return `${(stop > max * 0.4 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, "")).trim()}…`;
+}
+
+/** "2026-11-24T13:00:00Z" → "24/11/2026" (America/Sao_Paulo). */
+export function dateBR(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
+}
+
+const decimalBR = (v: string): string => (/^-?\d+\.\d+$/.test(v) ? v.replace(".", ",") : v);
+const num = (n: number): string => String(Math.round(n * 10) / 10).replace(".", ",");
+
+const valueOf = (fields: FieldMap, key: string): string | null => {
+  const f = fields[key];
+  return usable(typeof f === "string" ? f : f?.value);
+};
+
+/** Campos do prontuário que viram fato, na ordem em que aparecem na justificativa. Procura por seção + campo (modelos padrão da Vertexa). */
+const WANTED: Array<{ id: string; label: string; keys: string[]; max: number; unit?: string }> = [
+  { id: "impressao", label: "Impressão clínica", keys: ["avaliacao.impressao_clinica", "avaliacao.avaliacao_hipoteses"], max: 600 },
+  { id: "hipoteses", label: "Hipóteses diagnósticas", keys: ["avaliacao.hipoteses_diagnosticas"], max: 600 },
+  { id: "queixa", label: "Queixa principal", keys: ["historia.queixa_principal", "queixa_principal.queixa_principal"], max: 300 },
+  { id: "objetivo", label: "Objetivo", keys: ["historia.objetivo_principal", "identificacao.objetivo", "objetivo.objetivo_principal"], max: 300 },
+  { id: "peso", label: "Peso", keys: ["exame_fisico.peso"], max: 20, unit: "kg" },
+  { id: "imc", label: "IMC", keys: ["exame_fisico.imc"], max: 20 },
+  { id: "pa", label: "Pressão arterial", keys: ["exame_fisico.pressao_arterial"], max: 30 },
+  { id: "fc", label: "Frequência cardíaca", keys: ["exame_fisico.frequencia_cardiaca"], max: 20, unit: "bpm" },
+];
+
+/** Procura o campo também só pelo id (modelo pessoal da clínica pode ter outra seção). */
+function findValue(enc: EncounterFields, keys: string[]): string | null {
+  for (const k of keys) { const v = valueOf(enc.fields, k); if (v) return v; }
+  const ids = new Set(keys.map((k) => k.split(".")[1]));
+  for (const s of enc.sections) {
+    for (const f of s.fields ?? []) {
+      if (!ids.has(String(f.id))) continue;
+      const v = valueOf(enc.fields, `${String(s.id)}.${String(f.id)}`);
+      if (v) return v;
+    }
+  }
+  return null;
+}
+
+export function examContext(enc: EncounterFields | null, patient: PatientBasics | null): ExamContext {
+  const facts: ExamFact[] = [];
+  if (enc) {
+    for (const w of WANTED) {
+      const raw = findValue(enc, w.keys);
+      if (!raw) continue;
+      const base = clip(decimalBR(raw), w.max);
+      facts.push({ id: w.id, label: w.label, text: w.unit && !new RegExp(`${w.unit}\\s*$`, "i").test(base) ? `${base} ${w.unit}` : base });
+    }
+  }
+  // Sem peso no atendimento: usa o peso e o objetivo da ficha do paciente.
+  if (patient) {
+    if (!facts.some((f) => f.id === "peso") && patient.currentWeight != null && patient.currentWeight > 0) facts.push({ id: "peso", label: "Peso (ficha)", text: `${num(patient.currentWeight)} kg` });
+    if (!facts.some((f) => f.id === "objetivo") && usable(patient.goal)) facts.push({ id: "objetivo", label: "Objetivo (ficha)", text: clip(oneLine(patient.goal), 300) });
+  }
+  return { encounterDate: enc?.date ? dateBR(enc.date) : null, facts };
+}

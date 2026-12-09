@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
+import { ExamRequestButton } from "@/components/exams/ExamRequestButton";
 import { NewDocumentButton } from "@/components/documents/NewDocumentButton";
 import { StartEncounterButton } from "@/components/clinical/StartEncounterButton";
 import { ClinicalRecordTab } from "@/components/patient/ClinicalRecordTab";
@@ -170,6 +171,7 @@ export function PatientProfilePage() {
         <StartEncounterButton patientId={patient.id} variant="outline" />
         <NewAppointmentButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <NewDocumentButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
+        <ExamRequestButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <NewSaleButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <ExportPatientReportButton patientId={patient.id} />
       </div>

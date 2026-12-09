@@ -17,6 +17,10 @@ export const DOC_WRITE_DISCIPLINES: Record<DocKind, readonly string[]> = {
   treino: ["educador_fisico", "fisioterapeuta"],
 };
 
+/** Suplementos e manipulados: mesma regra da aba Suplementos (RLS de `supplements`, tipo suplemento = nutricionista). Recepção/Financeiro/Estoquista já saem em hasClinicalAccess. */
+export const SUPPLEMENT_WRITE_DISCIPLINES: readonly string[] = ["nutricionista"];
+export const canReadSupplementsFor = (disciplines: readonly string[]): boolean => SUPPLEMENT_WRITE_DISCIPLINES.some((d) => disciplines.includes(d));
+
 export const canReadDocFor = (kind: DocKind, disciplines: readonly string[]): boolean =>
   DOC_WRITE_DISCIPLINES[kind].some((d) => disciplines.includes(d));
 

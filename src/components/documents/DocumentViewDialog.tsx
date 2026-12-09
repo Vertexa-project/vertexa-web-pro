@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Copy, Loader2 } from "lucide-react";
 
 import { DemoBanner } from "@/components/documents/DemoBanner";
 import { ErrorState } from "@/components/feedback/ErrorState";
@@ -20,6 +20,7 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
   const [inval, setInval] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const d = q.data;
 
   async function pdf() {
@@ -27,6 +28,12 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
     setPdfBusy(true); setError(null);
     try { const { downloadClinicalDocumentPdf } = await import("@/lib/pdf/generateClinicalDocumentPdf"); await downloadClinicalDocumentPdf(d); }
     catch (e) { setError(docErrorMessage(e)); } finally { setPdfBusy(false); }
+  }
+
+  async function copy() {
+    if (!d) return;
+    setError(null); setCopied(false);
+    try { await navigator.clipboard.writeText(d.content); setCopied(true); } catch { setError("Não foi possível copiar. Selecione o texto e copie."); }
   }
 
   return (
@@ -53,12 +60,14 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
                 </ul>
               ) : null}
               {d.content.trim() ? <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/20 px-3 py-2 text-sm">{d.content}</p> : null}
+              {copied ? <p className="text-sm text-success" role="status">Texto copiado.</p> : null}
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
             </>
           )}
         </DialogBody>
         <DialogFooter className="flex-wrap gap-2">
           {d && !d.invalidated ? <Button type="button" variant="outline" onClick={() => setInval(true)}>Invalidar</Button> : null}
+          {d && d.doc_type === "exames" ? <Button type="button" variant="outline" onClick={() => void copy()}><Copy className="h-4 w-4" aria-hidden /> Copiar texto</Button> : null}
           {d ? <Button type="button" variant="outline" onClick={() => void pdf()} disabled={pdfBusy}>{pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} Baixar PDF</Button> : null}
           <Button type="button" onClick={onClose}>Fechar</Button>
         </DialogFooter>

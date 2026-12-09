@@ -9,6 +9,7 @@ vi.mock("@/hooks/useSupplements", () => ({
   useUpdateSupplement: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: h.perms }) }));
+vi.mock("./docimport/SupplementImportSection", () => ({ SupplementImportSection: () => null }));
 const { SupplementsTab } = await import("./SupplementsTab");
 
 const S = (id: string, name: string, o: Record<string, unknown> = {}) => ({ id, patient_id: "p1", name, dose: null, time_label: null, order_index: 0, created_at: "", kind: "supplement", brand: null, notes: null, reminder_time: null, ...o });

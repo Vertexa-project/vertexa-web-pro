@@ -1,0 +1,30 @@
+// Pedido de exames (#2660 E3): justificativa por IA (Edge Function) e emissão (RPC). A função só lê; quem grava é exam_request_issue, depois da revisão.
+import { invokeFn } from "@/lib/api/clinical";
+import { supabase } from "@/lib/supabase";
+import type { ExamBlock, ExamCid, IssuedExamBlock } from "@/lib/domain/examRequest";
+
+export interface JustificationItem { template_id: string; justification: string; mode: "demo" | "openai"; notes: string[] }
+export interface JustificationResult { mode: "demo" | "openai"; encounter_date: string | null; facts: Array<{ label: string; text: string }>; items: JustificationItem[] }
+
+/** Escreve a justificativa de cada modelo a partir do atendimento (o indicado ou o mais recente). Sem chave da IA, monta pelas regras (demonstração). */
+export const generateJustifications = (patientId: string, templateIds: string[], encounterId?: string | null) =>
+  invokeFn<JustificationResult>("vertexa-exame-justificativa", { patient_id: patientId, template_ids: templateIds, ...(encounterId ? { encounter_id: encounterId } : {}) });
+
+export interface IssueResult { document_id: string; order_id: string | null; already: boolean }
+
+/** Emite: cria o documento (tipo exames) e o pedido da fila da Secretária numa transação só. `requestId` repete o mesmo clique sem duplicar. */
+export async function issueExamRequest(args: { patientId: string; encounterId: string | null; blocks: ExamBlock[]; dueOn: string | null; requestId: string }): Promise<IssueResult> {
+  const { data, error } = await supabase.rpc("exam_request_issue", {
+    p_patient: args.patientId, p_encounter: args.encounterId, p_due_on: args.dueOn, p_request_id: args.requestId,
+    p_blocks: args.blocks.map((b) => ({ template_id: b.templateId, title: b.title.trim(), requests: b.requests.trim(), justification: b.justification.trim(), cids: b.cids, orientations: b.orientations })),
+  });
+  if (error) throw error;
+  return data as IssueResult;
+}
+
+/** Exames do documento emitido (para o PDF). */
+export async function getExamBlocks(docId: string): Promise<IssuedExamBlock[]> {
+  const { data, error } = await supabase.rpc("doc_exam_blocks", { p_doc: docId });
+  if (error) throw error;
+  return ((Array.isArray(data) ? data : []) as Array<Omit<IssuedExamBlock, "cids"> & { cids: ExamCid[] | null }>).map((b) => ({ ...b, cids: b.cids ?? [], orientations: b.orientations ?? [] }));
+}
