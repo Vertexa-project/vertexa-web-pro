@@ -52,14 +52,17 @@ export function nameSimilarity(a: string, b: string): number {
 export const SIMILAR_MIN = 0.6;
 
 export type FreeMatch = { kind: "exact"; item: EditorItem } | { kind: "similar"; item: EditorItem; score: number } | { kind: "none" };
-/** Compara o digitado com a biblioteca já carregada (local, sem ida ao servidor). Exato = mesma chave de nome (ou apelido); parecido = ≥ 0,6. */
+const literal = (s: string) => normalizeExerciseName(s).replace(/[^a-z0-9]+/g, " ").trim();
+/** Compara o digitado com a biblioteca já carregada (local, sem ida ao servidor). Exato = o mesmo texto (sem acento/caixa/pontuação) do nome
+ *  ou de um apelido: entra direto. Mesma chave com texto diferente ("Supino incl. halter") ou ≥ 0,6 = parecido: pergunta "Você quis dizer…?". */
 export function matchTyped(items: readonly EditorItem[], typed: string): FreeMatch {
   const key = exerciseNameKey(typed);
   if (!key) return { kind: "none" };
+  const lit = literal(typed);
   let best: { item: EditorItem; score: number } | null = null;
   for (const it of items) {
-    if (exerciseNameKey(it.name) === key || it.aliases.some((a) => exerciseNameKey(a) === key)) return { kind: "exact", item: it };
-    const score = nameSimilarity(typed, it.name);
+    if (literal(it.name) === lit || it.aliases.some((a) => literal(a) === lit)) return { kind: "exact", item: it };
+    const score = exerciseNameKey(it.name) === key || it.aliases.some((a) => exerciseNameKey(a) === key) ? 1 : nameSimilarity(typed, it.name);
     if (score >= SIMILAR_MIN && (!best || score > best.score)) best = { item: it, score };
   }
   return best ? { kind: "similar", ...best } : { kind: "none" };

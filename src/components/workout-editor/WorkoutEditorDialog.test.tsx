@@ -441,11 +441,20 @@ describe("exercício livre digitado (#2705)", () => {
     const list = screen.getByRole("list", { name: "Exercícios da biblioteca" });
     expect(screen.getAllByTestId("library-item").length).toBeGreaterThan(0);
     expect(within(list).getAllByRole("listitem").at(-1)).toContainElement(screen.getByTestId("add-typed"));
-    searchFor("Supino reto c/ barra");
+    searchFor("supino reto com barra");
     fireEvent.keyDown(search(), { key: "Enter" });
     expect(cards()).toHaveLength(1);
     expect(within(cards()[0]).queryByTestId("typed-badge")).toBeNull();
     expect(item("Supino reto com barra")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("abreviação de um nome da biblioteca ('Supino reto c/ barra') pergunta 'Você quis dizer …?' em vez de trocar sozinho", () => {
+    prepare();
+    searchFor("Supino reto c/ barra");
+    fireEvent.keyDown(search(), { key: "Enter" });
+    expect(cards()).toHaveLength(0);
+    expect(screen.getByText(/Você quis dizer/)).toBeInTheDocument();
+    expect(screen.getByText(/Você quis dizer/).textContent).toContain("Supino reto com barra");
   });
 
   it("nome muito parecido pergunta 'Você quis dizer …?': usar o existente ou manter o digitado", () => {

@@ -31,7 +31,8 @@ describe("nome digitado", () => {
 describe("matchTyped (biblioteca local)", () => {
   const lib = sampleLibrary();
   it("exato por nome ou sinônimo; parecido; nenhum", () => {
-    expect(matchTyped(lib, "supino reto c/ barra")).toMatchObject({ kind: "exact", item: { id: "peito_supino-barra" } });
+    expect(matchTyped(lib, "supino reto c/ barra")).toMatchObject({ kind: "similar", item: { id: "peito_supino-barra" }, score: 1 }); // mesma chave, texto diferente: pergunta
+    expect(matchTyped(lib, lib.find((i) => i.id === "peito_supino-barra")!.name.toUpperCase())).toMatchObject({ kind: "exact", item: { id: "peito_supino-barra" } });
     expect(matchTyped(lib, "Bench press")).toMatchObject({ kind: "exact", item: { id: "peito_supino-barra" } });
     expect(matchTyped(lib, "Agachamnto livre com barra")).toMatchObject({ kind: "similar", item: { id: "quad_agach" } });
     expect(matchTyped(lib, "Agachamento no pêndulo")).toEqual({ kind: "none" });
