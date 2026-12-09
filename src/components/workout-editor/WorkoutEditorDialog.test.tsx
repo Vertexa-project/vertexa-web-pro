@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { buildEditorIndex, prepareLibrary } from "@/lib/domain/workoutEditor";
 import { sampleLibrary, suggestLibrary } from "@/lib/domain/workoutEditor.testdata";
@@ -11,8 +11,9 @@ const sugLib = suggestLibrary();
 const KW: Keyword[] = [{ keyword: "costas", groups: ["Costas"] }, { keyword: "biceps", groups: ["Bíceps"] }, { keyword: "peito", groups: ["Peito"] }, { keyword: "posterior de coxa", groups: ["Posterior"] }];
 const h = vi.hoisted(() => ({
   save: vi.fn(), draftSave: vi.fn(), discard: vi.fn(), stored: null as unknown, canEdit: true, saveError: null as unknown,
-  suggest: false, history: new Map<string, number>(), events: vi.fn(),
+  suggest: false, history: new Map<string, number>(), events: vi.fn(), addClinic: vi.fn(),
 }));
+vi.mock("@/lib/api/exerciseLibraryEditor", () => ({ addClinicExercises: (i: unknown) => h.addClinic(i) }));
 vi.mock("@/hooks/useEditorLibrary", () => ({
   useEditorLibrary: () => {
     const l = h.suggest ? sugLib : lib;
@@ -48,7 +49,7 @@ const item = (name: string) => within(screen.getByRole("list", { name: "Exercíc
 const cards = () => screen.queryAllByTestId("exercise-card");
 const type = (label: string, value: string, i = 0) => fireEvent.change(screen.getAllByLabelText(label)[i], { target: { value } });
 
-beforeEach(() => { for (const f of [h.save, h.draftSave, h.discard, h.events]) f.mockClear(); h.suggest = false; h.history = new Map(); h.stored = null; h.canEdit = true; h.saveError = null; });
+beforeEach(() => { for (const f of [h.save, h.draftSave, h.discard, h.events, h.addClinic]) f.mockClear(); h.addClinic.mockReset(); h.suggest = false; h.history = new Map(); h.stored = null; h.canEdit = true; h.saveError = null; });
 
 describe("editor de treino em duas colunas", () => {
   it("clicar adiciona com os padrões e ✓; clicar de novo remove; avisa 'Adicionado ao treino A'", () => {
@@ -220,7 +221,7 @@ describe("editor de treino em duas colunas", () => {
     expect(screen.getByText("Dê um título ao plano.")).toBeInTheDocument();
   });
 
-  it("plano antigo: casa pelo nome, mantém instrução e intervalo, mostra o que não casou como 'fora da biblioteca' e preserva os blocos da semana", () => {
+  it("plano antigo: casa pelo nome, mantém instrução e intervalo, mostra o que não casou como 'Digitado' e preserva os blocos da semana", () => {
     open({
       ...(published as object),
       workouts: [{ id: "w1", letter: "A", name: "Treino A", primary_muscle_group: null, estimated_minutes: null, workout_exercises: [
@@ -232,7 +233,7 @@ describe("editor de treino em duas colunas", () => {
     const [a, free] = cards();
     expect(within(a).getByLabelText("Instrução do exercício")).toHaveValue("Cotovelos a 45°");
     expect(within(a).getByLabelText("Intervalo em segundos")).toHaveValue(75);
-    expect(within(free).getByText("Fora da biblioteca")).toBeInTheDocument();
+    expect(within(free).getByText("Digitado")).toBeInTheDocument();
     expect(within(free).getByLabelText("Nome do exercício")).toHaveValue("Exercício que ninguém conhece");
     expect(within(free).getByLabelText("Carga (kg)")).toHaveValue("10");
     expect(screen.getByTestId("workout-groups")).toHaveTextContent(/Peito.*Costas/);
@@ -242,18 +243,17 @@ describe("editor de treino em duas colunas", () => {
     expect(saved.weekBlocks).toHaveLength(1);
   });
 
-  it("'Adicionar exercício fora da biblioteca' abre a linha livre neste treino e ela vai ao banco sem library_id", () => {
-    open();
-    type("Título", "P");
-    type("Nome do treino", "A");
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar exercício fora da biblioteca/ }));
-    const card = cards()[0];
-    fireEvent.change(within(card).getByLabelText("Nome do exercício"), { target: { value: "Remada no TRX" } });
-    fireEvent.change(within(card).getByLabelText("Grupo muscular"), { target: { value: "Costas" } });
-    expect(screen.getByTestId("workout-groups")).toHaveTextContent("Costas");
+  it("exercício livre (#2705): no cartão do plano antigo, 'Salvar na biblioteca' vem desmarcado e o salvar não chama a biblioteca", () => {
+    open({
+      ...(published as object),
+      workouts: [{ id: "w1", letter: "A", name: "Treino A", primary_muscle_group: null, estimated_minutes: null, workout_exercises: [
+        { id: "e2", name: "Exercício que ninguém conhece", muscle_groups: ["lats"], sets: 2, reps: 15, load_kg: 10, notes: null, rest_seconds: null, order_index: 0, gif_url: null, workout_id: "w1" },
+      ] }],
+    });
+    expect(within(cards()[0]).getByLabelText("Salvar na biblioteca da clínica")).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
-    const ex = (h.save.mock.calls[0][0] as { workouts: { exercises: Record<string, unknown>[] }[] }).workouts[0].exercises[0];
-    expect(ex).toMatchObject({ name: "Remada no TRX", library_id: null, muscle_groups: ["lats"] });
+    expect(h.addClinic).not.toHaveBeenCalled();
+    expect((h.save.mock.calls[0][0] as { workouts: { exercises: Record<string, unknown>[] }[] }).workouts[0].exercises[0]).toMatchObject({ name: "Exercício que ninguém conhece", library_id: null });
   });
 
   it("mobilidade e cardio entram como blocos e nunca somam séries de força", () => {
@@ -395,5 +395,144 @@ describe("caixa de sugestão pelo nome do treino (#2695)", () => {
     const saved = h.events.mock.calls.map((c) => c[0]).find((e: { kind: string }) => e.kind === "saved");
     expect(saved).toMatchObject({ kind: "saved", n: 8 });
     expect(saved.ms).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("exercício livre digitado (#2705)", () => {
+  const search = () => screen.getByLabelText("Buscar exercício");
+  const searchFor = (v: string) => fireEvent.change(search(), { target: { value: v } });
+  const prepare = () => { open(); type("Título", "P"); type("Nome do treino", "Pernas"); };
+
+  it("busca sem resultado troca a lista vazia pelo botão '+ Adicionar “texto” ao treino A'; clicar entra com séries padrão e a etiqueta Digitado", () => {
+    prepare();
+    searchFor("  agachamento   no pêndulo ");
+    expect(screen.queryAllByTestId("library-item")).toHaveLength(0);
+    expect(screen.queryByText("Nada encontrado com esses filtros.")).toBeNull();
+    expect(screen.queryByText(/chega em breve/)).toBeNull();
+    const btn = screen.getByTestId("add-typed");
+    expect(btn).toHaveTextContent("+ Adicionar “Agachamento no pêndulo” ao treino A");
+    fireEvent.click(btn);
+    const card = cards()[0];
+    expect(within(card).getByTestId("typed-badge")).toHaveTextContent("Digitado");
+    expect(within(card).getByLabelText("Nome do exercício")).toHaveValue("Agachamento no pêndulo");
+    expect(within(card).getByTestId("set-warmup")).toBeInTheDocument();
+    expect(within(card).getByLabelText("Válidas: repetições")).toHaveValue("8-12");
+    expect(within(card).getByLabelText("RIR")).toHaveValue("1-2");
+    expect(within(card).getByLabelText("Intervalo em segundos")).toHaveValue(90);
+    expect(within(card).getByLabelText("Salvar na biblioteca da clínica")).toBeChecked();
+    expect(search()).toHaveValue("");
+    expect(screen.getByTestId("toast")).toHaveTextContent("Adicionado ao treino A");
+  });
+
+  it("Enter na busca faz o mesmo; só espaços não adiciona nada; nome passa de 80 caracteres é cortado", () => {
+    prepare();
+    searchFor("    ");
+    fireEvent.keyDown(search(), { key: "Enter" });
+    expect(cards()).toHaveLength(0);
+    searchFor("x".repeat(120));
+    fireEvent.keyDown(search(), { key: "Enter" });
+    expect(cards()).toHaveLength(1);
+    expect((within(cards()[0]).getByLabelText("Nome do exercício") as HTMLInputElement).value).toHaveLength(80);
+  });
+
+  it("com resultados, o botão fica no fim da lista; Enter com nome igual a um da biblioteca adiciona o da biblioteca (sem digitado)", () => {
+    prepare();
+    searchFor("supino");
+    const list = screen.getByRole("list", { name: "Exercícios da biblioteca" });
+    expect(screen.getAllByTestId("library-item").length).toBeGreaterThan(0);
+    expect(within(list).getAllByRole("listitem").at(-1)).toContainElement(screen.getByTestId("add-typed"));
+    searchFor("Supino reto c/ barra");
+    fireEvent.keyDown(search(), { key: "Enter" });
+    expect(cards()).toHaveLength(1);
+    expect(within(cards()[0]).queryByTestId("typed-badge")).toBeNull();
+    expect(item("Supino reto com barra")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("nome muito parecido pergunta 'Você quis dizer …?': usar o existente ou manter o digitado", () => {
+    prepare();
+    searchFor("Agachamnto livre com barra");
+    fireEvent.keyDown(search(), { key: "Enter" });
+    expect(cards()).toHaveLength(0);
+    expect(screen.getByTestId("similar-prompt")).toHaveTextContent("Você quis dizer Agachamento livre com barra?");
+    fireEvent.click(screen.getByTestId("similar-use"));
+    expect(cards()).toHaveLength(1);
+    expect(within(cards()[0]).queryByTestId("typed-badge")).toBeNull();
+    searchFor("Agachamnto livre com barra");
+    fireEvent.click(screen.getByTestId("add-typed"));
+    fireEvent.click(screen.getByTestId("similar-keep"));
+    expect(cards()).toHaveLength(2);
+    expect(within(cards()[1]).getByLabelText("Nome do exercício")).toHaveValue("Agachamnto livre com barra");
+    expect(screen.queryByTestId("similar-prompt")).toBeNull();
+  });
+
+  it("grupo pré-selecionado pela palavra-chave do nome entra nos Grupos automáticos; grupo e equipamento são opcionais e editáveis", () => {
+    h.suggest = true;
+    prepare();
+    searchFor("Crucifixo de peito no TRX");
+    fireEvent.click(screen.getByTestId("add-typed"));
+    const card = cards()[0];
+    expect(within(card).getByLabelText("Grupo muscular")).toHaveValue("Peito");
+    expect(within(card).getByLabelText("Equipamento")).toHaveValue("");
+    expect(screen.getByTestId("workout-groups")).toHaveTextContent("Peito");
+    fireEvent.change(within(card).getByLabelText("Equipamento"), { target: { value: "Elástico" } });
+    fireEvent.change(within(card).getByLabelText("Grupo muscular"), { target: { value: "" } });
+    expect(screen.getByTestId("workout-groups")).not.toHaveTextContent("Peito");
+  });
+
+  it("todos os campos editam como qualquer exercício: séries por tipo, carga, RIR, intervalo, instrução, duplicar e remover", () => {
+    prepare();
+    searchFor("Remada no TRX");
+    fireEvent.click(screen.getByTestId("add-typed"));
+    const c = () => cards()[0];
+    fireEvent.change(within(c()).getByLabelText("Válidas: séries"), { target: { value: "4" } });
+    fireEvent.change(within(c()).getByLabelText("Carga (kg)"), { target: { value: "20" } });
+    fireEvent.change(within(c()).getByLabelText("RIR"), { target: { value: "2" } });
+    fireEvent.change(within(c()).getByLabelText("Intervalo em segundos"), { target: { value: "60" } });
+    fireEvent.change(within(c()).getByLabelText("Instrução do exercício"), { target: { value: "Corpo reto" } });
+    fireEvent.click(within(c()).getByLabelText("Duplicar Remada no TRX"));
+    expect(cards()).toHaveLength(2);
+    expect(within(cards()[1]).getByLabelText("Instrução do exercício")).toHaveValue("Corpo reto");
+    fireEvent.click(within(cards()[1]).getByLabelText("Remover Remada no TRX"));
+    expect(cards()).toHaveLength(1);
+  });
+
+  it("Salvar com 'Salvar na biblioteca' marcado cria o item da clínica (uma chamada) e grava o library_id no plano", async () => {
+    h.addClinic.mockResolvedValue([{ index: 0, id: "clinic_abc", name: "Agachamento no pêndulo", created: true }]);
+    h.suggest = true;
+    prepare();
+    searchFor("Agachamento no pêndulo");
+    fireEvent.click(screen.getByTestId("add-typed"));
+    fireEvent.change(within(cards()[0]).getByLabelText("Grupo muscular"), { target: { value: "Quadríceps" } });
+    fireEvent.change(within(cards()[0]).getByLabelText("Equipamento"), { target: { value: "Máquina" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.addClinic).toHaveBeenCalledTimes(1);
+    expect(h.addClinic).toHaveBeenCalledWith([{ name: "Agachamento no pêndulo", group: "Quadríceps", equipment: "Máquina" }]);
+    expect(h.save.mock.calls[0][0].workouts[0].exercises[0]).toMatchObject({ name: "Agachamento no pêndulo", library_id: "clinic_abc", muscle_groups: ["quadriceps"] });
+  });
+
+  it("com a caixa desmarcada não vai para a biblioteca e grava library_id nulo com o grupo", async () => {
+    prepare();
+    searchFor("Remada do meu jeito");
+    fireEvent.click(screen.getByTestId("add-typed"));
+    fireEvent.click(within(cards()[0]).getByLabelText("Salvar na biblioteca da clínica"));
+    fireEvent.change(within(cards()[0]).getByLabelText("Grupo muscular"), { target: { value: "Costas" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.addClinic).not.toHaveBeenCalled();
+    expect(h.save.mock.calls[0][0].workouts[0].exercises[0]).toMatchObject({ name: "Remada do meu jeito", library_id: null, muscle_groups: ["lats"] });
+  });
+
+  it("se a biblioteca falhar, o plano é salvo mesmo assim com o nome digitado e a pessoa é avisada", async () => {
+    h.addClinic.mockRejectedValue(new Error("rede"));
+    const onSaved = vi.fn();
+    open(null, { onSaved });
+    type("Título", "P"); type("Nome do treino", "Pernas");
+    searchFor("Exercício novo da clínica");
+    fireEvent.click(screen.getByTestId("add-typed"));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0].workouts[0].exercises[0]).toMatchObject({ name: "Exercício novo da clínica", library_id: null });
+    expect(onSaved.mock.calls[0][0]).toMatch(/biblioteca da clínica/);
   });
 });

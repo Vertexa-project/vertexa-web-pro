@@ -152,6 +152,8 @@ export interface EditorExercise {
   rir: string;
   rest: string;
   notes: string;
+  /** Quadro #2705: exercício digitado (sem library_id) com "Salvar na biblioteca da clínica" marcado; vira library_id ao salvar o plano. Só vive no editor. */
+  saveToLibrary?: boolean;
   /** Aquecimento, cardio ou mobilidade (Quadro #2660): não é força, não soma série de força. */
   block?: BlockData;
 }

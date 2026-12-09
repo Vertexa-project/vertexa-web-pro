@@ -36,3 +36,13 @@ export async function listEditorLibrary(): Promise<EditorItem[]> {
   if (error) throw error;
   return ((data ?? []) as unknown as EditorRow[]).map(mapEditorRow);
 }
+
+export interface NewClinicExercise { name: string; group: string | null; equipment: string | null }
+export interface ClinicExerciseResult { index: number; id: string; name: string; created: boolean }
+
+/** Quadro #2705: cria na biblioteca da clínica, numa ida só (RPC em lote); o que já existe volta com created=false, sem duplicar. */
+export async function addClinicExercises(items: NewClinicExercise[]): Promise<ClinicExerciseResult[]> {
+  const { data, error } = await supabase.rpc("exercise_library_add_clinic_many", { p_items: items });
+  if (error) throw error;
+  return (data ?? []) as unknown as ClinicExerciseResult[];
+}

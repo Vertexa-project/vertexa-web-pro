@@ -5,7 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ExerciseMedia } from "@/components/exercise/ExerciseMedia";
 import { cn } from "@/lib/utils";
 import {
-  MUSCLE_GROUPS, SET_TYPE_LABEL, TECHNIQUE_LABEL, addSetRow, muscleKeyOfGroup, patchSetRow, removeSetRow, type EditorExercise, type EditorItem, type MuscleGroupPt, type SetType, type Technique,
+  EQUIPMENT_CHIPS, MUSCLE_GROUPS, SET_TYPE_LABEL, TECHNIQUE_LABEL, addSetRow, muscleKeyOfGroup, patchSetRow, removeSetRow, type EditorExercise, type EditorItem, type EquipmentPt, type MuscleGroupPt, type SetType, type Technique,
 } from "@/lib/domain/workoutEditor";
 
 const TONE: Record<SetType, string> = {
@@ -37,7 +37,7 @@ export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invali
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("flex flex-col gap-2.5 rounded-xl border bg-card p-3", free && "border-dashed border-warning/60", isDragging && "relative z-10 opacity-80 shadow-lg")}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button ref={setActivatorNodeRef} type="button" aria-label={`Reordenar ${label} (arraste, ou use espaço e as setas)`} className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" {...attributes} {...listeners}>
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
@@ -47,17 +47,17 @@ export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invali
             ref={nameRef}
             value={ex.name}
             onChange={(e) => onChange({ ...ex, name: e.target.value })}
-            placeholder="Nome do exercício (fora da biblioteca)"
+            placeholder="Nome do exercício"
             aria-label="Nome do exercício"
             aria-invalid={invalid || undefined}
-            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 min-w-[10rem] flex-1 rounded-md border border-input bg-background px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         ) : (
           <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-foreground">{ex.name}</span>
         )}
         {free ? (
           <>
-            <span className="shrink-0 rounded bg-warning/15 px-2 py-0.5 text-[11.5px] font-medium text-warning-foreground">Fora da biblioteca</span>
+            <span data-testid="typed-badge" className="shrink-0 rounded bg-warning/15 px-2 py-0.5 text-[11.5px] font-medium text-warning-foreground">Digitado</span>
             <select
               aria-label="Grupo muscular"
               value={ex.group ?? ""}
@@ -66,6 +66,15 @@ export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invali
             >
               <option value="">Grupo…</option>
               {MUSCLE_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+            <select
+              aria-label="Equipamento"
+              value={ex.equipment ?? ""}
+              onChange={(e) => onChange({ ...ex, equipment: (e.target.value || null) as EquipmentPt | null })}
+              className="h-8 shrink-0 rounded-md border border-input bg-background px-1 text-xs"
+            >
+              <option value="">Equipamento…</option>
+              {EQUIPMENT_CHIPS.map((q) => <option key={q} value={q}>{q}</option>)}
             </select>
           </>
         ) : (
@@ -76,6 +85,13 @@ export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invali
           <button type="button" title="Remover" aria-label={`Remover ${label}`} onClick={onRemove} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive"><Trash2 className="h-4 w-4" aria-hidden /></button>
         </div>
       </div>
+
+      {free ? (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input type="checkbox" checked={Boolean(ex.saveToLibrary)} onChange={(e) => onChange({ ...ex, saveToLibrary: e.target.checked })} className="h-4 w-4 accent-primary" aria-label="Salvar na biblioteca da clínica" />
+          Salvar na biblioteca da clínica (aparece na busca para toda a equipe)
+        </label>
+      ) : null}
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Séries por tipo">
         {ex.setPlan.map((s) => (

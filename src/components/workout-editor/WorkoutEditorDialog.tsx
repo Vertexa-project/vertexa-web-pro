@@ -11,13 +11,15 @@ import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { useEditorLibrary } from "@/hooks/useEditorLibrary";
 import { useMuscleKeywords, useSuggestHistory, useSuggestionEvents } from "@/hooks/useWorkoutSuggest";
 import { useSaveWorkoutPlan } from "@/hooks/usePlanMutations";
+import { addClinicExercises } from "@/lib/api/exerciseLibraryEditor";
+import { applyLibraryIds, freeExerciseFromText, matchTyped, pendingLibraryExercises } from "@/lib/domain/freeExercise";
 import { useDiscardWorkoutPlanDraft, useSaveWorkoutPlanDraft, useWorkoutPlanDraft } from "@/hooks/useWorkoutPlanDraft";
 import { emptyWorkoutMessage, nextWorkoutLetter, parseEmptyWorkout, workoutLabel } from "@/lib/domain/workoutEmpty";
 import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
 import { captureException } from "@/lib/observability/sentry";
 import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
 import {
-  addExercise, duplicateExercise, emptyExercise, exerciseFromItem, hasLibraryItem, emptyPlan, emptyWorkout, filterLibrary, inputsFromPlan, libraryIdsIn, moveExercise,
+  addExercise, duplicateExercise, exerciseFromItem, hasLibraryItem, emptyPlan, emptyWorkout, filterLibrary, inputsFromPlan, libraryIdsIn, moveExercise,
   patchExercise, payloadFromLegacyForm, planFromInputs, removeExercise, toDraftPayload, toSaveInput, toggleLibraryItem, validatePlan, workoutSummary,
   type EditorExercise, type EditorItem, type EditorPlan, type EditorWorkout,
 } from "@/lib/domain/workoutEditor";
@@ -62,6 +64,8 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [swaps, setSwaps] = useState<Record<string, EditorItem>>({});
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [similar, setSimilar] = useState<{ text: string; item: EditorItem } | null>(null);
+  const [libBusy, setLibBusy] = useState(false);
   const openedAt = useRef(0);
   const shownSig = useRef("");
   const touched = useRef(false);
@@ -80,7 +84,7 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const publishedFlow = existing != null && existing.is_draft !== true && !draft;
   const replacesPublished = existing != null && existing.is_draft !== true && !!draft;
   const storedQ = useWorkoutPlanDraft(patient.id, open && publishedFlow);
-  const busy = save.isPending || saveDraft.isPending || discard.isPending;
+  const busy = save.isPending || saveDraft.isPending || discard.isPending || libBusy;
 
   const setPlan = useCallback((u: EditorPlan | ((p: EditorPlan) => EditorPlan)) => {
     touched.current = true;
@@ -170,10 +174,29 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     setSwaps((m) => ({ ...m, [from.id]: to }));
     record({ kind: "swapped", libraryId: to.id, fromLibraryId: from.id });
   }
-  function onFree() {
-    const ex = emptyExercise();
-    updateWorkout((x) => addExercise(x, { ...ex, setPlan: ex.setPlan.map((s) => ({ ...s })) }));
-    setTimeout(() => freeNameRef.current.get(ex.key)?.focus(), 0);
+  /** Quadro #2705: botão "+ Adicionar ‘texto’" ou Enter na busca. Já existe igual na biblioteca → usa o da biblioteca; parecido → "Você quis dizer…?"; senão entra como digitado. */
+  function onAddTyped(text: string) {
+    const m = matchTyped(lib.items, text);
+    if (m.kind === "exact") {
+      if (hasLibraryItem(w, m.item.id)) { say(`${m.item.name} já está no treino ${w.letter.trim() || wi + 1}`); }
+      else onToggle(m.item);
+      setFilters((f) => ({ ...f, query: "" })); setSimilar(null);
+      return;
+    }
+    if (m.kind === "similar") { setSimilar({ text, item: m.item }); return; }
+    addTyped(text);
+  }
+  function addTyped(text: string) {
+    const ex = freeExerciseFromText(text, keywords);
+    if (!ex) return;
+    updateWorkout((x) => addExercise(x, ex));
+    setSimilar(null); setFilters((f) => ({ ...f, query: "" }));
+    say(`Adicionado ao treino ${w.letter.trim() || wi + 1}`);
+  }
+  function useSimilar() {
+    if (!similar) return;
+    if (hasLibraryItem(w, similar.item.id)) say(`${similar.item.name} já está no treino ${w.letter.trim() || wi + 1}`); else onToggle(similar.item);
+    setSimilar(null); setFilters((f) => ({ ...f, query: "" }));
   }
   function addWorkout() {
     setPlan((p) => ({ ...p, workouts: [...p.workouts, emptyWorkout(nextWorkoutLetter(p.workouts.map((x) => x.letter)))] }));
@@ -210,14 +233,30 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     return false;
   }
 
-  function handleSavePlan() {
+  async function handleSavePlan() {
     if (!check("plan")) return;
     setError(null);
-    save.mutate(toSaveInput(plan, patient.id, patient.professionals[0]?.id ?? null), {
+    // Quadro #2705: os digitados com "Salvar na biblioteca da clínica" viram item da clínica ANTES de gravar o plano (uma chamada em lote, sem N+1).
+    let toSave = plan;
+    let libWarn = "";
+    const pending = pendingLibraryExercises(plan);
+    if (pending.length > 0) {
+      setLibBusy(true);
+      try {
+        const res = await addClinicExercises(pending.map((e) => ({ name: e.name.trim(), group: e.group, equipment: e.equipment })));
+        toSave = applyLibraryIds(plan, pending, res);
+        setPlanRaw(toSave);
+        void lib.refetch?.();
+      } catch (err) {
+        captureException(err, { source: "exercise-library", scope: "add-clinic" });
+        libWarn = " Não foi possível guardar o exercício digitado na biblioteca da clínica; ele ficou só neste plano.";
+      } finally { setLibBusy(false); }
+    }
+    save.mutate(toSaveInput(toSave, patient.id, patient.professionals[0]?.id ?? null), {
       onSuccess: () => {
         if (draft) onDraftSaved?.(draft);
-        record({ kind: "saved", ms: Math.max(0, Date.now() - openedAt.current), n: plan.workouts.reduce((a, x) => a + workoutSummary(x).exercises, 0) });
-        onSaved?.(publishedFlow || replacesPublished ? "Plano salvo. O paciente já vê esta versão no app." : "Plano salvo como rascunho. Publique para o paciente ver.");
+        record({ kind: "saved", ms: Math.max(0, Date.now() - openedAt.current), n: toSave.workouts.reduce((a, x) => a + workoutSummary(x).exercises, 0) });
+        onSaved?.((publishedFlow || replacesPublished ? "Plano salvo. O paciente já vê esta versão no app." : "Plano salvo como rascunho. Publique para o paciente ver.") + libWarn);
         onOpenChange(false);
       },
       onError: (err) => fail(err, "Não foi possível salvar o plano. Tente novamente."),
@@ -280,8 +319,8 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
           <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] lg:h-full lg:grid-cols-[21.5rem_minmax(0,1fr)]">
             <div className="min-h-0 lg:overflow-y-auto">
               <LibraryPanel
-                items={lib.items} results={results} filters={filters} onFilters={setFilters} inWorkout={inWorkout} workoutLetter={w?.letter.trim() ?? ""}
-                onToggle={onToggle} onFree={onFree} loading={!libReady} failed={lib.isError} disabled={!canEdit}
+                items={lib.items} results={results} filters={filters} onFilters={(f) => { setSimilar(null); setFilters(f); }} inWorkout={inWorkout} workoutLetter={w?.letter.trim() ?? ""}
+                onToggle={onToggle} onAddTyped={onAddTyped} similar={similar} onUseSimilar={useSimilar} onKeepTyped={() => similar && addTyped(similar.text)} loading={!libReady} failed={lib.isError} disabled={!canEdit}
               />
             </div>
             <div className="min-h-0 min-w-0 lg:overflow-y-auto">
