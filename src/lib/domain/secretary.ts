@@ -28,6 +28,9 @@ export interface ReturnQueueRow {
   patient_name: string;
   due_on: string | null;
   last_visit_on: string | null;
+  /** Aviso de um marco do relatório de retorno: nome do marco ("Reavaliar exames") e id para "Marcar feito". */
+  title?: string | null;
+  milestone_id?: string | null;
 }
 export interface TaskQueueRow {
   id: string;

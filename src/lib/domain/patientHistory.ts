@@ -311,11 +311,11 @@ export function filterHistory(items: HistoryItem[], f: HistoryFilter, now?: Date
   return items.filter((i) => (types.size === 0 || types.has(i.type)) && inPeriod(i.at, range) && (!f.diagnosis || (i.diagnoses ?? []).includes(f.diagnosis)));
 }
 
-/** Quantos itens de cada tipo há no período (para o número ao lado de cada filtro). */
+/** Quantos itens de cada tipo há no período e no diagnóstico escolhidos (o número ao lado de cada filtro). */
 export function countByType(items: HistoryItem[], f: HistoryFilter, now?: Date): Record<HistoryType, number> {
   const range = periodRange(f, now);
   const out = Object.fromEntries(HISTORY_TYPES.map((t) => [t, 0])) as Record<HistoryType, number>;
-  for (const i of items) if (inPeriod(i.at, range)) out[i.type] += 1;
+  for (const i of items) if (inPeriod(i.at, range) && (!f.diagnosis || (i.diagnoses ?? []).includes(f.diagnosis))) out[i.type] += 1;
   return out;
 }
 

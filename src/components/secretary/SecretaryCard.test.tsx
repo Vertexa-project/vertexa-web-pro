@@ -65,6 +65,15 @@ describe("SecretaryCard — profissional", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chamar no app: Caio Teste" }));
     expect(screen.getByTestId("where").textContent).toBe("/mensagens?patient=p2");
   });
+  it("aviso de marco do relatório de retorno mostra o nome do marco e 'Marcar feito' conclui o marco (D169)", async () => {
+    h.queue = queue(false, { exams: [], returns: [{ key: "reminder:r9", source: "reminder", reminder_id: "r9", patient_id: "p3", patient_name: "Mari Teste", due_on: "2026-12-04", last_visit_on: null, title: "Reavaliar exames", milestone_id: "m9" }] });
+    mount();
+    expect(screen.getByText(/Reavaliar exames · do relatório de retorno/)).toBeTruthy();
+    expect(screen.queryByText(/Retorno combinado/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar feito: Reavaliar exames de Mari Teste" }));
+    await waitFor(() => expect(h.doneCare).toHaveBeenCalledWith("m9"));
+    expect(h.markReturn).not.toHaveBeenCalled();
+  });
   it("tarefa: marca feito; sem paciente não tem ficha nem chamar", async () => {
     h.queue = queue(true, { exams: [], tasks: [{ id: "t1", title: "Comprar toner", due_on: null, patient_id: null, patient_name: null, created_at: "x" }] });
     mount();

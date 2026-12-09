@@ -161,9 +161,9 @@ export function SecretaryCard({ clinicId }: { clinicId: string | null }) {
       clinical={clinical}
       due={dueInfo(r.due_on, today)}
       remind={{ clinicId, source: "reminder", refId: r.reminder_id, dateIso: r.due_on, context: "Retorno" }}
-      lines={r.last_visit_on ? <span>Sem próxima consulta marcada · última em {r.last_visit_on.split("-").reverse().join("/")}</span> : <span>Retorno combinado, ainda sem consulta marcada</span>}
+      lines={r.last_visit_on ? <span>Sem próxima consulta marcada · última em {r.last_visit_on.split("-").reverse().join("/")}</span> : r.title ? <span>{r.title} · do relatório de retorno</span> : <span>Retorno combinado, ainda sem consulta marcada</span>}
       actions={
-        <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={markReturn.isPending} aria-label={`Marcar feito: retorno de ${r.patient_name}`} onClick={() => run(() => markReturn.mutateAsync(r.patient_id))}>
+        <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={markReturn.isPending || doneCare.isPending} aria-label={`Marcar feito: ${r.title ?? "retorno"} de ${r.patient_name}`} onClick={() => run(() => (r.milestone_id ? doneCare.mutateAsync(r.milestone_id) : markReturn.mutateAsync(r.patient_id)))}>
           <Check className="h-4 w-4" aria-hidden />Marcar feito
         </Button>
       }

@@ -151,6 +151,12 @@ describe("ordenação, filtros e paginação", () => {
     expect(c.exame).toBe(1);
     expect(c.nota).toBe(0);
   });
+  it("contagem por tipo respeita o diagnóstico escolhido (D169)", () => {
+    const c = countByType(items, { types: [], period: "all", diagnosis: "__nenhum__" }, NOW);
+    expect(Object.values(c).every((n) => n === 0)).toBe(true);
+    const all = countByType(items, { types: [], period: "all" }, NOW);
+    expect(Object.values(all).some((n) => n > 0)).toBe(true);
+  });
   it("imprimir: só atendimentos finalizados do período, ignorando o filtro de tipo", () => {
     const p = printableEncounters(items, { types: ["receita"], period: "30d" }, NOW);
     expect(p.map((i) => i.key)).toEqual(["enc-e-mid"]);
