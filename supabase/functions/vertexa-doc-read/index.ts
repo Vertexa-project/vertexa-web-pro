@@ -1,5 +1,5 @@
-// vertexa-doc-read — Ler PDF/foto (bioimpedância, dieta, treino) para a Conferência. verify_jwt=true.
-// Entrada: { action:"read", patient_id, kind, file_path } | { action:"resolve", read_id, decision:"confirmado"|"descartado", fields_corrected?, document_id? }.
+// vertexa-doc-read — Ler PDF/foto (bioimpedância, dieta, treino, suplementos) para a Conferência. verify_jwt=true.
+// Entrada: { action:"read", patient_id, kind, file_path } | { action:"read_text", patient_id, text } (suplementos colados) | { action:"resolve", read_id, decision:"confirmado"|"descartado", fields_corrected?, document_id? }.
 // Saída (read): { mode:"demo"|"openai", read_id, result }. Esta função NÃO grava dado clínico: o resultado é RASCUNHO e só a tela de
 // Conferência (com o profissional) grava, pelos caminhos que já existem. Aqui fica só o rastro (quem enviou, quem confirmou, quantos
 // campos foram corrigidos), sem os valores. Arquivo lido pelo JWT do usuário (RLS do Storage); sem OPENAI_API_KEY = modo demonstração.
@@ -9,11 +9,14 @@ import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
-import { canReadDocFor, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
+import { canReadDocFor, canReadSupplementsFor, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo } from "../_shared/docread/demo.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
-import { isDocKind, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
+import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
+import { isSupplementsKind, MAX_PASTED_TEXT, readSupplementsDemo, SUPPLEMENTS_KIND, type SuppReadResult, type SupplementsKind } from "../_shared/docread/supplements.ts";
+import { normalizeSupplementsOutput, unreadableSupplements } from "../_shared/docread/supplementsModel.ts";
+import { openaiReadSupplements } from "../_shared/docread/openai.ts";
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -86,7 +89,7 @@ Deno.serve(async (req: Request) => {
 
   // Autorização comum: papel clínico (Recepção/Financeiro/Estoquista não), acesso ao paciente e disciplina que escreve aquele plano.
   // O acesso ao paciente não depende de quem é o profissional: corre junto com a busca do profissional.
-  async function authorize(me: Row, patientId: string, kind: DocKind, chkP?: PromiseLike<{ data: unknown; error: unknown }>): Promise<Response | null> {
+  async function authorize(me: Row, patientId: string, kind: DocKind | SupplementsKind, chkP?: PromiseLike<{ data: unknown; error: unknown }>): Promise<Response | null> {
     const [{ data: acc }, chk] = await Promise.all([
       user.rpc("fin_my_access", { p_clinic: me.clinic_id }),
       chkP ?? user.rpc("vertexa_ai_can_access_patient", { p_patient: patientId }),
@@ -95,7 +98,7 @@ Deno.serve(async (req: Request) => {
     if (!hasClinicalAccess(Boolean(acc?.is_admin), roles)) return jsonResponse({ error: "sem_acesso" }, 403);
     if (chk.error || chk.data !== true) return jsonResponse({ error: "sem_acesso" }, 403);
     const mine = ((me.disciplines ?? []) as Row[]).map((d) => String(d.discipline));
-    if (!canReadDocFor(kind, mine)) return jsonResponse({ error: "sem_disciplina" }, 403);
+    if (!(isSupplementsKind(kind) ? canReadSupplementsFor(mine) : canReadDocFor(kind, mine))) return jsonResponse({ error: "sem_disciplina" }, 403);
     return null;
   }
 
@@ -117,7 +120,7 @@ Deno.serve(async (req: Request) => {
     if (!me) return jsonResponse({ error: "forbidden" }, 403);
     if (!orig || orig.clinic_id !== me.clinic_id) return jsonResponse({ error: "forbidden" }, 403);
     if (orig.status !== "lido") return jsonResponse({ error: "already_resolved" }, 409);
-    const denied = await authorize(me, orig.patient_id as string, orig.kind as DocKind);
+    const denied = await authorize(me, orig.patient_id as string, orig.kind as DocKind | SupplementsKind);
     if (denied) return denied;
     const profileId = me.profile_id as string;
 
@@ -136,22 +139,27 @@ Deno.serve(async (req: Request) => {
     if (error) return jsonResponse({ error: "trace_failed" }, 500);
     if (!upd?.length) return jsonResponse({ error: "already_resolved" }, 409);
     // Descartar não deixa arquivo solto no bucket (o usuário não tem DELETE; quem apaga é o serviço).
-    if (decision === "descartado") background(admin.storage.from(BUCKET).remove([String(orig.doc_path)]));
+    if (decision === "descartado" && orig.doc_path) background(admin.storage.from(BUCKET).remove([String(orig.doc_path)]));
     return jsonResponse({ ok: true, traced: true });
   }
 
   // ---- leitura
-  if (body.action !== "read") return jsonResponse({ error: "invalid_request" }, 400);
+  const isText = body.action === "read_text";
+  if (body.action !== "read" && !isText) return jsonResponse({ error: "invalid_request" }, 400);
   const patientId = String(body.patient_id ?? "");
-  const kind = body.kind;
-  const path = String(body.file_path ?? "");
-  if (!UUID_RE.test(patientId) || !isDocKind(kind)) return jsonResponse({ error: "invalid_request" }, 400);
-  if (!new RegExp(`^${patientId}/[A-Za-z0-9._-]{1,80}$`).test(path)) return jsonResponse({ error: "invalid_path" }, 400);
+  const kind = isText ? SUPPLEMENTS_KIND : body.kind;
+  const path = isText ? "" : String(body.file_path ?? "");
+  const pasted = isText ? String(body.text ?? "") : "";
+  if (!UUID_RE.test(patientId) || !(isDocKind(kind) || isSupplementsKind(kind))) return jsonResponse({ error: "invalid_request" }, 400);
+  if (isText) {
+    if (pasted.trim().length < 3) return jsonResponse({ error: "empty_text" }, 400);
+    if (pasted.length > MAX_PASTED_TEXT) return jsonResponse({ error: "text_too_long" }, 413);
+  } else if (!new RegExp(`^${patientId}/[A-Za-z0-9._-]{1,80}$`).test(path)) return jsonResponse({ error: "invalid_path" }, 400);
 
   // Tudo o que só depende do pedido corre junto; o arquivo baixado só é usado depois de autorizar.
   // (os construtores do supabase-js só disparam no `then`: `.then((r) => r)` faz a consulta começar já)
   const chkP = user.rpc("vertexa_ai_can_access_patient", { p_patient: patientId }).then((r) => r);
-  const dlP = user.storage.from(BUCKET).download(path);
+  const dlP = isText ? Promise.resolve({ data: null, error: null }) : user.storage.from(BUCKET).download(path);
   const patP = user.from("patients").select("profile:profiles ( full_name )").eq("id", patientId).maybeSingle().then((r) => r);
   const me = await mePromise;
   if (!me) return jsonResponse({ error: "forbidden" }, 403);
@@ -159,30 +167,56 @@ Deno.serve(async (req: Request) => {
   if (denied) return denied;
   const clinicId = me.clinic_id as string;
   const profileId = me.profile_id as string;
-  if (dlErr || !blob) return jsonResponse({ error: "file_not_found" }, 404);
-  if (blob.size > MAX_FILE_BYTES) return jsonResponse({ error: "file_too_large" }, 413);
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const mime = sniffMime(bytes);
-  if (!mime) return jsonResponse({ error: "unsupported_type" }, 415);
-  const isImage = mime !== "application/pdf";
   const patientName = (pat as Row | null)?.profile?.full_name ?? null;
   const today = todayBR();
 
-  const pages = isImage ? null : await pdfPages(bytes);
-  if (!isImage && pages === null && bytes.length > 0 && !new TextDecoder("latin1").decode(bytes.subarray(0, 2048)).includes("%PDF-")) {
+  let bytes = new Uint8Array(0);
+  let mime: ReturnType<typeof sniffMime> = null;
+  if (!isText) {
+    if (dlErr || !blob) return jsonResponse({ error: "file_not_found" }, 404);
+    if (blob.size > MAX_FILE_BYTES) return jsonResponse({ error: "file_too_large" }, 413);
+    bytes = new Uint8Array(await blob.arrayBuffer());
+    mime = sniffMime(bytes);
+    if (!mime) return jsonResponse({ error: "unsupported_type" }, 415);
+  }
+  const isImage = !isText && mime !== "application/pdf";
+  const pages = isText ? [pasted] : isImage ? null : await pdfPages(bytes);
+  if (!isText && !isImage && pages === null && bytes.length > 0 && !new TextDecoder("latin1").decode(bytes.subarray(0, 2048)).includes("%PDF-")) {
     return jsonResponse({ error: "unreadable_file" }, 422);
   }
 
   const key = aiKey();
-  let result: DocReadResult;
-  if (!key) {
+  let result: DocReadResult | SuppReadResult;
+  if (isSupplementsKind(kind)) {
+    // Suplementos e manipulados (texto colado, PDF com texto ou foto): mesmo formato nos dois caminhos (regras ou IA).
+    const demo = () => readSupplementsDemo({ pages, isImage, patientName }, NOTICE_PHOTO_NEEDS_AI, NOTICE_NO_TEXT);
+    if (!key) result = demo();
+    else {
+      result = unreadableSupplements(NOTICE_UNREADABLE);
+      let providerDown = false;
+      for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
+        try {
+          const file = isText ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" };
+          const raw = await openaiReadSupplements(key, file, pages ? pages.join("\n\f\n") : null);
+          const parsed = normalizeSupplementsOutput(raw, { sourceText: pages ? pages.join("\n") : null });
+          if (parsed) { result = parsed; break; }
+        } catch (_e) {
+          providerDown = true;
+        }
+      }
+      if (providerDown) {
+        const d = demo();
+        result = { ...d, notice: d.notice ?? "A Vertexa IA não respondeu agora; li o texto pelas regras básicas. Confira tudo com atenção." };
+      }
+    }
+  } else if (!key) {
     result = readDemo({ kind, pages, isImage, patientName, today });
   } else {
     result = unreadable(kind);
     let providerDown = false;
     for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
       try {
-        const raw = await openaiRead(key, kind, { mime, base64: toBase64(bytes), name: "documento" }, pages ? pages.join("\n\f\n") : null);
+        const raw = await openaiRead(key, kind, { mime: mime as string, base64: toBase64(bytes), name: "documento" }, pages ? pages.join("\n\f\n") : null);
         const parsed = normalizeModelOutput(kind, raw, { pages, today, patientName });
         if (parsed) { result = parsed; break; }
       } catch (_e) {
@@ -194,6 +228,8 @@ Deno.serve(async (req: Request) => {
       result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto do PDF pelas regras básicas. Confira tudo com atenção.";
     }
   }
+  const total = "items" in result ? result.items.length : result.fields.length;
+  const uncertain = "items" in result ? result.items.filter((i) => i.uncertain).length : result.fields.filter((f) => f.uncertain).length;
 
   const readId = crypto.randomUUID();
   // Limpeza em segundo plano: leitura dessa pessoa aberta há mais de 1 h e nunca decidida (navegador fechado no meio da
@@ -203,8 +239,8 @@ Deno.serve(async (req: Request) => {
     const { data: stale } = await admin.from("vertexa_doc_reads").select("id, doc_path")
       .eq("uploaded_by", profileId).eq("status", "lido").lt("created_at", cutoff).limit(20);
     if (!stale?.length) return;
-    const paths = (stale as Row[]).map((r) => String(r.doc_path));
-    const { data: used } = await admin.from("patient_documents").select("file_path").in("file_path", paths);
+    const paths = (stale as Row[]).filter((r) => r.doc_path).map((r) => String(r.doc_path)); // texto colado não tem arquivo
+    const { data: used } = paths.length ? await admin.from("patient_documents").select("file_path").in("file_path", paths) : { data: [] };
     const keep = new Set(((used ?? []) as Row[]).map((d) => String(d.file_path)));
     await admin.from("vertexa_doc_reads").update({ status: "descartado", resolved_at: new Date().toISOString() })
       .in("id", (stale as Row[]).map((r) => r.id)).eq("status", "lido");
@@ -214,8 +250,8 @@ Deno.serve(async (req: Request) => {
 
   // Rastro em segundo plano: a Conferência leva segundos até a decisão, e o "resolve" só existe depois dela.
   background(admin.from("vertexa_doc_reads").insert({
-    id: readId, clinic_id: clinicId, patient_id: patientId, kind, mode: result.mode, status: "lido", uploaded_by: profileId, doc_path: path,
-    fields_total: result.fields.length, fields_uncertain: result.fields.filter((f) => f.uncertain).length,
+    id: readId, clinic_id: clinicId, patient_id: patientId, kind, mode: result.mode, status: "lido", uploaded_by: profileId, doc_path: path || null,
+    fields_total: total, fields_uncertain: uncertain,
   }).then(({ error }) => { if (error) throw new Error(error.code ?? "insert"); }));
   return jsonResponse({ mode: result.mode, read_id: readId, result });
 });

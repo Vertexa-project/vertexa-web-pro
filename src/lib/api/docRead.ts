@@ -1,6 +1,7 @@
 // Ler PDF/foto — cliente da Edge Function `vertexa-doc-read` (a função só lê e deixa o rastro; quem grava é a Conferência).
 import { supabase } from "@/lib/supabase";
 import type { DocKind, DocReadResult } from "@/lib/domain/docImport";
+import type { SuppReadResult } from "@/lib/domain/supplementImport";
 
 export interface DocReadAnswer {
   mode: "demo" | "openai";
@@ -33,6 +34,18 @@ export const warmDocReader = () => { void invokeFn({ action: "ping" }).catch(() 
 export const readDocument = (patientId: string, kind: DocKind, filePath: string) =>
   invokeFn<DocReadAnswer>({ action: "read", patient_id: patientId, kind, file_path: filePath });
 
+export interface SupplementReadAnswer {
+  mode: "demo" | "openai";
+  read_id: string;
+  result: SuppReadResult;
+}
+
+/** Suplementos e manipulados: de um PDF/foto já enviado ao bucket, ou do texto colado pelo profissional (sem arquivo). */
+export const readSupplementsFile = (patientId: string, filePath: string) =>
+  invokeFn<SupplementReadAnswer>({ action: "read", patient_id: patientId, kind: "suplementos", file_path: filePath });
+export const readSupplementsText = (patientId: string, text: string) =>
+  invokeFn<SupplementReadAnswer>({ action: "read_text", patient_id: patientId, text });
+
 /** Rastro da decisão (quem confirmou/descartou e quantos campos foram corrigidos — sem valores). */
 export const resolveDocRead = (readId: string, decision: "confirmado" | "descartado", extra: { fieldsCorrected?: number; documentId?: string | null } = {}) =>
   invokeFn<{ ok: boolean }>({ action: "resolve", read_id: readId, decision, fields_corrected: extra.fieldsCorrected ?? 0, document_id: extra.documentId ?? null });
@@ -47,6 +60,8 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "Arquivo muito grande. O limite é 15 MB.",
   unsupported_type: "Formato não suportado. Envie PDF, JPG ou PNG.",
   unreadable_file: "Não consegui abrir este arquivo. Tente outro.",
+  empty_text: "Cole o texto da suplementação antes de ler.",
+  text_too_long: "Texto muito grande. Cole até 20 mil caracteres por vez.",
   already_resolved: "Esta leitura já foi decidida.",
 };
 export const friendlyDocReadError = (code: string) => MESSAGES[code] ?? "Não consegui ler o arquivo agora. Nada foi salvo. Tente de novo.";

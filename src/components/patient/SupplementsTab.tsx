@@ -3,6 +3,7 @@ import { Bell, Pencil, Pill, Plus, Trash2 } from "lucide-react";
 
 import { AsyncSection } from "./AsyncSection";
 import { GatedAction } from "./GatedAction";
+import { SupplementImportSection } from "./docimport/SupplementImportSection";
 import { SupplementEditorDialog } from "./SupplementEditorDialog";
 import {
   AlertDialog,
@@ -25,6 +26,7 @@ import type { PatientDetail, Supplement } from "@/types/db";
 /**
  * Editor de suplementos e medicamentos do paciente (autoria da web; o app LÊ a lista). CRUD por linha:
  * adicionar/editar via diálogo, excluir via AlertDialog (design system, não window.confirm — #19c).
+ * Importar de PDF/foto ou texto colado (SupplementImportSection) cria itens depois da Conferência, com a mesma regra de quem edita.
  * RBAC via GatedAction (médico/nutri editam; os demais veem read-only). NÃO renderiza o "tomado"
  * (estado do paciente/app). loading/empty/erro via AsyncSection.
  */
@@ -76,6 +78,8 @@ export function SupplementsTab({ patient }: { patient: PatientDetail }) {
           </GatedAction>
         </div>
       </div>
+
+      <SupplementImportSection patient={patient} existing={data ?? []} />
 
       <AsyncSection
         isLoading={isLoading}
