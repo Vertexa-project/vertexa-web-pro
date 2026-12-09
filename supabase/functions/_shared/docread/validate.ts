@@ -2,12 +2,16 @@
 // Usada na função (lado servidor) e na tela de Conferência (cada edição do profissional passa de novo por aqui).
 import { CONFIDENCE_MIN, type DocKind, type ReadField } from "./types.ts";
 import { parseDateBR, parseNumberBR, stripAccents } from "./numbers.ts";
+import { BLOCK_REGIONS, ITEM_TYPES } from "./blocks.ts";
 
 export type Rule =
   | { type: "date" }
   | { type: "num"; lo: number; hi: number; unit: string; integer?: boolean }
   | { type: "time" }
-  | { type: "text"; max: number };
+  | { type: "text"; max: number }
+  | { type: "enum"; values: readonly string[] }
+  /** Faixa de frequência cardíaca: "130" ou "120-140" (bpm, 30 a 230). */
+  | { type: "hr" };
 
 const FAT_PCT: [number, number] = [2, 70];
 export const BIO_RULES: Record<string, Rule> = {
@@ -33,11 +37,27 @@ export function ruleFor(kind: DocKind, key: string): Rule | null {
     if (/^m\d{1,2}(?:o\d{1,2})?\.i\d{1,2}$/.test(key)) return { type: "text", max: 80 };
     return null;
   }
-  if (/^d\d{1,2}\.e\d{1,2}\.sets$/.test(key)) return { type: "num", lo: 1, hi: 20, unit: "", integer: true };
-  if (/^d\d{1,2}\.e\d{1,2}\.reps$/.test(key)) return { type: "num", lo: 1, hi: 100, unit: "", integer: true };
-  if (/^d\d{1,2}\.e\d{1,2}\.load$/.test(key)) return { type: "num", lo: 0, hi: 500, unit: "kg" };
-  if (/^d\d{1,2}\.e\d{1,2}\.rest$/.test(key)) return { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
-  if (/^d\d{1,2}\.e\d{1,2}\.note$/.test(key)) return { type: "text", max: 200 };
+  const item = /^([dw])\d{1,2}\.e\d{1,2}\.([a-z]+)$/.exec(key);
+  if (!item) return null;
+  const week = item[1] === "w";
+  switch (item[2]) {
+    case "sets": return { type: "num", lo: 1, hi: 20, unit: "", integer: true };
+    case "reps": return { type: "num", lo: 1, hi: 100, unit: "", integer: true };
+    case "load": return { type: "num", lo: 0, hi: 500, unit: "kg" };
+    case "rest": return week ? null : { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
+    case "note": return { type: "text", max: 200 };
+    // Quadro #2660: aquecimento, cardio e mobilidade (tipo, tempo, distância, intensidade, frequência cardíaca, região)
+    case "tipo": return { type: "enum", values: ITEM_TYPES };
+    case "min": return { type: "num", lo: 0.5, hi: 360, unit: "min" };
+    case "sec": return { type: "num", lo: 5, hi: 3600, unit: "s", integer: true };
+    case "km": return { type: "num", lo: 0.1, hi: 200, unit: "km" };
+    case "intensity": return { type: "text", max: 40 };
+    case "hr": return { type: "hr" };
+    case "region": return { type: "enum", values: BLOCK_REGIONS };
+    case "name": return { type: "text", max: 80 };
+    case "freq": return week ? { type: "num", lo: 1, hi: 7, unit: "", integer: true } : null;
+    default: return null;
+  }
   return null;
 }
 
@@ -60,6 +80,14 @@ export function validateValue(kind: DocKind, key: string, value: string | null |
       return /^([01]?\d|2[0-3])[:h][0-5]\d$/.test(v) ? null : "Horário inválido. Use hh:mm.";
     case "text":
       return v.length <= rule.max ? null : `Texto longo demais (máx. ${rule.max}).`;
+    case "enum":
+      return rule.values.includes(v) ? null : "Escolha uma das opções.";
+    case "hr": {
+      const m = /^(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?$/.exec(v);
+      if (!m) return "Use um número (130) ou uma faixa (120-140).";
+      const lo = Number(m[1]), hi = m[2] ? Number(m[2]) : lo;
+      return lo >= 30 && hi <= 230 && lo <= hi ? null : "Fora da faixa esperada (30 a 230 bpm).";
+    }
     case "num": {
       const n = parseNumberBR(v, { integer: rule.integer });
       if (n == null) return rule.integer ? "Use um número inteiro." : "Número inválido.";
@@ -119,7 +147,7 @@ export function verifyAgainstText(fields: ReadField[], pages: string[]): ReadFie
     const v = f.value.trim();
     const d = digits(v);
     if (d === "") return f; // texto (nome de item) — sem número para conferir
-    const present = hay.includes(stripAccents(v)) || compact.includes(d);
+    const present = hay.includes(stripAccents(v)) || compact.includes(d) || (f.key.endsWith(".hr") && (v.match(/\d+/g) ?? []).every((n) => hay.includes(n)));
     return present ? f : { ...f, uncertain: true, reason: "Este número não aparece no texto do documento. Confira." };
   });
 }

@@ -21,6 +21,7 @@ import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
 import { findLibraryExercise } from "@/lib/domain/exerciseLibrary";
 import { formatNumber, formatWeight } from "@/lib/domain/format";
 import { formatReps, visibleColumns } from "@/lib/domain/workoutDisplay";
+import { BLOCK_KIND_LABEL, blockSummary, isExtraBlock, kindOf, weeklyText } from "@/lib/domain/trainingBlocks";
 import { muscleGroupLabel } from "@/lib/domain/muscleRecovery";
 import { muscleGroupLabelSafe } from "@/lib/domain/reportLabels";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
@@ -150,6 +151,23 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
               </div>
             </div>
 
+          {(data.week_blocks ?? []).length > 0 ? (
+            <Card data-testid="blocos-semana">
+              <CardHeader className="space-y-0">
+                <CardTitle className="text-base">Na semana toda</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 pt-0">
+                {(data.week_blocks ?? []).map((b, i) => (
+                  <div key={i} className="min-w-0 text-sm">
+                    <Badge tone="muted">{BLOCK_KIND_LABEL[kindOf(b)]}</Badge>{" "}
+                    <span className="font-medium text-foreground">{b.name}</span>
+                    <span className="text-muted-foreground"> · {[weeklyText(b.times_per_week), blockSummary(b)].filter(Boolean).join(" · ")}</span>
+                    {b.notes ? <p className="mt-0.5 text-xs text-muted-foreground">{b.notes}</p> : null}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
           {data.workouts.map((w) => {
             const cols = visibleColumns(w.workout_exercises);
             return (
@@ -205,7 +223,14 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-muted-foreground sm:px-4">
-                          {ex.sets != null ? formatNumber(Number(ex.sets), 1) : "—"} × {formatReps(ex.reps) ?? "—"}
+                          {isExtraBlock(ex.kind) ? (
+                            <span data-testid="bloco-resumo">
+                              <Badge tone="muted">{BLOCK_KIND_LABEL[kindOf(ex)]}</Badge>{" "}
+                              {blockSummary(ex) || "—"}
+                            </span>
+                          ) : (
+                            <>{ex.sets != null ? formatNumber(Number(ex.sets), 1) : "—"} × {formatReps(ex.reps) ?? "—"}</>
+                          )}
                         </td>
                         {cols.load ? (
                           <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">

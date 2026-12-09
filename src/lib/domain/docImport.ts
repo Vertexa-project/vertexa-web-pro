@@ -9,7 +9,9 @@ import { canWriteSurface, DISCIPLINE_REASON, type DisciplinePermissions, type Sc
 import type { MealInput } from "@/lib/api/planMutations";
 import type { WorkoutInput } from "@/lib/api/planMutations";
 import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
-import { buildExerciseMatcher, type ExerciseMatch } from "@/lib/domain/exerciseMatch";
+import { buildExerciseMatcher, suggestByRegion, type ExerciseMatch } from "@/lib/domain/exerciseMatch";
+import type { WeekBlockInput, WorkoutExerciseInput } from "@/lib/api/planMutations";
+import type { BlockKind } from "@/lib/domain/trainingBlocks";
 
 export type { DocKind, DocReadResult, ReadField };
 
@@ -128,23 +130,60 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
 }
 
 // ───────────────────────── treino × biblioteca de exercícios
-/** Chaves de exercício ("d0.e1") do treino lido, na ordem do documento, com o nome escrito nele. */
-export function workoutExercises(result: DocReadResult): { key: string; group: string; name: string }[] {
-  const seen = new Set<string>();
-  const out: { key: string; group: string; name: string }[] = [];
-  for (const f of result.fields) {
-    const ek = f.key.split(".").slice(0, 2).join(".");
-    if (seen.has(ek) || !/\.sets$/.test(f.key)) continue;
-    seen.add(ek);
-    out.push({ key: ek, group: f.group ?? "", name: f.label.split(" · ")[0].trim() });
-  }
-  return out;
+export interface ImportedItem {
+  key: string;
+  group: string;
+  /** Nome escrito no documento (para linha que não foi entendida, o texto da linha). */
+  name: string;
+  /** null = musculação (sem campo de tipo); "" = linha ainda sem tipo; senão o valor lido. */
+  tipo: string | null;
+  region: string | null;
 }
 
-/** Correspondência de cada exercício do treino com a biblioteca (nome, apelido ou sinônimo simples). */
+/** Itens do treino lido (exercícios, aquecimento, cardio e mobilidade), na ordem do documento. */
+export function workoutItems(result: DocReadResult): ImportedItem[] {
+  const out = new Map<string, ImportedItem>();
+  const val = (k: string) => result.fields.find((f) => f.key === k)?.value ?? null;
+  for (const f of result.fields) {
+    const ek = f.key.split(".").slice(0, 2).join(".");
+    if (out.has(ek)) continue;
+    const named = val(`${ek}.name`);
+    out.set(ek, {
+      key: ek, group: f.group ?? "", name: (named ?? f.label.split(" · ")[0]).trim(),
+      tipo: result.fields.some((x) => x.key === `${ek}.tipo`) ? (val(`${ek}.tipo`) ?? "") : null,
+      region: val(`${ek}.region`),
+    });
+  }
+  return [...out.values()];
+}
+
+/** Chaves de exercício ("d0.e1") do treino lido, na ordem do documento, com o nome escrito nele. */
+export function workoutExercises(result: DocReadResult): { key: string; group: string; name: string }[] {
+  return workoutItems(result).map(({ key, group, name }) => ({ key, group, name }));
+}
+
+/** Parte da biblioteca que faz sentido para cada tipo de item (cardio só com cardio; mobilidade com mobilidade/equilíbrio). */
+export function libraryForTipo(tipo: string | null, library: ExerciseLibraryItem[]): ExerciseLibraryItem[] {
+  if (tipo === "cardio") return library.filter((i) => i.modality === "cardio" || i.groupKey === "cardio");
+  if (tipo === "mobilidade") return library.filter((i) => i.modality === "mobilidade" || i.modality === "equilibrio" || i.modality === "estabilidade" || i.groupKey === "mobilidade");
+  return library;
+}
+
+/** Correspondência de cada item do treino com a biblioteca (nome, apelido ou sinônimo simples; mobilidade também pela região do corpo). */
 export function matchWorkout(result: DocReadResult, library: ExerciseLibraryItem[]): Record<string, ExerciseMatch> {
-  const matcher = buildExerciseMatcher(library);
-  return Object.fromEntries(workoutExercises(result).map((e) => [e.key, matcher.match(e.name)]));
+  const matchers = new Map<string, ReturnType<typeof buildExerciseMatcher>>();
+  const matcherFor = (tipo: string | null) => {
+    const k = tipo === "cardio" || tipo === "mobilidade" ? tipo : "todos";
+    if (!matchers.has(k)) matchers.set(k, buildExerciseMatcher(libraryForTipo(k === "todos" ? null : k, library)));
+    return matchers.get(k)!;
+  };
+  const out: Record<string, ExerciseMatch> = {};
+  for (const it of workoutItems(result)) {
+    if (it.tipo === "" || it.tipo === "ignorar") continue; // linha ainda sem tipo: o profissional decide primeiro
+    const m = matcherFor(it.tipo).match(it.name);
+    out[it.key] = m.status === "none" && it.tipo === "mobilidade" ? suggestByRegion(it.region, libraryForTipo("mobilidade", library)) : m;
+  }
+  return out;
 }
 
 export function attachMatches(st: ConferenceState, matches: Record<string, ExerciseMatch> | undefined): ConferenceState {
@@ -269,36 +308,85 @@ export function inferMuscles(text: string): string[] {
     .map(([k]) => k);
 }
 
-/** Treino → dias do plano de treino (os mesmos de saveWorkoutPlan). */
+const BLOCK_KIND_SET: readonly string[] = ["aquecimento", "cardio", "mobilidade"];
+
+/** Um item do treino lido e conferido → exercício do plano (musculação) ou bloco de aquecimento/cardio/mobilidade. null = "Não importar". */
+function itemToExercise(result: DocReadResult, st: ConferenceState, ek: string): WorkoutExerciseInput | null {
+  const hasTipo = result.fields.some((f) => f.key === `${ek}.tipo`);
+  const tipo = hasTipo ? (st.values[`${ek}.tipo`] ?? "").trim() : "forca";
+  if (tipo === "ignorar" || tipo === "") return null;
+  const label = result.fields.find((f) => f.key.startsWith(`${ek}.`))?.label ?? ek;
+  const typed = (st.values[`${ek}.name`] ?? "").trim();
+  const name = typed || label.split(" · ")[0].trim();
+  const num = (k: string, integer = false) => parseNumberBR(st.values[`${ek}.${k}`] ?? "", { integer });
+  const lib = linkedExercise(st, ek);
+  const note = (st.values[`${ek}.note`] ?? "").trim();
+  if (tipo === "forca") {
+    const load = num("load");
+    const rest = num("rest", true);
+    const out: WorkoutExerciseInput = {
+      // ligado à biblioteca = o nome oficial do catálogo (é por ele que a animação aparece no app)
+      name: lib ? lib.name : name,
+      muscle_groups: lib && lib.muscleGroups.length > 0 ? lib.muscleGroups : inferMuscles(name),
+      sets: num("sets", true), reps: num("reps", true), load_kg: load != null && load > 0 ? load : null,
+    };
+    if (rest != null && rest > 0) out.rest_seconds = rest;
+    if (note) out.notes = note;
+    return out;
+  }
+  if (!BLOCK_KIND_SET.includes(tipo)) return null;
+  const sec = num("sec", true);
+  const min = num("min");
+  const km = num("km");
+  const hr = /^(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?$/.exec((st.values[`${ek}.hr`] ?? "").trim());
+  const load = num("load");
+  const region = (st.values[`${ek}.region`] ?? "").trim();
+  const out: WorkoutExerciseInput = {
+    name: lib ? lib.name : name,
+    muscle_groups: [],
+    kind: tipo as BlockKind,
+    sets: num("sets", true), reps: num("reps", true), load_kg: load != null && load > 0 ? load : null,
+    duration_seconds: sec ?? (min != null ? Math.round(min * 60) : null),
+    distance_m: km != null ? Math.round(km * 1000) : null,
+    intensity: (st.values[`${ek}.intensity`] ?? "").trim() || null,
+    hr_min: hr ? Number(hr[1]) : null,
+    hr_max: hr ? Number(hr[2] ?? hr[1]) : null,
+    mobility_region: tipo === "mobilidade" && region ? region : null,
+    library_id: lib?.id ?? null,
+  };
+  if (note) out.notes = note;
+  return out;
+}
+
+const exerciseKeys = (result: DocReadResult, gid: string) => [...new Set(result.fields.filter((f) => f.group === gid).map((f) => f.key.split(".").slice(0, 2).join(".")))];
+
+/** Treino → dias do plano de treino (os mesmos de saveWorkoutPlan). Blocos do dia (aquecimento, cardio, mobilidade) entram na ordem do documento. */
 export function buildWorkouts(result: DocReadResult, st: ConferenceState): WorkoutInput[] {
+  const days = result.groups.filter((g) => !g.id.startsWith("w"));
   // Letra do dia: a do documento ("Treino B"); "Dia 1" / "Superiores" recebem a próxima letra livre, na ordem do documento.
-  const fixed = new Set(result.groups.map((g) => /^Treino ([A-F])$/.exec(g.title)?.[1]).filter((x): x is string => Boolean(x)));
+  const fixed = new Set(days.map((g) => /^Treino ([A-F])$/.exec(g.title)?.[1]).filter((x): x is string => Boolean(x)));
   const free = "ABCDEF".split("").filter((l) => !fixed.has(l));
-  return result.groups.map((g) => {
+  return days.map((g) => {
     const letter = /^Treino ([A-F])$/.exec(g.title)?.[1] ?? free.shift() ?? null;
-    const exKeys = [...new Set(result.fields.filter((f) => f.group === g.id).map((f) => f.key.split(".").slice(0, 2).join(".")))];
-    const exercises = exKeys.map((ek) => {
-      const label = result.fields.find((f) => f.key === `${ek}.sets`)?.label ?? ek;
-      const name = label.split(" · ")[0].trim();
-      const int = (k: string) => parseNumberBR(st.values[`${ek}.${k}`] ?? "", { integer: true });
-      const load = parseNumberBR(st.values[`${ek}.load`] ?? "");
-      const lib = linkedExercise(st, ek);
-      const rest = int("rest");
-      const note = (st.values[`${ek}.note`] ?? "").trim();
-      const out: WorkoutInput["exercises"][number] = {
-        // ligado à biblioteca = o nome oficial do catálogo (é por ele que a animação aparece no app)
-        name: lib ? lib.name : name,
-        muscle_groups: lib && lib.muscleGroups.length > 0 ? lib.muscleGroups : inferMuscles(name),
-        sets: int("sets"), reps: int("reps"), load_kg: load != null && load > 0 ? load : null,
-      };
-      if (rest != null && rest > 0) out.rest_seconds = rest;
-      if (note) out.notes = note;
-      return out;
-    });
+    const exercises = exerciseKeys(result, g.id).map((ek) => itemToExercise(result, st, ek)).filter((e): e is WorkoutExerciseInput => e != null);
     const main = inferMuscles(`${g.subtitle ?? ""} ${g.title}`)[0] ?? exercises.flatMap((e) => e.muscle_groups)[0] ?? null;
     const named = g.subtitle?.trim() ? (/^Treino [A-F]$/.test(g.title) ? g.subtitle.trim() : `${g.title} · ${g.subtitle.trim()}`) : g.title;
     return { letter, name: named, primary_muscle_group: main, estimated_minutes: null, exercises };
   });
+}
+
+/** Blocos da semana toda ("Cardio 3x por semana 30 min"): aquecimento/cardio/mobilidade sem dia. */
+export function buildWeekBlocks(result: DocReadResult, st: ConferenceState): WeekBlockInput[] {
+  const out: WeekBlockInput[] = [];
+  for (const g of result.groups.filter((x) => x.id.startsWith("w"))) {
+    for (const ek of exerciseKeys(result, g.id)) {
+      const ex = itemToExercise(result, st, ek);
+      if (!ex || !ex.kind || ex.kind === "forca") continue;
+      const times = parseNumberBR(st.values[`${ek}.freq`] ?? "", { integer: true });
+      out.push({ ...ex, kind: ex.kind as WeekBlockInput["kind"], times_per_week: times });
+    }
+  }
+  return out;
 }
 
 export const IMPORTED_PLAN_TITLE: Record<Exclude<DocKind, "bioimpedancia">, string> = {

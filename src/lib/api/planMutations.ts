@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { isExtraBlock, type BlockKind } from "@/lib/domain/trainingBlocks";
 
 export interface WorkoutExerciseInput {
   name: string;
@@ -10,6 +11,21 @@ export interface WorkoutExerciseInput {
   notes?: string | null;
   /** Intervalo entre séries, em segundos. */
   rest_seconds?: number | null;
+  /** Quadro #2660: tipo do item (padrão = musculação) e campos de aquecimento, cardio e mobilidade. */
+  kind?: BlockKind;
+  duration_seconds?: number | null;
+  distance_m?: number | null;
+  intensity?: string | null;
+  hr_min?: number | null;
+  hr_max?: number | null;
+  mobility_region?: string | null;
+  library_id?: string | null;
+}
+
+/** Bloco da semana toda ("Cardio 3x por semana 30 min"): mesmos campos, sem dia. */
+export interface WeekBlockInput extends WorkoutExerciseInput {
+  kind: Exclude<BlockKind, "forca">;
+  times_per_week?: number | null;
 }
 
 export interface WorkoutInput {
@@ -26,6 +42,8 @@ export interface SaveWorkoutPlanInput {
   title: string;
   goal: string | null;
   workouts: WorkoutInput[];
+  /** Blocos da semana toda (cardio/mobilidade sem dia). */
+  weekBlocks?: WeekBlockInput[];
   /** true = já salva publicada. Padrão: rascunho até a 1ª publicação; plano que o paciente já vê continua visível. */
   publish?: boolean;
 }
@@ -40,7 +58,10 @@ export interface SaveWorkoutPlanInput {
  * o servidor resolve o autor pelo próprio chamador.
  */
 export async function saveWorkoutPlan(input: SaveWorkoutPlanInput): Promise<void> {
-  const { error } = await supabase.rpc("save_workout_plan_v2", {
+  const weekBlocks = input.weekBlocks ?? [];
+  // Só usa a gravação nova (v3) quando o plano tem aquecimento, cardio ou mobilidade; plano só de musculação grava como sempre.
+  const extra = weekBlocks.length > 0 || input.workouts.some((w) => w.exercises.some((ex) => isExtraBlock(ex.kind)));
+  const args = {
     p_publish: input.publish ?? false,
     p_patient_id: input.patientId,
     p_title: input.title,
@@ -58,10 +79,27 @@ export async function saveWorkoutPlan(input: SaveWorkoutPlanInput): Promise<void
         load_kg: ex.load_kg,
         notes: ex.notes ?? null,
         rest_seconds: ex.rest_seconds ?? null,
+        ...(extra ? blockPayload(ex) : {}),
       })),
     })),
-  });
+  };
+  const { error } = extra
+    ? await supabase.rpc("save_workout_plan_v3", { ...args, p_week_blocks: weekBlocks.map((b) => ({ ...blockPayload(b), name: b.name, sets: b.sets ?? null, reps: b.reps ?? null, times_per_week: b.times_per_week ?? null, notes: b.notes ?? null })) })
+    : await supabase.rpc("save_workout_plan_v2", args);
   if (error) throw error;
+}
+
+function blockPayload(ex: WorkoutExerciseInput) {
+  return {
+    kind: ex.kind ?? "forca",
+    duration_seconds: ex.duration_seconds ?? null,
+    distance_m: ex.distance_m ?? null,
+    intensity: ex.intensity ?? null,
+    hr_min: ex.hr_min ?? null,
+    hr_max: ex.hr_max ?? null,
+    mobility_region: ex.mobility_region ?? null,
+    library_id: ex.library_id ?? null,
+  };
 }
 
 export interface MealInput {

@@ -3,7 +3,8 @@
 // qualquer dúvida (parecido, mais de um candidato, nada) vira "conferir" e quem decide é o profissional.
 import { normalizeExerciseName, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 
-export type MatchStatus = "linked" | "ambiguous" | "similar" | "none";
+/** "region" = nada com o mesmo nome, mas há exercícios de mobilidade da mesma região do corpo (sugestão fraca: não trava o Confirmar). */
+export type MatchStatus = "linked" | "ambiguous" | "similar" | "none" | "region";
 export type MatchVia = "nome" | "apelido" | "sinonimo";
 
 export interface ExerciseMatch {
@@ -104,4 +105,14 @@ export function buildExerciseMatcher(items: ExerciseLibraryItem[]): ExerciseMatc
 
 export function matchExercise(name: string, items: ExerciseLibraryItem[]): ExerciseMatch {
   return buildExerciseMatcher(items).match(name);
+}
+
+/** Sugestão pela região do corpo (mobilidade): só quando o nome não achou nada. Até 4 exercícios de mobilidade/equilíbrio dessa região. */
+export function suggestByRegion(region: string | null | undefined, items: ExerciseLibraryItem[]): ExerciseMatch {
+  if (!region) return NONE;
+  const candidates = items
+    .filter((i) => i.mobilityRegions.includes(region as ExerciseLibraryItem["mobilityRegions"][number]))
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .slice(0, 4);
+  return candidates.length > 0 ? { status: "region", item: null, candidates, via: null } : NONE;
 }

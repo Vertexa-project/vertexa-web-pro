@@ -1,6 +1,7 @@
 // Tipos do banco VERTEXA (derivados de docs/SCHEMA.sql).
 // Compartilhado com o app paciente — NÃO renomear tabelas/colunas sem alinhar.
 // Ideal pós-MVP: gerar via `supabase gen types typescript`.
+import type { WeekBlock } from "@/lib/domain/trainingBlocks";
 
 // ========== ENUMS ==========
 export type UserRole = "professional" | "patient" | "admin";
@@ -92,6 +93,8 @@ export interface WorkoutPlan {
   is_draft?: boolean | null;
   published_at?: string | null;
   published_by?: string | null;
+  /** Quadro #2660: blocos da semana toda (cardio/mobilidade sem dia). */
+  week_blocks?: WeekBlock[] | null;
 }
 
 export interface Workout {
@@ -116,6 +119,15 @@ export interface WorkoutExercise {
   gif_url: string | null;
   notes: string | null;
   order_index: number | null;
+  /** Quadro #2660: tipo e campos de aquecimento, cardio e mobilidade (ausentes em banco sem a migração; vale musculação). */
+  kind?: "forca" | "aquecimento" | "cardio" | "mobilidade" | null;
+  duration_seconds?: number | null;
+  distance_m?: number | null;
+  intensity?: string | null;
+  hr_min?: number | null;
+  hr_max?: number | null;
+  mobility_region?: string | null;
+  library_id?: string | null;
 }
 
 export interface NutritionPlan {

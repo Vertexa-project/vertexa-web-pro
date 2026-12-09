@@ -7,7 +7,7 @@ import { registerPatientDocument, removeDocumentObject, type RegisterDocumentInp
 import { resolveDocRead } from "@/lib/api/docRead";
 import { saveNutritionPlan, saveWorkoutPlan, type SaveNutritionPlanInput, type SaveWorkoutPlanInput } from "@/lib/api/planMutations";
 import {
-  buildAssessment, buildMeals, buildWorkouts, conferenceStatus, correctedCount, documentTitle, DOC_KIND_SURFACE, IMPORTED_PLAN_TITLE,
+  buildAssessment, buildMeals, buildWeekBlocks, buildWorkouts, conferenceStatus, correctedCount, documentTitle, DOC_KIND_SURFACE, IMPORTED_PLAN_TITLE,
   type ConferenceState, type DocKind, type DocReadResult,
 } from "@/lib/domain/docImport";
 import { WriteForbiddenError } from "@/lib/domain/disciplines";
@@ -89,7 +89,7 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
     } else {
       const workouts = buildWorkouts(a.result, a.state).filter((w) => w.exercises.length > 0);
       if (workouts.length === 0) throw new ImportValidationError("Nenhum exercício para salvar.");
-      await deps.saveWorkout({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.treino, goal: null, workouts });
+      await deps.saveWorkout({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.treino, goal: null, workouts, weekBlocks: buildWeekBlocks(a.result, a.state) });
     }
     progress.wrote = true;
   }

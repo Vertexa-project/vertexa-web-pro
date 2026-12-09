@@ -22,7 +22,8 @@ import { findLibraryExercise } from "@/lib/domain/exerciseLibrary";
 import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
 import { captureException } from "@/lib/observability/sentry";
 import { validateRepsInput } from "@/lib/domain/workoutDisplay";
-import type { SaveWorkoutPlanInput } from "@/lib/api/planMutations";
+import type { SaveWorkoutPlanInput, WeekBlockInput, WorkoutExerciseInput } from "@/lib/api/planMutations";
+import { BLOCK_KIND_LABEL, blockSummary, isExtraBlock, kindOf, type WeekBlock } from "@/lib/domain/trainingBlocks";
 import { AiDraftBanner } from "./AiDraftBanner";
 import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
 import type { PatientDetail, WorkoutPlanFull } from "@/types/db";
@@ -37,6 +38,8 @@ interface ExerciseForm {
   notes: string;
   /** Intervalo em segundos. */
   rest: string;
+  /** Quadro #2660: tipo e campos de aquecimento, cardio e mobilidade — o editor não mexe, só devolve como estavam ao salvar. */
+  block?: Pick<WorkoutExerciseInput, "kind" | "duration_seconds" | "distance_m" | "intensity" | "hr_min" | "hr_max" | "mobility_region" | "library_id">;
 }
 interface WorkoutForm {
   letter: string;
@@ -49,6 +52,8 @@ interface PlanForm {
   title: string;
   goal: string;
   workouts: WorkoutForm[];
+  /** Blocos da semana toda: preservados como estão. */
+  weekBlocks?: WeekBlock[];
 }
 
 const emptyExercise = (): ExerciseForm => ({ name: "", muscleGroups: "", sets: "", reps: "", load: "", notes: "", rest: "" });
@@ -59,6 +64,7 @@ function fromExisting(plan: WorkoutPlanFull | null): PlanForm {
   return {
     title: plan.title,
     goal: plan.goal ?? "",
+    weekBlocks: plan.week_blocks ?? [],
     workouts: plan.workouts.map((w) => ({
       letter: w.letter ?? "",
       name: w.name,
@@ -73,6 +79,9 @@ function fromExisting(plan: WorkoutPlanFull | null): PlanForm {
             load: ex.load_kg?.toString() ?? "",
             notes: ex.notes ?? "",
             rest: ex.rest_seconds?.toString() ?? "",
+            ...(isExtraBlock(ex.kind)
+              ? { block: { kind: kindOf(ex), duration_seconds: ex.duration_seconds ?? null, distance_m: ex.distance_m ?? null, intensity: ex.intensity ?? null, hr_min: ex.hr_min ?? null, hr_max: ex.hr_max ?? null, mobility_region: ex.mobility_region ?? null, library_id: ex.library_id ?? null } }
+              : {}),
           }))
         : [emptyExercise()],
     })),
@@ -165,7 +174,11 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
             load_kg: e.load ? Number(e.load) : null,
             notes: e.notes.trim() || null,
             rest_seconds: e.rest ? Number(e.rest) : null,
+            ...(e.block ?? {}),
           })),
+      })),
+      weekBlocks: (form.weekBlocks ?? []).map((b): WeekBlockInput => ({
+        ...b, kind: b.kind as WeekBlockInput["kind"], muscle_groups: [], sets: b.sets ?? null, reps: b.reps ?? null, load_kg: null,
       })),
     };
     save.mutate(input, {
@@ -290,6 +303,11 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
                             aria-hidden
                           />
                         )}
+                        {ex.block ? (
+                          <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary-ink" title={blockSummary({ ...ex.block, sets: ex.sets ? Number(ex.sets) : null, reps: ex.reps ? Number(ex.reps) : null })}>
+                            {BLOCK_KIND_LABEL[kindOf(ex.block)]}
+                          </span>
+                        ) : null}
                         <ExerciseNameInput
                           value={ex.name}
                           items={library.items}

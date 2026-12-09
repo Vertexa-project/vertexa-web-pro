@@ -111,6 +111,27 @@ describe("confirmar importação", () => {
   });
 });
 
+describe("Quadro #2660: treino com aquecimento, cardio e mobilidade", () => {
+  it("confirmado: o plano vai com os blocos do dia e os da semana, e só depois o documento", async () => {
+    const d = mkDeps();
+    const a = settle(base("treino", "treino-c2660-cardio-semanal-tabela"));
+    // o profissional escolhe o que fazer com a linha solta e a região que faltava
+    let st = pickOption("treino", a.result, a.state, "d1.e3.tipo", "ignorar", TODAY);
+    st = pickOption("treino", a.result, st, "w0.e2.region", "quadril", TODAY);
+    await confirmImport({ ...a, state: st }, freshProgress(), d);
+    expect(d.calls).toEqual(["workout", "document", "resolve"]);
+    const input = vi.mocked(d.saveWorkout).mock.calls[0][0];
+    expect(input.workouts.map((w) => w.exercises.length)).toEqual([3, 3]);
+    expect(input.weekBlocks!.map((b) => [b.kind, b.name, b.times_per_week])).toEqual([["cardio", "Cardio", 3], ["mobilidade", "Mobilidade de tornozelo", 7], ["mobilidade", "Alongamento geral", null]]);
+  });
+  it("com linha não entendida sem decidir o tipo, nada é gravado", async () => {
+    const d = mkDeps();
+    const result = readDemo({ kind: "treino", pages: ["Treino A\nSupino reto 4x10 20 kg\nFazer o treino 5 dias seguidos sem pausa longa"], isImage: false, patientName: null, today: TODAY });
+    await expect(confirmImport({ ...base("treino", "treino-mariana-teste"), result, state: initConference(result) }, freshProgress(), d)).rejects.toBeInstanceOf(ConferenceBlockedError);
+    expect(d.calls).toEqual([]);
+  });
+});
+
 describe("descartar importação", () => {
   it("não grava avaliação, plano nem documento: só o rastro e a remoção do arquivo", async () => {
     const d = mkDeps();

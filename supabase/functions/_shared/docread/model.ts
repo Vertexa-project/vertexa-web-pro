@@ -8,7 +8,7 @@ import { CONFIDENCE_MIN, NOTICE_UNREADABLE, type DocKind, type DocReadResult, ty
 const KEYS_HELP: Record<DocKind, string> = {
   bioimpedancia: `Chaves permitidas (group sempre null): ${BIO_DEFS.map((d) => d.key).join(", ")}. Data em dd/mm/aaaa; números com vírgula decimal e sem unidade (peso em kg, gordura em %, água em L, tmb em kcal, circunferências em cm).`,
   dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade). "Opção 1/2/3" NUNCA é alimento: a Opção 1 são os itens do próprio group m0 (subtitle "Opção 1"); a Opção 2 é outro group {id:"m0o2",title:"Café da manhã",subtitle:"Opção 2"} com itens "m0o2.i0"… e "m0o2.kcal" se houver. "2 ovos + 2 claras" = dois itens. "A ou B" com quantidade dos dois = um item com value "1 un (ou 2 fatias de pão integral)".',
-  treino: 'Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (label = "Nome do exercício · séries"/"· repetições"/"· carga"; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. 8–12): value null e options com os valores. Também, só quando o documento disser: "d0.e0.rest" (descanso em segundos, label "· descanso") e "d0.e0.note" (observação do exercício, label "· observação"). Fichas "Dia 1" ou "Superiores/Inferiores" também são dias (title = "Dia 1", "Superiores").',
+  treino: 'Quadro #2660 — além da musculação, o treino traz AQUECIMENTO, CARDIO e MOBILIDADE. Todo item que NÃO é musculação leva a chave "dX.eN.tipo" (value: "aquecimento", "cardio" ou "mobilidade"; label "Nome · tipo"); musculação não leva ".tipo". Campos do bloco (todos opcionais, só quando o documento disser): ".min" (tempo em minutos, decimal com vírgula), ".sec" (tempo em segundos, inteiro; use quando o documento escreve "30s"), ".km" (distância em km), ".intensity" (zona ou palavra: "Zona 2", "Leve", "Moderada"), ".hr" (frequência cardíaca "120-140" ou "130", em bpm), ".sets"/".reps" (ex.: "2x30s" = sets 2 + sec 30; "10 rep" = reps 10), ".region" (só mobilidade: quadril, tornozelo, coluna_toracica, ombros, core ou equilibrio), ".note". Bloco da SEMANA toda ("Cardio 3x por semana 30 min", "Mobilidade todos os dias") vai em um group {id:"w0",title:"Na semana"} com chaves "w0.e0.tipo", "w0.e0.min", "w0.e0.freq" (vezes por semana, 1 a 7)… Linha do dia que você NÃO entendeu vira um item com ".tipo" value null e ".name" = texto original copiado (o profissional decide). Nunca descarte linha em silêncio. Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (label = "Nome do exercício · séries"/"· repetições"/"· carga"; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. 8–12): value null e options com os valores. Também, só quando o documento disser: "d0.e0.rest" (descanso em segundos, label "· descanso") e "d0.e0.note" (observação do exercício, label "· observação"). Fichas "Dia 1" ou "Superiores/Inferiores" também são dias (title = "Dia 1", "Superiores").',
 };
 
 export function buildSystemPrompt(): string {
@@ -34,7 +34,7 @@ export const DOC_JSON_SCHEMA = {
         type: "object", additionalProperties: false,
         required: ["key", "group", "label", "value", "source", "page", "confidence", "options"],
         properties: {
-          key: { type: "string" }, group: { type: ["string", "null"] }, label: { type: "string" }, value: { type: ["string", "null"] },
+          key: { type: "string", description: "Treino: dX.eN.sets|reps|load|rest|note (musculação) e, para aquecimento/cardio/mobilidade, dX.eN.tipo|min|sec|km|intensity|hr|region|note e wN.eN.freq (bloco da semana)." }, group: { type: ["string", "null"] }, label: { type: "string" }, value: { type: ["string", "null"] },
           source: { type: ["string", "null"] }, page: { type: ["integer", "null"] }, confidence: { type: "number" },
           options: { type: ["array", "null"], items: { type: "string" } },
         },
@@ -44,6 +44,8 @@ export const DOC_JSON_SCHEMA = {
   },
 } as const;
 
+/** Unidade de cada campo pelo final da chave. */
+const UNIT_BY_SUFFIX: Record<string, string> = { kcal: "kcal", load: "kg", rest: "s", sec: "s", min: "min", km: "km", hr: "bpm" };
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 120): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -67,7 +69,7 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
   for (const g of raw.groups) {
     if (!isObj(g)) return null;
     const id = str(g.id, 12), title = str(g.title, 60);
-    if (!id || !title || !/^(?:[md]\d{1,2}|m\d{1,2}o\d{1,2})$/.test(id)) continue;
+    if (!id || !title || !/^(?:[mdw]\d{1,2}|m\d{1,2}o\d{1,2})$/.test(id)) continue;
     if (kind === "bioimpedancia") continue;
     if ((kind === "dieta") !== id.startsWith("m")) continue;
     const om = /^(m\d{1,2})o(\d{1,2})$/.exec(id);
@@ -92,8 +94,8 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
     const value = cleanValue(kind, key, str(f.value, 80));
     const isItemOrEx = !def;
     fields.push({
-      key, group, label: def?.label ?? str(f.label, 80) ?? key, value, unit: def?.unit ?? (key.endsWith(".kcal") ? "kcal" : key.endsWith(".load") ? "kg" : key.endsWith(".rest") ? "s" : null),
-      required: def?.required ?? false,
+      key, group, label: def?.label ?? str(f.label, 80) ?? key, value, unit: def?.unit ?? UNIT_BY_SUFFIX[key.slice(key.lastIndexOf(".") + 1)] ?? null,
+      required: def?.required ?? (kind === "treino" && /^[dw]\d{1,2}\.e\d{1,2}\.(?:tipo|name)$/.test(key)),
       uncertain: conf < CONFIDENCE_MIN || (isItemOrEx && value == null && /\.i\d+$/.test(key)),
       reason: conf < CONFIDENCE_MIN ? "Leitura com pouca certeza." : isItemOrEx && value == null && /\.i\d+$/.test(key) ? "O documento não traz a quantidade." : null,
       options: options && options.length ? options : null, source: str(f.source, 100), page: typeof f.page === "number" && f.page >= 1 && f.page <= 200 ? Math.trunc(f.page) : null, confidence: conf,

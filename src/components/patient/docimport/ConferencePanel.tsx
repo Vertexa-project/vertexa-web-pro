@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  conferenceStatus, DEMO_BADGE, DOC_KIND_LABEL, fieldError, linkedExercise, LINK_NONE, markChecked, pickOption, setExerciseLink, setFieldValue,
+  conferenceStatus, DEMO_BADGE, DOC_KIND_LABEL, fieldError, libraryForTipo, linkedExercise, LINK_NONE, markChecked, pickOption, setExerciseLink, setFieldValue,
   type ConferenceState, type DocKind, type DocReadResult, type ReadField,
 } from "@/lib/domain/docImport";
+import { BLOCK_REGIONS, ITEM_TYPES, ITEM_TYPE_LABEL, REGION_NAME } from "../../../../supabase/functions/_shared/docread/blocks";
 import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { cn } from "@/lib/utils";
 import { PdfPagesPreview } from "./PdfPagesPreview";
@@ -35,7 +36,11 @@ interface Props {
   onDiscard: () => void;
 }
 
-const SUB_LABEL: Record<string, string> = { sets: "Séries", reps: "Repetições", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação" };
+const SUB_LABEL: Record<string, string> = {
+  sets: "Séries", reps: "Repetições", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação",
+  tipo: "Tipo", min: "Tempo (min)", sec: "Tempo (s)", km: "Distância (km)", intensity: "Intensidade", hr: "Freq. cardíaca (bpm)", region: "Região do corpo",
+  freq: "Vezes por semana", name: "Texto do documento",
+};
 
 /** Vínculo de um exercício do treino com a biblioteca: ligado, a conferir (parecidos) ou fora do catálogo. */
 function LibraryLink({ ek, name, state, library, disabled, onChange }: {
@@ -46,7 +51,7 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
   const choice = state.links?.[ek];
   const linked = linkedExercise(state, ek);
   const unresolved = (match.status === "ambiguous" || match.status === "similar") && !choice;
-  const keep = choice === LINK_NONE || (match.status === "none" && !choice);
+  const keep = choice === LINK_NONE || ((match.status === "none" || match.status === "region") && !choice);
   const value = choice ?? (match.status === "linked" && match.item ? match.item.id : "");
   const groups = [...new Set(library.map((i) => i.groupLabel))];
   const id = `lib-${ek}`;
@@ -68,6 +73,9 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
           {match.status === "ambiguous" ? "Mais de um exercício da biblioteca combina" : "Achei exercícios parecidos na biblioteca"}: escolha um ou mantenha o nome do documento.
         </p>
       ) : null}
+      {!linked && match.status === "region" && !choice ? (
+        <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca, mas há exercícios da mesma região do corpo. Se quiser, escolha um; senão fica com o nome do documento.</p>
+      ) : null}
       {!linked && match.status === "none" && !choice ? (
         <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca. Fica como texto livre, sem animação; se quiser, escolha um da lista.</p>
       ) : null}
@@ -82,7 +90,7 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
         {unresolved ? <option value="">Escolha na biblioteca…</option> : null}
         <option value={LINK_NONE}>Manter «{name}» como está no documento</option>
         {match.candidates.length > 0 ? (
-          <optgroup label="Parecidos">
+          <optgroup label={match.status === "region" ? "Da mesma região" : "Parecidos"}>
             {match.candidates.map((c) => (
               <option key={`c-${c.id}`} value={c.id}>{c.name}</option>
             ))}
@@ -142,7 +150,7 @@ function FieldExtras({ kind, result, state, field, today, label, disabled, onCha
         </div>
       ) : null}
       {pending ? (
-        <Button type="button" size="sm" variant="outline" aria-label={`Conferido, está certo: ${label}`} disabled={disabled || Boolean(err) || value.trim() === ""} onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
+        <Button type="button" size="sm" variant="outline" aria-label={`Conferido, está certo: ${label}`} disabled={disabled || Boolean(err) || (field.required && value.trim() === "")} onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
           Conferido, está certo
         </Button>
       ) : null}
@@ -155,6 +163,31 @@ function FieldExtras({ kind, result, state, field, today, label, disabled, onCha
           <p className="text-xs text-muted-foreground">{field.value == null ? "Não encontrado no documento." : "Sem trecho de origem."}</p>
         )
       ) : null}
+    </div>
+  );
+}
+
+
+/** Campo de escolha fechada (tipo do item, região do corpo). Escolher já conta como conferido. */
+function ChoiceBox({ field, label, options, placeholder, common, today }: {
+  field: ReadField; label: string; options: Array<[string, string]>; placeholder: string; today: string;
+  common: Pick<FieldBoxProps, "kind" | "result" | "state" | "disabled" | "onChange">;
+}) {
+  const { kind, result, state, disabled, onChange } = common;
+  const pending = field.uncertain && !state.checked[field.key];
+  const value = state.values[field.key] ?? "";
+  const id = `conf-${field.key}`;
+  return (
+    <div data-testid={`field-${field.key}`} data-uncertain={pending ? "true" : "false"} className={cn("min-w-0 rounded-md border p-2", pending ? "border-primary bg-primary/5" : "border-border")}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <label htmlFor={id} className={cn("text-xs font-medium", pending ? "text-primary-ink" : "text-foreground")}>{label}</label>
+        {pending ? <span className="text-xs font-semibold text-primary-ink">conferir</span> : null}
+      </div>
+      <NativeSelect id={id} className="mt-1.5 h-9 text-xs" disabled={disabled} value={value} onChange={(e) => onChange(pickOption(kind, result, state, field.key, e.target.value, today))}>
+        {value === "" || !options.some(([v]) => v === value) ? <option value="">{placeholder}</option> : null}
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </NativeSelect>
+      {pending && field.reason ? <p className="mt-1 text-xs text-primary-ink">{field.reason}</p> : null}
     </div>
   );
 }
@@ -239,6 +272,9 @@ export function ConferencePanel(p: Props) {
                 {g.title}
                 {g.subtitle ? <span className="font-normal text-muted-foreground"> · {g.subtitle}</span> : null}
               </h4>
+              {g.id.startsWith("w") ? (
+                <p className="text-xs text-muted-foreground">Blocos da semana toda, que não são de um dia só. Vão para o plano como «vezes por semana».</p>
+              ) : null}
               {optCount > 1 ? (
                 <p className="text-xs text-muted-foreground">
                   {optCount} opções nesta refeição: o paciente segue uma delas, e as calorias não se somam.
@@ -256,27 +292,53 @@ export function ConferencePanel(p: Props) {
                 <div className="space-y-2">
                   {[...new Set(fields.map((f) => f.key.split(".").slice(0, 2).join(".")))].map((ek) => {
                     const subs = fields.filter((f) => f.key.startsWith(`${ek}.`));
-                    const name = subs[0]?.label.split(" · ")[0] ?? ek;
-                    const main = subs.filter((f) => /\.(sets|reps|load)$/.test(f.key));
-                    const extra = subs.filter((f) => /\.(rest|note)$/.test(f.key));
-                    const subLabel = (f: ReadField) => SUB_LABEL[f.key.split(".")[2]] ?? f.label;
+                    const tipoField = subs.find((f) => f.key === `${ek}.tipo`);
+                    const tipo = tipoField ? (p.state.values[tipoField.key] ?? "") : "forca";
+                    const name = (p.state.values[`${ek}.name`] ?? "").trim() || subs[0]?.label.split(" · ")[0] || ek;
+                    const suffix = (f: ReadField) => f.key.split(".")[2];
+                    const main = subs.filter((f) => /^(?:sets|reps|load|min|sec|km|freq)$/.test(suffix(f)));
+                    const mid = subs.filter((f) => /^(?:intensity|hr)$/.test(suffix(f)));
+                    const extra = subs.filter((f) => /^(?:rest|note|name)$/.test(suffix(f)));
+                    const regionField = subs.find((f) => suffix(f) === "region");
+                    const subLabel = (f: ReadField) => SUB_LABEL[suffix(f)] ?? f.label;
+                    const itemLibrary = p.library ? libraryForTipo(tipo, p.library) : undefined;
                     return (
-                      <div key={ek} className="min-w-0 rounded-md border p-2" role="group" aria-label={name}>
-                        <p className="mb-2 break-words text-sm font-medium text-foreground">{name}</p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {main.map((f) => (
-                            <FieldBox key={f.key} {...common} field={f} compact label={subLabel(f)} />
-                          ))}
-                          {extra.map((f) => (
-                            <div key={f.key} className={cn("min-w-0", f.key.endsWith(".note") ? "col-span-2" : "col-span-1")}>
-                              <FieldBox {...common} field={f} compact label={subLabel(f)} />
-                            </div>
-                          ))}
+                      <div key={ek} data-testid={`item-${ek}`} data-tipo={tipo || "sem-tipo"} className="min-w-0 rounded-md border p-2" role="group" aria-label={name}>
+                        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Badge tone={tipo === "forca" || tipo === "" || tipo === "ignorar" ? "muted" : "success"}>{tipo === "" ? "A conferir" : ITEM_TYPE_LABEL[tipo as keyof typeof ITEM_TYPE_LABEL] ?? tipo}</Badge>
+                          <p className="min-w-0 break-words text-sm font-medium text-foreground">{name}</p>
                         </div>
-                        {subs.filter((f) => f.uncertain && !p.state.checked[f.key]).map((f) => (
-                          <FieldExtras key={f.key} {...common} field={f} label={subLabel(f)} showSource={false} />
-                        ))}
-                        {p.library ? <LibraryLink ek={ek} name={name} state={p.state} library={p.library} disabled={p.busy} onChange={p.onChange} /> : null}
+                        {tipoField ? (
+                          <div className="mb-2">
+                            <ChoiceBox field={tipoField} label={subLabel(tipoField)} placeholder="Escolha o tipo…" today={p.today} common={common}
+                              options={ITEM_TYPES.map((t) => [t, ITEM_TYPE_LABEL[t]] as [string, string])} />
+                          </div>
+                        ) : null}
+                        {tipo === "ignorar" ? <p className="text-xs text-muted-foreground">Esta linha não vai para o plano.</p> : (
+                          <>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                              {main.map((f) => (
+                                <FieldBox key={f.key} {...common} field={f} compact label={subLabel(f)} />
+                              ))}
+                              {mid.map((f) => (
+                                <FieldBox key={f.key} {...common} field={f} compact label={subLabel(f)} />
+                              ))}
+                              {regionField ? (
+                                <ChoiceBox field={regionField} label={subLabel(regionField)} placeholder="Escolha a região…" today={p.today} common={common}
+                                  options={BLOCK_REGIONS.map((r) => [r, REGION_NAME[r]] as [string, string])} />
+                              ) : null}
+                              {extra.map((f) => (
+                                <div key={f.key} className={cn("min-w-0", /^(?:note|name)$/.test(suffix(f)) ? "col-span-2 sm:col-span-3" : "col-span-1")}>
+                                  <FieldBox {...common} field={f} compact label={subLabel(f)} />
+                                </div>
+                              ))}
+                            </div>
+                            {subs.filter((f) => f.uncertain && !p.state.checked[f.key] && f.key !== tipoField?.key && f.key !== regionField?.key).map((f) => (
+                              <FieldExtras key={f.key} {...common} field={f} label={subLabel(f)} showSource={false} />
+                            ))}
+                            {itemLibrary && p.state.matches?.[ek] ? <LibraryLink ek={ek} name={name} state={p.state} library={itemLibrary} disabled={p.busy} onChange={p.onChange} /> : null}
+                          </>
+                        )}
                         {subs[0]?.source ? (
                           <p className="mt-1.5 break-words text-xs text-muted-foreground">
                             Fonte: {subs[0].page ? `página ${subs[0].page} · ` : ""}«{subs[0].source}»

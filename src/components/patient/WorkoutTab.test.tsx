@@ -91,4 +91,24 @@ describe("WorkoutTab", () => {
       plan.canEdit = true;
     });
   });
+
+  it("Quadro #2660: aquecimento, cardio e mobilidade aparecem com o tipo e o resumo; blocos da semana num cartão à parte", () => {
+    plan.data = {
+      id: "pl", title: "Plano", goal: null,
+      week_blocks: [{ kind: "cardio", name: "Cardio", times_per_week: 3, duration_seconds: 1800, intensity: "Moderada", notes: "caminhada ou bike" }],
+      workouts: [{ id: "w", workout_plan_id: "pl", letter: "A", name: "Treino A", primary_muscle_group: null, day_index: 0, estimated_minutes: null, workout_exercises: [
+        ex("1"),
+        ex("2", { name: "Esteira", kind: "cardio", sets: null, reps: null, duration_seconds: 1200, intensity: "Zona 2" }),
+        ex("3", { name: "Mobilidade de quadril", kind: "mobilidade", sets: 2, reps: null, duration_seconds: 30, mobility_region: "quadril" }),
+      ] }],
+    };
+    render(<WorkoutTab patient={{ id: "p" } as never} />);
+    expect(screen.getByText("4 × 10")).toBeInTheDocument();
+    const rows = screen.getAllByTestId("bloco-resumo");
+    expect(rows.map((r) => r.textContent)).toEqual(["Cardio 20 min · Zona 2", "Mobilidade 2 × 30 s · Quadril"]);
+    expect(screen.queryByText("— × —")).toBeNull();
+    const week = screen.getByTestId("blocos-semana");
+    expect(week.textContent).toContain("Cardio · 3 vezes por semana · 30 min · Moderada");
+    expect(week.textContent).toContain("caminhada ou bike");
+  });
 });
