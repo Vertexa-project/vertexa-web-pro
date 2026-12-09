@@ -49,8 +49,8 @@ export function SuggestionBox({ groups, items, allInWorkout, fromHistory, altern
                 <li key={s.item.id}>
                   <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-2 py-1.5">
                     <span className="w-5 text-center text-xs text-muted-foreground">{i + 1}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-semibold text-foreground">{s.item.name}</div>
+                    <div className="min-w-[min(100%,11rem)] flex-1">
+                      <div className="break-words text-[13px] font-semibold text-foreground">{s.item.name}</div>
                       <div className="truncate text-[11.5px] text-muted-foreground">{[s.item.swapPattern ? PATTERN_LABEL[s.item.swapPattern] : s.group, s.item.equipmentPt].filter(Boolean).join(" · ")}</div>
                     </div>
                     <span className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">{s.item.isCompound ? "Multiarticular" : "Isolado"}</span>

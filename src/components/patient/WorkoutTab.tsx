@@ -33,6 +33,7 @@ import { canPublishWorkout, publicationOf, PUBLICATION_BADGE, summarizePublish }
 import { isoDateBRText } from "@/lib/domain/patientReminders";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
 import type { PatientDetail } from "@/types/db";
+import { setPlanText, type SetEntry } from "@/lib/domain/workoutEditor";
 
 export function WorkoutTab({ patient }: { patient: PatientDetail }) {
   const { data, isLoading, isError, refetch } = useWorkoutPlan(patient.id);
@@ -247,7 +248,11 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                               {blockSummary(ex) || "—"}
                             </span>
                           ) : (
+                            ex.set_plan && ex.set_plan.length > 0 ? (
+                            <span data-testid="series-por-tipo" className="break-words">{[setPlanText(ex.set_plan as SetEntry[]), ex.rir ? `RIR ${ex.rir}` : ""].filter(Boolean).join(" · ")}</span>
+                          ) : (
                             <>{ex.sets != null ? formatNumber(Number(ex.sets), 1) : "—"} × {formatReps(ex.reps) ?? "—"}</>
+                          )
                           )}
                         </td>
                         {cols.load ? (

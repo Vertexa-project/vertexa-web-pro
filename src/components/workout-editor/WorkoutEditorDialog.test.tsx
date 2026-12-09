@@ -72,6 +72,25 @@ describe("editor de treino em duas colunas", () => {
     expect(screen.getByTestId("treino-vazio")).toBeInTheDocument();
   });
 
+  it("Cancelar com mudança pede confirmação; sem mudança fecha direto (D181)", () => {
+    const close = vi.fn();
+    const { unmount } = render(<WorkoutEditorDialog patient={patient} existing={null} open onOpenChange={close} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(close).toHaveBeenCalledWith(false);
+    unmount(); close.mockClear();
+    render(<WorkoutEditorDialog patient={patient} existing={null} open onOpenChange={close} />);
+    fireEvent.click(item("Leg press 45°"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByText("Sair sem salvar?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar editando" }));
+    expect(close).not.toHaveBeenCalled();
+    expect(cards()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sair sem salvar" }));
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
   it("trocar de aba atualiza os ✓ e cada treino tem a sua lista", () => {
     open();
     fireEvent.click(item("Supino reto com barra"));

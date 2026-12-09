@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const [stored, setStored] = useState<{ saved_at: string; saved_by_name: string } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [swaps, setSwaps] = useState<Record<string, EditorItem>>({});
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const openedAt = useRef(0);
   const shownSig = useRef("");
   const touched = useRef(false);
@@ -85,6 +87,11 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     setEmptyAt(null);
     setPlanRaw(u);
   }, []);
+  /** Fechar (Cancelar, Esc ou clique fora) com mudança não salva pede confirmação; sem mudança fecha direto. */
+  const handleOpenChange = useCallback((next: boolean) => {
+    if (!next && touched.current && !busy) { setConfirmLeave(true); return; }
+    onOpenChange(next);
+  }, [busy, onOpenChange]);
   const say = useCallback((m: string) => {
     setToast(m);
     clearTimeout(toastTimer.current);
@@ -254,7 +261,7 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const primary = save.isPending ? "Salvando…" : draft ? (replacesPublished ? "Salvar e substituir o publicado" : "Salvar rascunho do treino") : "Salvar plano";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="h-[min(94vh,60rem)] max-h-[94vh] w-[min(98vw,82rem)] max-w-none" onKeyDown={onKeyDown}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -339,7 +346,7 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
           <span className="mr-auto hidden text-xs text-muted-foreground sm:block">
             {publishedFlow ? "Plano publicado: Salvar plano atualiza o app do paciente na hora. " : ""}<kbd className="rounded border px-1">Ctrl</kbd> + <kbd className="rounded border px-1">S</kbd> salva o rascunho
           </span>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancelar</Button>
+          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={busy}>Cancelar</Button>
           {publishedFlow ? (
             <Button variant="outline" onClick={handleSaveDraft} disabled={!canEdit || busy} aria-busy={saveDraft.isPending}>
               {saveDraft.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
@@ -352,6 +359,18 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
           </Button>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sair sem salvar?</AlertDialogTitle>
+            <AlertDialogDescription>As mudanças deste plano ainda não foram salvas e serão perdidas.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setConfirmLeave(false); touched.current = false; onOpenChange(false); }}>Sair sem salvar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
