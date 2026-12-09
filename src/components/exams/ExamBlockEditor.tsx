@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MAX_JUSTIFICATION } from "@/lib/domain/examRequest";
 
 export interface EditableBlock {
-  key: string; templateId: string; title: string; requests: string; justification: string; cidsText: string; orientationsText: string; notes: string[]; ai: boolean;
+  key: string; templateId: string | null; title: string; requests: string; justification: string; cidsText: string; orientationsText: string; notes: string[]; ai: boolean;
 }
 
 export function ExamBlockEditor({ block, index, error, cidError, canRemove, onChange, onRemove }: {
