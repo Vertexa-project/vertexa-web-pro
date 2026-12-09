@@ -24,3 +24,11 @@ export function parseEmptyWorkout(err: unknown): { letter: string; name: string 
 
 /** Quantos exercícios COM nome o treino tem (linha em branco não conta). */
 export const namedExerciseCount = (exercises: { name: string }[]): number => exercises.filter((e) => e.name.trim()).length;
+
+/** Próxima letra para um treino novo: a seguinte à maior letra usada (A, B, C…); sem letras, pela quantidade de treinos. */
+export function nextWorkoutLetter(letters: readonly string[]): string {
+  const used = letters.map((l) => l.trim().toUpperCase()).filter((l) => /^[A-Z]$/.test(l));
+  if (used.length === 0) return String.fromCharCode(65 + Math.min(letters.length, 25));
+  const max = Math.max(...used.map((l) => l.charCodeAt(0)));
+  return max >= 90 ? "" : String.fromCharCode(max + 1);
+}

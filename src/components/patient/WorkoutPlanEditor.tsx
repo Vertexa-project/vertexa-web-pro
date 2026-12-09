@@ -26,7 +26,7 @@ import { validateRepsInput } from "@/lib/domain/workoutDisplay";
 import type { SaveWorkoutPlanInput } from "@/lib/api/planMutations";
 import { BLOCK_KIND_LABEL, blockSummary, kindOf } from "@/lib/domain/trainingBlocks";
 import { buildWeekBlockInputs, buildWorkoutInputs, emptyExercise, emptyWorkout, formFromDraftPayload, fromExisting, type ExerciseForm, type PlanForm, type WorkoutForm } from "@/lib/domain/workoutPlanForm";
-import { emptyWorkoutMessage, namedExerciseCount, parseEmptyWorkout, workoutLabel } from "@/lib/domain/workoutEmpty";
+import { emptyWorkoutMessage, namedExerciseCount, nextWorkoutLetter, parseEmptyWorkout, workoutLabel } from "@/lib/domain/workoutEmpty";
 import { cn } from "@/lib/utils";
 import { AiDraftBanner } from "./AiDraftBanner";
 import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
@@ -48,12 +48,14 @@ interface Props {
   draft?: AiPlanDraft | null;
   /** Chamado depois de salvar o treino com sucesso a partir do rascunho. */
   onDraftSaved?: (draft: AiPlanDraft) => void;
+  /** Confirmação curta depois de salvar ("Plano salvo…" ou "Rascunho guardado…"). */
+  onSaved?: (message: string) => void;
 }
 
 const initialForm = (existing: WorkoutPlanFull | null, draft: AiPlanDraft | null | undefined): PlanForm =>
   draft && draft.payload.kind === "treino" ? workoutFormFromPayload(draft.payload) : fromExisting(existing);
 
-export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved }: Props) {
+export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved, onSaved }: Props) {
   const [form, setFormRaw] = useState<PlanForm>(() => initialForm(existing, draft));
   const [error, setError] = useState<string | null>(null);
   /** Treino com nome e sem exercício com nome: qual é e o que dizer (o cartão fica marcado). */
@@ -120,12 +122,18 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
   function showEmpty(wi: number) {
     const w = form.workouts[wi];
     setError(null);
-    setEmptyError({ wi, message: emptyWorkoutMessage(workoutLabel(w?.letter, w?.name)) });
-    // treinos empilhados, sem abas: leva até o cartão e põe o cursor no primeiro exercício
-    const el = cardRefs.current[wi];
-    el?.scrollIntoView?.({ behavior: "auto", block: "center" });
-    el?.querySelector<HTMLInputElement>('input[aria-label="Nome do exercício"]')?.focus({ preventScroll: true });
+    setEmptyError({ wi, message: emptyWorkoutMessage(workoutLabel(w?.letter?.trim() || String.fromCharCode(65 + wi), w?.name)) });
   }
+
+  // Depois que o alerta aparece no cartão: leva o alerta (não só o cartão) para o meio da área visível, também no celular,
+  // e põe o cursor no primeiro exercício sem rolar de novo.
+  useEffect(() => {
+    if (!emptyError) return;
+    const el = cardRefs.current[emptyError.wi];
+    const alert = el?.querySelector<HTMLElement>('[role="alert"]') ?? el;
+    alert?.scrollIntoView?.({ behavior: "auto", block: "center" });
+    el?.querySelector<HTMLInputElement>('input[aria-label="Nome do exercício"]')?.focus({ preventScroll: true });
+  }, [emptyError]);
 
   /** Erro do servidor → mensagem amigável; EMPTY_WORKOUT marca o mesmo cartão. */
   function failWith(err: unknown, fallback: string) {
@@ -183,6 +191,7 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
     save.mutate(input, {
       onSuccess: () => {
         if (draft) onDraftSaved?.(draft);
+        onSaved?.("Plano salvo. O paciente já vê esta versão no app.");
         onOpenChange(false);
       },
       onError: (err) => failWith(err, "Não foi possível salvar o plano. Tente novamente."),
@@ -203,7 +212,10 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
     saveDraft.mutate(
       { title: form.title.trim(), goal: form.goal.trim() || null, workouts: buildWorkoutInputs(form.workouts, muscleFallback), weekBlocks: buildWeekBlockInputs(form.weekBlocks) },
       {
-        onSuccess: () => onOpenChange(false),
+        onSuccess: () => {
+          onSaved?.("Rascunho guardado. O paciente continua vendo a versão publicada.");
+          onOpenChange(false);
+        },
         onError: (err) => {
           const msg = (err as { message?: string } | null)?.message ?? "";
           if (/NO_PUBLISHED_PLAN/.test(msg)) setError("Este plano ainda não está publicado: use Salvar plano.");
@@ -445,7 +457,7 @@ export function WorkoutPlanEditor({ patient, existing, open, onOpenChange, draft
 
           <Button
             variant="outline"
-            onClick={() => setForm((f) => ({ ...f, workouts: [...f.workouts, emptyWorkout()] }))}
+            onClick={() => setForm((f) => ({ ...f, workouts: [...f.workouts, { ...emptyWorkout(), letter: nextWorkoutLetter(f.workouts.map((w) => w.letter)) }] }))}
           >
             <Plus className="h-4 w-4" />
             Adicionar treino

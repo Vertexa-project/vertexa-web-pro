@@ -308,6 +308,7 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
         existing={data ?? null}
         open={editing}
         onOpenChange={setEditing}
+        onSaved={showSentNotice}
       />
     </>
   );

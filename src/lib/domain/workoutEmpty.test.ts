@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { emptyWorkoutMessage, namedExerciseCount, parseEmptyWorkout, workoutLabel } from "./workoutEmpty";
+import { emptyWorkoutMessage, namedExerciseCount, nextWorkoutLetter, parseEmptyWorkout, workoutLabel } from "./workoutEmpty";
 import { publishErrorMessage } from "./workoutPublish";
 
 describe("treino sem exercício (#2693)", () => {
@@ -24,5 +24,19 @@ describe("treino sem exercício (#2693)", () => {
   });
   it("publicar com treino vazio mostra a mesma mensagem", () => {
     expect(publishErrorMessage({ message: "EMPTY_WORKOUT", details: "C|Pernas" })).toBe("Treino C (Pernas) está sem exercícios. Adicione ao menos um ou remova o treino.");
+  });
+});
+
+describe("nextWorkoutLetter", () => {
+  it("segue a maior letra usada", () => {
+    expect(nextWorkoutLetter(["A", "B"])).toBe("C");
+    expect(nextWorkoutLetter(["a", " c "])).toBe("D");
+  });
+  it("sem letras usa a quantidade de treinos", () => {
+    expect(nextWorkoutLetter([])).toBe("A");
+    expect(nextWorkoutLetter(["", ""])).toBe("C");
+  });
+  it("depois do Z fica em branco", () => {
+    expect(nextWorkoutLetter(["Z"])).toBe("");
   });
 });

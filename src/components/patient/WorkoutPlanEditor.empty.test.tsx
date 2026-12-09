@@ -65,7 +65,7 @@ describe("WorkoutPlanEditor — treino sem exercício (#2693)", () => {
     expect(cards[1]).toHaveAttribute("aria-invalid", "true");
     expect(within(cards[1]).getByRole("alert")).toHaveTextContent(MSG);
     expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll.mock.instances[0]).toBe(cards[1]);
+    expect(scroll.mock.instances[0]).toBe(within(cards[1]).getByRole("alert")); // o alerta fica visível, também no celular
     expect(within(cards[1]).getByLabelText("Nome do exercício")).toHaveFocus();
   });
   it("a marca some quando a pessoa corrige o cartão, e então salva", () => {
