@@ -97,7 +97,7 @@ describe("Conferência: cada item mostra o tipo e os campos do tipo", () => {
     const { onChange } = setup("treino-c2660-cardio-semanal-tabela");
     expect(within(item("d1.e3")).getByText("A conferir")).toBeTruthy();
     fireEvent.click(within(item("d1.e3")).getByRole("button", { name: /Conferido, está certo: /i }));
-    const st = onChange.mock.calls.at(-1)[0];
+    const st = onChange.mock.calls.at(-1)![0];
     expect(st.values["d1.e3.tipo"]).toBe("ignorar");
     expect(st.checked["d1.e3.tipo"]).toBe(true);
   });
