@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Dumbbell, Target, Utensils } from "lucide-
 import { ExportPointsButton } from "./ExportPointsButton";
 import { PatientTeamSection } from "./PatientTeamSection";
 import { PreConsultaCard } from "./PreConsultaCard";
+import { ReturnSummaryCard } from "./ReturnSummaryCard";
 import { ReengagementLine } from "./ReengagementLine";
 import { MedicationSummaryCard } from "@/components/medication/MedicationSummaryCard";
 import { ExamOrdersCard } from "./ExamOrdersCard";
@@ -69,6 +70,8 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
       </div>
 
       <PreConsultaCard patientId={patient.id} />
+
+      <ReturnSummaryCard patientId={patient.id} />
 
       <CareScheduleCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} clinicId={patient.clinic_id ?? null} />
 

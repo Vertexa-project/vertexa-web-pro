@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[], files: [] as unknown[], loading: false,
   send: vi.fn(async (): Promise<{ id: string; created: boolean; appointment_id: string | null; appointment_starts_at: string | null }> => ({ id: "n", created: true, appointment_id: null, appointment_starts_at: null })), cancel: vi.fn(async () => undefined),
   openFile: vi.fn(async () => "https://signed.example/x"),
+  ai: [] as unknown[], aiError: false, gen: vi.fn(async () => ({ mode: "demo" })),
 }));
 vi.mock("@/hooks/usePreConsulta", () => ({
   usePreConsultas: () => ({ data: h.rows, isLoading: h.loading, isError: false, refetch: vi.fn() }),
@@ -14,12 +15,17 @@ vi.mock("@/hooks/usePreConsulta", () => ({
   useOpenPreConsultaFile: () => ({ mutateAsync: h.openFile, isPending: false }),
 }));
 
+vi.mock("@/hooks/useAiSummary", () => ({
+  useAiSummaries: () => ({ data: h.ai, isLoading: false, isError: h.aiError }),
+  useGenerateAiSummary: () => ({ mutateAsync: h.gen, isPending: false }),
+}));
+
 import { PreConsultaCard } from "./PreConsultaCard";
 import { DEFAULT_QUESTIONS } from "@/lib/domain/preConsulta";
 
 const row = (o: object) => ({ id: "r1", patient_id: "p", appointment_id: "a", appointment_starts_at: "2026-11-25T15:00:00Z", status: "enviada", source: "auto", questions: DEFAULT_QUESTIONS, answers: {}, sent_at: "2026-11-20T12:00:00Z", answered_at: null, canceled_at: null, ...o });
 
-beforeEach(() => { h.rows = []; h.files = []; h.loading = false; h.send.mockClear(); h.cancel.mockClear(); h.openFile.mockClear(); });
+beforeEach(() => { h.ai = []; h.aiError = false; h.gen.mockClear(); h.rows = []; h.files = []; h.loading = false; h.send.mockClear(); h.cancel.mockClear(); h.openFile.mockClear(); });
 
 describe("Cartão Pré-consulta na ficha (A1)", () => {
   it("sem pedido: explica e oferece Enviar pré-consulta", async () => {
@@ -58,5 +64,69 @@ describe("Cartão Pré-consulta na ficha (A1)", () => {
     render(<PreConsultaCard patientId="p" />);
     fireEvent.click(screen.getByRole("button", { name: /Enviar pré-consulta/ }));
     expect(await screen.findByText("Já existe uma pré-consulta para esta consulta.")).toBeInTheDocument();
+  });
+
+  describe("Resumo por IA (#2576)", () => {
+    const saved = (o: object = {}) => ({
+      id: "s1", kind: "pre_consulta", pre_consulta_id: "r1", mode: "demo", model: null, generated_at: "2026-12-09T17:30:00Z", generated_by_name: "Dra. Ana", stale: false,
+      content: { bullets: [{ topic: "Objetivo", text: "Emagrecer 10 kg", date: null, sources: ["pre"] }, { topic: "Exame: Hemograma", text: "Trecho lido do arquivo: glicose 92", date: null, sources: ["ex1"] }], notes: ["O exame \"Foto\" é uma foto e não foi lido neste resumo."] },
+      sources: [{ id: "pre", kind: "pre_consulta", label: "Respostas da pré-consulta", date: "21/11/2026" }, { id: "ex1", kind: "exame", label: "Hemograma.pdf", date: null }], ...o,
+    });
+    const answered = () => { h.rows = [row({ status: "respondida", answered_at: "2026-11-21T15:00:00Z", answers: { objetivo: "Emagrecer" } })]; };
+
+    it("sem resumo guardado: mostra o resumo por regras e o botão Gerar resumo, que gera só no clique", async () => {
+      answered();
+      render(<PreConsultaCard patientId="p" />);
+      expect(h.gen).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /Gerar resumo/ }));
+      await waitFor(() => expect(h.gen).toHaveBeenCalledWith({ kind: "pre_consulta", preConsultaId: "r1" }));
+    });
+    it("com resumo guardado: tópicos, fontes usadas, quem gerou, selo e Atualizar resumo", async () => {
+      answered();
+      h.ai = [saved()];
+      render(<PreConsultaCard patientId="p" />);
+      expect(screen.getByText("Emagrecer 10 kg")).toBeInTheDocument();
+      expect(screen.getByText("Gerado por Dra. Ana em 09/12 às 14:30")).toBeInTheDocument();
+      expect(screen.getByText("Fontes usadas: Respostas da pré-consulta · Hemograma.pdf")).toBeInTheDocument();
+      expect(screen.getByText("Modo demonstração")).toBeInTheDocument();
+      expect(screen.getByText(/não foi lido neste resumo/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Gerar resumo/ })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Atualizar resumo/ }));
+      await waitFor(() => expect(h.gen).toHaveBeenCalledTimes(1));
+    });
+    it("gerado pela IA mostra o selo certo; desatualizado avisa", () => {
+      answered();
+      h.ai = [saved({ mode: "openai", model: "gpt-4.1-mini", stale: true })];
+      render(<PreConsultaCard patientId="p" />);
+      expect(screen.getByText("Gerado por IA")).toBeInTheDocument();
+      expect(screen.queryByText("Modo demonstração")).toBeNull();
+      expect(screen.getByText(/Há informação nova desde que este resumo foi gerado/)).toBeInTheDocument();
+    });
+    it("resumo de outro pedido não aparece neste", () => {
+      answered();
+      h.ai = [saved({ pre_consulta_id: "outro" })];
+      render(<PreConsultaCard patientId="p" />);
+      expect(screen.queryByText("Emagrecer 10 kg")).toBeNull();
+      expect(screen.getByRole("button", { name: /Gerar resumo/ })).toBeInTheDocument();
+    });
+    it("falha ao gerar: mensagem em português, sem termo técnico", async () => {
+      answered();
+      h.gen.mockRejectedValueOnce(new Error("function_error"));
+      render(<PreConsultaCard patientId="p" />);
+      fireEvent.click(screen.getByRole("button", { name: /Gerar resumo/ }));
+      expect(await screen.findByText("Não foi possível gerar o resumo agora. Tente de novo.")).toBeInTheDocument();
+    });
+    it("sem acesso clínico (a leitura é recusada): sem botão de IA, o restante segue igual", () => {
+      answered();
+      h.aiError = true;
+      render(<PreConsultaCard patientId="p" />);
+      expect(screen.queryByRole("button", { name: /Gerar resumo/ })).toBeNull();
+      expect(screen.getByText("Objetivo: Emagrecer")).toBeInTheDocument();
+    });
+    it("pré-consulta ainda não respondida: não oferece resumo", () => {
+      h.rows = [row({})];
+      render(<PreConsultaCard patientId="p" />);
+      expect(screen.queryByRole("button", { name: /Gerar resumo/ })).toBeNull();
+    });
   });
 });

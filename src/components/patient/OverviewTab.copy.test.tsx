@@ -7,6 +7,7 @@ vi.mock("./RiskSignalsPanel", () => ({ RiskSignalsPanel: () => null }));
 vi.mock("./ReengagementLine", () => ({ ReengagementLine: () => null }));
 vi.mock("./WeeklyNoteCard", () => ({ WeeklyNoteCard: () => null }));
 vi.mock("./PreConsultaCard", () => ({ PreConsultaCard: () => <h3>PRE-CONSULTA</h3> })); // tem teste próprio
+vi.mock("./ReturnSummaryCard", () => ({ ReturnSummaryCard: () => <h3>RESUMO-RETORNO</h3> })); // tem teste próprio (#2576)
 vi.mock("@/components/medication/MedicationSummaryCard", () => ({ MedicationSummaryCard: () => null })); // tem teste próprio
 vi.mock("./RemindersCard", () => ({ RemindersCard: ({ patientName }: { patientName: string }) => <h3>LEMBRETES de {patientName}</h3> })); // tem teste próprio
 vi.mock("@/components/care/CareScheduleCard", () => ({ CareScheduleCard: ({ patientName }: { patientName: string }) => <h3>CRONOGRAMA de {patientName}</h3> })); // tem teste próprio (E7)
@@ -35,6 +36,10 @@ describe("OverviewTab: textos", () => {
   it("traz o cartão Pré-consulta no Resumo", () => {
     render(<OverviewTab patient={base} snapshot={snap(1)} onGoToTab={() => {}} />);
     expect(screen.getByText("PRE-CONSULTA")).toBeInTheDocument();
+  });
+  it("traz o cartão Resumo para o retorno no Resumo (#2576)", () => {
+    render(<OverviewTab patient={base} snapshot={snap(1)} onGoToTab={() => {}} />);
+    expect(screen.getByText("RESUMO-RETORNO")).toBeInTheDocument();
   });
   it("1 dia no singular", () => {
     render(<OverviewTab patient={base} snapshot={snap(1)} onGoToTab={() => {}} />);

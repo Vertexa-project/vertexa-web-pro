@@ -248,7 +248,7 @@ export interface StructureResult {
   empty?: boolean;
 }
 
-async function invokeFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
+export async function invokeFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
     let code = "function_error";

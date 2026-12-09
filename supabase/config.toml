@@ -86,3 +86,6 @@ verify_jwt = false
 # E-mail transacional dos lembretes (Quadro #2114 · E8): chamada pelo SPA autenticado.
 [functions.comm-email]
 verify_jwt = true
+
+[functions.vertexa-resumo-ia]
+verify_jwt = true

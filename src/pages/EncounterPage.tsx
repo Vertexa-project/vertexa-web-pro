@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ClinicalDocumentsPanel } from "@/components/documents/ClinicalDocumentsPanel";
 import { ConsentCard } from "@/components/clinical/ConsentCard";
 import { FinalizedActions } from "@/components/clinical/FinalizedActions";
+import { ReturnSummaryCard } from "@/components/patient/ReturnSummaryCard";
 import { RecordEditor } from "@/components/clinical/RecordEditor";
 import { RecorderPanel } from "@/components/clinical/RecorderPanel";
 import { TranscriptPanel } from "@/components/clinical/TranscriptPanel";
@@ -161,6 +162,7 @@ export function EncounterPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="contents lg:col-start-1 lg:row-start-1 lg:block lg:space-y-4 lg:self-start">
           <div className="order-1 space-y-4 lg:order-none">
+          {editable && enc.kind === "retorno" ? <ReturnSummaryCard patientId={patientId} compact /> : null}
           {editable && !consent ? (
             <ConsentCard onConfirm={(v, t) => run(() => recordConsent(enc.id, v, t))} error={null} />
           ) : null}

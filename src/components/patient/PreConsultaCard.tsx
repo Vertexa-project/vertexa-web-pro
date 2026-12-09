@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ClipboardList, FileText, Send, Sparkles, X } from "lucide-react";
 
+import { AiSummaryView } from "@/components/patient/AiSummaryView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   useCancelPreConsulta, useOpenPreConsultaFile, usePreConsultaFiles, usePreConsultas, useSendPreConsulta,
 } from "@/hooks/usePreConsulta";
+import { useAiSummaries, useGenerateAiSummary } from "@/hooks/useAiSummary";
+import { aiSummaryErrorMessage, pickSummary } from "@/lib/domain/aiSummary";
 import { answeredPairs, buildSummary, currentOf, dayMonthBR, statusText, type PreConsultaRow } from "@/lib/domain/preConsulta";
 
 const TONE: Record<PreConsultaRow["status"], "success" | "primary" | "muted" | "warning"> = {
@@ -22,6 +25,16 @@ function Details({ row }: { row: PreConsultaRow }) {
   const pairs = answeredPairs(row);
   const fileList = files.data ?? [];
   const summary = row.status === "respondida" ? buildSummary(row, fileList.length) : [];
+  // Resumo por IA guardado: só LÊ ao abrir (uma consulta simples); gerar é sob clique. Sem acesso clínico a leitura falha e o botão some.
+  const ai = useAiSummaries(row.patient_id, row.status === "respondida");
+  const gen = useGenerateAiSummary(row.patient_id);
+  const [genError, setGenError] = useState<string | null>(null);
+  const saved = ai.isError ? null : pickSummary(ai.data ?? [], "pre_consulta", row.id);
+  const canGenerate = row.status === "respondida" && !ai.isError && !ai.isLoading;
+  const generate = () => {
+    setGenError(null);
+    gen.mutateAsync({ kind: "pre_consulta", preConsultaId: row.id }).catch((e: unknown) => setGenError(aiSummaryErrorMessage(e instanceof Error ? e.message : "", "pre_consulta")));
+  };
 
   const openFile = (path: string) => {
     setError(null);
@@ -30,19 +43,30 @@ function Details({ row }: { row: PreConsultaRow }) {
 
   return (
     <div className="space-y-4">
-      {summary.length > 0 ? (
-        <section aria-label="Resumo para a consulta" className="rounded-lg border border-primary/30 bg-primary/5 p-3">
+      {saved ? (
+        <AiSummaryView title="Resumo para a consulta" summary={saved} generating={gen.isPending} onRefresh={generate} />
+      ) : summary.length > 0 ? (
+        <section aria-label="Resumo para a consulta" className="min-w-0 rounded-lg border border-primary/30 bg-primary/5 p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary-ink" aria-hidden />
+            <Sparkles className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">Resumo para a consulta</h3>
             <Badge tone="muted">Modo demonstração</Badge>
+            {canGenerate ? (
+              <Button size="sm" className="ml-auto" onClick={generate} disabled={gen.isPending}>
+                <Sparkles className="h-4 w-4" aria-hidden />
+                {gen.isPending ? "Gerando…" : "Gerar resumo"}
+              </Button>
+            ) : null}
           </div>
           <ul className="space-y-1 text-sm text-foreground">
             {summary.map((l) => <li key={l} className="break-words">{l}</li>)}
           </ul>
-          <p className="mt-2 text-xs text-muted-foreground">Só o que o paciente respondeu, resumido sem inventar nada.</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Só o que o paciente respondeu, resumido sem inventar nada.{canGenerate ? " Gerar o resumo junta também o texto dos exames enviados e os dados da ficha." : ""}
+          </p>
         </section>
       ) : null}
+      {genError ? <p role="alert" className="text-sm text-destructive">{genError}</p> : null}
 
       {pairs.length > 0 ? (
         <dl className="space-y-3">
