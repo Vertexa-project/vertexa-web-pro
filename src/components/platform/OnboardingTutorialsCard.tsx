@@ -24,12 +24,15 @@ import {
   uploadOnboardingTutorialVideo,
   type PlatformOnboardingTutorial,
 } from "@/lib/api/onboardingTutorials";
+import { youtubeEmbedUrl, youtubeId } from "@/lib/onboarding/youtube";
 import { formatDate } from "@/lib/domain/format";
 
 function errorText(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error ?? "");
   if (/video_required/.test(msg))
-    return "Envie o vídeo antes de ligar o tutorial.";
+    return "Envie o vídeo ou informe o link do YouTube antes de ligar.";
+  if (/invalid_video_url/.test(msg))
+    return "Esse link não é um vídeo do YouTube. Cole o endereço do vídeo.";
   if (/platform_admin_required|row-level security|Unauthorized/i.test(msg))
     return "Só o administrador da plataforma pode mudar o tutorial.";
   if (/exceeded|too large|maximum allowed size/i.test(msg))
@@ -45,6 +48,7 @@ function TutorialEditor({
   const save = useSavePlatformOnboardingTutorial();
   const [title, setTitle] = useState(tutorial.title);
   const [videoPath, setVideoPath] = useState<string | null>(tutorial.videoPath);
+  const [youtubeUrl, setYoutubeUrl] = useState(tutorial.youtubeUrl ?? "");
   const [isActive, setIsActive] = useState(tutorial.isActive);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -52,12 +56,20 @@ function TutorialEditor({
   useEffect(() => {
     setTitle(tutorial.title);
     setVideoPath(tutorial.videoPath);
+    setYoutubeUrl(tutorial.youtubeUrl ?? "");
     setIsActive(tutorial.isActive);
-  }, [tutorial.title, tutorial.videoPath, tutorial.isActive]);
+  }, [tutorial.title, tutorial.videoPath, tutorial.youtubeUrl, tutorial.isActive]);
 
+  const typedLink = youtubeUrl.trim();
+  const ytId = youtubeId(typedLink);
+  const linkInvalid = typedLink !== "" && !ytId;
+  // Guardamos o endereço limpo (sem ?si=, &t= etc.); vazio = só o arquivo.
+  const cleanLink = ytId ? `https://www.youtube.com/watch?v=${ytId}` : null;
+  const hasVideo = Boolean(videoPath) || Boolean(cleanLink);
   const dirty =
     title !== tutorial.title ||
     videoPath !== tutorial.videoPath ||
+    (cleanLink ?? "") !== (tutorial.youtubeUrl ?? "") ||
     isActive !== tutorial.isActive;
   const inputId = `tutorial-file-${tutorial.audience}`;
   const label = TUTORIAL_AUDIENCE_LABEL[tutorial.audience];
@@ -90,7 +102,7 @@ function TutorialEditor({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-medium text-foreground">{label}</h3>
         <span className="text-xs text-muted-foreground">
-          {tutorial.isActive ? "Aparece no primeiro acesso" : "Desligado"}
+          {tutorial.isActive ? "Vídeo disponível no botão Tutorial" : "Vídeo desligado"}
           {tutorial.updatedAt
             ? ` · alterado em ${formatDate(tutorial.updatedAt)}`
             : ""}
@@ -98,7 +110,16 @@ function TutorialEditor({
         </span>
       </div>
 
-      {videoPath ? (
+      {cleanLink ? (
+        <iframe
+          key={cleanLink}
+          src={youtubeEmbedUrl(cleanLink) ?? undefined}
+          title={`Vídeo do YouTube: ${label}`}
+          allow="encrypted-media; picture-in-picture"
+          allowFullScreen
+          className="aspect-video w-full max-w-md rounded-md bg-black"
+        />
+      ) : videoPath ? (
         <video
           key={videoPath}
           src={tutorialVideoUrl(videoPath)}
@@ -109,7 +130,7 @@ function TutorialEditor({
           aria-label={`Vídeo atual: ${label}`}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">Nenhum vídeo enviado.</p>
+        <p className="text-sm text-muted-foreground">Nenhum vídeo informado.</p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -142,7 +163,7 @@ function TutorialEditor({
             variant="ghost"
             onClick={() => {
               setVideoPath(null);
-              setIsActive(false);
+              if (!cleanLink) setIsActive(false);
             }}
           >
             Remover vídeo
@@ -157,6 +178,29 @@ function TutorialEditor({
           {uploadError}
         </p>
       ) : null}
+
+      <div className="space-y-1">
+        <Label htmlFor={`tutorial-link-${tutorial.audience}`}>
+          Ou o link de um vídeo do YouTube
+        </Label>
+        <Input
+          id={`tutorial-link-${tutorial.audience}`}
+          type="url"
+          value={youtubeUrl}
+          placeholder="https://www.youtube.com/watch?v=…"
+          aria-invalid={linkInvalid}
+          onChange={(e) => setYoutubeUrl(e.target.value)}
+        />
+        {linkInvalid ? (
+          <p role="alert" className="text-sm text-destructive">
+            Esse link não é de um vídeo do YouTube.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Se houver arquivo e link, vale o link. O vídeo abre dentro do app.
+          </p>
+        )}
+      </div>
 
       <div className="space-y-1">
         <Label htmlFor={`tutorial-title-${tutorial.audience}`}>
@@ -175,10 +219,10 @@ function TutorialEditor({
         <input
           type="checkbox"
           checked={isActive}
-          disabled={!videoPath}
+          disabled={!hasVideo}
           onChange={(e) => setIsActive(e.target.checked)}
         />
-        Mostrar no primeiro acesso
+        Oferecer o vídeo no botão Tutorial
       </label>
 
       {save.isError ? (
@@ -192,12 +236,13 @@ function TutorialEditor({
         </p>
       ) : null}
       <Button
-        disabled={!dirty || uploading || save.isPending}
+        disabled={!dirty || uploading || save.isPending || linkInvalid}
         onClick={() =>
           save.mutate({
             audience: tutorial.audience,
             title: title.trim(),
-            videoPath,
+            videoPath: cleanLink ? null : videoPath,
+            youtubeUrl: cleanLink,
             isActive,
           })
         }
@@ -214,11 +259,12 @@ export function OnboardingTutorialsCard({ enabled }: { enabled: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tutoriais do primeiro acesso</CardTitle>
+        <CardTitle>Tutoriais</CardTitle>
         <CardDescription>
-          Vídeo curto que abre sozinho na primeira vez que a pessoa entra. Quem
-          já usava o sistema não vê de novo; todos podem rever pelo menu da
-          conta em “Tutorial do app”.
+          O passo a passo em pop-ups aparece sozinho, uma vez, para todo mundo
+          (inclusive quem já usava o sistema) e não depende de vídeo. O vídeo é
+          opcional: arquivo ou link do YouTube. Quando ligado, aparece como
+          “Ver vídeo” no botão Tutorial.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

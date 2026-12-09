@@ -28,6 +28,12 @@ function Spine({ active }: { active: boolean }) {
   );
 }
 
+/** Chave estável do item para o passo a passo (`data-tour="nav-…"`): não muda com a sub-aba de «Gestão». */
+function tourKey(item: NavItem): string {
+  if (item.gestao) return "nav-gestao";
+  return `nav-${item.path.replace(/^\//, "") || "hoje"}`;
+}
+
 export function NavRow({ item, onNavigate, badgeCount }: NavRowProps) {
   const Icon = item.icon;
   const { pathname } = useLocation();
@@ -52,6 +58,7 @@ export function NavRow({ item, onNavigate, badgeCount }: NavRowProps) {
       to={item.path}
       end={item.path === "/"}
       onClick={onNavigate}
+      data-tour={tourKey(item)}
       aria-current={active ? "page" : undefined}
       className={cn(
         baseRow,
