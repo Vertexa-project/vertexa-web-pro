@@ -40,6 +40,7 @@ async function drawPage(doc: PdfDoc, n: number): Promise<string | null> {
 export function PdfPagesPreview({ bytes, totalHint, focus, className }: { bytes: ArrayBuffer; totalHint?: string; focus?: PdfFocus | null; className?: string }) {
   const [pages, setPages] = useState<Record<number, string>>({});
   const [failed, setFailed] = useState(false);
+  const [jump, setJump] = useState(false);
   const [hl, setHl] = useState<{ page: number; rects: Rect[]; seq: number } | null>(null);
   const docRef = useRef<PdfDoc | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -104,11 +105,22 @@ export function PdfPagesPreview({ bytes, totalHint, focus, className }: { bytes:
     const c = box.current;
     if (!c || !focus) return;
     const wrap = c.querySelector<HTMLElement>(`[data-page="${focus.page}"]`);
-    if (!wrap || typeof c.scrollTo !== "function") return;
+    if (!wrap) return;
+    // no celular o documento fica empilhado acima dos campos: fora da tela, oferece um atalho até ele (sem tirar a pessoa do campo)
+    const r = c.getBoundingClientRect();
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    setJump(r.bottom < 80 || r.top > vh - 80);
+    if (typeof c.scrollTo !== "function") return;
     const first = hl && hl.page === focus.page && hl.seq === focus.seq ? hl.rects[0] : null;
     const y = wrap.offsetTop + (first ? first.top * wrap.offsetHeight : 0) - c.clientHeight / 3;
     c.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
   }, [focus, hl, pages]);
+
+  useEffect(() => {
+    if (!jump) return;
+    const t = window.setTimeout(() => setJump(false), 8000);
+    return () => window.clearTimeout(t);
+  }, [jump, focus?.seq]);
 
   const shown = Object.keys(pages).map(Number).sort((a, b) => a - b);
   if (failed && shown.length === 0) {
@@ -143,6 +155,13 @@ export function PdfPagesPreview({ bytes, totalHint, focus, className }: { bytes:
         </div>
       ))}
       {totalHint ? <p className="px-2 pb-2 text-xs text-muted-foreground">{totalHint}</p> : null}
+      {jump ? (
+        <button type="button" data-testid="pdf-ver-trecho"
+          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg"
+          onClick={() => { setJump(false); box.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }}>
+          Ver trecho no documento ↑
+        </button>
+      ) : null}
     </div>
   );
 }

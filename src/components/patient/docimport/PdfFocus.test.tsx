@@ -80,3 +80,34 @@ describe("Conferência: clicar no item leva o PDF e destaca", () => {
     expect(within(screen.getByTestId("field-m0.i0")).getByText(/Fonte: página 2/)).toBeTruthy();
   });
 });
+
+describe("celular: documento fora da tela", () => {
+  it("mostra 'Ver trecho no documento' quando o documento está fora da tela e leva até ele", async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as never;
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => "data:image/png;base64,AAA");
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -2800, bottom: -2500, left: 0, right: 390, width: 390, height: 300, x: 0, y: -2800, toJSON: () => ({}) } as DOMRect);
+    const into = vi.fn();
+    HTMLElement.prototype.scrollIntoView = into;
+    const bytes = new ArrayBuffer(8);
+    const { rerender } = render(<PdfPagesPreview bytes={bytes} />);
+    await screen.findByAltText("Documento enviado, página 2");
+    expect(screen.queryByTestId("pdf-ver-trecho")).toBeNull();
+    rerender(<PdfPagesPreview bytes={bytes} focus={{ page: 2, quote: "Almoço", seq: 1 }} />);
+    fireEvent.click(await screen.findByTestId("pdf-ver-trecho"));
+    expect(into).toHaveBeenCalled();
+    expect(screen.queryByTestId("pdf-ver-trecho")).toBeNull();
+    rect.mockRestore();
+  });
+  it("documento visível (computador, coluna fixa): sem o atalho", async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as never;
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => "data:image/png;base64,AAA");
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 68, bottom: 548, left: 0, right: 600, width: 600, height: 480, x: 0, y: 68, toJSON: () => ({}) } as DOMRect);
+    const bytes = new ArrayBuffer(8);
+    const { rerender } = render(<PdfPagesPreview bytes={bytes} />);
+    await screen.findByAltText("Documento enviado, página 2");
+    rerender(<PdfPagesPreview bytes={bytes} focus={{ page: 2, quote: "Almoço", seq: 1 }} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-destaque").length).toBeGreaterThan(0));
+    expect(screen.queryByTestId("pdf-ver-trecho")).toBeNull();
+    rect.mockRestore();
+  });
+});
