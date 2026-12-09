@@ -31,6 +31,8 @@ export interface ReturnQueueRow {
   /** Aviso de um marco do relatório de retorno: nome do marco ("Reavaliar exames") e id para "Marcar feito". */
   title?: string | null;
   milestone_id?: string | null;
+  /** Tipo do marco: "exams" só a equipe clínica conclui (mesma regra da fila Cronograma). */
+  milestone_kind?: string | null;
 }
 export interface TaskQueueRow {
   id: string;
