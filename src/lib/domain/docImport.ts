@@ -12,6 +12,7 @@ import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { buildExerciseMatcher, suggestByRegion, type ExerciseMatch } from "@/lib/domain/exerciseMatch";
 import type { WeekBlockInput, WorkoutExerciseInput } from "@/lib/api/planMutations";
 import type { BlockKind } from "@/lib/domain/trainingBlocks";
+import { blocksLog as blocksLogOf, pendingBlocks, reopenOnEdit, type BlockCheck } from "./docBlocks";
 
 export type { DocKind, DocReadResult, ReadField };
 
@@ -63,6 +64,10 @@ export interface ConferenceState {
   links?: Record<string, string>;
   /** Treino: o que a correspondência com a biblioteca achou para cada exercício (chave "d0.e1"). Preenchido quando o catálogo carrega. */
   matches?: Record<string, ExerciseMatch>;
+  /** Dieta (Quadro #2680): alimento SEM alerta que entrou num "Conferir bloco" (os incertos usam `checked`). */
+  reviewed?: Record<string, boolean>;
+  /** Dieta: refeição (bloco) conferida — quem e quando. */
+  blocks?: Record<string, BlockCheck>;
 }
 
 /** Escolha "manter o nome como está no documento" (sem ligar à biblioteca). */
@@ -81,7 +86,8 @@ export function setFieldValue(result: DocReadResult, st: ConferenceState, key: s
   if (!f) return st;
   const checked = { ...st.checked };
   if (f.uncertain) delete checked[key];
-  return { ...st, values: { ...st.values, [key]: value }, checked };
+  // valor mudou dentro de um bloco conferido: o bloco reabre (Quadro #2680)
+  return reopenOnEdit({ ...st, values: { ...st.values, [key]: value }, checked }, key);
 }
 
 export function fieldError(kind: DocKind, f: ReadField, st: ConferenceState, today: string): string | null {
@@ -109,6 +115,8 @@ export interface ConferenceStatus {
   pending: string[];
   /** Campos (certos ou incertos) com valor recusado pelas regras. */
   invalid: string[];
+  /** Dieta (Quadro #2680): refeições (blocos) ainda não conferidas com "Conferir bloco". */
+  pendingBlocks: string[];
   /** Treino: exercícios com candidatos na biblioteca (parecidos/ambíguos) que o profissional ainda não resolveu. */
   pendingLinks: string[];
   canConfirm: boolean;
@@ -125,13 +133,15 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
   const nothing = result.fields.length === 0;
   const invalidOnly = invalid.filter((k) => !pending.includes(k));
   const pendingLinks = kind === "treino" ? pendingExerciseLinks(st) : [];
+  const blocksOpen = kind === "dieta" && !nothing ? pendingBlocks(result, st, today) : [];
   let hint = "";
   if (nothing) hint = "Nada foi lido neste arquivo. Cancele e monte à mão.";
   else if (pending.length > 0) hint = `Revise ${pending.length} ${plural(pending.length, "campo", "campos")} em laranja para liberar.`;
   else if (invalidOnly.length > 0) hint = `Corrija ${invalidOnly.length} ${plural(invalidOnly.length, "campo", "campos")} com valor inválido.`;
   else if (pendingLinks.length > 0) hint = `Escolha na biblioteca ${pendingLinks.length} ${plural(pendingLinks.length, "exercício", "exercícios")} (ou mantenha o nome do documento) para liberar.`;
+  else if (blocksOpen.length > 0) hint = `Falta conferir ${blocksOpen.length} ${plural(blocksOpen.length, "refeição", "refeições")} (use "Conferir bloco") para liberar.`;
   else hint = kind === "bioimpedancia" ? "Tudo conferido. Nada foi salvo ainda." : "Tudo conferido. O plano atual será substituído ao confirmar.";
-  return { pending, invalid, pendingLinks, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0, hint };
+  return { pending, invalid, pendingLinks, pendingBlocks: blocksOpen, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0 && blocksOpen.length === 0, hint };
 }
 
 // ───────────────────────── treino × biblioteca de exercícios
@@ -432,3 +442,6 @@ export function documentTitle(kind: DocKind, mode: "demo" | "openai", dateIso: s
   const [y, m, d] = dateIso.split("-");
   return `${DOC_KIND_LABEL[kind]} · lido pela Vertexa IA${mode === "demo" ? " (demonstração)" : ""}, conferido em ${d}/${m}/${y}`;
 }
+
+/** Log por bloco para o rastro da leitura (só dieta; sem valores lidos). */
+export const blocksLog = (kind: DocKind, result: DocReadResult, st: ConferenceState, today: string) => (kind === "dieta" ? blocksLogOf(result, st, today) : []);

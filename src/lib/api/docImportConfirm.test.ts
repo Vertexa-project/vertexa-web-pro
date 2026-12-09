@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WriteForbiddenError } from "@/lib/domain/disciplines";
 import { initConference, markChecked, pickOption, setFieldValue, type DocKind, type DocReadResult } from "@/lib/domain/docImport";
+import { checkBlock, mealBlocks } from "@/lib/domain/docBlocks";
 import { readDemo } from "../../../supabase/functions/_shared/docread/demo";
 import { ConferenceBlockedError, confirmImport, discardImport, freshProgress, ImportValidationError, type ConfirmArgs, type ConfirmDeps } from "./docImportConfirm";
 
@@ -28,7 +29,13 @@ const base = (kind: DocKind, name: string, over: Partial<ConfirmArgs> = {}): Con
 };
 const settle = (a: ConfirmArgs): ConfirmArgs => {
   let st = a.state;
-  for (const f of a.result.fields.filter((x) => x.uncertain)) st = f.options ? pickOption(a.kind, a.result, st, f.key, f.options[0], TODAY) : markChecked(a.kind, a.result, st, f.key, TODAY);
+  for (const f of a.result.fields.filter((x) => x.uncertain)) {
+    // alimento sem quantidade no PDF: o profissional digita (nunca fica conferido vazio — Quadro #2663)
+    if (a.kind === "dieta" && /\.i\d+$/.test(f.key) && !(st.values[f.key] ?? "").trim()) st = setFieldValue(a.result, st, f.key, "100 g");
+    st = f.options ? pickOption(a.kind, a.result, st, f.key, f.options[0], TODAY) : markChecked(a.kind, a.result, st, f.key, TODAY);
+  }
+  // dieta: "Conferir bloco" em cada refeição (Quadro #2680)
+  if (a.kind === "dieta") for (const m of mealBlocks(a.result)) st = checkBlock(a.result, st, m.id, "Teste Hefesto", "2026-11-16T20:42:00.000Z", TODAY);
   return { ...a, state: st };
 };
 

@@ -49,8 +49,11 @@ export const readSupplementsText = (patientId: string, text: string) =>
   invokeFn<SupplementReadAnswer>({ action: "read_text", patient_id: patientId, text });
 
 /** Rastro da decisão (quem confirmou/descartou e quantos campos foram corrigidos — sem valores). */
-export const resolveDocRead = (readId: string, decision: "confirmado" | "descartado", extra: { fieldsCorrected?: number; documentId?: string | null } = {}) =>
-  invokeFn<{ ok: boolean }>({ action: "resolve", read_id: readId, decision, fields_corrected: extra.fieldsCorrected ?? 0, document_id: extra.documentId ?? null });
+/** Conferência por bloco (Quadro #2680): o que a tela manda para o rastro. O autor do bloco é o profissional logado (a função grava pelo JWT). */
+export interface BlockLogEntry { block: string; at: string; checked: number; total: number }
+
+export const resolveDocRead = (readId: string, decision: "confirmado" | "descartado", extra: { fieldsCorrected?: number; documentId?: string | null; blocks?: BlockLogEntry[] } = {}) =>
+  invokeFn<{ ok: boolean }>({ action: "resolve", read_id: readId, decision, fields_corrected: extra.fieldsCorrected ?? 0, document_id: extra.documentId ?? null, ...(extra.blocks?.length ? { blocks: extra.blocks } : {}) });
 
 const MESSAGES: Record<string, string> = {
   not_deployed: "A leitura de documentos ainda não está ativa neste ambiente. Nada foi salvo.",

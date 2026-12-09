@@ -87,6 +87,23 @@ function jwtSub(token: string): string | null {
 }
 
 /** Grava em segundo plano sem segurar a resposta (desempenho). */
+/** Log de blocos conferidos vindo da tela → só o que cabe no registro: nome curto, horário entre a leitura e agora, contagens inteiras; até 30. */
+function cleanBlocksLog(raw: unknown, profileId: string, createdAt: string): Row[] {
+  if (!Array.isArray(raw)) return [];
+  const lo = Date.parse(createdAt) || 0;
+  const hi = Date.now() + 5 * 60 * 1000;
+  const out: Row[] = [];
+  for (const b of raw.slice(0, 30)) {
+    const r = (b ?? {}) as Row;
+    const block = typeof r.block === "string" ? r.block.trim().slice(0, 60) : "";
+    const t = Date.parse(String(r.at ?? ""));
+    const checked = Number(r.checked), total = Number(r.total);
+    if (!block || !Number.isFinite(t) || !Number.isInteger(checked) || !Number.isInteger(total) || checked < 0 || total < 0 || checked > total || total > 200) continue;
+    out.push({ block, by: profileId, at: new Date(Math.min(Math.max(t, lo), hi)).toISOString(), checked, total });
+  }
+  return out;
+}
+
 function background(p: PromiseLike<unknown>): void {
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime;
@@ -139,7 +156,7 @@ Deno.serve(async (req: Request) => {
     // O rastro da leitura é gravado em segundo plano: numa decisão muito rápida ele pode ainda estar chegando (espera curta).
     const loadOrig = async () => {
       for (let i = 0; i < 4; i++) {
-        const { data } = await admin.from("vertexa_doc_reads").select("id, clinic_id, patient_id, kind, status, doc_path, fields_total").eq("id", rid).maybeSingle();
+        const { data } = await admin.from("vertexa_doc_reads").select("id, clinic_id, patient_id, kind, status, doc_path, fields_total, created_at").eq("id", rid).maybeSingle();
         if (data) return data as Row;
         await new Promise((r) => setTimeout(r, 400));
       }
@@ -154,6 +171,9 @@ Deno.serve(async (req: Request) => {
     const profileId = me.profile_id as string;
 
     const patch: Row = { status: decision, resolved_by: profileId, resolved_at: new Date().toISOString() };
+    // Quadro #2680: quem conferiu cada bloco (refeição) e quando. O autor vem do JWT (nunca do corpo); do corpo só vêm nome do bloco, horário e contagens.
+    const blocks = cleanBlocksLog(body.blocks, profileId, String(orig.created_at ?? ""));
+    if (blocks.length > 0) patch.blocks_log = blocks;
     if (decision === "confirmado") {
       const corrected = Number(body.fields_corrected);
       patch.fields_corrected = Number.isInteger(corrected) && corrected >= 0 ? Math.min(corrected, Number(orig.fields_total ?? 0)) : 0;

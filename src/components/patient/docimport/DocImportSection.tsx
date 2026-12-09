@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ConferencePanel } from "./ConferencePanel";
 import { preloadPdfRenderer } from "./pdfRenderer";
 import { GatedAction } from "../GatedAction";
-import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
+import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
 import { useFinAccess } from "@/hooks/useFin";
@@ -64,6 +64,7 @@ function uploadErrorMessage(e: unknown): string {
 export function DocImportSection({ patient, kind }: { patient: PatientDetail; kind: DocKind }) {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useCurrentProfessional();
+  const { data: reviewerName } = useCurrentProfessionalName();
   const { perms, isLoading: permLoading } = useDisciplinePermissions();
   const { access, isLoading: accLoading } = useFinAccess(me?.clinicId ?? null);
   const gate = importAccess(kind, perms, access.isAdmin, access.roles.map((r) => r.role), meLoading || permLoading || accLoading);
@@ -193,7 +194,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
       {session ? (
         <ConferencePanel
           kind={kind} result={session.result} state={session.state} onChange={(s) => setSession((cur) => (cur ? { ...cur, state: s } : cur))}
-          today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText}
+          today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText} reviewerName={reviewerName}
           library={kind === "treino" ? library.items : undefined}
           busy={busy} error={error} replaceWarning={replaceWarning} confirmLabel={CONFIRM_LABEL[kind]}
           onConfirm={() => void onConfirm()} onDiscard={() => void onDiscard()}
