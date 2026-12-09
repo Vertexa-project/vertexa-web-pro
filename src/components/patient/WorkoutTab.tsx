@@ -1,3 +1,4 @@
+import { tidyDayName } from "@/lib/domain/dayName";
 import { useState } from "react";
 import { Dumbbell, Pencil, Plus, Rocket, Send } from "lucide-react";
 
@@ -192,7 +193,7 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                       {w.letter}
                     </span>
                   ) : null}
-                  <span className="min-w-0 break-words">{w.name}</span>
+                  <span className="min-w-0 break-words">{tidyDayName(w.name)}</span>
                 </CardTitle>
                 <span className="min-w-0 break-words text-xs text-muted-foreground">
                   {w.primary_muscle_group ? muscleGroupLabelSafe(w.primary_muscle_group) : ""}

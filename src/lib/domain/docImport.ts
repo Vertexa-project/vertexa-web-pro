@@ -2,6 +2,7 @@
 // corrigidos e como o rascunho conferido vira os payloads dos caminhos de gravação que JÁ existem. Sem I/O.
 import { hasClinicalAccess } from "../../../supabase/functions/_shared/docread/access";
 import { parseDateBR, parseNumberBR, stripAccents } from "../../../supabase/functions/_shared/docread/numbers";
+import { tidyDayName } from "../../../supabase/functions/_shared/docread/dayName";
 import { validateValue } from "../../../supabase/functions/_shared/docread/validate";
 import type { DocKind, DocReadResult, ReadField } from "../../../supabase/functions/_shared/docread/types";
 import { validateAssessment, type AssessmentForm, type ValidateResult } from "@/lib/domain/anthropometry";
@@ -60,7 +61,7 @@ export interface ConferenceState {
   values: Record<string, string>;
   /** Campo incerto que o profissional tocou e confirmou. */
   checked: Record<string, boolean>;
-  /** Treino: escolha do profissional para o vínculo de cada exercício com a biblioteca (id do item, ou LINK_NONE = manter o nome do documento). */
+  /** Treino: escolha do profissional para o vínculo de cada exercício com a biblioteca (id do item, ou LINK_NONE = manter como digitado: exercício livre, com a etiqueta Digitado no editor). */
   links?: Record<string, string>;
   /** Treino: o que a correspondência com a biblioteca achou para cada exercício (chave "d0.e1"). Preenchido quando o catálogo carrega. */
   matches?: Record<string, ExerciseMatch>;
@@ -138,7 +139,7 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
   if (nothing) hint = "Nada foi lido neste arquivo. Cancele e monte à mão.";
   else if (pending.length > 0) hint = `Revise ${pending.length} ${plural(pending.length, "campo", "campos")} em laranja para liberar.`;
   else if (invalidOnly.length > 0) hint = `Corrija ${invalidOnly.length} ${plural(invalidOnly.length, "campo", "campos")} com valor inválido.`;
-  else if (pendingLinks.length > 0) hint = `Escolha na biblioteca ${pendingLinks.length} ${plural(pendingLinks.length, "exercício", "exercícios")} (ou mantenha o nome do documento) para liberar.`;
+  else if (pendingLinks.length > 0) hint = `Escolha na biblioteca ${pendingLinks.length} ${plural(pendingLinks.length, "exercício", "exercícios")} (ou mantenha como digitado) para liberar.`;
   else if (blocksOpen.length > 0) hint = `Falta conferir ${blocksOpen.length} ${plural(blocksOpen.length, "refeição", "refeições")} (use "Conferir bloco") para liberar.`;
   else hint = kind === "bioimpedancia" ? "Tudo conferido. Nada foi salvo ainda." : "Tudo conferido. O plano atual será substituído ao confirmar.";
   return { pending, invalid, pendingLinks, pendingBlocks: blocksOpen, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0 && blocksOpen.length === 0, hint };
@@ -414,7 +415,7 @@ export function buildWorkouts(result: DocReadResult, st: ConferenceState): Worko
     const main = inferMuscles(`${g.subtitle ?? ""} ${g.title}`)[0] ?? exercises.flatMap((e) => e.muscle_groups)[0] ?? null;
     // "Treino A", "Treino A · Segunda" e "Dia 1 · Segunda": a letra identifica o dia, então o subtítulo do documento é o nome do dia
     const named = g.subtitle?.trim() ? (/^Treino [A-F]$|^(?:Treino [A-F]|Dia \d{1,2}) · /.test(g.title) ? g.subtitle.trim() : `${g.title} · ${g.subtitle.trim()}`) : g.title;
-    return { letter, name: named, primary_muscle_group: main, estimated_minutes: null, exercises };
+    return { letter, name: tidyDayName(named) || named, primary_muscle_group: main, estimated_minutes: null, exercises };
   });
 }
 

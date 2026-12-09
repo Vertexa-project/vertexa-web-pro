@@ -3,6 +3,7 @@
 import { BIO_DEFS, emptyBioFields } from "./bio.ts";
 import { fmtNumberBR, parseNumberBR } from "./numbers.ts";
 import { isTableHeader } from "./dietTable.ts";
+import { tidyDayName } from "./dayName.ts";
 import { foldKeepLength } from "./numbers.ts";
 import { applyRules, checkPatientName, crossCheckBio, ruleFor, verifyAgainstText } from "./validate.ts";
 import { CONFIDENCE_MIN, NOTICE_UNREADABLE, type DocKind, type DocReadResult, type ReadField, type ReadGroup } from "./types.ts";
@@ -89,13 +90,13 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
   const groups: ReadGroup[] = [];
   for (const g of raw.groups) {
     if (!isObj(g)) return null;
-    const id = str(g.id, 12), title = str(g.title, 60);
+    const id = str(g.id, 12), title = tidyDayName(str(g.title, 60)) || str(g.title, 60);
     if (!id || !title || !/^(?:[mdw]\d{1,2}|m\d{1,2}o\d{1,2})$/.test(id)) continue;
     if (kind === "bioimpedancia") continue;
     if ((kind === "dieta") !== id.startsWith("m")) continue;
     const om = /^(m\d{1,2})o(\d{1,2})$/.exec(id);
     if (om) groups.push({ id, title, subtitle: `Opção ${Number(om[2])}`, parent: om[1], option: Number(om[2]) });
-    else groups.push({ id, title, subtitle: str(g.subtitle, 80) });
+    else groups.push({ id, title, subtitle: tidyDayName(str(g.subtitle, 80)) || null });
   }
   for (let i = groups.length - 1; i >= 0; i--) if (groups[i].parent && !groups.some((x) => x.id === groups[i].parent)) groups.splice(i, 1);
   for (const g of groups) if (!g.parent && groups.some((o) => o.parent === g.id)) { g.subtitle = "Opção 1"; g.option = 1; }

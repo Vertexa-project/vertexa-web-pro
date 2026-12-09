@@ -198,6 +198,7 @@ describe("Quadro #2114 E5 — treino ligado à biblioteca na Conferência", () =
     const kept = setExerciseLink(st, "d0.e2", LINK_NONE);
     expect(conferenceStatus("treino", r3, kept, TODAY).canConfirm).toBe(true);
     expect(buildWorkouts(r3, kept)[0].exercises[2].name).toBe("Supino reto");
+    expect(buildWorkouts(r3, kept)[0].exercises[2].library_id ?? null).toBeNull(); // "Manter como digitado" = exercício livre (vira card Digitado no editor)
   });
   it("descanso e observação conferidos seguem para o plano (rest_seconds, notes); sem eles, nenhum campo extra", () => {
     const r4 = read("treino", "treino-abcd-dia-superiores");

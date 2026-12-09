@@ -71,14 +71,14 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
       </div>
       {unresolved ? (
         <p className="text-xs text-primary-ink">
-          {match.status === "ambiguous" ? "Mais de um exercício da biblioteca combina" : "Achei exercícios parecidos na biblioteca"}: escolha um ou mantenha o nome do documento.
+          {match.status === "ambiguous" ? "Mais de um exercício da biblioteca combina" : "Achei exercícios parecidos na biblioteca"}: escolha um ou mantenha como digitado.
         </p>
       ) : null}
       {!linked && match.status === "region" && !choice ? (
-        <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca, mas há exercícios da mesma região do corpo. Se quiser, escolha um; senão fica com o nome do documento.</p>
+        <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca, mas há exercícios da mesma região do corpo. Se quiser, escolha um; senão fica como digitado (etiqueta “Digitado” no editor).</p>
       ) : null}
       {!linked && match.status === "none" && !choice ? (
-        <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca. Fica como texto livre, sem animação; se quiser, escolha um da lista.</p>
+        <p className="text-xs text-muted-foreground">Não achei «{name}» na biblioteca. Fica como digitado (etiqueta “Digitado” no editor, sem animação); se quiser, escolha um da lista.</p>
       ) : null}
       <label htmlFor={id} className="sr-only">Exercício da biblioteca para {name}</label>
       <NativeSelect
@@ -89,7 +89,7 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
         onChange={(e) => onChange(setExerciseLink(state, ek, e.target.value))}
       >
         {unresolved ? <option value="">Escolha na biblioteca…</option> : null}
-        <option value={LINK_NONE}>Manter «{name}» como está no documento</option>
+        <option value={LINK_NONE}>Manter «{name}» como digitado</option>
         {match.candidates.length > 0 ? (
           <optgroup label={match.status === "region" ? "Da mesma região" : "Parecidos"}>
             {match.candidates.map((c) => (

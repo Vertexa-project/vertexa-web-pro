@@ -4,6 +4,7 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { Dumbbell, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { workoutDayLabel } from "@/lib/domain/dayName";
 import {
   isBlock, workoutGroups, workoutSummary, type EditorExercise, type EditorItem, type EditorWorkout,
 } from "@/lib/domain/workoutEditor";
@@ -53,7 +54,7 @@ export function WorkoutPanel({ workouts, active, onActive, onPatchWorkout, onAdd
         {workouts.map((t, i) => (
           <button key={t.key} type="button" role="tab" aria-selected={i === active} onClick={() => onActive(i)}
             className={cn("h-9 max-w-[16rem] truncate rounded-full border px-3.5 text-sm transition-colors", i === active ? "border-foreground bg-foreground font-semibold text-background" : "border-border text-muted-foreground hover:bg-accent")}>
-            {[t.letter.trim(), t.name.trim()].filter(Boolean).join(" · ") || "Novo treino"}
+            {workoutDayLabel(t.letter, t.name) || "Novo treino"}
             <span className="ml-1.5 text-xs opacity-70" aria-label={`${t.exercises.filter((e) => e.name.trim() || e.libraryId).length} exercícios`}>{t.exercises.filter((e) => e.name.trim() || e.libraryId).length}</span>
           </button>
         ))}

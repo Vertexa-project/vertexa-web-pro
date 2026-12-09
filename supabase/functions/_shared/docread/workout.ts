@@ -5,8 +5,9 @@
 import { fmtNumberBR, foldKeepLength, parseNumberBR } from "./numbers.ts";
 import { applyRules } from "./validate.ts";
 import { keywordKind, looksLikeProse, parseBlock, sectionHead, type BlockKind, type BlockSpec } from "./blocks.ts";
+import { tidyDayName } from "./dayName.ts";
 import { ROW_MARK } from "./pdfLayout.ts";
-import { rowFields, type RowCells } from "./workoutRow.ts";
+import { parseLabeledRow, rowFields, type RowCells } from "./workoutRow.ts";
 import type { ReadField, ReadGroup } from "./types.ts";
 
 /** "Treino A", "Ficha B - Costas", "Dia 1: Peito". */
@@ -117,7 +118,8 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
     if (!week) { week = "w0"; groups.push({ id: week, title: "Na semana", subtitle: "Vale para a semana toda" }); }
     return week;
   };
-  const addDay = (title: string, subtitle: string | null) => {
+  const addDay = (rawTitle: string, rawSubtitle: string | null) => {
+    const title = tidyDayName(rawTitle) || rawTitle, subtitle = tidyDayName(rawSubtitle) || null;
     cur = groups.filter((g) => g.id !== week).length;
     groups.splice(groups.length - (week ? 1 : 0), 0, { id: `d${cur}`, title, subtitle });
     awaitSub = subtitle == null;
@@ -128,12 +130,15 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
   const emitRow = (json: string, pi: number) => {
     let row: { c: RowCells; s: string };
     try { row = JSON.parse(json); } catch { return; }
-    const name = (row.c.ex ?? "").replace(/\s+/g, " ").trim();
-    if (name.length < 2) { if (unrecognized.length < 10) unrecognized.push(clip(row.s)); return; }
+    emitCells(row.c, row.s, pi);
+  };
+  const emitCells = (c: RowCells, source: string, pi: number) => {
+    const name = (c.ex ?? "").replace(/\s+/g, " ").trim();
+    if (name.length < 2) { if (unrecognized.length < 10) unrecognized.push(clip(source)); return; }
     const gid = dayGroup(), k = nextKey(gid);
-    const common: Common = { group: gid, unit: null, required: false, source: clip(row.s, 100), page: pi + 1 };
+    const common: Common = { group: gid, unit: null, required: false, source: clip(source, 100), page: pi + 1 };
     const st: ExState = { k, name, common, hasRest: true, hasNote: true };
-    fields.push(...rowFields(row.c, { k, gid, name, source: common.source, page: common.page }));
+    fields.push(...rowFields(c, { k, gid, name, source: common.source, page: common.page }));
     last = st;
     tableInDay = true;
     awaitSub = false;
@@ -242,6 +247,10 @@ export function extractWorkout(pages: string[]): { groups: ReadGroup[]; fields: 
         const g = dayGroupRef();
         if (g && cur >= 0 && !g.subtitle && !/\d/.test(raw) && raw.length >= 3 && raw.length <= 80 && !sectionHead(body) && !keywordKind(fb) && !NOTE_KEY.test(fb) && !REST_LINE.test(fb)) { g.subtitle = raw.replace(/\s+/g, " ").trim(); continue; }
       }
+
+      // "Supino reto | Séries: 4 | Repetições: 8 | Descanso: 150 s" (Quadro #2705): campos rotulados, separados por "|"
+      const labeled = layoutMode ? null : parseLabeledRow(body);
+      if (labeled) { emitCells(labeled, raw, pi); continue; }
 
       // seções e linhas de aquecimento / cardio / mobilidade
       const sh = sectionHead(body);

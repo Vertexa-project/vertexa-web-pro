@@ -4,6 +4,7 @@ import type { SaveWorkoutPlanInput, SetPlanEntry, WeekBlockInput, WorkoutExercis
 import { normalizeExerciseName, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { isExtraBlock, kindOf, type BlockKind, type WeekBlock } from "@/lib/domain/trainingBlocks";
 import type { WorkoutPlanDraftPayload } from "@/lib/api/workoutPlanDraft";
+import { tidyDayName } from "@/lib/domain/dayName";
 import { emptyWorkoutMessage, namedExerciseCount, workoutLabel } from "@/lib/domain/workoutEmpty";
 import type { WorkoutPlanFull } from "@/types/db";
 
@@ -274,7 +275,7 @@ const toNum = (v: string): number | null => { const n = Number(v); return v.trim
 export function workoutInputs(workouts: EditorWorkout[]): WorkoutInput[] {
   return workouts.filter((w) => w.name.trim()).map((w) => ({
     letter: w.letter.trim() || null,
-    name: w.name.trim(),
+    name: tidyDayName(w.name) || w.name.trim(),
     primary_muscle_group: groupsText(w) || null,
     estimated_minutes: toNum(w.minutes),
     exercises: w.exercises.filter((e) => e.name.trim()).map((e): WorkoutExerciseInput => {

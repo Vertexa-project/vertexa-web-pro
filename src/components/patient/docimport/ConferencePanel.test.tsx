@@ -38,7 +38,7 @@ describe("Conferência do treino — divisões e biblioteca", () => {
     expect(div.textContent).toContain("Superiores (3)");
     expect(div.textContent).toContain("Inferiores · quadríceps e glúteos (2)");
   });
-  it("ligado à biblioteca mostra o nome oficial; sem correspondência fica 'conferir' e explica o texto livre", () => {
+  it("ligado à biblioteca mostra o nome oficial; sem correspondência fica 'conferir' e explica o 'digitado'", () => {
     setup();
     expect(screen.getByTestId("lib-d0.e0").textContent).toContain("Biblioteca: Supino inclinado com halteres");
     expect(screen.getByTestId("lib-d0.e1").textContent).toContain("Biblioteca: Remada baixa na polia");
@@ -46,7 +46,10 @@ describe("Conferência do treino — divisões e biblioteca", () => {
     const none = screen.getByTestId("lib-d0.e2");
     expect(none.getAttribute("data-state")).toBe("free");
     expect(none.textContent).toContain("conferir");
-    expect(none.textContent).toContain("texto livre");
+    expect(none.textContent).toContain("como digitado");
+    expect(none.textContent).toContain("Digitado");
+    expect(within(none).getByRole("option", { name: /^Manter «.+» como digitado$/ })).toBeInTheDocument();
+    expect(none.textContent).not.toContain("nome do documento");
   });
   it("escolher outro exercício na lista avisa a mudança do vínculo", () => {
     const { onChange } = setup();

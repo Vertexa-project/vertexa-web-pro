@@ -38,6 +38,45 @@ export function parseRestRange(text: string): { lo: number; hi: number | null; u
   return { lo, hi: hi != null && hi !== lo ? hi : null, unitGuessed: guessed };
 }
 
+// ───────── Linha "rótulo: valor" separada por "|" (Quadro #2705): "Supino reto com barra | Séries: 4 | Repetições: 8 | Descanso: 150 s"
+const LABEL_KEY: Array<[RegExp, ColKey | "name"]> = [
+  [/^(?:series?|sets?)$/, "sets"], [/^(?:repeticoes?|reps?|repeticao)$/, "reps"], [/^(?:descanso|intervalo|pausa|rest)$/, "rest"],
+  [/^(?:carga|peso|load)$/, "load"], [/^rir$/, "rir"], [/^(?:obs|observacao|observacoes|nota|notas|dica)$/, "note"], [/^(?:exercicio|nome)$/, "name"],
+];
+const labelOf = (seg: string): { key: ColKey | "name"; value: string } | null => {
+  const m = /^\s*([^:|]{1,20}?)\s*:\s*(.*)$/s.exec(seg);
+  if (!m) return null;
+  const f = foldKeepLength(m[1]).trim().replace(/\.$/, "");
+  const hit = LABEL_KEY.find(([re]) => re.test(f));
+  return hit ? { key: hit[1], value: m[2].trim() } : null;
+};
+
+/**
+ * Linha de exercício com campos "Rótulo: valor" separados por "|". O primeiro pedaço sem rótulo é o nome (ou "Exercício: ...").
+ * Só vale com pelo menos 2 pedaços rotulados e séries ou repetições entre eles; qualquer outra linha com "|" fica como estava.
+ */
+export function parseLabeledRow(text: string): RowCells | null {
+  if (!text.includes("|")) return null;
+  const segs = text.split("|").map((x) => x.trim()).filter(Boolean);
+  const cells: RowCells = {};
+  let name = "";
+  let labeled = 0;
+  for (const seg of segs) {
+    const l = labelOf(seg);
+    if (!l) { if (!name && labeled === 0) name = seg; else return null; continue; }
+    labeled++;
+    if (l.key === "name") { name = l.value; continue; }
+    if (cells[l.key] != null) return null;
+    cells[l.key] = l.value;
+  }
+  if (name.replace(/[-–—_.·\s]/g, "").length < 2 || labeled < 2 || (cells.sets == null && cells.reps == null)) return null;
+  // coluna que o documento não traz fica ausente; séries/repetições ausentes viram "preencha" em rowFields
+  cells.ex = name;
+  if (cells.sets == null) cells.sets = "";
+  if (cells.reps == null) cells.reps = "";
+  return cells;
+}
+
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const EMPTY_CELL = /^[\s\-–—_.·•/]*$/;
 
