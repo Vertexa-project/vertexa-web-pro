@@ -54,7 +54,7 @@ vi.mock("@/components/patient/OverviewTab", () => ({
 vi.mock("@/components/patient/ClinicalRecordTab", () => ({ ClinicalRecordTab: stub("pront") }));
 vi.mock("@/components/patient/RecoveryTab", () => ({ RecoveryTab: stub("t6") }));
 vi.mock("@/components/patient/SupplementsTab", () => ({ SupplementsTab: stub("t7") }));
-vi.mock("@/components/patient/TimelineTab", () => ({ TimelineTab: stub("t8") }));
+vi.mock("@/components/patient/HistoryTab", () => ({ HistoryTab: stub("t8") }));
 vi.mock("@/components/patient/WorkoutTab", () => ({ WorkoutTab: stub("t9") }));
 
 const { PatientProfilePage } = await import("./PatientProfilePage");
@@ -84,7 +84,7 @@ describe("ficha do paciente — 6 abas + Comunicações (redesign P2 + E8)", () 
   it("mostra as abas na ordem e abre em Resumo", () => {
     renderAt("/pacientes/pat-1");
     const main = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(main).toEqual(["Resumo", "Timeline", "Prontuário", "Planos", "Evolução", "Documentos", "Comunicações"]);
+    expect(main).toEqual(["Resumo", "Histórico", "Prontuário", "Planos", "Evolução", "Documentos", "Comunicações"]);
     expect(sel("Resumo")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("t5")).toBeInTheDocument();
   });
@@ -109,7 +109,7 @@ describe("ficha do paciente — 6 abas + Comunicações (redesign P2 + E8)", () 
 
   it.each([
     ["overview", "Resumo", "t5", null],
-    ["timeline", "Timeline", "t8", null],
+    ["timeline", "Histórico", "t8", null],
     ["prontuario", "Prontuário", "pront", null],
     ["documents", "Documentos", "t2", null],
     ["nutrition", "Planos", "t4", "Plano alimentar"],
@@ -140,6 +140,6 @@ describe("ficha do paciente — 6 abas + Comunicações (redesign P2 + E8)", () 
     renderAt("/pacientes/pat-1");
     sel("Resumo").focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(sel("Timeline")).toHaveFocus();
+    expect(sel("Histórico")).toHaveFocus();
   });
 });

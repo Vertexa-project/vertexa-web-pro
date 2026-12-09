@@ -8,6 +8,8 @@ export const qk = {
   patientImportOrigin: (id: string) => ["patient", id, "importOrigin"] as const,
   patient: (id: string) => ["patient", id] as const,
   patientTimeline: (id: string) => ["patient", id, "timeline"] as const,
+  /** Histórico clínico: filho da chave da timeline, então quem invalida a timeline invalida o histórico. */
+  patientHistory: (id: string, clinicId: string | null) => ["patient", id, "timeline", "history", clinicId] as const,
   patientRegistrationAccess: (id: string) => ["patient", id, "registrationAccess"] as const,
   patientDeletionEligibility: (id: string) => ["patient", id, "deletionEligibility"] as const,
   patientReminders: (patientId: string) => ["patient", patientId, "reminders"] as const,

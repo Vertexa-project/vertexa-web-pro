@@ -47,7 +47,7 @@ vi.mock("@/components/patient/NutritionTab", () => ({ NutritionTab: stub("t4") }
 vi.mock("@/components/patient/OverviewTab", () => ({ OverviewTab: stub("t5") }));
 vi.mock("@/components/patient/RecoveryTab", () => ({ RecoveryTab: stub("t6") }));
 vi.mock("@/components/patient/SupplementsTab", () => ({ SupplementsTab: stub("t7") }));
-vi.mock("@/components/patient/TimelineTab", () => ({ TimelineTab: stub("t8") }));
+vi.mock("@/components/patient/HistoryTab", () => ({ HistoryTab: stub("t8") }));
 vi.mock("@/components/patient/WorkoutTab", () => ({ WorkoutTab: stub("t9") }));
 
 // jsdom fornece o AbortSignal dele; o `Request` do Node (undici) rejeita esse sinal na navegação do

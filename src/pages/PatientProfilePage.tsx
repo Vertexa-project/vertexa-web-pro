@@ -20,7 +20,7 @@ import { PatientEditDialog } from "@/components/patient/PatientEditDialog";
 import { ProfileHeader } from "@/components/patient/ProfileHeader";
 import { RecoveryTab } from "@/components/patient/RecoveryTab";
 import { SupplementsTab } from "@/components/patient/SupplementsTab";
-import { TimelineTab } from "@/components/patient/TimelineTab";
+import { HistoryTab } from "@/components/patient/HistoryTab";
 import { WorkoutTab } from "@/components/patient/WorkoutTab";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { Button } from "@/components/ui/button";
@@ -211,7 +211,7 @@ export function PatientProfilePage() {
           <OverviewTab patient={patient} snapshot={snapshot} onGoToTab={(v) => (v === "medications" ? goTo("planos", "medicamentos") : goTo(v))} />
         </TabsContent>
         <TabsContent value="timeline">
-          <TimelineTab patientId={patient.id} />
+          <HistoryTab patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} clinicId={patient.clinic_id ?? null} />
         </TabsContent>
         <TabsContent value="prontuario">
           <ClinicalRecordTab patientId={patient.id} />

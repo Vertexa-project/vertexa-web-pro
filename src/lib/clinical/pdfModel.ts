@@ -32,6 +32,21 @@ export function splitLines(value: string): string[] {
     .filter(Boolean);
 }
 
+/** Só o que tem conteúdo: campo vazio, seção vazia e seção de sistema (Profissional) não saem. */
+export function buildPdfSections(templateSections: TemplateSection[], fields: RecordFields): PdfSection[] {
+  const sections: PdfSection[] = [];
+  for (const s of templateSections) {
+    if (s.system) continue;
+    const rows: PdfRow[] = [];
+    for (const f of s.fields) {
+      const lines = splitLines(fields[fieldKey(s.id, f.id)]?.value ?? "");
+      if (lines.length > 0) rows.push({ label: f.label, lines });
+    }
+    if (rows.length > 0) sections.push({ title: s.title, rows });
+  }
+  return sections;
+}
+
 export function buildEncounterPdfData(input: {
   patientName: string;
   clinicName: string;
@@ -44,17 +59,7 @@ export function buildEncounterPdfData(input: {
   addenda: Addendum[];
   now?: Date;
 }): EncounterPdfData {
-  const sections: PdfSection[] = [];
-  for (const s of input.sections) {
-    if (s.system) continue;
-    const rows: PdfRow[] = [];
-    for (const f of s.fields) {
-      const v = input.fields[fieldKey(s.id, f.id)]?.value ?? "";
-      const lines = splitLines(v);
-      if (lines.length > 0) rows.push({ label: f.label, lines });
-    }
-    if (rows.length > 0) sections.push({ title: s.title, rows });
-  }
+  const sections = buildPdfSections(input.sections, input.fields);
   return {
     patientName: input.patientName,
     clinicName: input.clinicName,
