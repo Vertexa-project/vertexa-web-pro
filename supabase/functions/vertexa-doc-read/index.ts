@@ -5,12 +5,15 @@
 // campos foram corrigidos), sem os valores. Arquivo lido pelo JWT do usuário (RLS do Storage); sem OPENAI_API_KEY = modo demonstração.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@1.9.1";
+import mammoth from "npm:mammoth@1.8.0";
+import { Buffer } from "node:buffer";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
-import { canReadDocFor, canReadSupplementsFor, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
+import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo } from "../_shared/docread/demo.ts";
+import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
 import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
@@ -45,6 +48,32 @@ async function pdfPages(bytes: Uint8Array): Promise<string[] | null> {
   }
 }
 
+/** Treino em PDF: itens de texto com posição (x/y) para ler a tabela por colunas, em vez do texto corrido. null = sem tabela de exercícios. */
+async function pdfLayoutPages(bytes: Uint8Array): Promise<LayoutPage[] | null> {
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    const out: LayoutPage[] = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, MAX_PAGES); i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      out.push(toLayoutPage(tc.items as Array<{ str?: string; transform?: number[]; width?: number; height?: number }>));
+    }
+    return hasExerciseTable(out) ? out : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** DOCX → texto corrido (Quadro #2663): um parágrafo por linha, o mesmo formato que o leitor de regras espera de um PDF. */
+async function docxPages(bytes: Uint8Array): Promise<string[] | null> {
+  try {
+    const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+    const text = value.replace(/\n{2,}/g, "\n").trim();
+    return text ? [text] : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 /** verify_jwt=true: o gateway já validou a assinatura; aqui só lemos o `sub` (economiza uma ida ao Auth). */
 function jwtSub(token: string): string | null {
   try {
@@ -58,6 +87,23 @@ function jwtSub(token: string): string | null {
 }
 
 /** Grava em segundo plano sem segurar a resposta (desempenho). */
+/** Log de blocos conferidos vindo da tela → só o que cabe no registro: nome curto, horário entre a leitura e agora, contagens inteiras; até 30. */
+function cleanBlocksLog(raw: unknown, profileId: string, createdAt: string): Row[] {
+  if (!Array.isArray(raw)) return [];
+  const lo = Date.parse(createdAt) || 0;
+  const hi = Date.now() + 5 * 60 * 1000;
+  const out: Row[] = [];
+  for (const b of raw.slice(0, 30)) {
+    const r = (b ?? {}) as Row;
+    const block = typeof r.block === "string" ? r.block.trim().slice(0, 60) : "";
+    const t = Date.parse(String(r.at ?? ""));
+    const checked = Number(r.checked), total = Number(r.total);
+    if (!block || !Number.isFinite(t) || !Number.isInteger(checked) || !Number.isInteger(total) || checked < 0 || total < 0 || checked > total || total > 200) continue;
+    out.push({ block, by: profileId, at: new Date(Math.min(Math.max(t, lo), hi)).toISOString(), checked, total });
+  }
+  return out;
+}
+
 function background(p: PromiseLike<unknown>): void {
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime;
@@ -110,7 +156,7 @@ Deno.serve(async (req: Request) => {
     // O rastro da leitura é gravado em segundo plano: numa decisão muito rápida ele pode ainda estar chegando (espera curta).
     const loadOrig = async () => {
       for (let i = 0; i < 4; i++) {
-        const { data } = await admin.from("vertexa_doc_reads").select("id, clinic_id, patient_id, kind, status, doc_path, fields_total").eq("id", rid).maybeSingle();
+        const { data } = await admin.from("vertexa_doc_reads").select("id, clinic_id, patient_id, kind, status, doc_path, fields_total, created_at").eq("id", rid).maybeSingle();
         if (data) return data as Row;
         await new Promise((r) => setTimeout(r, 400));
       }
@@ -125,6 +171,9 @@ Deno.serve(async (req: Request) => {
     const profileId = me.profile_id as string;
 
     const patch: Row = { status: decision, resolved_by: profileId, resolved_at: new Date().toISOString() };
+    // Quadro #2680: quem conferiu cada bloco (refeição) e quando. O autor vem do JWT (nunca do corpo); do corpo só vêm nome do bloco, horário e contagens.
+    const blocks = cleanBlocksLog(body.blocks, profileId, String(orig.created_at ?? ""));
+    if (blocks.length > 0) patch.blocks_log = blocks;
     if (decision === "confirmado") {
       const corrected = Number(body.fields_corrected);
       patch.fields_corrected = Number.isInteger(corrected) && corrected >= 0 ? Math.min(corrected, Number(orig.fields_total ?? 0)) : 0;
@@ -179,8 +228,14 @@ Deno.serve(async (req: Request) => {
     mime = sniffMime(bytes);
     if (!mime) return jsonResponse({ error: "unsupported_type" }, 415);
   }
-  const isImage = !isText && mime !== "application/pdf";
-  const pages = isText ? [pasted] : isImage ? null : await pdfPages(bytes);
+  const isDocx = mime === DOCX_MIME;
+  const isImage = !isText && mime !== "application/pdf" && !isDocx;
+  const pages = isText ? [pasted] : isImage ? null : isDocx ? await docxPages(bytes) : await pdfPages(bytes);
+  if (isDocx && pages === null) return jsonResponse({ error: "unreadable_file" }, 422);
+  // Quadro #2689: treino em tabela lê por posição (colunas); o texto corrido continua para o aviso de nome e a conferência do que a IA devolve
+  const layout = kind === "treino" && !isText && !isImage && !isDocx && pages ? await pdfLayoutPages(bytes) : null;
+  const rulesPages = layout ? layoutPagesForRules(layout) : pages;
+  const modelPages = layout ? layoutPagesForModel(layout) : pages;
   if (!isText && !isImage && pages === null && bytes.length > 0 && !new TextDecoder("latin1").decode(bytes.subarray(0, 2048)).includes("%PDF-")) {
     return jsonResponse({ error: "unreadable_file" }, 422);
   }
@@ -196,7 +251,7 @@ Deno.serve(async (req: Request) => {
       let providerDown = false;
       for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
         try {
-          const file = isText ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" };
+          const file = isText || isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" };
           const raw = await openaiReadSupplements(key, file, pages ? pages.join("\n\f\n") : null);
           const parsed = normalizeSupplementsOutput(raw, { sourceText: pages ? pages.join("\n") : null });
           if (parsed) { result = parsed; break; }
@@ -210,13 +265,13 @@ Deno.serve(async (req: Request) => {
       }
     }
   } else if (!key) {
-    result = readDemo({ kind, pages, isImage, patientName, today });
+    result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
   } else {
     result = unreadable(kind);
     let providerDown = false;
     for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
       try {
-        const raw = await openaiRead(key, kind, { mime: mime as string, base64: toBase64(bytes), name: "documento" }, pages ? pages.join("\n\f\n") : null);
+        const raw = await openaiRead(key, kind, isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" }, modelPages ? modelPages.join("\n\f\n") : null);
         const parsed = normalizeModelOutput(kind, raw, { pages, today, patientName });
         if (parsed) { result = parsed; break; }
       } catch (_e) {
@@ -224,7 +279,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (providerDown) {
-      result = readDemo({ kind, pages, isImage, patientName, today });
+      result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
       result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto do PDF pelas regras básicas. Confira tudo com atenção.";
     }
   }
@@ -253,5 +308,6 @@ Deno.serve(async (req: Request) => {
     id: readId, clinic_id: clinicId, patient_id: patientId, kind, mode: result.mode, status: "lido", uploaded_by: profileId, doc_path: path || null,
     fields_total: total, fields_uncertain: uncertain,
   }).then(({ error }) => { if (error) throw new Error(error.code ?? "insert"); }));
-  return jsonResponse({ mode: result.mode, read_id: readId, result });
+  // DOCX: o texto lido volta só para a tela mostrar ao lado dos campos (não é gravado em lugar nenhum)
+  return jsonResponse({ mode: result.mode, read_id: readId, result, ...(isDocx && pages ? { doc_text: pages.join("\n") } : {}) });
 });

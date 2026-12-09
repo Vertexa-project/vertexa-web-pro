@@ -1,7 +1,7 @@
 // Arquivo da importação: tipos aceitos, limite e conversão de HEIC (só quando o navegador sabe abrir). Sem rede.
 export const IMPORT_MAX_BYTES = 15 * 1024 * 1024;
-export const IMPORT_ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif";
-const OK_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+export const IMPORT_ACCEPT = ".pdf,.docx,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp,image/heic,image/heif";
+const OK_MIME = new Set(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png", "image/webp"]);
 
 export const isHeic = (f: Pick<File, "type" | "name">) => /^image\/hei[cf]$/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
 
@@ -12,7 +12,7 @@ export function validateImportFile(f: Pick<File, "type" | "name" | "size">): str
   if (f.size <= 0) return "O arquivo está vazio.";
   if (f.size > IMPORT_MAX_BYTES) return "Arquivo muito grande. O limite é 15 MB.";
   if (isHeic(f)) return null;
-  if (!OK_MIME.has(f.type)) return "Formato não suportado. Envie PDF, JPG, PNG ou HEIC.";
+  if (!OK_MIME.has(f.type)) return "Formato não suportado. Envie PDF, DOCX, JPG, PNG ou HEIC.";
   return null;
 }
 

@@ -12,6 +12,9 @@ export const ALLOWED_DOCUMENT_MIME = [
   "image/png",
   "image/webp",
 ] as const;
+/** Importação por leitura (Quadro #2663): além de PDF e foto, aceita DOCX (o texto é extraído na função). */
+export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+export const ALLOWED_IMPORT_MIME: readonly string[] = [...ALLOWED_DOCUMENT_MIME, DOCX_MIME];
 export const MAX_DOCUMENT_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
 const SIGNED_URL_TTL_SECONDS = 600; // 10 min
 
@@ -20,6 +23,7 @@ const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  [DOCX_MIME]: "docx",
 };
 
 export interface UploadPatientDocumentInput {
@@ -181,8 +185,8 @@ export async function updatePatientDocumentKind(id: string, kind: string): Promi
 /** Sobe só o objeto (sem linha em patient_documents). Devolve o caminho no bucket privado. */
 export async function uploadPatientDocumentObject(patientId: string, file: File): Promise<string> {
   if (!patientId) throw new Error("Paciente não informado.");
-  if (!ALLOWED_DOCUMENT_MIME.includes(file.type as (typeof ALLOWED_DOCUMENT_MIME)[number])) {
-    throw new Error("Formato não suportado. Envie PDF, JPG, PNG ou WEBP.");
+  if (!ALLOWED_IMPORT_MIME.includes(file.type)) {
+    throw new Error("Formato não suportado. Envie PDF, DOCX, JPG, PNG ou WEBP.");
   }
   if (file.size > MAX_DOCUMENT_SIZE_BYTES) throw new Error("Arquivo muito grande. O limite é 15 MB.");
   const path = `${patientId}/${Date.now()}.${extFor(file)}`;

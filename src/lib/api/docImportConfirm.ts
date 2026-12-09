@@ -7,7 +7,7 @@ import { registerPatientDocument, removeDocumentObject, type RegisterDocumentInp
 import { resolveDocRead } from "@/lib/api/docRead";
 import { saveNutritionPlan, saveWorkoutPlan, type SaveNutritionPlanInput, type SaveWorkoutPlanInput } from "@/lib/api/planMutations";
 import {
-  buildAssessment, buildMeals, buildWeekBlocks, buildWorkouts, conferenceStatus, correctedCount, documentTitle, DOC_KIND_SURFACE, IMPORTED_PLAN_TITLE,
+  blocksLog, buildAssessment, buildMeals, buildWeekBlocks, buildWorkouts, conferenceStatus, correctedCount, documentTitle, DOC_KIND_SURFACE, IMPORTED_PLAN_TITLE,
   type ConferenceState, type DocKind, type DocReadResult,
 } from "@/lib/domain/docImport";
 import { WriteForbiddenError } from "@/lib/domain/disciplines";
@@ -107,7 +107,8 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
     progress.documentId = doc.id;
   }
 
-  const traced = deps.resolve(a.readId, "confirmado", { fieldsCorrected: correctedCount(a.result, a.state), documentId: progress.documentId })
+  const blocks = blocksLog(a.kind, a.result, a.state, a.today);
+  const traced = deps.resolve(a.readId, "confirmado", { fieldsCorrected: correctedCount(a.result, a.state), documentId: progress.documentId, ...(blocks.length ? { blocks } : {}) })
     .then(() => true, () => false);
   return { documentId: progress.documentId, traced };
 }

@@ -13,7 +13,9 @@ describe("arquivo da importação", () => {
     expect(validateImportFile(f("a.pdf", "application/pdf", IMPORT_MAX_BYTES + 1))).toMatch(/15 MB/);
     expect(validateImportFile(f("a.pdf", "application/pdf", 0))).toMatch(/vazio/);
     expect(validateImportFile(f("a.exe", "application/x-msdownload"))).toMatch(/Formato não suportado/);
-    expect(validateImportFile(f("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))).toMatch(/Formato/);
+    expect(validateImportFile(f("a.doc", "application/msword"))).toMatch(/Formato/); // Word antigo (.doc) segue recusado
+    // Quadro #2663: DOCX passa (o texto é extraído na função)
+    expect(validateImportFile(f("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))).toBeNull();
   });
   it("HEIC passa na validação (é convertido depois), por tipo ou por extensão", () => {
     expect(isHeic(f("foto.HEIC", ""))).toBe(true);

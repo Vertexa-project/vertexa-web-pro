@@ -27,7 +27,10 @@ const h = vi.hoisted(() => ({
   readDocument: vi.fn(),
 }));
 
-vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pro-1", clinicId: "cli-1" }, isLoading: false }) }));
+vi.mock("@/hooks/useCurrentProfessional", () => ({
+  useCurrentProfessional: () => ({ data: { id: "pro-1", clinicId: "cli-1" }, isLoading: false }),
+  useCurrentProfessionalName: () => ({ data: "Teste Hefesto", isLoading: false }),
+}));
 vi.mock("@/hooks/useDisciplines", async () => {
   const { derivePermissions: dp } = await import("@/lib/domain/disciplines");
   return { useDisciplinePermissions: () => ({ perms: dp(h.disciplines), disciplines: h.disciplines, isLoading: false }) };
@@ -199,6 +202,11 @@ describe("DocImportSection — Conferência de ponta a ponta (modo demonstraçã
     fireEvent.change(within(screen.getByTestId("field-m0.i2")).getByRole("textbox"), { target: { value: "100 g" } });
     fireEvent.click(within(screen.getByTestId("field-m0.i2")).getByRole("button", { name: /Conferido/ }));
     fireEvent.click(within(screen.getByTestId("field-m1.i3")).getByRole("button", { name: /Conferido/ }));
+    // Quadro #2680: salvar só libera com todos os blocos (refeições) conferidos
+    expect(screen.getByText(/Falta conferir 3 refeições/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirmar e salvar plano" })).toBeDisabled();
+    for (const meal of ["Café da manhã", "Almoço", "Jantar"]) fireEvent.click(screen.getByRole("button", { name: `Conferir bloco: ${meal}` }));
+    expect(screen.getByTestId("bloco-log-m0").textContent).toMatch(/^Conferido por Teste Hefesto às \d{2}:\d{2}$/);
     fireEvent.click(screen.getByRole("button", { name: "Confirmar e salvar plano" }));
     await waitFor(() => expect(h.saveNutritionPlan).toHaveBeenCalledTimes(1));
     const input = h.saveNutritionPlan.mock.calls[0][0];
@@ -206,6 +214,10 @@ describe("DocImportSection — Conferência de ponta a ponta (modo demonstraçã
     expect(h.saveWorkoutPlan).not.toHaveBeenCalled();
     expect(h.createBodyAssessment).not.toHaveBeenCalled();
     await waitFor(() => expect(h.registerPatientDocument).toHaveBeenCalled());
+    // o log por bloco segue para o servidor (nome do bloco, horário e contagem; o autor é gravado pela função, pelo JWT)
+    await waitFor(() => expect(h.resolveDocRead).toHaveBeenCalledWith("read-1", "confirmado", expect.objectContaining({
+      blocks: ["Café da manhã", "Almoço", "Jantar"].map((block) => ({ block, at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), checked: expect.any(Number), total: expect.any(Number) })),
+    })));
   });
 
   it("treino: faixa 8–12 vira escolha; salva pelo plano de treino", async () => {

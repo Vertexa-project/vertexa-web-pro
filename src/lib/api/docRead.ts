@@ -7,6 +7,8 @@ export interface DocReadAnswer {
   mode: "demo" | "openai";
   read_id: string;
   result: DocReadResult;
+  /** DOCX: texto extraído para mostrar ao lado dos campos (não é gravado). */
+  doc_text?: string;
 }
 
 async function invokeFn<T>(body: Record<string, unknown>): Promise<T> {
@@ -47,8 +49,11 @@ export const readSupplementsText = (patientId: string, text: string) =>
   invokeFn<SupplementReadAnswer>({ action: "read_text", patient_id: patientId, text });
 
 /** Rastro da decisão (quem confirmou/descartou e quantos campos foram corrigidos — sem valores). */
-export const resolveDocRead = (readId: string, decision: "confirmado" | "descartado", extra: { fieldsCorrected?: number; documentId?: string | null } = {}) =>
-  invokeFn<{ ok: boolean }>({ action: "resolve", read_id: readId, decision, fields_corrected: extra.fieldsCorrected ?? 0, document_id: extra.documentId ?? null });
+/** Conferência por bloco (Quadro #2680): o que a tela manda para o rastro. O autor do bloco é o profissional logado (a função grava pelo JWT). */
+export interface BlockLogEntry { block: string; at: string; checked: number; total: number }
+
+export const resolveDocRead = (readId: string, decision: "confirmado" | "descartado", extra: { fieldsCorrected?: number; documentId?: string | null; blocks?: BlockLogEntry[] } = {}) =>
+  invokeFn<{ ok: boolean }>({ action: "resolve", read_id: readId, decision, fields_corrected: extra.fieldsCorrected ?? 0, document_id: extra.documentId ?? null, ...(extra.blocks?.length ? { blocks: extra.blocks } : {}) });
 
 const MESSAGES: Record<string, string> = {
   not_deployed: "A leitura de documentos ainda não está ativa neste ambiente. Nada foi salvo.",
@@ -58,7 +63,7 @@ const MESSAGES: Record<string, string> = {
   sem_disciplina: "Você não tem a disciplina necessária para importar este tipo de documento.",
   file_not_found: "Não encontrei o arquivo enviado. Tente de novo.",
   file_too_large: "Arquivo muito grande. O limite é 15 MB.",
-  unsupported_type: "Formato não suportado. Envie PDF, JPG ou PNG.",
+  unsupported_type: "Formato não suportado. Envie PDF, DOCX, JPG ou PNG.",
   unreadable_file: "Não consegui abrir este arquivo. Tente outro.",
   empty_text: "Cole o texto da suplementação antes de ler.",
   text_too_long: "Texto muito grande. Cole até 20 mil caracteres por vez.",
