@@ -23,7 +23,7 @@ export function ExamTemplateCard({ row, canDuplicatePersonal, canDuplicateInstit
           </div>
           <p className="line-clamp-3 break-words text-sm text-muted-foreground">{row.evaluates || row.requests}</p>
           <p className="break-words text-xs text-muted-foreground">
-            {row.cids.length ? `CID-10: ${row.cids.map((c) => c.code).join(", ")}` : "Sem CID"} · {row.orientations.length} {row.orientations.length === 1 ? "orientação" : "orientações"}
+            {row.cids.length ? `CID-10: ${row.cids.map((c) => c.code).join(", ")}` : "Sem CID"} · {row.orientations.length === 0 ? "Sem orientações" : `${row.orientations.length} ${row.orientations.length === 1 ? "orientação" : "orientações"}`}
             {row.used_count > 0 ? ` · usado em ${row.used_count} ${row.used_count === 1 ? "pedido" : "pedidos"}` : ""}
           </p>
         </div>

@@ -56,8 +56,17 @@ const fold = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/
 export function matchesSearch(t: { title: string; requests: string; evaluates: string | null }, q: string): boolean {
   const needle = fold(q.trim());
   if (!needle) return true;
-  return fold(`${t.title} ${t.evaluates ?? ""} ${t.requests}`).includes(needle);
+  const hay = fold(`${t.title} ${t.evaluates ?? ""} ${t.requests}`);
+  if (hay.includes(needle)) return true;
+  // Siglas que a clínica usa no dia a dia ("ECG", "USG", "TE"…) acham o modelo pelo nome por extenso.
+  return Object.entries(EXAM_ACRONYMS).some(([sigla, termo]) => sigla.startsWith(needle) && needle.length >= 2 && hay.includes(termo));
 }
+
+const EXAM_ACRONYMS: Record<string, string> = {
+  ecg: "eletrocardiograma", eco: "ecocardiograma", ett: "ecocardiograma", usg: "ultrassonografia", us: "ultrassonografia",
+  te: "ergometric", tc: "tomografia", rm: "ressonancia", bio: "bioimpedancia", bia: "bioimpedancia", dxa: "dexa",
+  mapa: "mapa", holter: "holter", cpet: "ergoespirometria", hemograma: "sangue", checkup: "check-up",
+};
 
 export interface BlockErrors { [index: number]: string }
 /** Mensagem por exame antes de enviar (o servidor confere de novo). */

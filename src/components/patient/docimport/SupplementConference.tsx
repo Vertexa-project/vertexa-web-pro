@@ -19,6 +19,8 @@ interface Props {
   planned: PlannedItem[];
   onChange: (next: ImportState) => void;
   sourceLabel: string;
+  /** Texto colado (sem arquivo): muda os rótulos de origem e o aviso do modo demonstração. */
+  pasted?: boolean;
   previewUrl: string | null;
   busy: boolean;
   error: string | null;
@@ -28,7 +30,7 @@ interface Props {
 
 const WARN = "rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning";
 
-function ItemCard({ p, state, onChange, disabled }: { p: PlannedItem; state: ImportState; onChange: (n: ImportState) => void; disabled: boolean }) {
+function ItemCard({ p, state, onChange, disabled, pasted }: { p: PlannedItem; state: ImportState; onChange: (n: ImportState) => void; disabled: boolean; pasted: boolean }) {
   const { conf, source } = p;
   const id = `supimp-${p.id}`;
   const set = (patch: Partial<typeof conf>) => onChange(setConfItem(state, p.id, patch));
@@ -36,7 +38,7 @@ function ItemCard({ p, state, onChange, disabled }: { p: PlannedItem; state: Imp
   return (
     <li className={cn("space-y-3 rounded-lg border p-3", pending ? "border-warning/60 bg-warning/5" : "bg-card", !conf.include && "opacity-60")} data-testid={`supimp-item-${p.id}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-medium text-foreground" htmlFor={`${id}-include`}>
+        <label className="flex min-h-[44px] min-w-0 flex-1 basis-[12rem] cursor-pointer items-center gap-2 text-sm font-medium text-foreground" htmlFor={`${id}-include`}>
           <input id={`${id}-include`} type="checkbox" className="h-5 w-5 shrink-0" checked={conf.include} disabled={disabled} onChange={(e) => set({ include: e.target.checked })} />
           <span className="min-w-0 break-words">{conf.name.trim() || "Linha sem nome"}</span>
         </label>
@@ -84,7 +86,7 @@ function ItemCard({ p, state, onChange, disabled }: { p: PlannedItem; state: Imp
 
           {source.source ? (
             <p className="break-words rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">Texto do documento{source.page ? ` (página ${source.page})` : ""}:</span> «{source.source}»
+              <span className="font-medium">{pasted ? "Texto colado" : `Texto do documento${source.page ? ` (página ${source.page})` : ""}`}:</span> «{source.source}»
             </p>
           ) : null}
 
@@ -137,9 +139,9 @@ export function SupplementConference(p: Props) {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          Leitura de {p.sourceLabel}. Confira cada item com o documento, corrija o que for preciso e confirme: os itens entram na aba Suplementos, com lembrete no app do paciente. A Vertexa IA não diagnostica nem prescreve.
+          Leitura {p.sourceLabel}. Confira cada item com o documento, corrija o que for preciso e confirme: os itens entram na aba Suplementos, com lembrete no app do paciente. A Vertexa IA não diagnostica nem prescreve.
         </p>
-        {p.result.mode === "demo" ? <p className="text-xs text-muted-foreground">{DEMO_BADGE}</p> : null}
+        {p.result.mode === "demo" ? <p className="text-xs text-muted-foreground">{p.pasted ? "Modo demonstração: leio o texto por regras simples até a Vertexa IA ser ativada neste ambiente." : DEMO_BADGE}</p> : null}
         {p.previewUrl ? (
           <a href={p.previewUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary-ink underline-offset-4 hover:underline">
             Abrir o documento em outra aba
@@ -157,7 +159,7 @@ export function SupplementConference(p: Props) {
               <Input id="supimp-starts" type="date" value={p.state.startsOn} disabled={p.busy} onChange={(e) => p.onChange(setStartsOn(p.state, e.target.value))} />
             </div>
             <ul className="space-y-3">
-              {p.planned.map((it) => <ItemCard key={it.id} p={it} state={p.state} onChange={p.onChange} disabled={p.busy} />)}
+              {p.planned.map((it) => <ItemCard key={it.id} p={it} state={p.state} onChange={p.onChange} disabled={p.busy} pasted={Boolean(p.pasted)} />)}
             </ul>
           </>
         ) : (

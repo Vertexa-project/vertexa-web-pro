@@ -23,6 +23,13 @@ import { DISCIPLINE_REASON } from "@/lib/domain/disciplines";
 import { KIND_LABEL, reminderToInput, type SupplementKind } from "@/lib/domain/supplementForm";
 import type { PatientDetail, Supplement } from "@/types/db";
 
+/** Vigência do item ("09/12/2026 a 06/02/2027", "Desde 09/12/2026", "Até 06/02/2027"). */
+const dBR = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
+function vigencia(start: string | null | undefined, end: string | null | undefined): string {
+  if (start && end) return `${dBR(start)} a ${dBR(end)}`;
+  return start ? `Desde ${dBR(start)}` : `Até ${dBR(end!)}`;
+}
+
 /**
  * Editor de suplementos e medicamentos do paciente (autoria da web; o app LÊ a lista). CRUD por linha:
  * adicionar/editar via diálogo, excluir via AlertDialog (design system, não window.confirm — #19c).
@@ -109,6 +116,7 @@ export function SupplementsTab({ patient }: { patient: PatientDetail }) {
                         </div>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
                           {s.time_label ? <span>{s.time_label}</span> : null}
+                          {s.starts_on || s.ends_on ? <span>{vigencia(s.starts_on, s.ends_on)}</span> : null}
                           {s.reminder_time ? (
                             <span className="inline-flex items-center gap-1">
                               <Bell className="h-3 w-3" aria-hidden /> Lembrete {reminderToInput(s.reminder_time)}

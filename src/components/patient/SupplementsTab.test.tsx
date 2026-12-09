@@ -28,6 +28,12 @@ describe("SupplementsTab", () => {
     expect(within(med).getByText("Losartana")).toBeTruthy();
     expect(within(med).getByText(/Lembrete 08:00/)).toBeTruthy();
   });
+  it("mostra a vigência quando o item tem início ou fim (D166)", () => {
+    h.data = [S("a", "Manipulado", { starts_on: "2026-12-09", ends_on: "2027-02-06" }), S("b", "Whey", { starts_on: "2026-12-09" })];
+    render(<SupplementsTab patient={patient} />);
+    expect(screen.getByText("09/12/2026 a 06/02/2027")).toBeTruthy();
+    expect(screen.getByText("Desde 09/12/2026")).toBeTruthy();
+  });
   it("itens antigos (sem kind) aparecem como suplemento", () => {
     h.data = [{ ...S("a", "Whey"), kind: undefined }];
     render(<SupplementsTab patient={patient} />);

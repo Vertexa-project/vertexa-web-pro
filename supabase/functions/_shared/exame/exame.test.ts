@@ -36,12 +36,17 @@ describe("fatos do atendimento", () => {
     expect(c.facts.map((f) => f.id)).toEqual(["peso", "objetivo"]);
     expect(c.facts[0]?.text).toBe("90 kg");
   });
+  it("valor digitado com ponto final não duplica a unidade nem deixa '.;' na frase (D166)", () => {
+    const c = examContext(enc({ "exame_fisico.peso": { value: "78,4 kg." }, "exame_fisico.imc": { value: "27,8 kg/m²." }, "exame_fisico.frequencia_cardiaca": { value: "76 bpm." }, "historia.queixa_principal": { value: "Cansaço." } }), null);
+    const t = Object.fromEntries(c.facts.map((f) => [f.id, f.text]));
+    expect(t).toMatchObject({ peso: "78,4 kg", imc: "27,8 kg/m²", fc: "76 bpm", queixa: "Cansaço" });
+  });
   it("sem atendimento e sem ficha: nenhum fato", () => {
     expect(examContext(null, null)).toEqual({ encounterDate: null, facts: [] });
   });
   it("acha o campo pelo id mesmo em modelo pessoal com outra seção", () => {
     const e: EncounterFields = { date: null, sections: [{ id: "meu_bloco", fields: [{ id: "impressao_clinica" }] }], fields: { "meu_bloco.impressao_clinica": { value: "Palpitações aos esforços." } } };
-    expect(examContext(e, null).facts[0]?.text).toBe("Palpitações aos esforços.");
+    expect(examContext(e, null).facts[0]?.text).toBe("Palpitações aos esforços");
   });
 });
 
@@ -52,8 +57,8 @@ describe("justificativa em modo demonstração", () => {
     expect(j.mode).toBe("demo");
     expect(j.text).toContain("Paciente em acompanhamento médico para controle de peso e redução do risco cardiometabólico.");
     expect(j.text).toContain("Dados do atendimento de 05/12/2026");
-    expect(j.text).toContain("impressão clínica: Sobrepeso com risco cardiometabólico aumentado.");
-    expect(j.text).toContain("hipóteses diagnósticas: Sobrepeso; resistência à insulina a investigar.");
+    expect(j.text).toContain("impressão clínica: Sobrepeso com risco cardiometabólico aumentado;");
+    expect(j.text).toContain("hipóteses diagnósticas: Sobrepeso; resistência à insulina a investigar; medidas");
     expect(j.text).toContain("peso 81,5 kg");
     expect(j.notes).toEqual([]);
   });

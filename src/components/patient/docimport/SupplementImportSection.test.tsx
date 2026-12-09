@@ -217,7 +217,7 @@ describe("SupplementImportSection — PDF do plano (seção 'Suplementação org
     fireEvent.change(input, { target: { files: [new File(["%PDF-1.4 x"], "plano.pdf", { type: "application/pdf" })] } });
     await screen.findByTestId("supplement-conference");
     expect(h.readSupplementsFile).toHaveBeenCalledWith("pat-1", "pat-1/111.pdf");
-    expect(screen.getByText(/Leitura de o arquivo plano\.pdf/)).toBeInTheDocument();
+    expect(screen.getByText(/Leitura do arquivo plano\.pdf/)).toBeInTheDocument();
     for (const n of ["Whey protein", "Creatina monohidratada", "Vitalift", "Omegafor Plus", "Dila Pump sem cafeína"]) expect(screen.getByDisplayValue(n)).toBeInTheDocument();
     expect(screen.getByText(/título ou aviso do documento/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir o documento em outra aba" })).toHaveAttribute("href", "https://signed.example/doc.pdf");

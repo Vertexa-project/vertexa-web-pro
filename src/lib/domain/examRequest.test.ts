@@ -34,6 +34,13 @@ describe("busca no catálogo", () => {
   it("sem acento nem maiúscula, no nome, no que avalia e no que solicita", () => {
     expect(matchesSearch(t, "ECOCARDIO")).toBe(true);
     expect(matchesSearch(t, "funcao cardiaca")).toBe(true);
+  });
+  it("acha o modelo pela sigla usada na clínica (D166)", () => {
+    const ecg = { title: "Eletrocardiograma de repouso", requests: "ECG de repouso de 12 derivações", evaluates: null };
+    const usg = { title: "Ultrassonografia de abdome total", requests: "x", evaluates: null };
+    expect(matchesSearch({ ...ecg, requests: "12 derivações" }, "ECG")).toBe(true);
+    expect(matchesSearch(usg, "usg")).toBe(true);
+    expect(matchesSearch(usg, "ecg")).toBe(false);
     expect(matchesSearch(t, "doppler")).toBe(true);
     expect(matchesSearch(t, "mapa")).toBe(false);
     expect(matchesSearch(t, "  ")).toBe(true);

@@ -34,6 +34,9 @@ const valueOf = (fields: FieldMap, key: string): string | null => {
   return usable(typeof f === "string" ? f : f?.value);
 };
 
+/** Tira pontuação final ("78,4 kg." → "78,4 kg") para o fato entrar no meio da frase sem ". kg" nem ".;". */
+export const noTrailingPunct = (t: string): string => t.replace(/[\s.;,:]+$/u, "");
+
 /** Campos do prontuário que viram fato, na ordem em que aparecem na justificativa. Procura por seção + campo (modelos padrão da Vertexa). */
 const WANTED: Array<{ id: string; label: string; keys: string[]; max: number; unit?: string }> = [
   { id: "impressao", label: "Impressão clínica", keys: ["avaliacao.impressao_clinica", "avaliacao.avaliacao_hipoteses"], max: 600 },
@@ -66,14 +69,14 @@ export function examContext(enc: EncounterFields | null, patient: PatientBasics 
     for (const w of WANTED) {
       const raw = findValue(enc, w.keys);
       if (!raw) continue;
-      const base = clip(decimalBR(raw), w.max);
+      const base = noTrailingPunct(clip(decimalBR(raw), w.max));
       facts.push({ id: w.id, label: w.label, text: w.unit && !new RegExp(`${w.unit}\\s*$`, "i").test(base) ? `${base} ${w.unit}` : base });
     }
   }
   // Sem peso no atendimento: usa o peso e o objetivo da ficha do paciente.
   if (patient) {
     if (!facts.some((f) => f.id === "peso") && patient.currentWeight != null && patient.currentWeight > 0) facts.push({ id: "peso", label: "Peso (ficha)", text: `${num(patient.currentWeight)} kg` });
-    if (!facts.some((f) => f.id === "objetivo") && usable(patient.goal)) facts.push({ id: "objetivo", label: "Objetivo (ficha)", text: clip(oneLine(patient.goal), 300) });
+    if (!facts.some((f) => f.id === "objetivo") && usable(patient.goal)) facts.push({ id: "objetivo", label: "Objetivo (ficha)", text: noTrailingPunct(clip(oneLine(patient.goal), 300)) });
   }
   return { encounterDate: enc?.date ? dateBR(enc.date) : null, facts };
 }

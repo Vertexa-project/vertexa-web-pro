@@ -56,7 +56,7 @@ export function DocumentsList({ filter, showPatient = false, emptyText = "Nenhum
               {r.invalidated ? <Badge tone="destructive">Invalidado</Badge> : null}
             </span>
           ) },
-          { header: "Assinado em", nowrap: true, cell: (r) => dateTimeBR(r.signed_at) },
+          { header: "Emitido em", nowrap: true, cell: (r) => dateTimeBR(r.signed_at) },
           ...(showPatient ? [{ header: "Paciente", cell: (r: DocRow) => r.patient_name ?? "—" }] : []),
           { header: "Profissional", cell: (r) => <span>{r.professional_name ?? "—"}{r.professional_registry ? <span className="block text-xs text-muted-foreground">{r.professional_registry}</span> : null}</span> },
           ...(access.kind === "front" ? [{ header: "Reenvios", nowrap: true, cell: (r: DocRow) => String(r.resend_count) }] : []),
