@@ -114,3 +114,8 @@ export const labTextFits = (list: readonly string[]): boolean => labRequestsText
 /** Justificativa de partida do bloco (a função de IA só lê modelos salvos; o texto é editável antes de emitir). */
 export const labBaseJustification = (count: number): string =>
   `Avaliação laboratorial (${count} ${count === 1 ? "exame" : "exames"}) para acompanhamento clínico e metabólico do paciente, estratificação de risco e orientação da conduta.`;
+
+/** Quantos exames um pedido tem: o bloco «Exames laboratoriais» (sem modelo) conta cada exame; bloco de modelo conta 1. */
+export function countRequestedExams(blocks: readonly { templateId?: string | null; title: string; requests: string }[]): number {
+  return blocks.reduce((n, b) => n + (!b.templateId && b.title === LAB_BLOCK_TITLE ? Math.max(1, b.requests.split(";").filter((x) => x.trim()).length) : 1), 0);
+}

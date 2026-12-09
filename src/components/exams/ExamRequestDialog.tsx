@@ -6,6 +6,7 @@ import { CheckCircle2, Copy, Loader2, Sparkles } from "lucide-react";
 
 import { ExamBlockEditor, type EditableBlock } from "@/components/exams/ExamBlockEditor";
 import { ExamLabPicker } from "@/components/exams/ExamLabPicker";
+import { countRequestedExams } from "@/lib/domain/labExamCatalog";
 import { ExamTemplatePicker } from "@/components/exams/ExamTemplatePicker";
 import { Field } from "@/components/fin/FinUi";
 import { Button } from "@/components/ui/button";
@@ -184,7 +185,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
         {step === "done" ? (
           <>
             <DialogBody className="min-w-0 space-y-3">
-              <p className="flex items-start gap-2 text-sm" role="status"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden /> Pedido emitido com {blocks.length} {blocks.length === 1 ? "exame" : "exames"}. Baixe o PDF para imprimir ou copie o texto para colar no CFM/Memed.</p>
+              <p className="flex items-start gap-2 text-sm" role="status"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden /> Pedido emitido com {countRequestedExams(blocks)} {countRequestedExams(blocks) === 1 ? "exame" : "exames"}. Baixe o PDF para imprimir ou copie o texto para colar no CFM/Memed.</p>
               <p className="text-xs text-muted-foreground">Este documento não tem assinatura digital. Para valer como pedido assinado, emita pelo CFM/Memed.</p>
               {copied ? <p className="text-sm text-success" role="status">Texto copiado.</p> : null}
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}

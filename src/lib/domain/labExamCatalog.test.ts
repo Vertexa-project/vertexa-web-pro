@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addAllLabs, cleanLabName, groupLabExams, hasLab, LAB_CATALOG, LAB_GROUPS, labBaseJustification, labRequestsText, labTextFits, parseLabRequests, searchLabExams, toggleLab,
 } from "./labExamCatalog";
+import { countRequestedExams, LAB_BLOCK_TITLE } from "./labExamCatalog";
 
 const names = (q: string) => searchLabExams(q).map((e) => e.name);
 
@@ -73,5 +74,12 @@ describe("marcar e montar o texto", () => {
   it("justificativa de partida conta os exames", () => {
     expect(labBaseJustification(1)).toContain("1 exame)");
     expect(labBaseJustification(4)).toContain("4 exames)");
+  });
+});
+
+describe("countRequestedExams (D174)", () => {
+  it("o bloco laboratorial conta cada exame; bloco de modelo conta 1", () => {
+    expect(countRequestedExams([{ templateId: null, title: LAB_BLOCK_TITLE, requests: "TSH; TGP (ALT); Cálcio total; T4 livre; Ferritina" }])).toBe(5);
+    expect(countRequestedExams([{ templateId: "t1", title: "Ecocardiograma", requests: "Eco; com Doppler" }, { templateId: null, title: LAB_BLOCK_TITLE, requests: "TSH; " }])).toBe(2);
   });
 });

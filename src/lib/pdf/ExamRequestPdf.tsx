@@ -64,7 +64,7 @@ export function ExamRequestPdf({ doc, blocks }: { doc: DocFull; blocks: IssuedEx
 
           <View style={s.foot} fixed>
             <Text>{EXAM_PDF_NOTICE}</Text>
-            <Text>{`Emitido em ${dateTimeBR(doc.signed_at)} · Código ${doc.content_hash.slice(0, 16)} · Exame ${i + 1} de ${blocks.length}`}</Text>
+            <Text>{`Emitido em ${dateTimeBR(doc.signed_at)} · Código ${doc.content_hash.slice(0, 16)} ${blocks.length > 1 ? ` · Parte ${i + 1} de ${blocks.length}` : ""}`}</Text>
           </View>
         </Page>
       ))}

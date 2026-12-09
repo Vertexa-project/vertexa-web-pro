@@ -92,7 +92,7 @@ export function ExamLabPicker({ picked, onChange, added, onAdd }: { picked: stri
             <h3 className="text-sm font-semibold" aria-live="polite">{picked.length} {picked.length === 1 ? "exame marcado" : "exames marcados"}</h3>
             <Button type="button" size="sm" variant="ghost" className="min-h-10 text-muted-foreground" onClick={() => { setMsg(null); onChange([]); }}>Limpar</Button>
           </div>
-          <ul className="flex min-w-0 flex-wrap gap-2" aria-label="Exames marcados">
+          <ul className="flex max-h-[5.75rem] min-w-0 flex-wrap gap-2 overflow-y-auto sm:max-h-none sm:overflow-visible" aria-label="Exames marcados">
             {picked.map((p) => (
               <li key={p} className="flex min-w-0 max-w-full items-center rounded-full border bg-background pl-3 text-sm">
                 <span className="min-w-0 break-words py-1">{p}</span>
