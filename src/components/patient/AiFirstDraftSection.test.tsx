@@ -15,7 +15,7 @@ vi.mock("@/hooks/usePlanDrafts", () => ({
   useResolvePlanDraft: () => ({ mutate: h.resolve, isPending: false }),
 }));
 vi.mock("./NutritionPlanEditor", () => ({ NutritionPlanEditor: (p: { open: boolean; draft?: { id: string; payload: { title: string } } | null; onDraftSaved?: (d: unknown) => void }) => (p.open && p.draft ? <button onClick={() => p.onDraftSaved?.(p.draft)}>editor dieta {p.draft.payload.title}</button> : null) }));
-vi.mock("./WorkoutPlanEditor", () => ({ WorkoutPlanEditor: (p: { open: boolean; draft?: { payload: { title: string } } | null }) => (p.open && p.draft ? <p>editor treino {p.draft.payload.title}</p> : null) }));
+vi.mock("@/components/workout-editor/WorkoutEditorDialog", () => ({ WorkoutEditorDialog: (p: { open: boolean; draft?: { payload: { title: string } } | null }) => (p.open && p.draft ? <p>editor treino {p.draft.payload.title}</p> : null) }));
 
 import { AiFirstDraftSection } from "./AiFirstDraftSection";
 

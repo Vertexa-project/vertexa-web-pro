@@ -3,7 +3,7 @@ import { exerciseMediaUrl, type ExerciseLibraryItem } from "@/lib/domain/exercis
 import type { ClassificationStatus, Equipment, MobilityRegion, Modality, MovementPattern } from "@/lib/domain/exerciseTaxonomy";
 import type { MuscleKey } from "@/lib/domain/muscles";
 
-interface ExerciseLibraryRow {
+export interface ExerciseLibraryRow {
   id: string;
   name: string;
   group_key: string;
@@ -24,19 +24,23 @@ interface ExerciseLibraryRow {
   classification_status: ClassificationStatus;
 }
 
-const COLUMNS =
+export const EXERCISE_LIBRARY_COLUMNS =
   "id, name, group_key, group_label, group_order, sort_order, aliases, muscle_groups, media_webp, media_gif, modality, primary_muscle, secondary_muscles, equipment, movement_pattern, mobility_regions, classification_version, classification_status";
 
 /** Catálogo inteiro (80 itens): uma leitura só, ordenada por grupo e posição. Exercício sem mídia vem com URL vazia (placeholder na tela). */
 export async function listExerciseLibrary(): Promise<ExerciseLibraryItem[]> {
   const { data, error } = await supabase
     .from("exercise_library")
-    .select(COLUMNS)
+    .select(EXERCISE_LIBRARY_COLUMNS)
     .order("group_order", { ascending: true })
     .order("sort_order", { ascending: true });
   if (error) throw error;
+  return ((data ?? []) as ExerciseLibraryRow[]).map(mapExerciseLibraryRow);
+}
+
+export function mapExerciseLibraryRow(r: ExerciseLibraryRow): ExerciseLibraryItem {
   const base = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  return ((data ?? []) as ExerciseLibraryRow[]).map((r) => ({
+  return {
     id: r.id,
     name: r.name,
     groupKey: r.group_key,
@@ -55,7 +59,7 @@ export async function listExerciseLibrary(): Promise<ExerciseLibraryItem[]> {
     mobilityRegions: r.mobility_regions ?? [],
     version: r.classification_version,
     status: r.classification_status,
-  }));
+  };
 }
 
 export interface ClassificationInput {

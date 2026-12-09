@@ -20,6 +20,16 @@ export interface WorkoutExerciseInput {
   hr_max?: number | null;
   mobility_region?: string | null;
   library_id?: string | null;
+  /** Quadro #2694: séries por tipo e RIR (o editor novo preenche; sets/reps continuam preenchidos para o app atual). */
+  set_plan?: SetPlanEntry[] | null;
+  rir?: string | null;
+}
+
+export interface SetPlanEntry {
+  type: "warmup" | "working" | "last";
+  count: number;
+  reps?: string | null;
+  technique?: "dropset" | "restpause" | "falha" | null;
 }
 
 /** Bloco da semana toda ("Cardio 3x por semana 30 min"): mesmos campos, sem dia. */
@@ -60,7 +70,7 @@ export interface SaveWorkoutPlanInput {
 export async function saveWorkoutPlan(input: SaveWorkoutPlanInput): Promise<void> {
   const weekBlocks = input.weekBlocks ?? [];
   // Só usa a gravação nova (v3) quando o plano tem aquecimento, cardio ou mobilidade; plano só de musculação grava como sempre.
-  const extra = weekBlocks.length > 0 || input.workouts.some((w) => w.exercises.some((ex) => isExtraBlock(ex.kind)));
+  const extra = weekBlocks.length > 0 || input.workouts.some((w) => w.exercises.some((ex) => isExtraBlock(ex.kind) || ex.set_plan != null));
   const args = {
     p_publish: input.publish ?? false,
     p_patient_id: input.patientId,
@@ -99,6 +109,8 @@ function blockPayload(ex: WorkoutExerciseInput) {
     hr_max: ex.hr_max ?? null,
     mobility_region: ex.mobility_region ?? null,
     library_id: ex.library_id ?? null,
+    set_plan: ex.set_plan ?? null,
+    rir: ex.rir ?? null,
   };
 }
 

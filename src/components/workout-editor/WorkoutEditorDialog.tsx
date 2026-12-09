@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { AiDraftBanner } from "@/components/patient/AiDraftBanner";
+import { useDisciplinePermissions } from "@/hooks/useDisciplines";
+import { useEditorLibrary } from "@/hooks/useEditorLibrary";
+import { useSaveWorkoutPlan } from "@/hooks/usePlanMutations";
+import { useDiscardWorkoutPlanDraft, useSaveWorkoutPlanDraft, useWorkoutPlanDraft } from "@/hooks/useWorkoutPlanDraft";
+import { emptyWorkoutMessage, nextWorkoutLetter, parseEmptyWorkout, workoutLabel } from "@/lib/domain/workoutEmpty";
+import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
+import { captureException } from "@/lib/observability/sentry";
+import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
+import {
+  addExercise, duplicateExercise, emptyExercise, emptyPlan, emptyWorkout, filterLibrary, inputsFromPlan, libraryIdsIn, moveExercise,
+  patchExercise, payloadFromLegacyForm, planFromInputs, removeExercise, toDraftPayload, toSaveInput, toggleLibraryItem, validatePlan,
+  type EditorExercise, type EditorItem, type EditorPlan, type EditorWorkout,
+} from "@/lib/domain/workoutEditor";
+import type { PatientDetail, WorkoutPlanFull } from "@/types/db";
+import { LibraryPanel, type LibraryFilters } from "./LibraryPanel";
+import { WorkoutPanel } from "./WorkoutPanel";
+
+/** "09/12 14:05" em horário de Brasília. */
+const stamp = (iso: string): string => {
+  const p = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return `${g("day")}/${g("month")} ${g("hour")}:${g("minute")}`;
+};
+
+export interface WorkoutEditorProps {
+  patient: PatientDetail;
+  existing: WorkoutPlanFull | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** A8: rascunho da Vertexa IA em revisão (pré-preenche; só vira treino quando o profissional salva). */
+  draft?: AiPlanDraft | null;
+  /** Chamado depois de salvar o treino com sucesso a partir do rascunho da IA. */
+  onDraftSaved?: (draft: AiPlanDraft) => void;
+  /** Confirmação curta depois de salvar ("Plano salvo…" ou "Rascunho guardado…"). */
+  onSaved?: (message: string) => void;
+}
+
+const NO_FILTERS: LibraryFilters = { query: "", groups: new Set(), equipment: new Set() };
+
+export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, draft, onDraftSaved, onSaved }: WorkoutEditorProps) {
+  const lib = useEditorLibrary(open);
+  const libReady = lib.isSuccess || lib.isError;
+  const [plan, setPlanRaw] = useState<EditorPlan>(emptyPlan);
+  const [active, setActive] = useState(0);
+  const [filters, setFilters] = useState<LibraryFilters>(NO_FILTERS);
+  const [error, setError] = useState<string | null>(null);
+  const [emptyAt, setEmptyAt] = useState<{ wi: number; message: string } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [stored, setStored] = useState<{ saved_at: string; saved_by_name: string } | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const touched = useRef(false);
+  const initialised = useRef(false);
+  const storedApplied = useRef(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const freeNameRef = useRef(new Map<string, HTMLInputElement | null>());
+
+  const save = useSaveWorkoutPlan(patient.id);
+  const saveDraft = useSaveWorkoutPlanDraft(patient.id);
+  const discard = useDiscardWorkoutPlanDraft(patient.id);
+  const { perms } = useDisciplinePermissions();
+  const canEdit = perms.canEditWorkout;
+  const publishedFlow = existing != null && existing.is_draft !== true && !draft;
+  const replacesPublished = existing != null && existing.is_draft !== true && !!draft;
+  const storedQ = useWorkoutPlanDraft(patient.id, open && publishedFlow);
+  const busy = save.isPending || saveDraft.isPending || discard.isPending;
+
+  const setPlan = useCallback((u: EditorPlan | ((p: EditorPlan) => EditorPlan)) => {
+    touched.current = true;
+    setEmptyAt(null);
+    setPlanRaw(u);
+  }, []);
+  const say = useCallback((m: string) => {
+    setToast(m);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 1600);
+  }, []);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const build = useCallback((): EditorPlan => {
+    const payload = draft && draft.payload.kind === "treino" ? payloadFromLegacyForm(workoutFormFromPayload(draft.payload)) : existing ? inputsFromPlan(existing) : null;
+    return payload ? planFromInputs(payload, lib.index, lib.byId) : emptyPlan();
+  }, [draft, existing, lib.index, lib.byId]);
+
+  // Abre uma vez por abertura (e só depois da biblioteca, para casar plano antigo); o plano que volta do servidor não apaga o que a pessoa já mexeu.
+  useEffect(() => {
+    if (!open) { initialised.current = false; storedApplied.current = false; return; }
+    if (!libReady || initialised.current) return;
+    initialised.current = true;
+    touched.current = false;
+    setPlanRaw(build());
+    setActive(0); setFilters(NO_FILTERS); setError(null); setEmptyAt(null); setStored(null); setConfirmDiscard(false);
+  }, [open, libReady, build]);
+
+  // Rascunho guardado do plano publicado: abre uma vez por abertura, depois da leitura, se ainda não mexeu em nada.
+  const storedData = storedQ.data;
+  useEffect(() => {
+    if (!open || !publishedFlow || !libReady || !initialised.current || storedApplied.current || !storedQ.isSuccess || storedQ.isFetching) return;
+    storedApplied.current = true;
+    if (storedData && !touched.current) {
+      setPlanRaw(planFromInputs(storedData.payload, lib.index, lib.byId));
+      setStored({ saved_at: storedData.saved_at, saved_by_name: storedData.saved_by_name });
+    }
+  }, [open, publishedFlow, libReady, storedQ.isSuccess, storedQ.isFetching, storedData, lib.index, lib.byId]);
+
+  const w = plan.workouts[Math.min(active, plan.workouts.length - 1)];
+  const wi = plan.workouts.indexOf(w);
+  const inWorkout = useMemo(() => libraryIdsIn(w), [w]);
+  const results = useMemo(() => filterLibrary(lib.prepared, filters), [lib.prepared, filters]);
+
+  const updateWorkout = (fn: (x: EditorWorkout) => EditorWorkout) => setPlan((p) => ({ ...p, workouts: p.workouts.map((x, i) => (i === wi ? fn(x) : x)) }));
+
+  function onToggle(item: EditorItem) {
+    const r = toggleLibraryItem(w, item);
+    setPlan((p) => ({ ...p, workouts: p.workouts.map((x, i) => (i === wi ? r.workout : x)) }));
+    say(`${r.added ? "Adicionado ao" : "Removido do"} treino ${w.letter.trim() || wi + 1}`);
+  }
+  function onFree() {
+    const ex = emptyExercise();
+    updateWorkout((x) => addExercise(x, { ...ex, setPlan: ex.setPlan.map((s) => ({ ...s })) }));
+    setTimeout(() => freeNameRef.current.get(ex.key)?.focus(), 0);
+  }
+  function addWorkout() {
+    setPlan((p) => ({ ...p, workouts: [...p.workouts, emptyWorkout(nextWorkoutLetter(p.workouts.map((x) => x.letter)))] }));
+    setActive(plan.workouts.length);
+  }
+  function removeWorkout() {
+    setPlan((p) => ({ ...p, workouts: p.workouts.filter((_, i) => i !== wi) }));
+    setActive(Math.max(0, wi - 1));
+  }
+
+  function fail(err: unknown, fallback: string) {
+    if (isDisciplineDenied(err)) {
+      captureException(err, { source: "authz", scope: "workout" });
+      setError(writeDeniedMessage(err, "workout"));
+      return;
+    }
+    const empty = parseEmptyWorkout(err);
+    if (empty) {
+      const at = plan.workouts.findIndex((x) => x.name.trim() === empty.name && x.letter.trim() === empty.letter);
+      const message = emptyWorkoutMessage(workoutLabel(empty.letter, empty.name));
+      if (at >= 0) { setActive(at); setEmptyAt({ wi: at, message }); setError(null); } else setError(message);
+      return;
+    }
+    setError(fallback);
+  }
+
+  function check(mode: "plan" | "draft"): boolean {
+    if (!canEdit) { setError(DISCIPLINE_REASON.workout); return false; }
+    const c = validatePlan(plan, mode);
+    if (c.ok) return true;
+    if (c.kind === "empty" && c.workoutIndex != null) { setActive(c.workoutIndex); setError(null); setEmptyAt({ wi: c.workoutIndex, message: c.message }); return false; }
+    if (c.workoutIndex != null) setActive(c.workoutIndex);
+    setError(c.message);
+    return false;
+  }
+
+  function handleSavePlan() {
+    if (!check("plan")) return;
+    setError(null);
+    save.mutate(toSaveInput(plan, patient.id, patient.professionals[0]?.id ?? null), {
+      onSuccess: () => {
+        if (draft) onDraftSaved?.(draft);
+        onSaved?.(publishedFlow || replacesPublished ? "Plano salvo. O paciente já vê esta versão no app." : "Plano salvo como rascunho. Publique para o paciente ver.");
+        onOpenChange(false);
+      },
+      onError: (err) => fail(err, "Não foi possível salvar o plano. Tente novamente."),
+    });
+  }
+  function handleSaveDraft() {
+    if (!check("draft")) return;
+    setError(null);
+    saveDraft.mutate(toDraftPayload(plan), {
+      onSuccess: () => {
+        onSaved?.("Rascunho guardado. O paciente continua vendo a versão publicada.");
+        onOpenChange(false);
+      },
+      onError: (err) => {
+        const msg = (err as { message?: string } | null)?.message ?? "";
+        if (/NO_PUBLISHED_PLAN/.test(msg)) setError("Este plano ainda não está publicado: use Salvar plano.");
+        else if (/DRAFT_TOO_LARGE/.test(msg)) setError("O rascunho ficou grande demais para guardar. Remova algum item e tente de novo.");
+        else fail(err, "Não foi possível guardar o rascunho. Tente novamente.");
+      },
+    });
+  }
+  function handleDiscard() {
+    discard.mutate(undefined, {
+      onSuccess: () => { touched.current = false; setPlanRaw(build()); setStored(null); setConfirmDiscard(false); setError(null); setEmptyAt(null); },
+      onError: () => setError("Não foi possível descartar o rascunho. Tente novamente."),
+    });
+  }
+
+  // Ctrl+S (⌘+S) = Salvar rascunho. Sem plano publicado, o "Salvar plano" já é rascunho (o paciente não vê); na troca do publicado pela IA não salva sozinho.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s")) return;
+    e.preventDefault();
+    if (busy) return;
+    if (publishedFlow) handleSaveDraft();
+    else if (replacesPublished) say("Use Salvar e substituir o publicado");
+    else handleSavePlan();
+  };
+
+  const isDraftMode = !!draft;
+  const title = draft ? "Revisar rascunho do treino" : existing ? "Editar plano de treino" : "Novo plano de treino";
+  const primary = save.isPending ? "Salvando…" : draft ? (replacesPublished ? "Salvar e substituir o publicado" : "Salvar rascunho do treino") : "Salvar plano";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="h-[min(94vh,60rem)] max-h-[94vh] w-[min(98vw,82rem)] max-w-none" onKeyDown={onKeyDown}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {isDraftMode
+              ? replacesPublished
+                ? "Já existe um treino publicado: ao salvar, este rascunho passa a valer na hora no lugar dele. Revise tudo antes."
+                : "Revise e ajuste. Ao salvar, o treino fica como rascunho; o paciente só vê depois de Publicar treino."
+              : publishedFlow
+                ? "Este plano já está publicado. Salvar rascunho guarda sem mudar o que o paciente vê; Salvar plano publica na hora."
+                : "Escolha os exercícios na biblioteca ao lado, clicando. Salve como rascunho e use Publicar treino quando estiver pronto."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogBody className="p-0 lg:overflow-hidden">
+          <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] lg:h-full lg:grid-cols-[21.5rem_minmax(0,1fr)]">
+            <div className="min-h-0 lg:overflow-y-auto">
+              <LibraryPanel
+                items={lib.items} results={results} filters={filters} onFilters={setFilters} inWorkout={inWorkout} workoutLetter={w?.letter.trim() ?? ""}
+                onToggle={onToggle} onFree={onFree} loading={!libReady} failed={lib.isError} disabled={!canEdit}
+              />
+            </div>
+            <div className="min-h-0 min-w-0 lg:overflow-y-auto">
+              <div className="space-y-4 px-4 pt-4 lg:px-5 lg:pt-5">
+                {draft ? <AiDraftBanner draft={draft} hasPublished={replacesPublished} /> : null}
+                {stored ? (
+                  <div data-testid="rascunho-guardado" role="status" className="min-w-0 space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+                    <p className="break-words text-foreground">Rascunho salvo em {stamp(stored.saved_at)} por {stored.saved_by_name}. O paciente ainda vê a versão publicada.</p>
+                    {confirmDiscard ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-muted-foreground">Descartar o rascunho e voltar ao plano publicado?</span>
+                        <Button size="sm" variant="destructive" onClick={handleDiscard} disabled={busy}>Sim, descartar</Button>
+                        <Button size="sm" variant="outline" onClick={() => setConfirmDiscard(false)} disabled={busy}>Manter rascunho</Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => setConfirmDiscard(true)} disabled={busy || !canEdit}>Descartar rascunho</Button>
+                    )}
+                  </div>
+                ) : null}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wp-title">Título</Label>
+                    <Input id="wp-title" autoFocus aria-invalid={Boolean(error) && !plan.title.trim()} value={plan.title} onChange={(e) => setPlan((p) => ({ ...p, title: e.target.value }))} placeholder="Ex.: Treino de emagrecimento" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wp-goal">Objetivo</Label>
+                    <Input id="wp-goal" value={plan.goal} onChange={(e) => setPlan((p) => ({ ...p, goal: e.target.value }))} placeholder="Ex.: Déficit + preservação de massa" />
+                  </div>
+                </div>
+              </div>
+              <WorkoutPanel
+                workouts={plan.workouts} active={wi} onActive={setActive}
+                onPatchWorkout={(patch) => updateWorkout((x) => ({ ...x, ...patch }))}
+                onAddWorkout={addWorkout} onRemoveWorkout={removeWorkout}
+                onPatchExercise={(next: EditorExercise) => updateWorkout((x) => patchExercise(x, next.key, next))}
+                onDuplicate={(key) => updateWorkout((x) => duplicateExercise(x, key))}
+                onRemoveExercise={(key) => updateWorkout((x) => removeExercise(x, key))}
+                onMove={(from, to) => updateWorkout((x) => moveExercise(x, from, to))}
+                byId={lib.byId} emptyMessage={emptyAt?.wi === wi ? emptyAt.message : null} disabled={!canEdit}
+                nameRef={(key, el) => { freeNameRef.current.set(key, el); }}
+              />
+              {plan.weekBlocks.length > 0 ? (
+                <p data-testid="blocos-semana-aviso" className="mx-4 mb-4 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:mx-5">
+                  {plan.weekBlocks.length} {plan.weekBlocks.length === 1 ? "bloco da semana toda" : "blocos da semana toda"} (cardio, mobilidade ou aquecimento sem dia) {plan.weekBlocks.length === 1 ? "fica guardado" : "ficam guardados"} como estão.
+                </p>
+              ) : null}
+              {!canEdit ? <p className="mx-4 mb-3 text-sm text-muted-foreground lg:mx-5" role="note">{DISCIPLINE_REASON.workout}</p> : null}
+              {error ? <p className="mx-4 mb-3 text-sm text-destructive lg:mx-5" role="alert">{error}</p> : null}
+            </div>
+          </div>
+          {toast ? <div role="status" data-testid="toast" className="pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background shadow-lg">{toast}</div> : null}
+        </DialogBody>
+
+        <DialogFooter className="items-center">
+          <span className="mr-auto hidden text-xs text-muted-foreground sm:block">
+            {publishedFlow ? "Plano publicado: Salvar plano atualiza o app do paciente na hora. " : ""}<kbd className="rounded border px-1">Ctrl</kbd> + <kbd className="rounded border px-1">S</kbd> salva o rascunho
+          </span>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancelar</Button>
+          {publishedFlow ? (
+            <Button variant="outline" onClick={handleSaveDraft} disabled={!canEdit || busy} aria-busy={saveDraft.isPending}>
+              {saveDraft.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+              {saveDraft.isPending ? "Guardando…" : "Salvar rascunho"}
+            </Button>
+          ) : null}
+          <Button onClick={handleSavePlan} disabled={!canEdit || busy} aria-busy={save.isPending}>
+            {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {primary}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

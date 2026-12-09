@@ -14,7 +14,7 @@ vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ pe
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pr1" } }), useCurrentProfessionalName: () => ({ data: "Dr. Edu" }) }));
 vi.mock("./PublishWorkoutDialog", () => ({ PublishWorkoutDialog: (p: { open: boolean; summary: { days: number; exercises: number; withAnimation: number } }) => (p.open ? <p>dialogo publicar {p.summary.days} dias {p.summary.exercises} exercícios</p> : null) }));
 vi.mock("./SendToPatientDialog", () => ({ SendToPatientDialog: (p: { open: boolean; kind: string }) => (p.open ? <p>dialogo enviar {p.kind}</p> : null) }));
-vi.mock("./WorkoutPlanEditor", () => ({ WorkoutPlanEditor: () => null }));
+vi.mock("@/components/workout-editor/WorkoutEditorDialog", () => ({ WorkoutEditorDialog: () => null }));
 vi.mock("@/components/exercise/ExerciseMedia", () => ({ ExerciseMedia: () => null }));
 vi.mock("@/lib/domain/exerciseLibrary", () => ({ findLibraryExercise: () => null }));
 

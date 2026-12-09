@@ -128,6 +128,9 @@ export interface WorkoutExercise {
   hr_max?: number | null;
   mobility_region?: string | null;
   library_id?: string | null;
+  /** Quadro #2694: séries por tipo ([{type: warmup|working|last, count, reps, technique?}]) e RIR; planos antigos vêm sem. */
+  set_plan?: { type: "warmup" | "working" | "last"; count: number; reps?: string | null; technique?: string | null }[] | null;
+  rir?: string | null;
 }
 
 export interface NutritionPlan {

@@ -13,7 +13,7 @@ import { PublishWorkoutDialog } from "./PublishWorkoutDialog";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
 import { preparePlanPdf, warmPdfEngines } from "@/lib/pdf/preparePlanPdf";
-import { WorkoutPlanEditor } from "./WorkoutPlanEditor";
+import { WorkoutEditorDialog as WorkoutPlanEditor } from "@/components/workout-editor/WorkoutEditorDialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkoutPlan } from "@/hooks/usePlans";

@@ -12,13 +12,12 @@ vi.mock("@/hooks/useWorkoutPlanDraft", () => ({
   useDiscardWorkoutPlanDraft: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditNutrition: true, canEditWorkout: true } }) }));
-vi.mock("@/hooks/useExerciseLibrary", () => ({ useExerciseLibrary: () => ({ index: new Map(), items: [] }) }));
+vi.mock("@/hooks/useEditorLibrary", () => ({ useEditorLibrary: () => ({ items: [], prepared: [], index: new Map(), byId: new Map(), isSuccess: true, isError: false }) }));
 vi.mock("@/lib/observability/sentry", () => ({ captureException: vi.fn() }));
 vi.mock("@/components/exercise/ExerciseMedia", () => ({ ExerciseMedia: () => null }));
-vi.mock("@/components/exercise/ExerciseNameInput", () => ({ ExerciseNameInput: (p: { value: string }) => <input aria-label="Nome do exercício" value={p.value} readOnly /> }));
 
 import { NutritionPlanEditor } from "./NutritionPlanEditor";
-import { WorkoutPlanEditor } from "./WorkoutPlanEditor";
+import { WorkoutEditorDialog as WorkoutPlanEditor } from "@/components/workout-editor/WorkoutEditorDialog";
 import type { AiPlanDraft } from "@/lib/domain/planDraft";
 
 const patient = { id: "p1", professionals: [{ id: "pr1" }] } as never;

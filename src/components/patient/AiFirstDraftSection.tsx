@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 
 import { NutritionPlanEditor } from "./NutritionPlanEditor";
-import { WorkoutPlanEditor } from "./WorkoutPlanEditor";
+import { WorkoutEditorDialog as WorkoutPlanEditor } from "@/components/workout-editor/WorkoutEditorDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
