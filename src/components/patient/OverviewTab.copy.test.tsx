@@ -9,6 +9,7 @@ vi.mock("./WeeklyNoteCard", () => ({ WeeklyNoteCard: () => null }));
 vi.mock("./PreConsultaCard", () => ({ PreConsultaCard: () => <h3>PRE-CONSULTA</h3> })); // tem teste próprio
 vi.mock("./ReturnSummaryCard", () => ({ ReturnSummaryCard: () => <h3>RESUMO-RETORNO</h3> })); // tem teste próprio (#2576)
 vi.mock("@/components/medication/MedicationSummaryCard", () => ({ MedicationSummaryCard: () => null })); // tem teste próprio
+vi.mock("./ReturnReportCard", () => ({ ReturnReportCard: ({ patientName }: { patientName: string }) => <h3>RELATORIO-RETORNO de {patientName}</h3> })); // tem teste próprio (#2660 E5)
 vi.mock("./RemindersCard", () => ({ RemindersCard: ({ patientName }: { patientName: string }) => <h3>LEMBRETES de {patientName}</h3> })); // tem teste próprio
 vi.mock("@/components/care/CareScheduleCard", () => ({ CareScheduleCard: ({ patientName }: { patientName: string }) => <h3>CRONOGRAMA de {patientName}</h3> })); // tem teste próprio (E7)
 vi.mock("./ExamOrdersCard", () => ({ ExamOrdersCard: () => null })); // tem teste próprio (E6)
@@ -32,6 +33,7 @@ describe("OverviewTab: textos", () => {
     render(<OverviewTab patient={{ ...(base as object), profile: { full_name: "Mariana Teste" } } as never} snapshot={snap(1)} onGoToTab={() => {}} />);
     expect(screen.getByText("LEMBRETES de Mariana Teste")).toBeInTheDocument();
     expect(screen.getByText("CRONOGRAMA de Mariana Teste")).toBeInTheDocument();
+    expect(screen.getByText("RELATORIO-RETORNO de Mariana Teste")).toBeInTheDocument();
   });
   it("traz o cartão Pré-consulta no Resumo", () => {
     render(<OverviewTab patient={base} snapshot={snap(1)} onGoToTab={() => {}} />);

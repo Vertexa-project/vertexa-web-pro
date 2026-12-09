@@ -50,7 +50,7 @@ export async function warmPlanPdfContext(): Promise<void> {
   if (raw?.logoPath) await cachedLogo(raw.logoPath);
 }
 
-async function loadContext(i: PlanPdfInput): Promise<PlanPdfContext> {
+export async function loadContext(i: PlanPdfInput): Promise<PlanPdfContext> {
   const raw = await cachedBrand();
   const logoUri = raw?.logoPath ? await cachedLogo(raw.logoPath) : null;
   const b = pdfBrandOf({ name: raw?.name, color: raw?.color, logoUri });

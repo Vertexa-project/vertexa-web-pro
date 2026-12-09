@@ -20,6 +20,7 @@ vi.mock("@/components/clinical/RecordEditor", () => ({ RecordEditor: () => null 
 vi.mock("@/components/clinical/RecorderPanel", () => ({ RecorderPanel: () => null }));
 vi.mock("@/components/clinical/TranscriptPanel", () => ({ TranscriptPanel: () => null }));
 vi.mock("@/components/documents/ClinicalDocumentsPanel", () => ({ ClinicalDocumentsPanel: () => null }));
+vi.mock("@/components/patient/ReturnReportCard", () => ({ ReturnReportCard: ({ patientId, encounterId }: { patientId: string; encounterId: string | null }) => <div>RELATORIO-RETORNO {patientId} {encounterId}</div> }));
 vi.mock("@/components/patient/ReturnSummaryCard", () => ({ ReturnSummaryCard: ({ patientId, compact }: { patientId: string; compact?: boolean }) => <div>RESUMO-RETORNO {patientId} {compact ? "compacto" : ""}</div> }));
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -51,5 +52,14 @@ describe("Atendimento: resumo para o retorno (#2576)", () => {
     h.enc = { ...base, status: "finalizado" };
     view();
     expect(screen.queryByText(/RESUMO-RETORNO/)).toBeNull();
+  });
+  it("atendimento finalizado oferece o relatório de retorno, já ligado a ele; em andamento não (#2660 E5)", () => {
+    h.enc = { ...base, status: "finalizado" };
+    view();
+    expect(screen.getByText("RELATORIO-RETORNO p1 e1")).toBeInTheDocument();
+  });
+  it("atendimento em andamento ainda não oferece o relatório", () => {
+    view();
+    expect(screen.queryByText(/RELATORIO-RETORNO/)).toBeNull();
   });
 });

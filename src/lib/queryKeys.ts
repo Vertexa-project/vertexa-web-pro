@@ -22,6 +22,7 @@ export const qk = {
   careTemplate: (clinicId: string) => ["careTemplate", clinicId] as const,
   patientExamOrders: (patientId: string) => ["patient", patientId, "examOrders"] as const,
   patientDeliveries: (patientId: string) => ["patient", patientId, "deliveries"] as const,
+  patientReturnReport: (patientId: string) => ["patient", patientId, "return-report"] as const,
   aiPlanDraft: (patientId: string, kind: string) => ["patient", patientId, "aiPlanDraft", kind] as const,
   planDraftConfig: (clinicId: string) => ["planDraftConfig", clinicId] as const,
   workoutPlan: (patientId: string) => ["patient", patientId, "workoutPlan"] as const,

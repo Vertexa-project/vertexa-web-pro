@@ -32,7 +32,7 @@ export function RemindersCard({ patientId, patientName }: { patientId: string; p
           Exames e retornos
         </CardTitle>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "return", existing: (data ?? []).find((r) => r.kind === "return" && !r.done_at) ?? null })}>
+          <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "return", existing: (data ?? []).find((r) => r.kind === "return" && !r.done_at && !r.care_milestone_id) ?? null })}>
             <Plus className="h-4 w-4" aria-hidden />
             Retorno
           </Button>

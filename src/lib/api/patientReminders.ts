@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
 import { MAX_NOTICE_DAYS, type ReminderRow } from "@/lib/domain/patientReminders";
 
-const COLS = "id, patient_id, kind, title, due_on, notify_patient, notify_days_before, pro_notify_days_before, message_template, done_at";
+const COLS = "id, patient_id, kind, title, due_on, notify_patient, notify_days_before, pro_notify_days_before, message_template, done_at, care_milestone_id";
 
 /** Lembretes do paciente (abertos primeiro, pela data). */
 export async function listPatientReminders(patientId: string): Promise<ReminderRow[]> {

@@ -8,6 +8,7 @@ import { ReengagementLine } from "./ReengagementLine";
 import { MedicationSummaryCard } from "@/components/medication/MedicationSummaryCard";
 import { ExamOrdersCard } from "./ExamOrdersCard";
 import { RemindersCard } from "./RemindersCard";
+import { ReturnReportCard } from "./ReturnReportCard";
 import { CareScheduleCard } from "@/components/care/CareScheduleCard";
 import { MissionCard, RoutineCard } from "@/components/routine/PatientRoutineCards";
 import { RiskSignalsPanel } from "./RiskSignalsPanel";
@@ -76,6 +77,8 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
       <CareScheduleCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} clinicId={patient.clinic_id ?? null} />
 
       <RemindersCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
+
+      <ReturnReportCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
 
       <ExamOrdersCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
 
