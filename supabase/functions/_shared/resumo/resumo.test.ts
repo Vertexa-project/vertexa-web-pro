@@ -92,6 +92,14 @@ describe("fatos do retorno", () => {
     expect(set.facts.some((f) => f.text.includes("Muito antiga"))).toBe(false);
     expect(set.notes).toContain("Resumo dos 3 atendimentos mais recentes.");
   });
+  it("dois atendimentos no mesmo dia ficam separados pela hora; número com ponto sai com vírgula", () => {
+    const a = enc("a", "2026-12-04T05:24:00Z", { "exame_fisico.peso": "81.5" });
+    const b = enc("b", "2026-12-04T05:31:00Z", { "exame_fisico.peso": "82,4 kg" });
+    const set = retornoFacts(patient, [a, b], [], [], []);
+    expect(set.facts.map((f) => f.date)).toEqual(["04/12/2026 às 02:31", "04/12/2026 às 02:24"]);
+    expect(set.facts[1].text).toBe("Peso: 81,5");
+  });
+
   it("sem atendimento: nenhum fato e aviso", () => {
     const set = retornoFacts(patient, [], [], [], []);
     expect(set.facts).toEqual([]);

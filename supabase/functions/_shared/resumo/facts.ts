@@ -21,6 +21,17 @@ export function dateBR(iso: string | null | undefined): string | null {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
 }
 
+/** "2026-12-04T05:31:00Z" → "04/12/2026 às 02:31" (America/Sao_Paulo). */
+export function dateTimeBR(iso: string | null | undefined): string | null {
+  const d = dateBR(iso);
+  if (!d || !iso) return d;
+  const t = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  return `${d} às ${t}`;
+}
+
+/** Número solto gravado com ponto ("81.5") aparece em pt-BR ("81,5"). */
+const decimalBR = (v: string): string => (/^-?\d+\.\d+$/.test(v) ? v.replace(".", ",") : v);
+
 const FACT_MAX = 900;
 const EXAM_MAX = 1500;
 const EMPTY = /^(n[aã]o informado|sem informa[cç][aã]o|nada a registrar|n\/a|-|—)\.?$/i;
@@ -167,8 +178,10 @@ export function retornoFacts(
   const notes: string[] = [];
   const sorted = [...encounters].sort((a, b) => b.finalizedAt.localeCompare(a.finalizedAt)).slice(0, 3);
 
+  const sameDay = (d: string | null) => sorted.filter((x) => dateBR(x.finalizedAt) === d).length > 1;
   for (const e of sorted) {
-    const date = dateBR(e.finalizedAt);
+    // Dois atendimentos no mesmo dia não se misturam: o título leva a hora.
+    const date = sameDay(dateBR(e.finalizedAt)) ? dateTimeBR(e.finalizedAt) : dateBR(e.finalizedAt);
     const sid = `enc.${e.id}`;
     sources.push({ id: sid, kind: "atendimento", label: `Atendimento de ${date ?? "data não informada"}`, date });
     const byTopic = new Map<Topic, string[]>();
@@ -176,8 +189,9 @@ export function retornoFacts(
       if (sec.system) continue;
       for (const fld of sec.fields ?? []) {
         const raw = e.fields[`${sec.id}.${fld.id}`];
-        const value = usable(raw && typeof raw === "object" ? raw.value : raw);
-        if (!value) continue;
+        const found = usable(raw && typeof raw === "object" ? raw.value : raw);
+        if (!found) continue;
+        const value = decimalBR(found);
         const topic = topicOf(sec.id, fld.id, fld.nature);
         if (topic === "Anotações" && ANOTACOES_SECTIONS_SKIP.has(sec.id)) continue;
         const label = oneLine(fld.label);
@@ -222,13 +236,13 @@ export function retornoFacts(
     const sinal = diff > 0 ? `+${num(diff)}` : diff < 0 ? `−${num(Math.abs(diff))}` : "0";
     sources.push({ id: "peso", kind: "peso", label: "Registros de peso", date: dateBR(last.at) });
     facts.push({
-      id: "peso", sourceId: "peso", topic: "Peso", date: dateBR(last.at),
+      id: "peso", sourceId: "peso", topic: "Evolução do peso", date: null,
       text: `${num(first.kg)} kg em ${dateBR(first.at)} → ${num(last.kg)} kg em ${dateBR(last.at)} (${sinal} kg, ${ws.length} registros)${patient.targetWeight ? `; meta ${num(patient.targetWeight)} kg` : ""}`,
     });
   } else if (ws.length === 1) {
     const only = ws[0] as WeightInput;
     sources.push({ id: "peso", kind: "peso", label: "Registros de peso", date: dateBR(only.at) });
-    facts.push({ id: "peso", sourceId: "peso", topic: "Peso", date: dateBR(only.at), text: `${num(only.kg)} kg em ${dateBR(only.at)} (um único registro)${patient.targetWeight ? `; meta ${num(patient.targetWeight)} kg` : ""}` });
+    facts.push({ id: "peso", sourceId: "peso", topic: "Evolução do peso", date: null, text: `${num(only.kg)} kg em ${dateBR(only.at)} (um único registro)${patient.targetWeight ? `; meta ${num(patient.targetWeight)} kg` : ""}` });
   }
 
   if (sorted.length === 0) notes.push("Ainda não há atendimento finalizado deste paciente.");
