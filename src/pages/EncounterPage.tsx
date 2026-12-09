@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ClinicalDocumentsPanel } from "@/components/documents/ClinicalDocumentsPanel";
 import { ConsentCard } from "@/components/clinical/ConsentCard";
 import { FinalizedActions } from "@/components/clinical/FinalizedActions";
+import { ReturnReportCard } from "@/components/patient/ReturnReportCard";
 import { ReturnSummaryCard } from "@/components/patient/ReturnSummaryCard";
 import { RecordEditor } from "@/components/clinical/RecordEditor";
 import { RecorderPanel } from "@/components/clinical/RecorderPanel";
@@ -170,6 +171,7 @@ export function EncounterPage() {
           {finalized ? (
             <FinalizedActions encounter={enc} fields={fields} people={peopleQ.data} patientName={patientName} clinicName={clinicQ.data?.name ?? "Clínica"} />
           ) : null}
+          {finalized ? <ReturnReportCard patientId={patientId} patientName={patientName} encounterId={enc.id} compact /> : null}
           {enc.status === "cancelado" ? <p className="text-sm text-muted-foreground">Atendimento cancelado.</p> : null}
           {enc.status !== "cancelado" ? <ClinicalDocumentsPanel patientId={patientId} patientName={patientName} encounterId={enc.id} heading="Documentos deste atendimento" /> : null}
           </div>

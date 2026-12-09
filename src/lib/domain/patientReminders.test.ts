@@ -117,3 +117,13 @@ describe("lembrete: validação do cadastro", () => {
     expect(validateReminderInput({ ...ok, message: "x".repeat(501) }, today)).toBe("A mensagem pode ter até 500 letras.");
   });
 });
+
+describe("título do aviso ligado a marco do relatório de retorno (#2660 E5)", () => {
+  it("retorno com título mostra o título; sem título segue \"Retorno\"; exame não muda", async () => {
+    const { reminderHeadline } = await import("./patientReminders");
+    expect(reminderHeadline({ kind: "return", title: "Reavaliar exames" })).toBe("Reavaliar exames");
+    expect(reminderHeadline({ kind: "return", title: null })).toBe("Retorno");
+    expect(reminderHeadline({ kind: "return", title: "  " })).toBe("Retorno");
+    expect(reminderHeadline({ kind: "exam", title: "Hemograma" })).toBe("Exame: Hemograma");
+  });
+});

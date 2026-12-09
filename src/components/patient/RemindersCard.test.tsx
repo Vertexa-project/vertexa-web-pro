@@ -45,6 +45,13 @@ describe("Exames e retornos na ficha (A2)", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Retorno$/ }));
     expect(screen.getByText("dialogo return a")).toBeInTheDocument();
   });
+  it("aviso ligado a marco do relatório aparece com o título dele e NÃO é o retorno que o botão Retorno edita (#2660 E5)", () => {
+    h.rows = [row({ id: "m1", title: "Reavaliar exames", care_milestone_id: "ms1" })];
+    view();
+    expect(screen.getByText("Reavaliar exames")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Retorno$/ }));
+    expect(screen.getByText("dialogo return novo")).toBeInTheDocument();
+  });
   it("marcar como feito e apagar chamam o banco com o id certo", () => {
     h.rows = [row({ id: "a" })];
     view();

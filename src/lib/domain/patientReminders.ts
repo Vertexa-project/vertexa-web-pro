@@ -17,6 +17,8 @@ export interface ReminderRow {
   pro_notify_days_before: number;
   message_template: string | null;
   done_at: string | null;
+  /** Quadro #2660 E5: aviso criado pelo relatório de retorno, ligado a um marco do cronograma (null = lembrete manual). */
+  care_milestone_id?: string | null;
 }
 
 /** Dias que o card ainda aparece para o paciente depois da data (depois some sozinho; a equipe continua vendo até marcar como feito). */
@@ -112,7 +114,7 @@ export function renderReminderMessage(template: string | null | undefined, ctx: 
 }
 
 export function reminderHeadline(r: Pick<ReminderRow, "kind" | "title">): string {
-  return r.kind === "return" ? "Retorno" : `Exame: ${r.title ?? "sem nome"}`;
+  return r.kind === "return" ? (r.title?.trim() || "Retorno") : `Exame: ${r.title ?? "sem nome"}`;
 }
 
 export interface ReminderInput {
