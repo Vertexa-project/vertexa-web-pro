@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { CreditCard, LogOut, MessageCircle, Moon, PlayCircle, Settings, Sun, LifeBuoy } from "lucide-react";
+import { CircleHelp, CreditCard, LogOut, MessageCircle, Moon, PlayCircle, Settings, Sun, LifeBuoy } from "lucide-react";
 
 import { ProfilePhoto } from "@/components/avatar/ProfilePhoto";
 import { ClinicIdentity } from "@/components/ClinicIdentity";
@@ -60,11 +60,23 @@ export function Topbar() {
 
       <div className="ml-auto flex items-center gap-1">
         <VertexaAiButton variant="topbar" />
+        {/* Tutorial (cartão 2578): sempre visível. Abre a escolha entre o passo a passo e, se houver, o vídeo. */}
+        <Button
+          variant="ghost"
+          className="gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
+          onClick={tutorial.open}
+          aria-label="Tutorial"
+          title="Tutorial: passo a passo de como usar o sistema"
+          data-tour="tutorial-button"
+        >
+          <CircleHelp className="h-5 w-5" aria-hidden />
+          <span className="hidden md:inline">Tutorial</span>
+        </Button>
         <StaffNotificationsBell />
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground"
+          className="hidden text-muted-foreground sm:inline-flex"
           aria-label="WhatsApp (em breve)"
           title="WhatsApp (em breve)"
         >
@@ -105,12 +117,10 @@ export function Topbar() {
               <CreditCard />
               Assinatura
             </DropdownMenuItem>
-            {tutorial.available ? (
-              <DropdownMenuItem onClick={tutorial.open}>
-                <PlayCircle />
-                Tutorial do app
-              </DropdownMenuItem>
-            ) : null}
+            <DropdownMenuItem onClick={tutorial.open}>
+              <PlayCircle />
+              Tutorial
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate("/ajuda")}>
               <LifeBuoy />
               Ajuda e suporte

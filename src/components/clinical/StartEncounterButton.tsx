@@ -9,7 +9,7 @@ export function StartEncounterButton({ patientId, variant = "default" }: { patie
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
+      <Button variant={variant} onClick={() => setOpen(true)} data-tour="start-encounter">
         <Mic className="h-4 w-4" aria-hidden /> Iniciar atendimento
       </Button>
       <StartEncounterDialog patientId={patientId} open={open} onOpenChange={setOpen} />

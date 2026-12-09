@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
@@ -13,11 +13,27 @@ vi.mock("@/components/ClinicIdentity", () => ({ ClinicIdentity: () => null }));
 vi.mock("@/components/notifications/StaffNotificationsBell", () => ({ StaffNotificationsBell: () => null }));
 vi.mock("@/components/avatar/ProfilePhoto", () => ({ ProfilePhoto: () => null }));
 import { Topbar } from "./Topbar";
+import { TutorialContext } from "@/components/onboarding/tutorialContext";
 
 describe("Topbar", () => {
   it("não mostra a busca 'em breve'", () => {
     render(<MemoryRouter><Topbar /></MemoryRouter>);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByPlaceholderText(/Buscar/)).toBeNull();
+  });
+
+  it("botão Tutorial sempre visível no topo, mesmo sem vídeo, e abre a escolha", () => {
+    const open = vi.fn();
+    render(
+      <MemoryRouter>
+        <TutorialContext.Provider value={{ available: true, hasVideo: false, open }}>
+          <Topbar />
+        </TutorialContext.Provider>
+      </MemoryRouter>,
+    );
+    const btn = screen.getByRole("button", { name: "Tutorial" });
+    expect(btn).toHaveAttribute("data-tour", "tutorial-button");
+    fireEvent.click(btn);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

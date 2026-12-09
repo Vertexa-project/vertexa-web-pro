@@ -1,42 +1,48 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  getMyOnboardingTutorial,
+  getMyTourSeenVersion,
+  getMyTutorialVideo,
   listPlatformOnboardingTutorials,
-  markOnboardingTutorialSeen,
+  markTourSeen,
   savePlatformOnboardingTutorial,
   type SaveOnboardingTutorialInput,
   type TutorialAudience,
 } from "@/lib/api/onboardingTutorials";
 
 const keys = {
-  mine: (audience: TutorialAudience) =>
-    ["onboardingTutorial", "mine", audience] as const,
+  seen: (audience: TutorialAudience) =>
+    ["onboardingTour", audience, "seen"] as const,
+  video: (audience: TutorialAudience) =>
+    ["onboardingTutorial", audience, "video"] as const,
   platform: ["platform", "onboardingTutorials"] as const,
 };
 
-export function useMyOnboardingTutorial(
-  audience: TutorialAudience,
-  enabled = true,
-) {
+export function useTourSeenVersion(audience: TutorialAudience) {
   return useQuery({
-    queryKey: keys.mine(audience),
-    queryFn: () => getMyOnboardingTutorial(audience),
-    enabled,
+    queryKey: keys.seen(audience),
+    queryFn: () => getMyTourSeenVersion(audience),
     staleTime: 10 * 60_000,
     retry: false,
   });
 }
 
-export function useMarkOnboardingTutorialSeen(audience: TutorialAudience) {
+export function useTutorialVideo(audience: TutorialAudience) {
+  return useQuery({
+    queryKey: keys.video(audience),
+    queryFn: () => getMyTutorialVideo(audience),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+}
+
+export function useMarkTourSeen(audience: TutorialAudience) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => markOnboardingTutorialSeen(audience),
-    onSuccess: () => {
-      qc.setQueryData(keys.mine(audience), (old: unknown) =>
-        old && typeof old === "object"
-          ? { ...(old as object), pending: false }
-          : old,
+    mutationFn: (version: number) => markTourSeen(audience, version),
+    onSuccess: (_d, version) => {
+      qc.setQueryData(keys.seen(audience), (old: unknown) =>
+        Math.max(typeof old === "number" ? old : 0, version),
       );
     },
   });
@@ -59,7 +65,7 @@ export function useSavePlatformOnboardingTutorial() {
       savePlatformOnboardingTutorial(input),
     onSuccess: (_d, input) => {
       void qc.invalidateQueries({ queryKey: keys.platform });
-      void qc.invalidateQueries({ queryKey: keys.mine(input.audience) });
+      void qc.invalidateQueries({ queryKey: keys.video(input.audience) });
     },
   });
 }
