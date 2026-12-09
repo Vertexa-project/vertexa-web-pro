@@ -109,11 +109,11 @@ describe("aba Exames laboratoriais", () => {
     fireEvent.click(screen.getByRole("button", { name: "Adicionar ao pedido" }));
     expect(screen.getByText("No pedido: 2 exames laboratoriais.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Exames laboratoriais (2)" })).toBeInTheDocument();
-    expect(screen.getByText("1 exame escolhido")).toBeInTheDocument();
+    expect(screen.getByText("2 exames escolhidos")).toBeInTheDocument();
     fireEvent.click(sec("Tireoide").getByRole("button", { name: "T4 livre" }));
     fireEvent.click(screen.getByRole("button", { name: "Atualizar no pedido" }));
     expect(screen.getByText("No pedido: 3 exames laboratoriais.")).toBeInTheDocument();
-    expect(screen.getByText("1 exame escolhido")).toBeInTheDocument(); // continua um bloco
+    expect(screen.getByText("3 exames escolhidos")).toBeInTheDocument(); // conta cada exame do bloco
 
     fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
     expect(await screen.findAllByTestId("exam-block")).toHaveLength(1);

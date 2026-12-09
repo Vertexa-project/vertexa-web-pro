@@ -115,7 +115,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     catch { setError("Não foi possível copiar. Abra o documento e copie o texto de lá."); } finally { setBusy(null); }
   }
 
-  const count = selected.length + (labAdded && labAdded.length > 0 ? 1 : 0);
+  const count = selected.length + (labAdded?.length ?? 0);
   const title = step === "done" ? "Pedido de exames emitido" : "Novo pedido de exames";
   const description = step === "choose" ? `${patientName ? `${patientName}. ` : ""}Escolha modelos ou marque exames laboratoriais.`
     : step === "writing" ? "Escrevendo a justificativa de cada exame…"
