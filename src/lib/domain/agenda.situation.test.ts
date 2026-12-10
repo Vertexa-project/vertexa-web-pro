@@ -41,7 +41,7 @@ describe("situação da consulta (como na Doctoralia)", () => {
 describe("abas, textos e erros da agenda completa", () => {
   it("cada perfil vê as abas certas", () => {
     const nomes = (a: Parameters<typeof agendaTabsFor>[0]) => agendaTabsFor(a, 0).map((t) => t.label);
-    expect(nomes({ can_manage: true, can_config_own: true })).toEqual(["Agenda", "Pedidos de agendamento", "Lista de espera", "Disponibilidade", "Locais"]);
+    expect(nomes({ can_manage: true, can_config_own: true })).toEqual(["Agenda", "Pedidos de agendamento", "Lista de espera", "Disponibilidade", "Locais", "Mensagens automáticas"]);
     expect(nomes({ can_manage: false, can_config_own: true })).toEqual(["Agenda", "Lista de espera", "Disponibilidade"]);
     expect(nomes({ can_manage: false, can_config_own: false })).toEqual(["Agenda"]);
   });
