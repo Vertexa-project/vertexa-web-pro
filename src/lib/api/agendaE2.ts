@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { TeleRoom } from "@/lib/domain/teleconsulta";
 import type { AgendaLocation, LocationInput, SituationLogEntry, SituationResult, WaitlistEntry, WaitlistInput, WaitlistPatient } from "@/lib/domain/agendaE2";
 import type { AppointmentSituation } from "@/types/db";
 
@@ -25,3 +26,8 @@ export const saveWaitlist = (clinicId: string, i: WaitlistInput) =>
 export const deleteWaitlist = (id: string) => rpc<void>("ag_waitlist_delete", { p_id: id });
 export const scheduleFromWaitlist = (i: { id: string; professionalId: string; startsAt: string; endsAt: string | null; notes: string | null }) =>
   rpc<string>("ag_waitlist_schedule", { p_id: i.id, p_professional: i.professionalId, p_starts_at: i.startsAt, p_ends_at: i.endsAt, p_notes: i.notes });
+
+/** Sala de teleconsulta da consulta. `create: false` só lê (null se ainda não existe); `true` gera a sala quando falta (mesma sala nas próximas vezes). */
+export const getTeleRoom = (appointmentId: string, create: boolean) => rpc<TeleRoom | null>("ag_tele_room", { p_id: appointmentId, p_create: create });
+/** Ids das consultas do período que têm sala (para a marca "Teleconsulta" na agenda); não traz o nome da sala. */
+export const listTeleIds = (clinicId: string, fromISO: string, toISO: string) => rpc<string[] | null>("ag_tele_list", { p_clinic: clinicId, p_from: fromISO, p_to: toISO }).then((r) => r ?? []);

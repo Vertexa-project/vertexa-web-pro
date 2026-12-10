@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  appointmentHistory, deleteWaitlist, listLocations, listWaitlist, saveLocation, saveWaitlist, scheduleFromWaitlist, searchWaitlistPatients, setClinicNotice, setSituation,
+  appointmentHistory, deleteWaitlist, getTeleRoom, listLocations, listTeleIds, listWaitlist, saveLocation, saveWaitlist, scheduleFromWaitlist, searchWaitlistPatients, setClinicNotice, setSituation,
 } from "@/lib/api/agendaE2";
 import { getAgendaSettings } from "@/lib/api/agendaOnline";
 import type { AppointmentSituation } from "@/types/db";
@@ -54,3 +54,19 @@ export function useSituationMutation(clinicId: string) {
     onSuccess: (_r, v) => { void qc.invalidateQueries({ queryKey: ["appointments", clinicId] }); void qc.invalidateQueries({ queryKey: k.history(v.id) }); },
   });
 }
+
+/** Sala de teleconsulta já criada para a consulta (null se não existe). */
+export const useTeleRoom = (appointmentId: string | null | undefined, enabled = true) =>
+  useQuery({ queryKey: ["agendaE2", "tele", appointmentId ?? "none"], queryFn: () => getTeleRoom(appointmentId as string, false), staleTime: 30_000, enabled: Boolean(appointmentId) && enabled });
+
+export function useTeleRoomCreate(clinicId: string, appointmentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => getTeleRoom(appointmentId, true),
+    onSuccess: (room) => { qc.setQueryData(["agendaE2", "tele", appointmentId], room); void qc.invalidateQueries({ queryKey: ["agendaE2", clinicId, "teleIds"] }); },
+  });
+}
+
+/** Quais consultas da faixa visível têm sala (marca na agenda). */
+export const useTeleIds = (clinicId: string | null | undefined, from: string | null, to: string | null) =>
+  useQuery({ queryKey: ["agendaE2", clinicId ?? "none", "teleIds", from, to], queryFn: () => listTeleIds(clinicId as string, from as string, to as string), staleTime: 30_000, enabled: Boolean(clinicId && from && to) });

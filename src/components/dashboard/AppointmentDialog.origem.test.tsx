@@ -13,6 +13,7 @@ vi.mock("@/hooks/usePublicBooking", () => ({
   usePublicRequest: () => ({ data: { id: "r1", name: "Maria da Silva", phone: "(11) 98888-7777", email: "maria@exemplo.com", birth_date: "1990-05-17", status: "novo", linked_existing: false, patient_id: null, patient_name: null, created_at: "2026-12-10T12:00:00Z" }, isLoading: false }),
   usePublicRequestMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/components/agenda/TeleconsultaPanel", () => ({ TeleconsultaPanel: (p: { online: boolean }) => <div data-testid="tele-mock" data-online={String(p.online)} /> }));
 import { AppointmentDialog } from "./AppointmentDialog";
 import type { AppointmentView } from "@/types/db";
 
@@ -50,5 +51,17 @@ describe("Compromisso: aceite das orientações e situação", () => {
     expect(screen.queryByTestId("painel-situacao")).toBeNull();
     expect(screen.getByLabelText("Situação")).toBeInTheDocument();
     expect(screen.getByLabelText("Local")).toBeInTheDocument();
+  });
+});
+
+describe("Compromisso: teleconsulta no diálogo", () => {
+  it("compromisso existente mostra o painel da teleconsulta acima da situação", () => {
+    render(<AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={{ id: "a1", clinic_id: "c1", patient_id: "p1", professional_id: "pr1", title: "Consulta", starts_at: "2099-12-11T12:00:00Z", ends_at: "2099-12-11T13:00:00Z", notes: null, type: "consulta", status: "pendente", situation: "agendada", created_at: "2026-12-01T00:00:00Z", patient_name: "M", professional_name: "D", unit_id: null } as never} defaultProfessionalId={null} />);
+    expect(screen.getByTestId("tele-mock")).toBeInTheDocument();
+    expect(screen.getByTestId("painel-situacao")).toBeInTheDocument();
+  });
+  it("compromisso novo não mostra teleconsulta", () => {
+    render(<AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} />);
+    expect(screen.queryByTestId("tele-mock")).toBeNull();
   });
 });

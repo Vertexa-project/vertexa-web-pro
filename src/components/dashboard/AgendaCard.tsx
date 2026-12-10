@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAgenda, useUpdateAppointment } from "@/hooks/useAppointments";
-import { useLocations } from "@/hooks/useAgendaE2";
+import { useLocations, useTeleIds } from "@/hooks/useAgendaE2";
 import type { AppointmentInput } from "@/lib/api/appointments";
 import { GOOGLE_META, SITUATION_LEGEND, SITUATION_META, SITUATION_ORDER, TYPE_LEGEND, situationOf } from "@/lib/domain/agenda";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
@@ -101,6 +101,8 @@ export function AgendaCard({
     range?.to ?? null,
     viaRpc,
   );
+  const teleData = useTeleIds(clinicId, range?.from ?? null, range?.to ?? null).data;
+  const teleIds = useMemo<ReadonlySet<string>>(() => new Set(teleData ?? []), [teleData]);
   const update = useUpdateAppointment(clinicId ?? "none");
   // Filtro por local: "todos", um local ou "sem local". Eventos do Google não têm local e só aparecem em "todos".
   const items = useMemo(() => {
@@ -247,6 +249,7 @@ export function AgendaCard({
             onCreateAt={onCreateAt}
             onMoveInternal={onMoveInternal}
             unitNames={unitNames}
+            teleIds={teleIds}
           />
         </Suspense>
 
@@ -254,7 +257,7 @@ export function AgendaCard({
         <div className="mt-3 flex flex-col gap-2 border-t pt-3 text-xs sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-8">
           <Legend title="Tipos de evento" items={typeLegend} />
           <Legend title="Situação da consulta" items={statusLegend} />
-          <p className="text-muted-foreground"><span className="font-medium">Marcas:</span> “Pelo paciente” = o paciente marcou no app · “A pedido” = a Recepção marcou a pedido do paciente · “Agendado pela página” = a pessoa marcou pelo link público da clínica · “✓ Paciente confirmou” = presença confirmada no app.</p>
+          <p className="text-muted-foreground"><span className="font-medium">Marcas:</span> “Pelo paciente” = o paciente marcou no app · “A pedido” = a Recepção marcou a pedido do paciente · “Agendado pela página” = a pessoa marcou pelo link público da clínica · “✓ Paciente confirmou” = presença confirmada no app · “Teleconsulta” = a consulta tem sala de vídeo.</p>
         </div>
       </CardContent>
 
