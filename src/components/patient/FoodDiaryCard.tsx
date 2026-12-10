@@ -66,7 +66,7 @@ function Day({ day, target }: { day: DiaryDay; target: FoodDiary["target"] }) {
     <li className="rounded-lg border p-3" data-testid={`diary-day-${day.day}`}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full min-h-11 items-start justify-between gap-3 text-left">
         <span className="min-w-0">
-          <span className="block text-sm font-semibold capitalize text-foreground">{dayLabel(day.day)}</span>
+          <span className="block text-sm font-semibold text-foreground">{dayLabel(day.day)}</span>
           <span className="block text-lg font-semibold text-foreground" data-testid="diary-day-total">{kcalText(day.total.kcal)}</span>
         </span>
         {open ? <ChevronUp className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden /> : <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}

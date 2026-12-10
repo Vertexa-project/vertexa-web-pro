@@ -9,7 +9,7 @@ describe("diário alimentar — regras puras", () => {
     expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
   });
   it("rótulo do dia sai em pt-BR sem mexer no fuso", () => {
-    expect(dayLabel("2026-12-09")).toMatch(/quarta.*9 de dezembro/);
+    expect(dayLabel("2026-12-09")).toMatch(/^Quarta.*9 de dezembro/);
   });
   it("status contra a meta: ±10% é dentro; sem meta não cobra", () => {
     expect(dayStatus(1850, 2000)).toBe("dentro");
@@ -24,5 +24,11 @@ describe("diário alimentar — regras puras", () => {
     expect(statusMessage(1700, 2000)).toBe("300 kcal abaixo da meta de 2.000 kcal.");
     expect(statusMessage(2000, 2000)).toBe("Dentro da meta de 2.000 kcal.");
     expect(statusMessage(500, null)).toBe("Sem meta de calorias definida no plano.");
+  });
+});
+
+describe("dayLabel maiúsculas (Quadro #2575, D190)", () => {
+  it("só a primeira letra fica maiúscula", () => {
+    expect(dayLabel("2026-12-10")).toBe("Quinta-feira, 10 de dezembro");
   });
 });

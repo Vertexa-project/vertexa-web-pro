@@ -43,7 +43,9 @@ export function periodRange(days: number, today = new Date()): { from: string; t
 /** "terça, 9 de dezembro" a partir de yyyy-mm-dd (sem fuso). */
 export function dayLabel(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const t = new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  // Só a primeira letra maiúscula ("Quinta-feira, 10 de dezembro"); o CSS capitalize deixava "Quinta-Feira, 10 De Dezembro".
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 export type DayStatus = "sem_meta" | "dentro" | "abaixo" | "acima";
