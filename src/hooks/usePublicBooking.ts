@@ -28,6 +28,6 @@ export function usePublicRequestMutation(appointmentId: string, clinicId: string
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { status: PublicRequest["status"]; patientId: string | null }) => setPublicRequest(appointmentId, v.status, v.patientId),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["publicRequest", appointmentId] }); void qc.invalidateQueries({ queryKey: ["appointments", clinicId] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["publicRequest", appointmentId] }); void qc.invalidateQueries({ queryKey: ["appointments", clinicId] }); void qc.invalidateQueries({ queryKey: ["agendaReports", clinicId] }); },
   });
 }

@@ -264,3 +264,5 @@
 
 /* Agenda online (E7): marca em texto no evento da agenda ("Pelo paciente", "✓ Paciente confirmou"). */
 .vtx-cal .vtx-evt-tag { font-weight: 600; opacity: 0.9; }
+/* Visão Mês: teleconsulta como ícone de vídeo antes do título (não é cortado pelo bloco estreito). */
+.vtx-cal .vtx-evt-tele { display: inline-flex; align-items: center; flex: none; margin: 0 3px; }

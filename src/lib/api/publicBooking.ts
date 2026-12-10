@@ -22,4 +22,4 @@ export const getPublicPageAdmin = (clinicId: string) => rpc<PublicPageAdmin>("ag
 export const setPublicPageAdmin = (clinicId: string, enabled: boolean, slug: string | null) => rpc<{ enabled: boolean; slug: string }>("ag_public_page_set", { p_clinic: clinicId, p_enabled: enabled, p_slug: slug });
 export const getPublicRequest = (appointmentId: string) => rpc<PublicRequest | null>("ag_public_request_get", { p_appointment: appointmentId });
 export const setPublicRequest = (appointmentId: string, status: PublicRequest["status"], patientId: string | null) =>
-  rpc<{ status: string; patient_id: string | null }>("ag_public_request_set", { p_appointment: appointmentId, p_status: status, p_patient: patientId });
+  rpc<{ status: string; patient_id: string | null; appointment_canceled?: boolean }>("ag_public_request_set", { p_appointment: appointmentId, p_status: status, p_patient: patientId });

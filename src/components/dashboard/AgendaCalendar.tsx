@@ -7,7 +7,8 @@ import interactionPlugin from "@fullcalendar/interaction";
 import ptBrLocale from "@fullcalendar/core/locales/pt-br";
 import type { EventInput } from "@fullcalendar/core";
 
-import { GOOGLE_META, isCanceledSituation, SITUATION_META, situationOf, TYPE_META } from "@/lib/domain/agenda";
+import { GOOGLE_META, SITUATION_META, situationOf, TYPE_META } from "@/lib/domain/agenda";
+import { decorateAgendaEvent, type AgendaEventProps } from "./agendaEventTags";
 import type { AgendaItem, AppointmentView } from "@/types/db";
 
 /**
@@ -122,26 +123,8 @@ export default function AgendaCalendar({
         // (evitaria gravar starts_at à meia-noite sem efeito visual). Google não é arrastável.
         eventAllow={(dropInfo) => !dropInfo.allDay}
         eventDidMount={(arg) => {
-          // Agenda online (E7): a marca vai em TEXTO (não só cor) — "Pelo paciente", "A pedido", "✓ Paciente confirmou".
-          const tags: string[] = [];
-          // Situação e local em TEXTO (não só cor): só as que fogem do normal, para não poluir.
-          const sit = arg.event.extendedProps.situation as keyof typeof SITUATION_META | undefined;
-          if (sit && (sit === "em_consulta" || sit === "realizada" || sit === "faltou" || isCanceledSituation(sit))) tags.push(SITUATION_META[sit].label);
-          const tele = Boolean(arg.event.extendedProps.tele);
-          // Teleconsulta (sala de vídeo criada) em TEXTO; no local online ela já diz tudo, então não repete "(online)".
-          if (tele) tags.push("Teleconsulta");
-          if (arg.event.extendedProps.place && !(tele && String(arg.event.extendedProps.place).endsWith("(online)"))) tags.push(String(arg.event.extendedProps.place));
-          if (arg.event.extendedProps.origin === "paciente") tags.push("Pelo paciente");
-          if (arg.event.extendedProps.origin === "pedido") tags.push("A pedido");
-          if (arg.event.extendedProps.origin === "pagina_publica") tags.push("Agendado pela página");
-          if (arg.event.extendedProps.patientConfirmed) tags.push("✓ Paciente confirmou");
-          if (tags.length > 0) {
-            const target = arg.el.querySelector(".fc-event-title, .fc-list-event-title");
-            if (target) { const tag = document.createElement("span"); tag.className = "vtx-evt-tag"; tag.textContent = ` · ${tags.join(" · ")}`; target.appendChild(tag); }
-            const label = `${arg.event.title}. ${tags.map((t) => (t === "Pelo paciente" ? "Marcada pelo paciente" : t === "A pedido" ? "Marcada a pedido do paciente" : t === "Agendado pela página" ? "Agendada pela página pública" : t === "✓ Paciente confirmou" ? "Confirmada pelo paciente" : t)).join(". ")}`;
-            arg.el.setAttribute("aria-label", label);
-            arg.el.setAttribute("title", label);
-          }
+          // Marcas em TEXTO (situação, local, origem, confirmação); teleconsulta: texto em Semana/Dia/Lista e ícone com title na visão Mês (bloco estreito).
+          decorateAgendaEvent(arg.el, arg.event.title, arg.event.extendedProps as AgendaEventProps, arg.view.type);
           // Distinção do Google não pode depender só da cor (a11y): rótulo + tooltip "somente leitura".
           if (arg.event.extendedProps.source === "google") {
             const label = `Google, somente leitura: ${arg.event.title}`;
