@@ -20,8 +20,9 @@ describe("Agenda no celular (CSS)", () => {
   });
   it("o \"+N\" do Mês e o popover do dia cabem na tela (D198)", () => {
     expect(block).toMatch(/\.fc-daygrid-more-link\s*\{[^}]*text-overflow:\s*ellipsis/);
-    expect(block).toMatch(/\.fc-popover\s*\{[^}]*max-width:\s*calc\(100vw - 16px\)/);
-    expect(block).toMatch(/\.fc-popover \.fc-event-title\s*\{[^}]*text-overflow:\s*ellipsis/);
+    expect(css).toMatch(/\.fc-popover\s*\{[^}]*background:\s*hsl\(var\(--card\)\)/);
+    expect(css).toMatch(/\.fc-popover\s*\{[^}]*max-width:\s*min\(360px, calc\(100vw - 16px\)\)/);
+    expect(css).toMatch(/\.fc-popover \.fc-event-title\s*\{[^}]*text-overflow:\s*ellipsis/);
     const tsx = readFileSync("src/components/dashboard/AgendaCalendar.tsx", "utf8");
     expect(tsx).toMatch(/moreLinkContent=\{\(arg\) => arg\.shortText\}/);
   });
