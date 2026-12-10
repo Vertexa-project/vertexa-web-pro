@@ -31,6 +31,7 @@ import { TYPE_META } from "@/lib/domain/agenda";
 import { whenBR } from "@/lib/domain/agendaOnline";
 import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
 import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
+import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessagesPanel";
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
@@ -354,6 +355,7 @@ export function AppointmentDialog({
             <div className="min-w-0 space-y-3">
               <TeleconsultaPanel appointment={shown ?? existing} clinicId={clinicId} online={Boolean(locations.find((l) => l.id === existing.unit_id)?.is_telemedicine)} onSituation={(s) => setSitOverride({ id: existing.id, situation: s })} />
               <AppointmentSituationPanel appointment={shown ?? existing} clinicId={clinicId} onFreed={(entries) => onSlotFreed?.(existing, entries)} onChanged={(s) => setSitOverride({ id: existing.id, situation: s })} />
+              <AppointmentMessagesPanel appointmentId={existing.id} clinicId={clinicId} />
             </div>
           ) : (
             <div className="space-y-1.5">

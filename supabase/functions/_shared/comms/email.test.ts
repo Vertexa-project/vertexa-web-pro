@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { handleCommEmail, type Claim, type HandlerDeps } from "./handler";
+import { drainAutoEmails, handleCommEmail, isServiceCaller, type Claim, type HandlerDeps } from "./handler";
 import { resolveMode, resolveSender, sendEmail, type ClinicSender, type EmailConfig, type FetchLike } from "./email";
 
 const clinic: ClinicSender = { enabled: true, fromName: "Clínica Aurora", fromAddress: "avisos@aurora.test", replyTo: "contato@aurora.test", clinicName: "Clínica Aurora" };
@@ -125,5 +125,41 @@ describe("função comm-email (handler)", () => {
   it("não conseguiu gravar o resultado: avisa (502) em vez de dizer que deu certo", async () => {
     const d = deps({ finish: async () => false });
     expect((await handleCommEmail({ log_id: claim.id }, d)).status).toBe(502);
+  });
+});
+
+describe("e-mails automáticos pendentes (ação drain, só chave de serviço)", () => {
+  const mk = (id: string, o: Partial<Claim> = {}): Claim => ({ ...claim, id, to: `${id}@exemplo.test`, ...o });
+  it("só a chave de serviço pode chamar", () => {
+    expect(isServiceCaller("Bearer chave-secreta", "chave-secreta")).toBe(true);
+    expect(isServiceCaller("bearer chave-secreta", "chave-secreta")).toBe(true);
+    expect(isServiceCaller("Bearer outra", "chave-secreta")).toBe(false);
+    expect(isServiceCaller("Bearer chave-secreta", "")).toBe(false);
+    expect(isServiceCaller(null, "chave-secreta")).toBe(false);
+  });
+  it("sem chave do Resend: tudo simulado e nada vai à rede", async () => {
+    const f = okFetch();
+    const finish = vi.fn(async () => true);
+    const r = await drainAutoEmails({ cfg: { apiKey: null, defaultFromAddress: null }, fetchImpl: f, pending: async () => [mk("a"), mk("b")], finish }, 20);
+    expect(r).toEqual({ processed: 2, sent: 0, simulated: 2, failed: 0 });
+    expect(finish).toHaveBeenCalledWith("a", "simulated", null, null);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("com chave, remetente e clínica ligada: envia; falha do provedor vira failed; clínica desligada fica simulada", async () => {
+    const f = vi.fn<FetchLike>()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: "re_9" }) })
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    const finish = vi.fn(async () => true);
+    const r = await drainAutoEmails({ cfg, fetchImpl: f, pending: async () => [mk("a"), mk("b"), mk("c", { email_enabled: false })], finish }, 20);
+    expect(r).toEqual({ processed: 3, sent: 1, simulated: 1, failed: 1 });
+    expect(finish).toHaveBeenCalledWith("a", "sent", "re_9", null);
+    expect(finish).toHaveBeenCalledWith("c", "simulated", null, null);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it("não conseguir gravar o resultado de um não derruba os outros", async () => {
+    const finish = vi.fn(async (id: string) => id !== "a");
+    const r = await drainAutoEmails({ cfg: { apiKey: null, defaultFromAddress: null }, fetchImpl: okFetch(), pending: async () => [mk("a"), mk("b")], finish }, 20);
+    expect(r.processed).toBe(2);
+    expect(finish).toHaveBeenCalledTimes(2);
   });
 });

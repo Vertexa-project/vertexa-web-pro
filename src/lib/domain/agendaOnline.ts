@@ -70,6 +70,13 @@ export function agendaErrorText(err: unknown): string {
   if (msg.includes("INVALID_SETTINGS")) return "Confira os números das regras.";
   if (msg.includes("TOO_EARLY")) return "A falta só pode ser marcada depois do horário da consulta.";
   if (msg.includes("TELE_CANCELED")) return "Consulta cancelada não tem sala de teleconsulta.";
+  if (msg.includes("INVALID_VARIABLE")) return "O texto usa uma variável que não existe. Use só as da lista.";
+  if (msg.includes("INVALID_LEAD")) return "A antecedência vai de 1 a 168 horas.";
+  if (msg.includes("TEXT_TOO_LONG")) return "O texto está grande demais.";
+  if (msg.includes("INVALID_MESSAGES") || msg.includes("INVALID_TEMPLATE")) return "Confira o título e o texto.";
+  if (msg.includes("INVALID_CHANNELS")) return "Escolha ao menos um canal.";
+  if (msg.includes("NO_RECIPIENT")) return "Essa consulta não tem destinatário (paciente ou solicitante).";
+  if (msg.includes("TEMPLATE_NOT_FOUND")) return "Esse modelo não existe mais ou está desativado. Atualize a lista.";
   if (msg.includes("INVALID_SITUATION")) return "Situação inválida.";
   if (msg.includes("APPOINTMENT_NOT_FOUND")) return "Essa consulta não existe mais. Atualize a agenda.";
   if (msg.includes("WAITLIST_CLOSED")) return "Esse item da lista já foi marcado.";
@@ -92,6 +99,7 @@ export function agendaTabsFor(a: { can_manage: boolean; can_config_own: boolean;
   if (a?.can_manage || a?.can_config_own) tabs.push({ to: "/agenda/espera", label: "Lista de espera" });
   if (a?.can_manage || a?.can_config_own) tabs.push({ to: "/agenda/disponibilidade", label: "Disponibilidade" });
   if (a?.can_manage) tabs.push({ to: "/agenda/locais", label: "Locais" });
+  if (a?.can_manage) tabs.push({ to: "/agenda/mensagens", label: "Mensagens automáticas" });
   if (a?.can_report) tabs.push({ to: "/agenda/relatorios", label: "Relatórios" });
   return tabs;
 }

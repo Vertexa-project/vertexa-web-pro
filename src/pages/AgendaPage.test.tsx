@@ -22,11 +22,11 @@ describe("Agenda (abas e acesso por perfil)", () => {
     expect(screen.getByRole("link", { name: "Lista de espera" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Locais" })).toBeInTheDocument();
   });
-  it("Admin: calendário pelo caminho de sempre (não pela RPC) e as cinco abas", () => {
+  it("Admin: calendário pelo caminho de sempre (não pela RPC) e as seis abas (com Mensagens automáticas)", () => {
     h.access = { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true };
     view();
     expect(h.viaRpc).toBe(false);
-    expect(screen.getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual(["Agenda", "Pedidos de agendamento", "Lista de espera", "Disponibilidade", "Locais"]);
+    expect(screen.getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual(["Agenda", "Pedidos de agendamento", "Lista de espera", "Disponibilidade", "Locais", "Mensagens automáticas"]);
   });
   it("Profissional comum: calendário e só a aba Disponibilidade (sem Pedidos)", () => {
     h.access = { can_manage: false, is_admin: false, professional_id: "p1", can_config_own: true };

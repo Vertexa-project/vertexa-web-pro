@@ -38,6 +38,7 @@ const AgendaRequestsPage = lazy(() => import("@/pages/AgendaRequestsPage").then(
 const AgendaAvailabilityPage = lazy(() => import("@/pages/AgendaAvailabilityPage").then((m) => ({ default: m.AgendaAvailabilityPage })));
 const AgendaReportsPage = lazy(() => import("@/pages/AgendaReportsPage").then((m) => ({ default: m.AgendaReportsPage })));
 const AgendaWaitlistPage = lazy(() => import("@/pages/AgendaWaitlistPage").then((m) => ({ default: m.AgendaWaitlistPage })));
+const AgendaMessagesPage = lazy(() => import("@/pages/AgendaMessagesPage").then((m) => ({ default: m.AgendaMessagesPage })));
 const AgendaLocationsPage = lazy(() => import("@/pages/AgendaLocationsPage").then((m) => ({ default: m.AgendaLocationsPage })));
 const AgendaOnlineSettingsPage = lazy(() => import("@/pages/AgendaOnlineSettingsPage").then((m) => ({ default: m.AgendaOnlineSettingsPage })));
 const PatientsPage = lazy(() => import("@/pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
@@ -345,6 +346,7 @@ export const router = createBrowserRouter(
             { path: "agenda/disponibilidade", element: <AgendaAvailabilityPage /> },
             { path: "agenda/espera", element: <AgendaWaitlistPage /> },
             { path: "agenda/locais", element: <AgendaLocationsPage /> },
+            { path: "agenda/mensagens", element: <AgendaMessagesPage /> },
             { path: "agenda/relatorios", element: <AgendaReportsPage /> },
             {
               // Relacionamento (redesign P2): sub-abas Mensagens e Campanhas. /mensagens e /campanhas (e
