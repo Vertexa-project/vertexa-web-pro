@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 
 import { AgendaTabs } from "@/components/agenda/AgendaTabs";
@@ -11,6 +12,13 @@ import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 
 /** Agenda em tela própria: o mesmo componente que continua na tela Hoje, com as abas de pedidos de agendamento e disponibilidade (E7). */
 export function AgendaPage() {
+  const [params] = useSearchParams();
+  // Vindo do WhatsApp (Quadro #2577): abre o novo compromisso já com o paciente e/ou o título.
+  const prefill = useMemo(() => {
+    const patientId = params.get("agendar");
+    const title = params.get("titulo");
+    return patientId || title ? { patientId: patientId || null, title: title || null } : null;
+  }, [params]);
   const { data: professional } = useCurrentProfessional();
   const clinicId = professional?.clinicId ?? null;
   const access = useAgendaAccess(clinicId);
@@ -27,7 +35,7 @@ export function AgendaPage() {
       {noAccess || roleOnly ? (
         <Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não acessa a agenda da clínica.</CardContent></Card>
       ) : (
-        <AgendaCard clinicId={clinicId} defaultProfessionalId={professional?.id ?? null} viaRpc={Boolean(a?.can_manage && !a.is_admin)} />
+        <AgendaCard clinicId={clinicId} defaultProfessionalId={professional?.id ?? null} viaRpc={Boolean(a?.can_manage && !a.is_admin)} prefill={prefill} />
       )}
     </div>
   );
