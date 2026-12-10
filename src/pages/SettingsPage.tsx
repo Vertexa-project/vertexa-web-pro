@@ -220,6 +220,13 @@ export function SettingsPage() {
               </Button>
             </SettingRow>
           ) : null}
+          {templatesAccess.canOpen ? (
+            <SettingRow label="Modelos de documento ao paciente">
+              <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/modelos-documento")}>
+                Gerenciar
+              </Button>
+            </SettingRow>
+          ) : null}
           {agendaAccess.data?.can_manage ? (
             <SettingRow label="Agenda online">
               <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/agenda-online")}>

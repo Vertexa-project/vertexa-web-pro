@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateTimeBR, docErrorMessage, emptyDraft, formatCpf, isoDateBR, itemsForType, validateDraft, DEMO_BADGE, DEMO_NOTICE, DOC_TYPES } from "@/lib/domain/clinicalDocs";
+import { dateTimeBR, docErrorMessage, emptyDraft, formatCpf, isoDateBR, itemsForType, validateDraft, DEMO_BADGE, DEMO_NOTICE, DOC_TYPES, PROVIDER_DOC_TYPES } from "@/lib/domain/clinicalDocs";
 import { activityEventDescription, activityEventMeta } from "@/lib/domain/activityEvents";
 import { gestaoTabs } from "@/lib/domain/gestaoNav";
 import { canSeeDocsMenu, rowToAccess } from "@/lib/domain/finAccess";
@@ -35,8 +35,9 @@ describe("rascunho do documento", () => {
     expect(itemsForType("atestado", [rx])).toEqual([]);
     expect(itemsForType("relatorio", [rx])).toEqual([]);
   });
-  it("os quatro tipos existem e o aviso de demonstração não esconde a falta de validade legal", () => {
-    expect(DOC_TYPES).toEqual(["receita", "atestado", "exames", "relatorio"]);
+  it("os tipos existem (a declaração sai pelo fluxo de modelos, fora do provedor) e o aviso de demonstração não esconde a falta de validade legal", () => {
+    expect(DOC_TYPES).toEqual(["receita", "atestado", "exames", "relatorio", "declaracao"]);
+    expect(PROVIDER_DOC_TYPES).toEqual(["receita", "atestado", "exames", "relatorio"]);
     expect(DEMO_BADGE).toBe("DEMONSTRAÇÃO — sem validade legal");
     expect(DEMO_NOTICE).toMatch(/não tem validade legal/);
   });

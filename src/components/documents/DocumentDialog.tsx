@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDocMutations } from "@/hooks/useClinicalDocs";
 import { getDocument } from "@/lib/api/clinicalDocs";
 import {
-  DOC_TYPE_HINT, DOC_TYPE_LABEL, DOC_TYPES, docErrorMessage, EMPTY_ITEM, emptyDraft, formatCpf, isoDateBR, validateDraft,
+  DOC_TYPE_HINT, DOC_TYPE_LABEL, PROVIDER_DOC_TYPES, docErrorMessage, EMPTY_ITEM, emptyDraft, formatCpf, isoDateBR, validateDraft,
   type DocDraft, type DocType, type DraftErrors, type PrescribedItem,
 } from "@/lib/domain/clinicalDocs";
 import { getPrescriptionProvider, type PrescriptionSession } from "@/lib/prescription";
@@ -153,7 +153,7 @@ export function DocumentDialog({ target, initialType, onClose }: { target: Docum
         ) : !type ? (
           <DialogBody className="min-w-0">
             <div className="grid gap-2 sm:grid-cols-2">
-              {DOC_TYPES.map((t) => (
+              {PROVIDER_DOC_TYPES.map((t) => (
                 <Button key={t} type="button" variant="outline" className="h-auto min-w-0 flex-col items-start gap-0.5 whitespace-normal py-3 text-left" onClick={() => setType(t)}>
                   <span className="font-medium">{DOC_TYPE_LABEL[t]}</span><span className="text-xs font-normal text-muted-foreground">{DOC_TYPE_HINT[t]}</span>
                 </Button>
