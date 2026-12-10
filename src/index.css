@@ -249,6 +249,17 @@
   .fc-evt-st-desmarcado .fc-list-event-title {
     text-decoration: line-through;
   }
+  /* SITUAÇÃO da consulta (Quadro #2570 · E2) = barra à esquerda na cor da situação; cancelada = risco + fundo esmaecido (o texto da situação vem em tag). */
+  .fc-evt-sit { box-shadow: inset 4px 0 0 0 var(--sit, transparent); }
+  .vtx-cal .fc .fc-event.fc-evt-sit:hover { box-shadow: inset 4px 0 0 0 var(--sit, transparent), var(--shadow-sm); }
+  .fc-evt-sit-agendada { --sit: hsl(45 93% 47%); }
+  .fc-evt-sit-confirmada { --sit: hsl(142 71% 45%); }
+  .fc-evt-sit-em_consulta { --sit: hsl(207 90% 54%); }
+  .fc-evt-sit-realizada { --sit: hsl(173 58% 36%); }
+  .fc-evt-sit-faltou { --sit: hsl(262 52% 47%); }
+  .fc-evt-sit-cancelada { --sit: hsl(0 72% 51%); --fc-event-bg-color: hsl(30 6% 95%); }
+  .fc-evt-sit-cancelada .fc-event-title,
+  .fc-evt-sit-cancelada .fc-list-event-title { text-decoration: line-through; }
 }
 
 /* Agenda online (E7): marca em texto no evento da agenda ("Pelo paciente", "✓ Paciente confirmou"). */

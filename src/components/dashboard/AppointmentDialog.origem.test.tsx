@@ -8,6 +8,7 @@ vi.mock("@/hooks/useAppointments", () => ({
 }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: [], isLoading: false }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }), useCurrentProfessional: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [] }), useSituationHistory: () => ({ data: [] }), useSituationMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }) }));
 import { AppointmentDialog } from "./AppointmentDialog";
 import type { AppointmentView } from "@/types/db";
 
@@ -21,4 +22,23 @@ describe("Compromisso: marca de quem marcou", () => {
   });
   it("marcada pela Recepção a pedido do paciente", () => { open({ origin: "pedido" }); expect(screen.getByTestId("origem-paciente")).toHaveTextContent("a pedido do paciente"); });
   it("compromisso do painel não tem a marca", () => { open({ origin: "painel" }); expect(screen.queryByTestId("origem-paciente")).toBeNull(); });
+});
+
+describe("Compromisso: aceite das orientações e situação", () => {
+  it("mostra quando o paciente aceitou as orientações e o texto aceito", () => {
+    open({ origin: "paciente", notice_accepted_at: "2026-12-06T10:00:00Z", notice_accepted_text: "Cancelamentos com menos de 24 horas são cobrados." });
+    expect(screen.getByTestId("aceite-orientacoes")).toHaveTextContent("O paciente leu e aceitou as orientações em");
+    expect(screen.getByTestId("aceite-orientacoes")).toHaveTextContent("Cancelamentos com menos de 24 horas são cobrados.");
+  });
+  it("sem aceite registrado, nada aparece", () => { open({ origin: "painel" }); expect(screen.queryByTestId("aceite-orientacoes")).toBeNull(); });
+  it("compromisso existente mostra o painel de situação (botões); novo escolhe só agendada ou confirmada", () => {
+    const { unmount } = open({ situation: "confirmada" });
+    expect(screen.getByTestId("painel-situacao")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Situação")).toBeNull();
+    unmount();
+    render(<QueryClientProvider client={new QueryClient()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} /></QueryClientProvider>);
+    expect(screen.queryByTestId("painel-situacao")).toBeNull();
+    expect(screen.getByLabelText("Situação")).toBeInTheDocument();
+    expect(screen.getByLabelText("Local")).toBeInTheDocument();
+  });
 });

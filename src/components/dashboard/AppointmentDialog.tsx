@@ -27,8 +27,12 @@ import { useCreateAppointment, useDeleteAppointment, useUpdateAppointment } from
 import { useListPatients } from "@/hooks/usePatients";
 import type { AppointmentInput } from "@/lib/api/appointments";
 import { professionalTypeLabel } from "@/lib/domain/format";
-import { STATUS_META, TYPE_META } from "@/lib/domain/agenda";
-import type { AppointmentStatus, AppointmentType, AppointmentView } from "@/types/db";
+import { TYPE_META } from "@/lib/domain/agenda";
+import { whenBR } from "@/lib/domain/agendaOnline";
+import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
+import { useLocations } from "@/hooks/useAgendaE2";
+import type { WaitlistEntry } from "@/lib/domain/agendaE2";
+import type { AppointmentSituation, AppointmentType, AppointmentView } from "@/types/db";
 
 const NONE = "none";
 
@@ -57,7 +61,9 @@ interface FormState {
   professionalId: string;
   notes: string;
   type: AppointmentType;
-  status: AppointmentStatus;
+  /** Só ao criar: depois, a situação muda pelos botões da consulta. */
+  situation: AppointmentSituation;
+  unitId: string;
 }
 
 function fromExisting(
@@ -77,7 +83,8 @@ function fromExisting(
       professionalId: defaultProfessionalId ?? NONE,
       notes: "",
       type: "consulta",
-      status: "confirmado",
+      situation: "agendada",
+      unitId: NONE,
     };
   }
   const start = isoToParts(appt.starts_at);
@@ -91,7 +98,8 @@ function fromExisting(
     professionalId: appt.professional_id ?? NONE,
     notes: appt.notes ?? "",
     type: appt.type,
-    status: appt.status,
+    situation: appt.situation ?? "agendada",
+    unitId: appt.unit_id ?? NONE,
   };
 }
 
@@ -105,6 +113,10 @@ interface Props {
   defaultProfessionalId: string | null;
   /** Início pré-selecionado ao criar a partir de um slot do calendário (Sessão 12). */
   initialStart?: Date | null;
+  /** Cancelar ou marcar falta libera o horário: avisa a agenda quem está na lista de espera. */
+  onSlotFreed?: (appt: AppointmentView, entries: WaitlistEntry[]) => void;
+  /** Local já escolhido no filtro da agenda (usado ao criar). */
+  defaultUnitId?: string | null;
 }
 
 export function AppointmentDialog({
@@ -114,6 +126,8 @@ export function AppointmentDialog({
   existing,
   defaultProfessionalId,
   initialStart = null,
+  onSlotFreed,
+  defaultUnitId = null,
 }: Props) {
   const [form, setForm] = useState<FormState>(() => fromExisting(existing, defaultProfessionalId, initialStart));
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +136,7 @@ export function AppointmentDialog({
   const del = useDeleteAppointment(clinicId);
   const { data: patients } = useListPatients();
   const { data: professionals } = useClinicProfessionals(clinicId);
+  const locations = (useLocations(clinicId).data ?? []).filter((l) => l.is_active || l.id === existing?.unit_id);
 
   const isEdit = Boolean(existing);
   const pending = create.isPending || update.isPending || del.isPending;
@@ -129,14 +144,16 @@ export function AppointmentDialog({
 
   useEffect(() => {
     if (open) {
-      setForm(fromExisting(existing, defaultProfessionalId, initialStart));
+      const f = fromExisting(existing, defaultProfessionalId, initialStart);
+      if (!existing && defaultUnitId) f.unitId = defaultUnitId;
+      setForm(f);
       setError(null);
       create.reset();
       update.reset();
       del.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, existing, defaultProfessionalId, initialStart]);
+  }, [open, existing, defaultProfessionalId, initialStart, defaultUnitId]);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -168,6 +185,11 @@ export function AppointmentDialog({
       setError("O término deve ser até 23:00.");
       return;
     }
+    // Cada consulta pertence a um local: com mais de um local ativo na clínica, é preciso escolher.
+    if (locations.filter((l) => l.is_active).length > 1 && form.unitId === NONE) {
+      setError("Escolha o local da consulta.");
+      return;
+    }
     const input: AppointmentInput = {
       clinicId,
       title,
@@ -177,7 +199,8 @@ export function AppointmentDialog({
       professionalId: form.professionalId === NONE ? null : form.professionalId,
       notes: form.notes.trim() || null,
       type: form.type,
-      status: form.status,
+      situation: form.situation,
+      unitId: form.unitId === NONE ? null : form.unitId,
     };
     setError(null);
     const onSuccess = () => onOpenChange(false);
@@ -206,6 +229,12 @@ export function AppointmentDialog({
               {existing.origin === "paciente" ? "Marcada pelo paciente no app." : "Marcada pela Recepção a pedido do paciente."}
               {existing.patient_confirmed_at ? " Presença confirmada pelo paciente." : ""}
               {existing.canceled_by === "paciente" ? " Cancelada pelo paciente." : ""}
+            </p>
+          ) : null}
+          {existing?.notice_accepted_at ? (
+            <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="aceite-orientacoes">
+              O paciente leu e aceitou as orientações em {whenBR(existing.notice_accepted_at)}.
+              {existing.notice_accepted_text ? <span className="mt-1 block break-words text-xs text-muted-foreground">“{existing.notice_accepted_text}”</span> : null}
             </p>
           ) : null}
           <div className="space-y-1.5">
@@ -294,21 +323,39 @@ export function AppointmentDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ap-status">Status</Label>
-              <Select value={form.status} onValueChange={(v) => set("status", v as AppointmentStatus)}>
-                <SelectTrigger id="ap-status">
+              <Label htmlFor="ap-unit">Local</Label>
+              <Select value={form.unitId} onValueChange={(v) => set("unitId", v)}>
+                <SelectTrigger id="ap-unit">
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(STATUS_META) as AppointmentStatus[]).map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {STATUS_META[s].label}
+                  <SelectItem value={NONE}>Sem local</SelectItem>
+                  {locations.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.name}{l.is_telemedicine ? " (online)" : ""}{l.is_active ? "" : " (inativo)"}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
+
+          {isEdit && existing ? (
+            <AppointmentSituationPanel appointment={existing} clinicId={clinicId} onFreed={(entries) => onSlotFreed?.(existing, entries)} />
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor="ap-situation">Situação</Label>
+              <Select value={form.situation} onValueChange={(v) => set("situation", v as AppointmentSituation)}>
+                <SelectTrigger id="ap-situation">
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="agendada">Agendada</SelectItem>
+                  <SelectItem value="confirmada">Confirmada</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="ap-notes">Observações</Label>

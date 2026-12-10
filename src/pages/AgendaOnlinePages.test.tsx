@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   addBlock: vi.fn(async (_v: unknown) => ({ id: "n", conflicts: 2 })), removeBlock: vi.fn(), schedule: vi.fn(async (_v: unknown) => "a1"), refuse: vi.fn(async (_v: unknown) => undefined),
 }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "pr1" } }) }));
-vi.mock("@/hooks/useFin", () => ({ useUnits: () => ({ data: [] }) }));
+vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [] }) }));
 vi.mock("@/hooks/useAgendaOnline", () => {
   const q = (data: unknown) => ({ data, isLoading: false, isError: false });
   return {

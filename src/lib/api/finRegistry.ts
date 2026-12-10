@@ -11,6 +11,9 @@ export interface ClinicUnit {
   is_primary: boolean;
   license_number: string | null;
   license_valid_until: string | null;
+  /** Agenda (Quadro #2570 · E2): endereço e se é teleconsulta; o cadastro completo do local fica em Agenda › Locais. */
+  address?: string | null;
+  is_telemedicine?: boolean;
 }
 
 export interface StaffRoleRow {
@@ -55,7 +58,7 @@ export async function getFinAccess(clinicId: string): Promise<FinAccess> {
 export async function listUnits(clinicId: string): Promise<ClinicUnit[]> {
   const { data, error } = await supabase
     .from("clinic_units")
-    .select("id, clinic_id, name, is_active, is_primary, license_number, license_valid_until")
+    .select("id, clinic_id, name, is_active, is_primary, license_number, license_valid_until, address, is_telemedicine")
     .eq("clinic_id", clinicId)
     .order("is_primary", { ascending: false })
     .order("name");

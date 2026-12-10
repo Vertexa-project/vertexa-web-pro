@@ -68,6 +68,17 @@ export function agendaErrorText(err: unknown): string {
   if (msg.includes("INVALID_BLOCK")) return "Confira o início e o fim do bloqueio.";
   if (msg.includes("INVALID_APPOINTMENT")) return "Confira o profissional e o horário (precisa ser no futuro).";
   if (msg.includes("INVALID_SETTINGS")) return "Confira os números das regras.";
+  if (msg.includes("TOO_EARLY")) return "A falta só pode ser marcada depois do horário da consulta.";
+  if (msg.includes("INVALID_SITUATION")) return "Situação inválida.";
+  if (msg.includes("APPOINTMENT_NOT_FOUND")) return "Essa consulta não existe mais. Atualize a agenda.";
+  if (msg.includes("WAITLIST_CLOSED")) return "Esse item da lista já foi marcado.";
+  if (msg.includes("WAITLIST_NOT_FOUND")) return "Esse item não está mais na lista. Atualize a página.";
+  if (msg.includes("INVALID_WAITLIST")) return "Confira o paciente, o serviço, o local e os dias.";
+  if (msg.includes("NAME_REQUIRED")) return "Informe o nome do local.";
+  if (msg.includes("PRIMARY_UNIT")) return "O local principal não pode ser desativado.";
+  if (msg.includes("INVALID_LOCATION") || msg.includes("INVALID_NOTICE")) return "O texto está grande demais.";
+  if (msg.includes("INVALID_UNIT")) return "Esse local não é desta clínica.";
+  if (msg.includes("duplicate key") || (err as { code?: string } | null)?.code === "23505") return "Já existe um registro igual. Confira o nome ou a lista.";
   return "Não foi possível salvar agora. Tente de novo.";
 }
 
@@ -77,6 +88,8 @@ export interface AgendaTab { to: string; label: string; count?: number }
 export function agendaTabsFor(a: { can_manage: boolean; can_config_own: boolean } | undefined, openRequests: number): AgendaTab[] {
   const tabs: AgendaTab[] = [{ to: "/agenda", label: "Agenda" }];
   if (a?.can_manage) tabs.push({ to: "/agenda/pedidos", label: "Pedidos de agendamento", count: openRequests });
+  if (a?.can_manage || a?.can_config_own) tabs.push({ to: "/agenda/espera", label: "Lista de espera" });
   if (a?.can_manage || a?.can_config_own) tabs.push({ to: "/agenda/disponibilidade", label: "Disponibilidade" });
+  if (a?.can_manage) tabs.push({ to: "/agenda/locais", label: "Locais" });
   return tabs;
 }

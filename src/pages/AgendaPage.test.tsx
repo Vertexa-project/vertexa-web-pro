@@ -19,18 +19,22 @@ describe("Agenda (abas e acesso por perfil)", () => {
     expect(h.viaRpc).toBe(true);
     expect(screen.getByRole("link", { name: /Pedidos de agendamento/ })).toHaveTextContent("2");
     expect(screen.getByRole("link", { name: "Disponibilidade" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Lista de espera" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Locais" })).toBeInTheDocument();
   });
-  it("Admin: calendário pelo caminho de sempre (não pela RPC) e as três abas", () => {
+  it("Admin: calendário pelo caminho de sempre (não pela RPC) e as cinco abas", () => {
     h.access = { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true };
     view();
     expect(h.viaRpc).toBe(false);
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual(["Agenda", "Pedidos de agendamento", "Lista de espera", "Disponibilidade", "Locais"]);
   });
   it("Profissional comum: calendário e só a aba Disponibilidade (sem Pedidos)", () => {
     h.access = { can_manage: false, is_admin: false, professional_id: "p1", can_config_own: true };
     view();
     expect(screen.getByRole("link", { name: "Disponibilidade" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Lista de espera" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Pedidos de agendamento/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Locais" })).toBeNull();
   });
   it("Financeiro e Estoque: sem calendário, com explicação", () => {
     h.access = { can_manage: false, is_admin: false, professional_id: "p2", can_config_own: false };

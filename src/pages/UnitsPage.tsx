@@ -26,6 +26,8 @@ const LICENSE_BADGE: Record<LicenseState, { tone: "muted" | "success" | "warning
 
 const columns: ExportColumn<ClinicUnit>[] = [
   { header: "Unidade", value: (u) => u.name },
+  { header: "Endereço", value: (u) => u.address },
+  { header: "Teleconsulta", value: (u) => Boolean(u.is_telemedicine) },
   { header: "Principal", value: (u) => u.is_primary },
   { header: "Ativa", value: (u) => u.is_active },
   { header: "Licença sanitária", value: (u) => u.license_number },
@@ -90,7 +92,7 @@ export function UnitsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Unidades"
-        description="Locais de atendimento da clínica. Cada unidade tem a sua licença sanitária."
+        description="Locais de atendimento da clínica. Cada unidade tem a sua licença sanitária. O endereço, a teleconsulta e as orientações ao paciente ficam em Agenda › Locais."
         actions={canWrite ? <Button onClick={() => setEditing("new")}><Plus aria-hidden /> Nova unidade</Button> : undefined}
       />
       {isLoading || units.isLoading ? (
@@ -109,6 +111,7 @@ export function UnitsPage() {
             columns={[
               { header: "Unidade", role: "title", cell: (u) => <>{u.name} {u.is_primary ? <Badge tone="primary" className="ml-1">Principal</Badge> : null}</> },
               { header: "Situação", role: "badge", cell: (u) => <ActiveBadge active={u.is_active} /> },
+              { header: "Endereço", wide: true, cell: (u) => (u.is_telemedicine ? <>Teleconsulta{u.address ? ` · ${u.address}` : ""}</> : u.address ?? "—") },
               { header: "Licença sanitária", cell: (u) => <>{u.license_number ?? "—"} <Badge tone={LICENSE_BADGE[licenseState(u)].tone} className="ml-1">{LICENSE_BADGE[licenseState(u)].text}</Badge></> },
               { header: "Validade", cell: (u) => (u.license_valid_until ? formatDate(u.license_valid_until) : "—") },
               ...(canWrite ? [{ header: "Ações", role: "action" as const, cell: (u: ClinicUnit) => <Button size="sm" variant="outline" onClick={() => setEditing(u)} aria-label={`Editar ${u.name}`}>Editar</Button> }] : []),
