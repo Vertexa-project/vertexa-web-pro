@@ -92,3 +92,7 @@ verify_jwt = true
 
 [functions.vertexa-exame-justificativa]
 verify_jwt = true
+
+# #2575 Registrar o que comi: estima itens e macros do texto/foto do paciente. Demo sem OPENAI_API_KEY; só rascunho, quem grava é o app (RLS).
+[functions.vertexa-food-estimate]
+verify_jwt = true
