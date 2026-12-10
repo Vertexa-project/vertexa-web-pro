@@ -14,7 +14,7 @@ import { agendaErrorText } from "@/lib/domain/agendaOnline";
 const STATUS_LABEL = { novo: "Falta cadastrar", cadastrado: "Cadastrado", descartado: "Descartado" } as const;
 const brDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
 
-export function PublicRequestPanel({ appointmentId, clinicId }: { appointmentId: string; clinicId: string }) {
+export function PublicRequestPanel({ appointmentId, clinicId, onDiscarded }: { appointmentId: string; clinicId: string; onDiscarded?: () => void }) {
   const req = usePublicRequest(appointmentId, true);
   const mut = usePublicRequestMutation(appointmentId, clinicId);
   const [q, setQ] = useState("");
@@ -26,7 +26,7 @@ export function PublicRequestPanel({ appointmentId, clinicId }: { appointmentId:
   if (!r) return null;
   const run = (status: "novo" | "cadastrado" | "descartado", patientId: string | null, ok: string) => {
     setMsg(null);
-    mut.mutate({ status, patientId }, { onSuccess: () => setMsg({ kind: "ok", text: ok }), onError: (e) => setMsg({ kind: "error", text: agendaErrorText(e) }) });
+    mut.mutate({ status, patientId }, { onSuccess: () => { setMsg({ kind: "ok", text: ok }); if (status === "descartado") onDiscarded?.(); }, onError: (e) => setMsg({ kind: "error", text: agendaErrorText(e) }) });
   };
   return (
     <section className="space-y-3 rounded-md border p-3" aria-label="Dados de quem agendou pela página" data-testid="solicitante-pagina">
@@ -78,7 +78,7 @@ export function PublicRequestPanel({ appointmentId, clinicId }: { appointmentId:
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {msg ? <p role={msg.kind === "error" ? "alert" : "status"} className={msg.kind === "error" ? "text-sm text-destructive" : "text-sm text-foreground"}>{msg.text}</p> : null}
+      {msg && !(r.status === "descartado" && msg.kind === "ok") ? <p role={msg.kind === "error" ? "alert" : "status"} className={msg.kind === "error" ? "text-sm text-destructive" : "text-sm text-foreground"}>{msg.text}</p> : null}
     </section>
   );
 }

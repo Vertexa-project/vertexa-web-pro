@@ -266,3 +266,20 @@
 .vtx-cal .vtx-evt-tag { font-weight: 600; opacity: 0.9; }
 /* Visão Mês: teleconsulta como ícone de vídeo antes do título (não é cortado pelo bloco estreito). */
 .vtx-cal .vtx-evt-tele { display: inline-flex; align-items: center; flex: none; margin: 0 3px; }
+
+/* Celular (Agenda, D197): a barra Mês/Semana/Dia/Lista quebra de linha em vez de passar da tela, e o bloco do evento no Mês cabe na célula
+   (sem horário nem ponto: ficam o ícone de teleconsulta e o nome, cortado com reticências; o horário segue no title e na visão Semana/Dia). */
+@media (max-width: 639px) {
+  .vtx-cal .fc .fc-header-toolbar { flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .vtx-cal .fc .fc-header-toolbar .fc-toolbar-chunk { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; min-width: 0; }
+  .vtx-cal .fc .fc-button { padding: 0.3rem 0.5rem; font-size: 0.8rem; }
+  .vtx-cal .fc .fc-toolbar-title { font-size: 0.95rem; }
+  .vtx-cal .fc-dayGridMonth-view .fc-daygrid-event { min-width: 0; max-width: 100%; overflow: hidden; margin-left: 1px; margin-right: 1px; }
+  .vtx-cal .fc-dayGridMonth-view .fc-daygrid-event-harness { min-width: 0; max-width: 100%; }
+  .vtx-cal .fc-dayGridMonth-view .fc-event-time,
+  .vtx-cal .fc-dayGridMonth-view .fc-daygrid-event-dot,
+  .vtx-cal .fc-dayGridMonth-view .vtx-evt-tag { display: none; }
+  .vtx-cal .fc-dayGridMonth-view .fc-event-title { min-width: 0; flex: 1 1 0; font-size: 0.7rem; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .vtx-cal .fc-dayGridMonth-view .vtx-evt-tele { margin: 0 2px 0 0; vertical-align: middle; }
+  .vtx-cal .fc-dayGridMonth-view .fc-daygrid-day-frame { min-width: 0; overflow: hidden; }
+}

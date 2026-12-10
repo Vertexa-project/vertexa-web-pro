@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import {
   createAppointment,
@@ -133,11 +133,20 @@ function invalidateClinicAgenda(clinicId: string) {
   return ["appointments", clinicId] as const;
 }
 
+/** Depois de criar ou editar: a agenda e as marcas de teleconsulta. A sala nasce por gatilho no banco (local de teleconsulta), então o ícone no Mês e o painel da sala precisam reler. */
+export function refreshAgendaAndTele(qc: QueryClient, clinicId: string): Promise<unknown> {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: invalidateClinicAgenda(clinicId) }),
+    qc.invalidateQueries({ queryKey: ["agendaE2", clinicId, "teleIds"] }),
+    qc.invalidateQueries({ queryKey: ["agendaE2", "tele"] }),
+  ]);
+}
+
 export function useCreateAppointment(clinicId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: AppointmentInput) => createAppointment(input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: invalidateClinicAgenda(clinicId) }),
+    onSuccess: () => refreshAgendaAndTele(qc, clinicId),
   });
 }
 
@@ -145,7 +154,7 @@ export function useUpdateAppointment(clinicId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: { id: string; input: AppointmentInput }) => updateAppointment(vars.id, vars.input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: invalidateClinicAgenda(clinicId) }),
+    onSuccess: () => refreshAgendaAndTele(qc, clinicId),
   });
 }
 

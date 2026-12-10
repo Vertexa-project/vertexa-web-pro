@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addHours, format, parseISO } from "date-fns";
 import { Loader2, Trash2 } from "lucide-react";
 
@@ -147,7 +147,7 @@ export function AppointmentDialog({
   const isEdit = Boolean(existing);
   // situação mudada aqui dentro (Em consulta pela teleconsulta, botões da situação): o cartão e o painel acompanham sem esperar a agenda recarregar
   const [sitOverride, setSitOverride] = useState<{ id: string; situation: AppointmentSituation } | null>(null);
-  const shown = existing && sitOverride?.id === existing.id ? { ...existing, situation: sitOverride.situation } : existing;
+  const shown = useMemo(() => (existing && sitOverride?.id === existing.id ? { ...existing, situation: sitOverride.situation } : existing), [existing, sitOverride]);
   const pending = create.isPending || update.isPending || del.isPending;
   const failed = create.isError || update.isError || del.isError;
 
@@ -240,7 +240,7 @@ export function AppointmentDialog({
               {existing.canceled_by === "paciente" ? " Cancelada pelo paciente." : ""}
             </p>
           ) : null}
-          {existing?.origin === "pagina_publica" ? <PublicRequestPanel appointmentId={existing.id} clinicId={clinicId} /> : null}
+          {existing?.origin === "pagina_publica" ? <PublicRequestPanel appointmentId={existing.id} clinicId={clinicId} onDiscarded={() => setSitOverride({ id: existing.id, situation: "cancelada_profissional" })} /> : null}
           {existing?.notice_accepted_at ? (
             <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="aceite-orientacoes">
               O paciente leu e aceitou as orientações em {whenBR(existing.notice_accepted_at)}.
