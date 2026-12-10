@@ -27,9 +27,13 @@ interface AgendaCalendarProps {
   onMoveInternal: (appt: AppointmentView, startISO: string, endISO: string | null) => Promise<unknown>;
   /** Nome do local por id (aparece no texto do compromisso). */
   unitNames?: Record<string, string>;
+  /** Consultas que têm sala de teleconsulta (marca "Teleconsulta" em texto). */
+  teleIds?: ReadonlySet<string>;
 }
 
-function toEvent(item: AgendaItem, unitNames: Record<string, string>): EventInput {
+const EMPTY_TELE: ReadonlySet<string> = new Set();
+
+function toEvent(item: AgendaItem, unitNames: Record<string, string>, teleIds: ReadonlySet<string>): EventInput {
   const isGoogle = item.source === "google";
   const classNames: string[] = [];
   if (isGoogle) {
@@ -66,6 +70,7 @@ function toEvent(item: AgendaItem, unitNames: Record<string, string>): EventInpu
       situation: item.appointment ? situationOf(item.appointment) : undefined,
       place: item.appointment?.unit_id ? unitNames[item.appointment.unit_id] : undefined,
       patientConfirmed: Boolean(item.appointment?.patient_confirmed_at),
+      tele: Boolean(item.appointment && teleIds.has(item.appointment.id)),
     },
   };
 }
@@ -78,8 +83,9 @@ export default function AgendaCalendar({
   onCreateAt,
   onMoveInternal,
   unitNames = {},
+  teleIds = EMPTY_TELE,
 }: AgendaCalendarProps) {
-  const events = useMemo(() => items.map((i) => toEvent(i, unitNames)), [items, unitNames]);
+  const events = useMemo(() => items.map((i) => toEvent(i, unitNames, teleIds)), [items, unitNames, teleIds]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   return (
@@ -121,7 +127,10 @@ export default function AgendaCalendar({
           // Situação e local em TEXTO (não só cor): só as que fogem do normal, para não poluir.
           const sit = arg.event.extendedProps.situation as keyof typeof SITUATION_META | undefined;
           if (sit && (sit === "em_consulta" || sit === "realizada" || sit === "faltou" || isCanceledSituation(sit))) tags.push(SITUATION_META[sit].label);
-          if (arg.event.extendedProps.place) tags.push(String(arg.event.extendedProps.place));
+          const tele = Boolean(arg.event.extendedProps.tele);
+          // Teleconsulta (sala de vídeo criada) em TEXTO; no local online ela já diz tudo, então não repete "(online)".
+          if (tele) tags.push("Teleconsulta");
+          if (arg.event.extendedProps.place && !(tele && String(arg.event.extendedProps.place).endsWith("(online)"))) tags.push(String(arg.event.extendedProps.place));
           if (arg.event.extendedProps.origin === "paciente") tags.push("Pelo paciente");
           if (arg.event.extendedProps.origin === "pedido") tags.push("A pedido");
           if (arg.event.extendedProps.patientConfirmed) tags.push("✓ Paciente confirmou");

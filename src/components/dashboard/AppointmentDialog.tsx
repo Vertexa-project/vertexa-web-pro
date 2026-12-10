@@ -30,6 +30,7 @@ import { professionalTypeLabel } from "@/lib/domain/format";
 import { TYPE_META } from "@/lib/domain/agenda";
 import { whenBR } from "@/lib/domain/agendaOnline";
 import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
+import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
 import type { AppointmentSituation, AppointmentType, AppointmentView } from "@/types/db";
@@ -143,6 +144,9 @@ export function AppointmentDialog({
   const locations = (useLocations(clinicId).data ?? []).filter((l) => l.is_active || l.id === existing?.unit_id);
 
   const isEdit = Boolean(existing);
+  // situação mudada aqui dentro (Em consulta pela teleconsulta, botões da situação): o cartão e o painel acompanham sem esperar a agenda recarregar
+  const [sitOverride, setSitOverride] = useState<{ id: string; situation: AppointmentSituation } | null>(null);
+  const shown = existing && sitOverride?.id === existing.id ? { ...existing, situation: sitOverride.situation } : existing;
   const pending = create.isPending || update.isPending || del.isPending;
   const failed = create.isError || update.isError || del.isError;
 
@@ -345,7 +349,10 @@ export function AppointmentDialog({
           </div>
 
           {isEdit && existing ? (
-            <AppointmentSituationPanel appointment={existing} clinicId={clinicId} onFreed={(entries) => onSlotFreed?.(existing, entries)} />
+            <div className="min-w-0 space-y-3">
+              <TeleconsultaPanel appointment={shown ?? existing} clinicId={clinicId} online={Boolean(locations.find((l) => l.id === existing.unit_id)?.is_telemedicine)} onSituation={(s) => setSitOverride({ id: existing.id, situation: s })} />
+              <AppointmentSituationPanel appointment={shown ?? existing} clinicId={clinicId} onFreed={(entries) => onSlotFreed?.(existing, entries)} onChanged={(s) => setSitOverride({ id: existing.id, situation: s })} />
+            </div>
           ) : (
             <div className="space-y-1.5">
               <Label htmlFor="ap-situation">Situação</Label>

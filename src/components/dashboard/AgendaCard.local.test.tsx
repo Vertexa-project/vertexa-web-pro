@@ -12,6 +12,7 @@ vi.mock("@/hooks/useAppointments", () => ({
 }));
 vi.mock("@/hooks/useAgendaE2", () => ({
   useLocations: () => ({ data: [{ id: "u1", name: "Telemedicina", is_telemedicine: true, is_active: true }, { id: "u2", name: "Consultório", is_telemedicine: false, is_active: true }, { id: "u3", name: "Antigo", is_telemedicine: false, is_active: false }] }),
+  useTeleIds: () => ({ data: [] }),
 }));
 vi.mock("@/components/calendar/IntegrationsMenu", () => ({ IntegrationsMenu: () => null }));
 vi.mock("./AppointmentDialog", () => ({ AppointmentDialog: (p: { defaultUnitId?: string | null }) => <div data-testid="dialogo" data-unit={p.defaultUnitId ?? ""} /> }));

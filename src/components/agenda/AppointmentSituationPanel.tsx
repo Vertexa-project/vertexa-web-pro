@@ -15,7 +15,7 @@ import type { AppointmentSituation, AppointmentView } from "@/types/db";
  * Situação da consulta com os botões para mudar (agendada, confirmada, em consulta, realizada, faltou, canceladas) e o histórico de quem mudou e quando.
  * Cancelar ou marcar falta libera o horário: o servidor devolve quem está na lista de espera para aquele serviço e local.
  */
-export function AppointmentSituationPanel({ appointment, clinicId, onFreed }: { appointment: AppointmentView; clinicId: string; onFreed?: (entries: WaitlistEntry[]) => void }) {
+export function AppointmentSituationPanel({ appointment, clinicId, onFreed, onChanged }: { appointment: AppointmentView; clinicId: string; onFreed?: (entries: WaitlistEntry[]) => void; onChanged?: (s: AppointmentSituation) => void }) {
   const [current, setCurrent] = useState<AppointmentSituation>(situationOf(appointment));
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -33,6 +33,7 @@ export function AppointmentSituationPanel({ appointment, clinicId, onFreed }: { 
     mutation.mutate({ id: appointment.id, situation: next, note }, {
       onSuccess: (r) => {
         setCurrent(r.situation);
+        onChanged?.(r.situation);
         setNote("");
         if (r.freed && r.waitlist.length > 0) {
           setMsg({ kind: "ok", text: `Horário liberado. ${r.waitlist.length === 1 ? "1 pessoa está" : `${r.waitlist.length} pessoas estão`} na lista de espera para esse serviço e local.` });

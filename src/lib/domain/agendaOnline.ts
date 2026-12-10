@@ -69,6 +69,7 @@ export function agendaErrorText(err: unknown): string {
   if (msg.includes("INVALID_APPOINTMENT")) return "Confira o profissional e o horário (precisa ser no futuro).";
   if (msg.includes("INVALID_SETTINGS")) return "Confira os números das regras.";
   if (msg.includes("TOO_EARLY")) return "A falta só pode ser marcada depois do horário da consulta.";
+  if (msg.includes("TELE_CANCELED")) return "Consulta cancelada não tem sala de teleconsulta.";
   if (msg.includes("INVALID_SITUATION")) return "Situação inválida.";
   if (msg.includes("APPOINTMENT_NOT_FOUND")) return "Essa consulta não existe mais. Atualize a agenda.";
   if (msg.includes("WAITLIST_CLOSED")) return "Esse item da lista já foi marcado.";
