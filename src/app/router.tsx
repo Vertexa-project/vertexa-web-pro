@@ -35,6 +35,7 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ 
 const AgendaPage = lazy(() => import("@/pages/AgendaPage").then((m) => ({ default: m.AgendaPage })));
 const AgendaRequestsPage = lazy(() => import("@/pages/AgendaRequestsPage").then((m) => ({ default: m.AgendaRequestsPage })));
 const AgendaAvailabilityPage = lazy(() => import("@/pages/AgendaAvailabilityPage").then((m) => ({ default: m.AgendaAvailabilityPage })));
+const AgendaReportsPage = lazy(() => import("@/pages/AgendaReportsPage").then((m) => ({ default: m.AgendaReportsPage })));
 const AgendaWaitlistPage = lazy(() => import("@/pages/AgendaWaitlistPage").then((m) => ({ default: m.AgendaWaitlistPage })));
 const AgendaLocationsPage = lazy(() => import("@/pages/AgendaLocationsPage").then((m) => ({ default: m.AgendaLocationsPage })));
 const AgendaOnlineSettingsPage = lazy(() => import("@/pages/AgendaOnlineSettingsPage").then((m) => ({ default: m.AgendaOnlineSettingsPage })));
@@ -334,6 +335,7 @@ export const router = createBrowserRouter(
             { path: "agenda/disponibilidade", element: <AgendaAvailabilityPage /> },
             { path: "agenda/espera", element: <AgendaWaitlistPage /> },
             { path: "agenda/locais", element: <AgendaLocationsPage /> },
+            { path: "agenda/relatorios", element: <AgendaReportsPage /> },
             {
               // Relacionamento (redesign P2): sub-abas Mensagens e Campanhas. /mensagens e /campanhas (e
               // /mensagens?patient=ID) seguem montadas com a mesma moldura — deep link não quebra.

@@ -8,7 +8,14 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const getAgendaAccess = (clinicId: string) => rpc<AgendaAccess>("ag_my_access", { p_clinic: clinicId });
+/** Acesso à agenda + se a pessoa vê os relatórios (E6). Se a checagem dos relatórios falhar, só some a aba — a agenda segue. */
+export const getAgendaAccess = async (clinicId: string): Promise<AgendaAccess> => {
+  const [access, report] = await Promise.all([
+    rpc<AgendaAccess>("ag_my_access", { p_clinic: clinicId }),
+    rpc<{ can_view?: boolean }>("ag_report_access", { p_clinic: clinicId }).catch(() => null),
+  ]);
+  return { ...access, can_report: report?.can_view === true };
+};
 export const getAgendaSettings = (clinicId: string) => rpc<AgendaSettings>("ag_get_settings", { p_clinic: clinicId });
 export const setAgendaSettings = (clinicId: string, s: AgendaSettings) =>
   rpc<void>("ag_set_settings", { p_clinic: clinicId, p_enabled: s.self_booking_enabled, p_confirm_mode: s.confirm_mode, p_min_notice_hours: s.min_notice_hours, p_max_window_days: s.max_window_days,
