@@ -29,7 +29,7 @@ function IssueForm({ target, ctx, template, onBack, onIssued }: { target: Patien
   const [source, setSource] = useState<string>(initialEvent?.source === "agenda" && initialEvent.agenda_appointment_id ? initialEvent.agenda_appointment_id : MANUAL);
   const [inputs, setInputs] = useState<PdocInputs>({
     eventDate: dateInputValue(initialEvent?.start), startTime: timeInputValue(initialEvent?.start), endTime: timeInputValue(initialEvent?.end),
-    place: ctx.default_place, cpf: "", patientAddress: "",
+    place: initialEvent?.place || ctx.default_place, cpf: "", patientAddress: "",
   });
   const values = useMemo(() => buildFieldValues(ctx, inputs), [ctx, inputs]);
   const base = useMemo(() => renderTemplate(template?.body ?? "", values), [template, values]);
@@ -50,7 +50,7 @@ function IssueForm({ target, ctx, template, onBack, onIssued }: { target: Patien
   function pickSource(id: string) {
     setSource(id);
     const a = ctx.recent_appointments.find((x) => x.id === id);
-    if (a) setInputs((x) => ({ ...x, eventDate: dateInputValue(a.start), startTime: timeInputValue(a.start), endTime: timeInputValue(a.end) }));
+    if (a) setInputs((x) => ({ ...x, eventDate: dateInputValue(a.start), startTime: timeInputValue(a.start), endTime: timeInputValue(a.end), place: a.place || ctx.default_place }));
   }
   const missing = pendingFields(text);
 

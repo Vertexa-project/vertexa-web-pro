@@ -4,8 +4,7 @@ import { WaitlistScheduleDialog } from "@/components/agenda/WaitlistScheduleDial
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { whenBR } from "@/lib/domain/agendaOnline";
-import { preferenceText, type WaitlistEntry } from "@/lib/domain/agendaE2";
+import { preferenceText, whenLocal, type WaitlistEntry } from "@/lib/domain/agendaE2";
 import type { AppointmentView } from "@/types/db";
 
 /** Abre quando um horário é liberado (cancelamento ou falta): quem espera por aquele serviço e local, e o botão Marcar. */
@@ -21,7 +20,7 @@ export function WaitlistFreedDialog({ clinicId, freed, entries, defaultProfessio
           <DialogHeader>
             <DialogTitle>Horário liberado: lista de espera</DialogTitle>
             <DialogDescription>
-              {freed ? `${freed.title} em ${whenBR(freed.starts_at)}. ` : ""}Estas pessoas esperam por esse serviço e local. Marque quem puder ocupar o horário.
+              {freed ? `${freed.title} em ${whenLocal(freed.starts_at)}. ` : ""}Estas pessoas esperam por esse serviço e local. Marque quem puder ocupar o horário.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="min-w-0 space-y-2">

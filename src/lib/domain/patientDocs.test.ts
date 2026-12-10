@@ -35,10 +35,14 @@ describe("documentos ao paciente · campos que se preenchem sozinhos", () => {
     const out = renderTemplate("Registro {{profissional_registro}}.", buildFieldValues({ ...CTX, professional: { ...CTX.professional!, registry_number: null } }, INPUTS));
     expect(pendingFields(out)).toEqual(["profissional_registro"]);
   });
-  it("fuso de Brasília: 12:15 UTC é 09:15 do mesmo dia; 02:00 UTC ainda é o dia anterior", () => {
-    expect(timeInputValue("2026-12-03T12:15:00Z")).toBe("09:15");
-    expect(dateInputValue("2026-12-03T02:00:00Z")).toBe("2026-12-02");
-    expect(combineBrt("2026-12-03", "09:15")).toBe("2026-12-03T12:15:00.000Z");
+  it("fuso de quem usa, igual à Agenda: o horário digitado volta igual e bate com o relógio local (D192)", () => {
+    const iso = combineBrt("2026-12-03", "09:15")!;
+    expect(new Date(iso).getHours()).toBe(9);
+    expect(new Date(iso).getMinutes()).toBe(15);
+    expect(dateInputValue(iso)).toBe("2026-12-03");
+    expect(timeInputValue(iso)).toBe("09:15");
+    const late = combineBrt("2026-12-03", "23:50")!;
+    expect(dateInputValue(late)).toBe("2026-12-03");
     expect(combineBrt("", "09:15")).toBeNull();
     expect(combineBrt("2026-12-03", "")).toBeNull();
   });

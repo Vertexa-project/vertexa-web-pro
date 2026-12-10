@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useClinicProfessionals } from "@/hooks/useCurrentProfessional";
 import { useWaitlistMutations } from "@/hooks/useAgendaE2";
-import { agendaErrorText, isoToLocal, localToISO } from "@/lib/domain/agendaOnline";
+import { agendaErrorText } from "@/lib/domain/agendaOnline";
+import { browserLocalToISO as localToISO, isoToBrowserLocal as isoToLocal } from "@/lib/domain/agendaE2";
 import { preferenceText, type WaitlistEntry } from "@/lib/domain/agendaE2";
 import { professionalTypeLabel } from "@/lib/domain/format";
 

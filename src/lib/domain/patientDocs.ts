@@ -31,27 +31,26 @@ export interface PdocContext {
   professional: { id: string; name: string; registry_number: string | null; specialty: string | null; address: string | null; phone: string | null } | null;
   clinic_name: string;
   default_place: string;
-  event: { source: "agenda" | "encounter"; start: string | null; end: string | null; agenda_appointment_id?: string; encounter_id?: string } | null;
-  recent_appointments: { id: string; title: string | null; start: string; end: string | null }[];
+  event: { source: "agenda" | "encounter"; start: string | null; end: string | null; agenda_appointment_id?: string; encounter_id?: string; place?: string | null } | null;
+  recent_appointments: { id: string; title: string | null; start: string; end: string | null; place?: string | null }[];
   can_emit: boolean;
 }
 
-const BRT = "America/Sao_Paulo";
-/** yyyy-mm-dd da data no fuso de Brasília. */
+// Horário no fuso do computador de quem emite, o mesmo que a Agenda mostra (D192: a Dra. atende em Rio Preto e em Manaus).
+/** yyyy-mm-dd da data no fuso de quem usa. */
 export function dateInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: BRT, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-  return p;
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
-/** HH:MM no fuso de Brasília. */
+/** HH:MM no fuso de quem usa. */
 export function timeInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: BRT, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 }
-/** Junta o dia e a hora digitados (horário de Brasília) em ISO; vazio ou inválido = null. */
+/** Junta o dia e a hora digitados (no fuso de quem usa) em ISO; vazio ou inválido = null. */
 export function combineBrt(date: string, time: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
-  const d = new Date(`${date}T${time}:00-03:00`);
+  const d = new Date(`${date}T${time}:00`);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 

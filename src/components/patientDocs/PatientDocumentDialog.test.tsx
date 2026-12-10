@@ -112,6 +112,23 @@ describe("emitir a declaração de comparecimento", () => {
     expect(text()).toContain("em Outro lugar");
   });
 
+  it("o local vem do local da consulta; trocar a consulta troca o local (D192)", () => {
+    h.ctx = {
+      ...CTX,
+      event: { ...CTX.event!, place: "Edifício Fictício — Av. Fictícia, 300, Manaus" },
+      recent_appointments: [
+        { ...CTX.recent_appointments[0], place: "Edifício Fictício — Av. Fictícia, 300, Manaus" },
+        { ...CTX.recent_appointments[1], place: "Teleconsulta" },
+      ],
+    };
+    open();
+    fireEvent.click(screen.getByRole("button", { name: /Declaração de comparecimento/ }));
+    expect((screen.getByLabelText("Local") as HTMLInputElement).value).toBe("Edifício Fictício — Av. Fictícia, 300, Manaus");
+    expect(text()).toContain("em Edifício Fictício — Av. Fictícia, 300, Manaus.");
+    fireEvent.change(screen.getByLabelText("Consulta"), { target: { value: "ap0" } });
+    expect(text()).toContain("em Teleconsulta.");
+  });
+
   it("horário informado à mão vai para o servidor sem consulta da agenda", async () => {
     h.ctx = { ...CTX, event: null };
     open();

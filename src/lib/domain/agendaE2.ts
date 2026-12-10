@@ -28,3 +28,22 @@ export function placeText(l: Pick<AgendaLocation, "name" | "address" | "is_telem
   if (!l) return "—";
   return l.is_telemedicine ? `${l.name} (online)` : l.address ? `${l.name} · ${l.address}` : l.name;
 }
+
+// Horário no fuso do computador, o mesmo da Agenda (D192: a Dra. atende em Rio Preto e em Manaus).
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** ISO → "yyyy-mm-ddThh:mm" para campo datetime-local, no fuso de quem usa. */
+export function isoToBrowserLocal(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+/** "yyyy-mm-ddThh:mm" digitado no fuso de quem usa → ISO. */
+export function browserLocalToISO(v: string): string {
+  return new Date(v).toISOString();
+}
+/** "qui., 11/12 às 11:00" no fuso de quem usa. */
+export function whenLocal(iso: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).format(d);
+  const hm = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return `${day} às ${hm}`;
+}
