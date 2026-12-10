@@ -20,6 +20,7 @@ import { PlatformAdminGate } from "./PlatformAdminGate";
 import { ProtectedRoute } from "./ProtectedRoute";
 
 // Code-splitting por rota: cada página vira um chunk próprio (recharts/editores fora do bundle inicial).
+const PublicBookingPage = lazy(() => import("@/pages/PublicBookingPage").then((m) => ({ default: m.PublicBookingPage })));
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const AuthCallback = lazy(() => import("@/app/AuthCallback").then((m) => ({ default: m.AuthCallback })));
 const ForgotPasswordPage = lazy(() =>
@@ -219,6 +220,15 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<LoadingState />}>
               <LoginPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Página pública de agendamento para paciente novo (Quadro #2570 · E3) — SEM login; só as RPCs pb_* do anônimo.
+          path: "/agendar/:slug",
+          element: (
+            <Suspense fallback={<LoadingState />}>
+              <PublicBookingPage />
             </Suspense>
           ),
         },

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, MapPin, Pencil, Plus, ShieldAlert } from "lucide-react";
 
 import { AgendaTabs } from "@/components/agenda/AgendaTabs";
+import { PublicPageCard } from "@/components/agenda/PublicPageCard";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { LoadingState } from "@/components/feedback/LoadingState";
@@ -122,6 +123,7 @@ export function AgendaLocationsPage() {
         />
       )}
       <ClinicNoticeCard clinicId={clinicId} />
+      <PublicPageCard clinicId={clinicId} />
       <LocationForm key={editing === "new" ? "new" : editing?.id ?? "none"} clinicId={clinicId} location={editing} onClose={() => setEditing(null)} />
     </div>
   );

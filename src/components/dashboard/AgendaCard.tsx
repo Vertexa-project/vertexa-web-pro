@@ -254,7 +254,7 @@ export function AgendaCard({
         <div className="mt-3 flex flex-col gap-2 border-t pt-3 text-xs sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-8">
           <Legend title="Tipos de evento" items={typeLegend} />
           <Legend title="Situação da consulta" items={statusLegend} />
-          <p className="text-muted-foreground"><span className="font-medium">Marcas:</span> “Pelo paciente” = o paciente marcou no app · “A pedido” = a Recepção marcou a pedido do paciente · “✓ Paciente confirmou” = presença confirmada no app.</p>
+          <p className="text-muted-foreground"><span className="font-medium">Marcas:</span> “Pelo paciente” = o paciente marcou no app · “A pedido” = a Recepção marcou a pedido do paciente · “Agendado pela página” = a pessoa marcou pelo link público da clínica · “✓ Paciente confirmou” = presença confirmada no app.</p>
         </div>
       </CardContent>
 

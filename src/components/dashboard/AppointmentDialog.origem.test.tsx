@@ -8,7 +8,11 @@ vi.mock("@/hooks/useAppointments", () => ({
 }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: [], isLoading: false }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }), useCurrentProfessional: () => ({ data: undefined }) }));
-vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [] }), useSituationHistory: () => ({ data: [] }), useSituationMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }) }));
+vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [] }), useSituationHistory: () => ({ data: [] }), useSituationMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }), usePatientSearch: () => ({ data: [] }) }));
+vi.mock("@/hooks/usePublicBooking", () => ({
+  usePublicRequest: () => ({ data: { id: "r1", name: "Maria da Silva", phone: "(11) 98888-7777", email: "maria@exemplo.com", birth_date: "1990-05-17", status: "novo", linked_existing: false, patient_id: null, patient_name: null, created_at: "2026-12-10T12:00:00Z" }, isLoading: false }),
+  usePublicRequestMutation: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 import { AppointmentDialog } from "./AppointmentDialog";
 import type { AppointmentView } from "@/types/db";
 
@@ -21,6 +25,12 @@ describe("Compromisso: marca de quem marcou", () => {
     expect(screen.getByTestId("origem-paciente")).toHaveTextContent("Marcada pelo paciente no app. Presença confirmada pelo paciente.");
   });
   it("marcada pela Recepção a pedido do paciente", () => { open({ origin: "pedido" }); expect(screen.getByTestId("origem-paciente")).toHaveTextContent("a pedido do paciente"); });
+  it("agendada pela página pública: marca em texto e dados de quem pediu para a Recepção", () => {
+    open({ origin: "pagina_publica", patient_id: null });
+    expect(screen.getByTestId("origem-paciente")).toHaveTextContent("Agendada pela página pública da clínica.");
+    expect(screen.getByTestId("solicitante-pagina")).toHaveTextContent("Maria da Silva");
+    expect(screen.getByTestId("solicitante-pagina")).toHaveTextContent("(11) 98888-7777");
+  });
   it("compromisso do painel não tem a marca", () => { open({ origin: "painel" }); expect(screen.queryByTestId("origem-paciente")).toBeNull(); });
 });
 

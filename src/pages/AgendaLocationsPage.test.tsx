@@ -16,6 +16,7 @@ vi.mock("@/hooks/useAgendaE2", () => ({
     saveNotice: { isPending: false, mutate: (v: unknown, o: { onSuccess?: () => void }) => { h.saveNotice(v); o.onSuccess?.(); } },
   }),
 }));
+vi.mock("@/components/agenda/PublicPageCard", () => ({ PublicPageCard: () => <section aria-label="Página pública de agendamento" /> }));
 import { AgendaLocationsPage } from "./AgendaLocationsPage";
 
 const loc = (o: Record<string, unknown>) => ({ id: "u1", name: "Unidade", address: null, is_telemedicine: false, online_booking: true, patient_notice: null, is_primary: false, is_active: true, ...o });

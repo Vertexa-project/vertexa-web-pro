@@ -112,7 +112,7 @@ language sql immutable set search_path = '' as $$
   select left(nullif(btrim(regexp_replace(lower(translate(coalesce(p, ''), 'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ', 'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn')), '[^a-z0-9]+', '-', 'g'), '-'), ''), 50)
 $$;
 
--- horário de pessoas: dígitos sem o 55; 10 ou 11 dígitos, senão nulo
+-- celular: só dígitos, sem o 55; 10 ou 11 dígitos, senão nulo
 create or replace function private.pb_phone_key(p text) returns text
 language sql immutable set search_path = '' as $$
   select case when d is null then null

@@ -30,6 +30,7 @@ import { professionalTypeLabel } from "@/lib/domain/format";
 import { TYPE_META } from "@/lib/domain/agenda";
 import { whenBR } from "@/lib/domain/agendaOnline";
 import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
+import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
 import type { AppointmentSituation, AppointmentType, AppointmentView } from "@/types/db";
@@ -230,11 +231,12 @@ export function AppointmentDialog({
         <DialogBody className="space-y-4">
           {existing && existing.origin && existing.origin !== "painel" ? (
             <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="origem-paciente">
-              {existing.origin === "paciente" ? "Marcada pelo paciente no app." : "Marcada pela Recepção a pedido do paciente."}
+              {existing.origin === "paciente" ? "Marcada pelo paciente no app." : existing.origin === "pagina_publica" ? "Agendada pela página pública da clínica." : "Marcada pela Recepção a pedido do paciente."}
               {existing.patient_confirmed_at ? " Presença confirmada pelo paciente." : ""}
               {existing.canceled_by === "paciente" ? " Cancelada pelo paciente." : ""}
             </p>
           ) : null}
+          {existing?.origin === "pagina_publica" ? <PublicRequestPanel appointmentId={existing.id} clinicId={clinicId} /> : null}
           {existing?.notice_accepted_at ? (
             <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="aceite-orientacoes">
               O paciente leu e aceitou as orientações em {whenBR(existing.notice_accepted_at)}.
