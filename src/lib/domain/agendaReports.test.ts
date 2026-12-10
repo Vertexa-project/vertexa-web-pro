@@ -1,0 +1,77 @@
+import { strFromU8, unzipSync } from "fflate";
+import { describe, expect, it } from "vitest";
+
+import { agendaTabsFor } from "./agendaOnline";
+import {
+  canceledCount, dayLabel, listColumns, moneyOrDash, periodText, presetRange, rangeError, rateText, reportFileName, summarySheets, todayBR, type ReportListRow, type ReportSummary,
+} from "./agendaReports";
+import { toCsv, toXlsxSheets, xlsxSheet } from "./tableExport";
+
+const summary = (can_values: boolean): ReportSummary => ({
+  can_values, from: "2026-12-01", to: "2026-12-31",
+  totals: { total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 1, em_consulta: 0, realizada_sem_servico: 1, no_show_rate: 12.5, cancel_rate: 20, earned_cents: can_values ? 145000 : null, forecast_cents: can_values ? 55000 : null },
+  by_unit: [{ id: "u1", name: "Consultório", total: 6, realizada: 5, faltou: 1, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: can_values ? 120000 : null, forecast_cents: can_values ? 30000 : null }],
+  by_service: [{ id: "s1", name: "Clínica Médica", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: can_values ? 145000 : null }],
+  by_day: [{ day: "2026-12-01", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: can_values ? 115000 : null }],
+});
+const row: ReportListRow = { id: "a1", starts_at: "2026-12-01T02:30:00Z", patient_name: "Mariana Teste", unit_name: "Telemedicina", service_name: "Clínica Médica", situation: "realizada", value_cents: 70000 };
+
+describe("relatórios da agenda — domínio", () => {
+  it("atalhos de período em dias de Brasília (mês atual inteiro, mês anterior, 7 dias)", () => {
+    expect(presetRange("mes", "2026-12-10")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(presetRange("mes_anterior", "2026-12-10")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(presetRange("mes_anterior", "2027-01-05")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(presetRange("mes_anterior", "2028-03-31")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(presetRange("7d", "2026-12-10")).toEqual({ from: "2026-12-04", to: "2026-12-10" });
+    expect(presetRange("7d", "2026-01-03")).toEqual({ from: "2025-12-28", to: "2026-01-03" });
+  });
+  it("hoje vale em Brasília, não em UTC (01:30 UTC ainda é o dia anterior)", () => {
+    expect(todayBR(new Date("2026-12-10T01:30:00Z"))).toBe("2026-12-09");
+    expect(todayBR(new Date("2026-12-10T03:00:00Z"))).toBe("2026-12-10");
+  });
+  it("valida o período: datas, ordem e até 1 ano", () => {
+    expect(rangeError("2026-12-01", "2026-12-31")).toBeNull();
+    expect(rangeError("", "2026-12-31")).toMatch(/duas datas/);
+    expect(rangeError("2026-12-10", "2026-12-01")).toMatch(/igual ou depois/);
+    expect(rangeError("2025-01-01", "2026-12-31")).toMatch(/1 ano/);
+    expect(rangeError("2026-01-01", "2026-12-31")).toBeNull();
+  });
+  it("textos: taxa, dinheiro, período, dia e cancelamentos", () => {
+    expect(rateText(12.5)).toBe("12,5%"); expect(rateText(20)).toBe("20%"); expect(rateText(null)).toBe("—");
+    expect(moneyOrDash(null)).toBe("—"); expect(moneyOrDash(145000).replace(/\s/g, " ")).toBe("R$ 1.450,00");
+    expect(periodText("2026-12-01", "2026-12-31")).toBe("01/12/2026 a 31/12/2026"); expect(periodText("2026-12-01", "2026-12-01")).toBe("01/12/2026");
+    expect(dayLabel("2026-12-10")).toBe("qui, 10/12");
+    expect(canceledCount({ cancelada_profissional: 1, cancelada_paciente: 2 })).toBe(3);
+    expect(reportFileName("2026-12-01", "2026-12-31")).toBe("relatorio-agenda-2026-12-01-a-2026-12-31");
+  });
+  it("planilha da lista: data/hora de Brasília, só campos não clínicos; sem a coluna Valor quando a pessoa não vê valores", () => {
+    const csv = toCsv(listColumns(true), [row]).slice(1).trimEnd().split("\r\n");
+    expect(csv[0]).toBe("Data;Hora;Paciente;Local;Serviço;Situação;Valor (R$)");
+    expect(csv[1]).toBe("30/11/2026;23:30;Mariana Teste;Telemedicina;Clínica Médica;Realizada;700,00");
+    const semValor = toCsv(listColumns(false), [{ ...row, value_cents: null }]).slice(1).trimEnd().split("\r\n");
+    expect(semValor[0]).toBe("Data;Hora;Paciente;Local;Serviço;Situação");
+    expect(semValor[1]).not.toMatch(/700/);
+  });
+  it("XLSX do resumo: abas Resumo, Por local, Por serviço, Por dia e Consultas; Recepção não leva nenhuma coluna ou linha de valor", () => {
+    const build = (v: boolean) => {
+      const files = unzipSync(toXlsxSheets([...summarySheets(summary(v), { unitName: "Todos os locais", professionalName: "Todos os profissionais" }), xlsxSheet("Consultas", listColumns(v), [{ ...row, value_cents: v ? 70000 : null }])]));
+      const wb = strFromU8(files["xl/workbook.xml"]);
+      const text = Object.keys(files).filter((k) => k.startsWith("xl/worksheets/")).map((k) => strFromU8(files[k])).join("");
+      return { wb, text, names: Object.keys(files).filter((k) => k.startsWith("xl/worksheets/")).length };
+    };
+    const full = build(true);
+    expect(full.names).toBe(5);
+    for (const n of ["Resumo", "Por local", "Por serviço", "Por dia", "Consultas"]) expect(full.wb).toContain(`name="${n}"`);
+    expect(full.text).toContain("Ganhos estimados (realizadas)"); expect(full.text).toContain("Taxa de falta"); expect(full.text).toContain("12,5%");
+    const rec = build(false);
+    expect(rec.text).not.toMatch(/Ganhos|Previsto|Valor \(R\$\)|700|1\.450|145000/);
+    expect(rec.text).toContain("Total de consultas");
+  });
+  it("aba Relatórios só para quem o servidor liberou", () => {
+    const nomes = (a: Parameters<typeof agendaTabsFor>[0]) => agendaTabsFor(a, 0).map((t) => t.label);
+    expect(nomes({ can_manage: true, can_config_own: true, can_report: true }).at(-1)).toBe("Relatórios");
+    expect(nomes({ can_manage: false, can_config_own: false, can_report: true })).toEqual(["Agenda", "Relatórios"]);
+    expect(nomes({ can_manage: false, can_config_own: true })).not.toContain("Relatórios");
+    expect(nomes(undefined)).toEqual(["Agenda"]);
+  });
+});

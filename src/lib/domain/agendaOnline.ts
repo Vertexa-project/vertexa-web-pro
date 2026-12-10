@@ -4,7 +4,7 @@ export interface AgendaSettings {
   reminder_enabled: boolean; reminder_hours: number; slot_step_min: number;
 }
 export const DEFAULT_SETTINGS: AgendaSettings = { self_booking_enabled: false, confirm_mode: "recepcao", min_notice_hours: 12, max_window_days: 60, cancel_notice_hours: 24, reminder_enabled: false, reminder_hours: 24, slot_step_min: 30 };
-export interface AgendaAccess { can_manage: boolean; is_admin: boolean; professional_id: string | null; can_config_own: boolean }
+export interface AgendaAccess { can_manage: boolean; is_admin: boolean; professional_id: string | null; can_config_own: boolean; /** Relatórios da agenda (E6): Admin, Gestor, Financeiro e Recepção — quem recebe o aviso do servidor */ can_report?: boolean }
 export interface AgendaService { id: string; name: string; category: string; duration_min: number | null; online_enabled: boolean; professional_ids: string[] }
 export interface AgendaPro { id: string; name: string; is_self: boolean; can_config: boolean }
 export interface AgendaBand { id?: string; weekday: number; start_time: string; end_time: string; unit_id?: string | null }
@@ -86,11 +86,12 @@ export function agendaErrorText(err: unknown): string {
 export interface AgendaTab { to: string; label: string; count?: number }
 
 /** Abas que cada perfil enxerga: calendário para todos que acessam a agenda; pedidos só para quem opera a agenda; disponibilidade para quem opera ou atende. */
-export function agendaTabsFor(a: { can_manage: boolean; can_config_own: boolean } | undefined, openRequests: number): AgendaTab[] {
+export function agendaTabsFor(a: { can_manage: boolean; can_config_own: boolean; can_report?: boolean } | undefined, openRequests: number): AgendaTab[] {
   const tabs: AgendaTab[] = [{ to: "/agenda", label: "Agenda" }];
   if (a?.can_manage) tabs.push({ to: "/agenda/pedidos", label: "Pedidos de agendamento", count: openRequests });
   if (a?.can_manage || a?.can_config_own) tabs.push({ to: "/agenda/espera", label: "Lista de espera" });
   if (a?.can_manage || a?.can_config_own) tabs.push({ to: "/agenda/disponibilidade", label: "Disponibilidade" });
   if (a?.can_manage) tabs.push({ to: "/agenda/locais", label: "Locais" });
+  if (a?.can_report) tabs.push({ to: "/agenda/relatorios", label: "Relatórios" });
   return tabs;
 }
