@@ -7,6 +7,7 @@ vi.mock("./docimport/DocImportSection", () => ({ DocImportSection: () => null })
 vi.mock("@/hooks/usePlans", () => ({ useNutritionPlan: () => ({ data: plan.data, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditNutrition: plan.canNutri, canEditWorkout: false } }) }));
 vi.mock("./NutritionPlanEditor", () => ({ NutritionPlanEditor: () => null }));
+vi.mock("./FoodDiaryCard", () => ({ FoodDiaryCard: () => null })); // Diário alimentar (Quadro 2575): tem teste próprio
 vi.mock("./NutritionSimulatorCard", () => ({ NutritionSimulatorCard: (p: { planId: string; canEdit: boolean }) => <p data-testid="sim-stub">simulador {p.planId} {String(p.canEdit)}</p> })); // E4: tem teste próprio
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pr1" } }), useCurrentProfessionalName: () => ({ data: "Ana Nutri" }) }));
 vi.mock("./SendToPatientDialog", () => ({ SendToPatientDialog: (p: { open: boolean; kind: string; planTitle: string }) => (p.open ? <p>dialogo enviar {p.kind} {p.planTitle}</p> : null) }));

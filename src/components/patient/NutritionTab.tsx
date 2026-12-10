@@ -5,6 +5,7 @@ import { Pencil, Plus, Send, Utensils } from "lucide-react";
 import { AiFirstDraftSection } from "./AiFirstDraftSection";
 import { AsyncSection } from "./AsyncSection";
 import { DocImportSection } from "./docimport/DocImportSection";
+import { FoodDiaryCard } from "./FoodDiaryCard";
 import { GatedAction } from "./GatedAction";
 import { NutritionPlanEditor } from "./NutritionPlanEditor";
 import { NutritionSimulatorCard } from "./NutritionSimulatorCard";
@@ -167,6 +168,8 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
         </div>
       ) : null}
       </AsyncSection>
+
+      <FoodDiaryCard patientId={patient.id} />
 
       {data ? (
         <SendToPatientDialog
