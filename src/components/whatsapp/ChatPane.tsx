@@ -61,7 +61,7 @@ export function ChatPane({ clinicId, lead, onBack, onDetails }: { clinicId: stri
           <h2 className="truncate text-sm font-semibold">{leadTitle(lead)}</h2>
           <p className="truncate text-xs text-muted-foreground">{formatPhone(lead.wa_id)}</p>
         </div>
-        <Badge tone={stageTone(lead.stage)}>{stageLabel(lead.stage)}</Badge>
+        <Badge tone={stageTone(lead.stage)} className="hidden sm:inline-flex">{stageLabel(lead.stage)}</Badge>
         <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={onDetails}><Info className="h-4 w-4" aria-hidden /> Detalhes</Button>
       </header>
 
