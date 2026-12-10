@@ -62,8 +62,10 @@ export function AgendaReportsPage() {
     try {
       const base = reportFileName(filters.from, filters.to);
       if (kind === "pdf") {
+        const list = await getAgendaReportList(clinicId, filters);
         const { buildAgendaReportPdf } = await import("@/lib/pdf/generateAgendaReportPdf");
-        downloadBlob(await buildAgendaReportPdf({ summary: s, unitName, professionalName: proName }), `${base}.pdf`, "application/pdf");
+        downloadBlob(await buildAgendaReportPdf({ summary: s, unitName, professionalName: proName, list }), `${base}.pdf`, "application/pdf");
+        if (list.truncated) setExportError("A lista foi cortada em 20.000 consultas. Escolha um período menor para ter todas.");
       } else {
         const list = await getAgendaReportList(clinicId, filters);
         const cols = listColumns(list.can_values);

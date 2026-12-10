@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import path from "node:path";
 import { Font, pdf } from "@react-pdf/renderer";
 
-import { AgendaReportPdf } from "./AgendaReportPdf";
+import { AgendaReportPdf, agendaListPdf } from "./AgendaReportPdf";
 import type { PlanPdfContext } from "./PlanPdfs";
-import type { ReportSummary } from "@/lib/domain/agendaReports";
+import type { ReportList, ReportSummary } from "@/lib/domain/agendaReports";
 import { pdfBrandOf } from "@/lib/domain/deliveries";
 
 const fontFile = (pkg: string, f: string) => path.join(process.cwd(), "node_modules", "@fontsource", pkg, "files", f);
@@ -39,4 +39,26 @@ describe("PDF do resumo da agenda", () => {
     const buf = await render(<AgendaReportPdf ctx={ctx} summary={summary(false)} unitName="Consultório" professionalName="Dra. Juliana" />);
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
   });
+  const list = (v: boolean, n = 3): ReportList => ({
+    can_values: v, truncated: false,
+    rows: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, starts_at: "2026-12-11T13:30:00Z", patient_name: i === 0 ? "Maria (pedido pela página)" : `Paciente ${i}`, unit_name: "Consultório", service_name: "Clínica Médica", situation: "agendada" as const, value_cents: v ? 70000 : null })),
+  });
+  const pages = (b: Buffer) => (b.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
+  it("lista de consultas: colunas do CSV, nome do solicitante e valor só com permissão", () => {
+    const withV = agendaListPdf(list(true));
+    expect(withV.columns.map((c) => c.label)).toEqual(["Data", "Hora", "Paciente", "Local", "Serviço", "Situação", "Valor"]);
+    expect(withV.rows[0].c2).toBe("Maria (pedido pela página)");
+    expect(withV.rows[0].c1).toBe("10:30");
+    expect(withV.rows[0].c6).toContain("700");
+    const noV = agendaListPdf(list(false));
+    expect(noV.columns.map((c) => c.label)).not.toContain("Valor");
+    expect(JSON.stringify(noV.rows)).not.toMatch(/R\$/);
+  });
+  it("o PDF com a lista tem mais páginas e pagina uma lista longa", async () => {
+    const base = await render(<AgendaReportPdf ctx={ctx} summary={summary(true)} unitName="x" professionalName="y" />);
+    const curta = await render(<AgendaReportPdf ctx={ctx} summary={summary(true)} unitName="x" professionalName="y" list={list(true, 5)} />);
+    const longa = await render(<AgendaReportPdf ctx={ctx} summary={summary(true)} unitName="x" professionalName="y" list={list(true, 300)} />);
+    expect(curta.length).toBeGreaterThan(base.length);
+    expect(pages(longa)).toBeGreaterThan(pages(curta) + 3);
+  }, 60000);
 });

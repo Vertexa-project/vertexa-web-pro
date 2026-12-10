@@ -1,18 +1,30 @@
 /** PDF do resumo dos relatórios da agenda (Quadro #2570 · E6): totais, taxas, ganhos (quando a pessoa vê valores) e quebras por local, serviço e dia.
- *  Marca da clínica pelo mesmo ReportShell dos demais relatórios. Sem dado clínico e sem lista de pacientes. */
+ *  Marca da clínica pelo mesmo ReportShell dos demais relatórios. Traz também a lista de consultas do período (data, horário, paciente ou solicitante, local, serviço, situação; valor só com permissão). Sem dado clínico. */
 import { StyleSheet, Text } from "@react-pdf/renderer";
 
 import { DataTable, Document, KpiRow, ReportShell, SectionTitle, type Column } from "./primitives";
 import type { PlanPdfContext } from "./PlanPdfs";
 import { NEUTRAL, SP } from "./theme";
-import { DEFINITIONS, canceledCount, dateBRText, dayLabel, moneyOrDash, periodText, rateText, type ReportSummary } from "@/lib/domain/agendaReports";
+import { DEFINITIONS, canceledCount, dateBRText, dayLabel, listColumns, moneyOrDash, periodText, rateText, type ReportList, type ReportSummary } from "@/lib/domain/agendaReports";
 import { isoDateBRText } from "@/lib/domain/patientReminders";
 
 const st = StyleSheet.create({ note: { fontSize: 8.5, color: NEUTRAL.inkSoft, marginTop: SP.sm, lineHeight: 1.4 } });
 
-export interface AgendaReportPdfProps { ctx: PlanPdfContext; summary: ReportSummary; unitName: string; professionalName: string }
+export interface AgendaReportPdfProps { ctx: PlanPdfContext; summary: ReportSummary; unitName: string; professionalName: string; list?: ReportList | null }
 
-export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName }: AgendaReportPdfProps) {
+/** Linhas da lista de consultas do PDF. Mesmas colunas e textos do CSV/planilha; a coluna de valor só existe quando a pessoa vê valores. */
+export function agendaListPdf(list: ReportList): { columns: Column[]; rows: Array<Record<string, string>> } {
+  const cols = listColumns(list.can_values);
+  const flex = [1.1, 0.7, 2, 1.5, 1.5, 1.2, 1];
+  const columns: Column[] = cols.map((c, i) => ({ key: `c${i}`, label: c.header === "Valor (R$)" ? "Valor" : c.header, flex: flex[i] ?? 1, align: c.header === "Valor (R$)" ? "right" as const : undefined }));
+  const rows = list.rows.map((r) => Object.fromEntries(cols.map((c, i) => {
+    const raw = c.value(r);
+    return [`c${i}`, c.header === "Valor (R$)" ? moneyOrDash(r.value_cents) : raw == null || raw === "" ? "—" : String(raw)];
+  })));
+  return { columns, rows };
+}
+
+export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, list }: AgendaReportPdfProps) {
   const t = s.totals; const v = s.can_values;
   const num = (n: number) => String(n);
   const unitCols: Column[] = [
@@ -47,6 +59,11 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName }:
         <DataTable columns={svcCols} rows={s.by_service.map((r) => ({ name: r.name, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
         <SectionTitle title="Por dia" />
         <DataTable columns={dayCols} rows={s.by_day.map((r) => ({ name: `${dayLabel(r.day)} (${dateBRText(r.day)})`, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
+        {list ? (() => { const l = agendaListPdf(list); return (<>
+          <SectionTitle title={`Consultas do período (${l.rows.length})`} />
+          {l.rows.length ? <DataTable columns={l.columns} rows={l.rows} /> : <Text style={st.note}>Nenhuma consulta no período.</Text>}
+          {list.truncated ? <Text style={st.note}>A lista foi cortada em 20.000 consultas. Escolha um período menor para ter todas.</Text> : null}
+        </>); })() : null}
         {DEFINITIONS.filter((d) => v || !/^(Ganhos|Previsto)/.test(d)).map((d) => <Text key={d} style={st.note}>{d}</Text>)}
       </ReportShell>
     </Document>

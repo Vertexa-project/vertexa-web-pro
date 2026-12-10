@@ -4,10 +4,10 @@ import { pdf } from "@react-pdf/renderer";
 import { AgendaReportPdf } from "./AgendaReportPdf";
 import { registerReportFonts } from "./fonts";
 import { loadContext } from "./generatePlanPdf";
-import type { ReportSummary } from "@/lib/domain/agendaReports";
+import type { ReportList, ReportSummary } from "@/lib/domain/agendaReports";
 
-export async function buildAgendaReportPdf(i: { summary: ReportSummary; unitName: string; professionalName: string; now?: Date }): Promise<Blob> {
+export async function buildAgendaReportPdf(i: { summary: ReportSummary; unitName: string; professionalName: string; list?: ReportList | null; now?: Date }): Promise<Blob> {
   const ctx = await loadContext({ patientName: "Relatório da agenda", professionalName: null, now: i.now });
   registerReportFonts();
-  return pdf(<AgendaReportPdf ctx={ctx} summary={i.summary} unitName={i.unitName} professionalName={i.professionalName} />).toBlob();
+  return pdf(<AgendaReportPdf ctx={ctx} summary={i.summary} unitName={i.unitName} professionalName={i.professionalName} list={i.list} />).toBlob();
 }
