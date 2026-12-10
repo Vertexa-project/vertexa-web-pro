@@ -28,6 +28,13 @@ export const RELACIONAMENTO_TABS: SectionTab[] = [
   { to: "/relacionamento/campanhas", label: "Campanhas", match: ["/relacionamento/campanhas", "/campanhas"] },
 ];
 
+/** Aba «WhatsApp» (Quadro #2577): só para quem atende (admin, Gestor, Recepção). O plano máximo é checado na própria tela (aviso de upgrade). */
+export const WHATSAPP_TAB: SectionTab = { to: "/relacionamento/whatsapp", label: "WhatsApp", match: ["/relacionamento/whatsapp"] };
+
+export function relacionamentoTabs(canWhatsapp: boolean): SectionTab[] {
+  return canWhatsapp ? [...RELACIONAMENTO_TABS, WHATSAPP_TAB] : RELACIONAMENTO_TABS;
+}
+
 /** `/financeiro` ativa a sub-aba `/financeiro`; `/financeiros` não. */
 export function pathMatches(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);

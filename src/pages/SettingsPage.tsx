@@ -235,6 +235,13 @@ export function SettingsPage() {
             </SettingRow>
           ) : null}
           {isClinicAdmin ? (
+            <SettingRow label="WhatsApp (caixa de atendimento)">
+              <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/whatsapp")}>
+                Configurar
+              </Button>
+            </SettingRow>
+          ) : null}
+          {isClinicAdmin ? (
             <SettingRow label="Pré-consulta">
               <Button variant="outline" size="sm" onClick={() => navigate("/configuracoes/pre-consulta")}>
                 Configurar

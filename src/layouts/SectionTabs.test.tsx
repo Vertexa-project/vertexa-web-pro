@@ -1,7 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const wa = vi.hoisted(() => ({ allowed: false }));
+vi.mock("@/hooks/useWhatsapp", () => ({ useCanSeeWhatsapp: () => ({ allowed: wa.allowed, loading: false, clinicId: "c1" }) }));
 
 import { RelacionamentoLayout } from "./RelacionamentoLayout";
 import { SectionTabs } from "./SectionTabs";
@@ -32,6 +35,20 @@ function renderRel(url: string) {
     </MemoryRouter>,
   );
 }
+
+describe("Relacionamento: aba WhatsApp (Quadro #2577)", () => {
+  it("quem atende (admin, Gestor, Recepção) ganha a 3ª aba WhatsApp; Financeiro/Estoque não", () => {
+    wa.allowed = true;
+    renderRel("/relacionamento");
+    expect(screen.getByRole("navigation", { name: "Seções de Relacionamento" }).querySelectorAll("a")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "/relacionamento/whatsapp");
+  });
+  it("sem permissão a aba não aparece", () => {
+    wa.allowed = false;
+    renderRel("/relacionamento");
+    expect(screen.queryByRole("link", { name: "WhatsApp" })).not.toBeInTheDocument();
+  });
+});
 
 describe("Relacionamento: sub-abas Mensagens e Campanhas", () => {
   it("mostra as duas sub-abas e alterna entre elas", async () => {

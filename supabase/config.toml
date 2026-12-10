@@ -96,3 +96,12 @@ verify_jwt = true
 # #2575 Registrar o que comi: estima itens e macros do texto/foto do paciente. Demo sem OPENAI_API_KEY; só rascunho, quem grava é o app (RLS).
 [functions.vertexa-food-estimate]
 verify_jwt = true
+
+# Quadro #2577: WhatsApp (API oficial da Meta). O webhook é chamado pela Meta (GET de verificação e POST assinado), sem JWT de usuário.
+# Auth real = Verify Token da clínica (GET) e X-Hub-Signature-256 pelo App Secret da clínica dona do phone_number_id (POST).
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+# A tela do WhatsApp (SPA autenticado). Papel e plano são checados no banco com o JWT da pessoa.
+[functions.whatsapp-admin]
+verify_jwt = true

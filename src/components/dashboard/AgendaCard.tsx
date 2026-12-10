@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarPlus, Loader2 } from "lucide-react";
@@ -74,11 +74,14 @@ export function AgendaCard({
   clinicId,
   defaultProfessionalId,
   viaRpc = false,
+  prefill = null,
 }: {
   clinicId: string | null;
   defaultProfessionalId: string | null;
   /** Recepção e Gestor: lista pela RPC da equipe (com nomes). */
   viaRpc?: boolean;
+  /** Abre o «Novo compromisso» já com paciente e/ou título (botão Agendar do WhatsApp, Quadro #2577). */
+  prefill?: { patientId: string | null; title: string | null } | null;
 }) {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -109,7 +112,17 @@ export function AgendaCard({
     setRange((prev) => (prev && prev.from === from && prev.to === to ? prev : { from, to }));
   }, []);
 
+  const [dialogPrefill, setDialogPrefill] = useState<{ patientId: string | null; title: string | null } | null>(null);
+  useEffect(() => {
+    if (!prefill || !clinicId) return;
+    setEditing(null);
+    setCreateStart(null);
+    setDialogPrefill(prefill);
+    setDialogOpen(true);
+  }, [prefill, clinicId]);
+
   function openCreate() {
+    setDialogPrefill(null);
     setEditing(null);
     setCreateStart(null);
     setDialogOpen(true);
@@ -255,6 +268,7 @@ export function AgendaCard({
           initialStart={createStart}
           defaultUnitId={unitFilter !== "todos" && unitFilter !== "sem" ? unitFilter : null}
           onSlotFreed={(appt, entries) => { setDialogOpen(false); setFreed({ appt, entries }); }}
+          prefill={dialogPrefill}
         />
       ) : null}
       {clinicId ? <WaitlistFreedDialog clinicId={clinicId} freed={freed?.appt ?? null} entries={freed?.entries ?? []} defaultProfessionalId={defaultProfessionalId} onClose={() => setFreed(null)} /> : null}

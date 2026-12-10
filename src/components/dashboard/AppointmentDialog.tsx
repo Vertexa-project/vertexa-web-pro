@@ -70,16 +70,17 @@ function fromExisting(
   appt: AppointmentView | null,
   defaultProfessionalId: string | null,
   initialStart: Date | null,
+  prefill: { patientId: string | null; title: string | null } | null = null,
 ): FormState {
   if (!appt) {
     // Criar: se veio de um slot do calendário, pré-preenche data/hora dele (+1h de término).
     const base = initialStart;
     return {
-      title: "",
+      title: prefill?.title ?? "",
       date: base ? format(base, "yyyy-MM-dd") : todayISODate(),
       startTime: base ? format(base, "HH:mm") : "09:00",
       endTime: base ? format(addHours(base, 1), "HH:mm") : "10:00",
-      patientId: NONE,
+      patientId: prefill?.patientId ?? NONE,
       professionalId: defaultProfessionalId ?? NONE,
       notes: "",
       type: "consulta",
@@ -117,6 +118,8 @@ interface Props {
   onSlotFreed?: (appt: AppointmentView, entries: WaitlistEntry[]) => void;
   /** Local já escolhido no filtro da agenda (usado ao criar). */
   defaultUnitId?: string | null;
+  /** Paciente/título já preenchidos ao criar (vem do botão Agendar do WhatsApp). */
+  prefill?: { patientId: string | null; title: string | null } | null;
 }
 
 export function AppointmentDialog({
@@ -128,8 +131,9 @@ export function AppointmentDialog({
   initialStart = null,
   onSlotFreed,
   defaultUnitId = null,
+  prefill = null,
 }: Props) {
-  const [form, setForm] = useState<FormState>(() => fromExisting(existing, defaultProfessionalId, initialStart));
+  const [form, setForm] = useState<FormState>(() => fromExisting(existing, defaultProfessionalId, initialStart, prefill));
   const [error, setError] = useState<string | null>(null);
   const create = useCreateAppointment(clinicId);
   const update = useUpdateAppointment(clinicId);
@@ -144,7 +148,7 @@ export function AppointmentDialog({
 
   useEffect(() => {
     if (open) {
-      const f = fromExisting(existing, defaultProfessionalId, initialStart);
+      const f = fromExisting(existing, defaultProfessionalId, initialStart, prefill);
       if (!existing && defaultUnitId) f.unitId = defaultUnitId;
       setForm(f);
       setError(null);
@@ -153,7 +157,7 @@ export function AppointmentDialog({
       del.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, existing, defaultProfessionalId, initialStart, defaultUnitId]);
+  }, [open, existing, defaultProfessionalId, initialStart, defaultUnitId, prefill]);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));

@@ -1,0 +1,41 @@
+// Botão «Agendar» do WhatsApp (Quadro #2577): /agenda?agendar=<paciente>&titulo=<texto> abre o «Novo compromisso» já preenchido.
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+
+const h = vi.hoisted(() => ({ prefill: undefined as unknown }));
+vi.mock("@/hooks/useAppointments", () => ({
+  useCreateAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }), useUpdateAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+  useDeleteAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+}));
+vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: [{ id: "pt1", profile: { full_name: "Marina Paciente" } }], isLoading: false }) }));
+vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }), useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "p1" } }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true } }), useAgendaRequests: () => ({ data: [] }) }));
+vi.mock("@/components/dashboard/AgendaCard", () => ({ AgendaCard: (p: { prefill?: unknown }) => { h.prefill = p.prefill; return <div data-testid="calendario" />; } }));
+
+import { AppointmentDialog } from "./AppointmentDialog";
+import { AgendaPage } from "@/pages/AgendaPage";
+
+const qc = () => new QueryClient();
+
+describe("Agendar a partir do WhatsApp", () => {
+  it("a agenda lê ?agendar= e ?titulo= e repassa ao calendário", () => {
+    render(<QueryClientProvider client={qc()}><MemoryRouter initialEntries={["/agenda?agendar=pt1&titulo=Consulta%20Maria"]}><AgendaPage /></MemoryRouter></QueryClientProvider>);
+    expect(h.prefill).toEqual({ patientId: "pt1", title: "Consulta Maria" });
+  });
+  it("sem parâmetros nada é preenchido", () => {
+    h.prefill = "x";
+    render(<QueryClientProvider client={qc()}><MemoryRouter initialEntries={["/agenda"]}><AgendaPage /></MemoryRouter></QueryClientProvider>);
+    expect(h.prefill).toBeNull();
+  });
+  it("o novo compromisso abre com o título e o paciente escolhidos", () => {
+    render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} prefill={{ patientId: "pt1", title: "Consulta · Maria" }} /></QueryClientProvider>);
+    expect(screen.getByDisplayValue("Consulta · Maria")).toBeInTheDocument();
+    expect(screen.getByText("Marina Paciente")).toBeInTheDocument();
+  });
+  it("sem prefill o título começa vazio (como sempre)", () => {
+    render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} /></QueryClientProvider>);
+    expect(screen.queryByDisplayValue("Consulta · Maria")).toBeNull();
+  });
+});
