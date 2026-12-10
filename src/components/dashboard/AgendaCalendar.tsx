@@ -108,6 +108,8 @@ export default function AgendaCalendar({
         nowIndicator
         expandRows
         dayMaxEvents={3}
+        // "+N" curto cabe na célula do Mês no celular ("mais +N" passava de 39 px em 390).
+        moreLinkContent={(arg) => arg.shortText}
         // Janela clínica: 06:00–23:00 (sem madrugada), rótulo por hora + linhas de 30min (limpo).
         slotMinTime="06:00:00"
         slotMaxTime="23:00:00"

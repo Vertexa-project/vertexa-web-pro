@@ -18,4 +18,11 @@ describe("Agenda no celular (CSS)", () => {
   it("o ícone de teleconsulta continua visível", () => {
     expect(block).not.toMatch(/vtx-evt-tele[^{]*\{[^}]*display:\s*none/);
   });
+  it("o \"+N\" do Mês e o popover do dia cabem na tela (D198)", () => {
+    expect(block).toMatch(/\.fc-daygrid-more-link\s*\{[^}]*text-overflow:\s*ellipsis/);
+    expect(block).toMatch(/\.fc-popover\s*\{[^}]*max-width:\s*calc\(100vw - 16px\)/);
+    expect(block).toMatch(/\.fc-popover \.fc-event-title\s*\{[^}]*text-overflow:\s*ellipsis/);
+    const tsx = readFileSync("src/components/dashboard/AgendaCalendar.tsx", "utf8");
+    expect(tsx).toMatch(/moreLinkContent=\{\(arg\) => arg\.shortText\}/);
+  });
 });

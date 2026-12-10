@@ -282,4 +282,8 @@
   .vtx-cal .fc-dayGridMonth-view .fc-event-title { min-width: 0; flex: 1 1 0; font-size: 0.7rem; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .vtx-cal .fc-dayGridMonth-view .vtx-evt-tele { margin: 0 2px 0 0; vertical-align: middle; }
   .vtx-cal .fc-dayGridMonth-view .fc-daygrid-day-frame { min-width: 0; overflow: hidden; }
+  .vtx-cal .fc-dayGridMonth-view .fc-daygrid-more-link { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.7rem; }
+  .vtx-cal .fc .fc-popover { max-width: calc(100vw - 16px); }
+  .vtx-cal .fc .fc-popover .fc-daygrid-event { min-width: 0; max-width: 100%; overflow: hidden; }
+  .vtx-cal .fc .fc-popover .fc-event-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
