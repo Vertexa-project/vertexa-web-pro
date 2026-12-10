@@ -211,6 +211,7 @@ language sql immutable set search_path = '' as $$
   select case when extract(hour from (p_ts at time zone 'America/Sao_Paulo')) < 12 then 'manha' when extract(hour from (p_ts at time zone 'America/Sao_Paulo')) < 18 then 'tarde' else 'noite' end
 $$;
 
+-- (a conferência de quem opera a agenda roda UMA vez por chamada — subconsulta —, não uma por linha: com milhares de linhas a lista passava de 2 s)
 -- quem espera por serviço e local (quando o horário é conhecido, quem combina com dia e período vem primeiro)
 create or replace function private.ag_waitlist_match(p_clinic uuid, p_service uuid, p_unit uuid, p_at timestamptz, p_limit int default 20) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -230,7 +231,7 @@ language sql stable security definer set search_path = '' as $$
                    where w.clinic_id = p_clinic and w.status = 'aguardando'
                      and (p_service is null or w.service_id is null or w.service_id = p_service)
                      and (p_unit is null or w.unit_id is null or w.unit_id = p_unit)
-                     and (private.ag_can_manage(p_clinic) or private.is_common_professional_of_patient(w.patient_id))) x
+                     and ((select private.ag_can_manage(p_clinic)) or private.is_common_professional_of_patient(w.patient_id))) x
            order by x.fits desc, x.created_at limit greatest(1, least(coalesce(p_limit, 20), 100))) y
 $$;
 
@@ -453,7 +454,7 @@ begin
     from (select pt.id, coalesce(pp.full_name, 'Paciente') as full_name
             from public.patients pt left join public.profiles pp on pp.id = pt.profile_id
            where pt.clinic_id = p_clinic and (v_q = '' or coalesce(pp.full_name, '') ilike '%' || replace(replace(v_q, '%', ''), '_', '') || '%')
-             and (private.ag_can_manage(p_clinic) or private.is_common_professional_of_patient(pt.id))
+             and ((select private.ag_can_manage(p_clinic)) or private.is_common_professional_of_patient(pt.id))
            order by coalesce(pp.full_name, '') limit 20) x), '[]'::jsonb);
 end $$;
 
@@ -467,7 +468,7 @@ begin
     from public.ag_waitlist w join public.patients pt on pt.id = w.patient_id left join public.profiles pp on pp.id = pt.profile_id
     left join public.fin_services fs on fs.id = w.service_id left join public.clinic_units un on un.id = w.unit_id
    where w.clinic_id = p_clinic and (p_status is null or p_status = 'todos' or w.status = p_status)
-     and (private.ag_can_manage(p_clinic) or private.is_common_professional_of_patient(w.patient_id))), '[]'::jsonb);
+     and ((select private.ag_can_manage(p_clinic)) or private.is_common_professional_of_patient(w.patient_id))), '[]'::jsonb);
 end $$;
 
 create or replace function public.ag_waitlist_match(p_clinic uuid, p_service uuid default null, p_unit uuid default null, p_at timestamptz default null) returns jsonb
@@ -496,7 +497,7 @@ begin
   end if;
   select * into w from public.ag_waitlist where id = p_id and clinic_id = p_clinic for update;
   if w.id is null then raise exception 'WAITLIST_NOT_FOUND' using errcode = 'P0002'; end if;
-  if not (private.ag_can_manage(p_clinic) or private.is_common_professional_of_patient(w.patient_id)) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not ((select private.ag_can_manage(p_clinic)) or private.is_common_professional_of_patient(w.patient_id)) then raise exception 'forbidden' using errcode = '42501'; end if;
   if w.status <> 'aguardando' then raise exception 'WAITLIST_CLOSED' using errcode = '22023'; end if;
   update public.ag_waitlist set service_id = p_service, unit_id = p_unit, preferred_days = v_days, preferred_period = p_period, note = private.ag_clean(p_note, 500), updated_at = now() where id = p_id;
   return p_id;

@@ -23,7 +23,7 @@ for f in "$T/fin_local_stub.sql" "$M/20261113100000_fin_e1_base.sql" "$T/a3_stub
   "${P[@]}" -d e2 -f "$f" >/dev/null 2>"$D/err" || { echo "falhou aplicar $f" >&2; cat "$D/err" >&2; exit 1; }
 done
 OUT="$(psql -h 127.0.0.1 -p "$PORT" -U postgres -d e2 -q -At -v ON_ERROR_STOP=1 -F '|' -f "${PROOF:-$S/c2570-e2-proof.sql}" 2>&1)" || true
-echo "$OUT" | grep -E "FALHA|=>|ERROR|CONTEXT|WARNING|^[0-9]+\|[0-9]+\$" | head -${TAILN:-30} || true
+echo "$OUT" | grep -E "FALHA|=>|ERROR|CONTEXT|PERF|^[0-9]+\|[0-9]+\$" | head -${TAILN:-30} || true
 if echo "$OUT" | tail -1 | grep -q '|0$'; then echo "PROVA SQL OK (C2570 E2): $(echo "$OUT" | tail -1 | cut -d'|' -f1) asserções; migração aplicada 2x sobre dados antigos"; else echo "PROVA SQL COM FALHAS" >&2; echo "$OUT" | tail -5 >&2; exit 1; fi
 if [ -z "${SKIP_SVC:-}" ]; then
   # script de serviços da Dra. Juliana: roda DUAS vezes numa clínica de teste com esse nome e não pode duplicar nada
