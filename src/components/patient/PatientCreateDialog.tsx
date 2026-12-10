@@ -92,9 +92,11 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Chamado com o id do paciente recém-criado (para navegar até a ficha). */
   onCreated: (patientId: string) => void;
+  /** Nome já preenchido ao abrir (ex.: contato do WhatsApp virando paciente). */
+  initialFullName?: string;
 }
 
-export function PatientCreateDialog({ open, onOpenChange, onCreated }: Props) {
+export function PatientCreateDialog({ open, onOpenChange, onCreated, initialFullName }: Props) {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [ret, setRet] = useState<ReturnReminderForm>(EMPTY_RETURN_REMINDER);
@@ -105,7 +107,7 @@ export function PatientCreateDialog({ open, onOpenChange, onCreated }: Props) {
 
   useEffect(() => {
     if (open) {
-      setForm(EMPTY);
+      setForm(initialFullName ? { ...EMPTY, fullName: initialFullName } : EMPTY);
       setRet(EMPTY_RETURN_REMINDER);
       setError(null);
       create.reset();

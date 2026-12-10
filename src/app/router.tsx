@@ -43,6 +43,8 @@ const PatientProfilePage = lazy(() =>
 );
 const PlansPage = lazy(() => import("@/pages/PlansPage").then((m) => ({ default: m.PlansPage })));
 const MessagesPage = lazy(() => import("@/pages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
+const WhatsAppInboxPage = lazy(() => import("@/pages/WhatsAppInboxPage").then((m) => ({ default: m.WhatsAppInboxPage })));
+const WhatsAppSettingsPage = lazy(() => import("@/pages/WhatsAppSettingsPage").then((m) => ({ default: m.WhatsAppSettingsPage })));
 const CampaignsPage = lazy(() => import("@/pages/CampaignsPage").then((m) => ({ default: m.CampaignsPage })));
 const ExpedicoesListaPage = lazy(() => import("@/pages/ExpedicoesListaPage").then((m) => ({ default: m.ExpedicoesListaPage })));
 const ExpedicoesAcompanhamentoPage = lazy(() => import("@/pages/ExpedicoesAcompanhamentoPage").then((m) => ({ default: m.ExpedicoesAcompanhamentoPage })));
@@ -335,6 +337,7 @@ export const router = createBrowserRouter(
                 { path: "relacionamento", element: <MessagesPage /> },
                 { path: "relacionamento/mensagens", element: <MessagesPage /> },
                 { path: "relacionamento/campanhas", element: <CampaignsPage /> },
+                { path: "relacionamento/whatsapp", element: <WhatsAppInboxPage /> },
                 { path: "mensagens", element: <MessagesPage /> },
                 { path: "campanhas", element: <CampaignsPage /> },
               ],
@@ -415,6 +418,7 @@ export const router = createBrowserRouter(
             { path: "configuracoes/jornada", element: <JourneyColumnsAdminPage /> },
             { path: "configuracoes/auditoria", element: <ReportAuditPage /> },
             { path: "configuracoes/pre-consulta", element: <PreConsultaSettingsPage /> },
+            { path: "configuracoes/whatsapp", element: <WhatsAppSettingsPage /> },
             { path: "configuracoes/agenda-online", element: <AgendaOnlineSettingsPage /> },
             { path: "configuracoes/modelos-prontuario", element: <ClinicalTemplatesPage /> },
             { path: "configuracoes/modelos-exame", element: <ExamTemplatesPage /> },
