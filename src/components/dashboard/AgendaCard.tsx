@@ -4,6 +4,7 @@ import { ptBR } from "date-fns/locale";
 import { CalendarPlus, Loader2 } from "lucide-react";
 
 import { AppointmentDialog } from "./AppointmentDialog";
+import { WaitlistFreedDialog } from "@/components/agenda/WaitlistFreedDialog";
 import { IntegrationsMenu } from "@/components/calendar/IntegrationsMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,11 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAgenda, useUpdateAppointment } from "@/hooks/useAppointments";
+import { useLocations } from "@/hooks/useAgendaE2";
 import type { AppointmentInput } from "@/lib/api/appointments";
-import { GOOGLE_META, STATUS_LEGEND, TYPE_LEGEND } from "@/lib/domain/agenda";
-import type { AgendaItem, AppointmentView } from "@/types/db";
+import { GOOGLE_META, SITUATION_LEGEND, SITUATION_META, SITUATION_ORDER, TYPE_LEGEND, situationOf } from "@/lib/domain/agenda";
+import type { WaitlistEntry } from "@/lib/domain/agendaE2";
+import type { AgendaItem, AppointmentSituation, AppointmentView } from "@/types/db";
 
 // FullCalendar é pesado (~300 KB gzip) → carregado sob demanda, fora do bundle do Dashboard.
 const AgendaCalendar = lazy(() => import("./AgendaCalendar"));
@@ -37,14 +40,12 @@ function plural(n: number, singular: string, pluralForm: string): string {
 }
 
 /** Resumo da faixa visível (deriva dos eventos já carregados — não inventa). */
-function summaryText(s: { internal: number; confirmado: number; pendente: number; desmarcado: number; google: number }): string {
+function summaryText(s: { internal: number; bySituation: Record<AppointmentSituation, number>; google: number }): string {
   if (s.internal === 0 && s.google === 0) return "Sem compromissos nesta faixa.";
   const parts: string[] = [];
   if (s.internal > 0) {
     parts.push(plural(s.internal, "compromisso", "compromissos"));
-    parts.push(plural(s.confirmado, "confirmado", "confirmados"));
-    parts.push(plural(s.pendente, "pendente", "pendentes"));
-    parts.push(plural(s.desmarcado, "desmarcado", "desmarcados"));
+    for (const k of SITUATION_ORDER) if (s.bySituation[k] > 0) parts.push(`${s.bySituation[k]} ${SITUATION_META[k].label.toLowerCase()}`);
   }
   if (s.google > 0) parts.push(`${s.google} no Google`);
   return parts.join(" · ");
@@ -84,8 +85,13 @@ export function AgendaCard({
   const [editing, setEditing] = useState<AppointmentView | null>(null);
   const [createStart, setCreateStart] = useState<Date | null>(null);
   const [googleView, setGoogleView] = useState<AgendaItem | null>(null);
+  const [unitFilter, setUnitFilter] = useState<string>("todos");
+  const [freed, setFreed] = useState<{ appt: AppointmentView; entries: WaitlistEntry[] } | null>(null);
+  const locationsData = useLocations(clinicId).data;
+  const locations = useMemo(() => locationsData ?? [], [locationsData]);
+  const unitNames = useMemo(() => Object.fromEntries(locations.map((l) => [l.id, l.is_telemedicine ? `${l.name} (online)` : l.name])), [locations]);
 
-  const { items, isFetching, isError, googleError, refetch } = useAgenda(
+  const { items: allItems, isFetching, isError, googleError, refetch } = useAgenda(
     clinicId,
     defaultProfessionalId,
     range?.from ?? null,
@@ -93,6 +99,11 @@ export function AgendaCard({
     viaRpc,
   );
   const update = useUpdateAppointment(clinicId ?? "none");
+  // Filtro por local: "todos", um local ou "sem local". Eventos do Google não têm local e só aparecem em "todos".
+  const items = useMemo(() => {
+    if (unitFilter === "todos") return allItems;
+    return allItems.filter((it) => it.source === "internal" && (unitFilter === "sem" ? !it.appointment?.unit_id : it.appointment?.unit_id === unitFilter));
+  }, [allItems, unitFilter]);
 
   const onRangeChange = useCallback((from: string, to: string) => {
     setRange((prev) => (prev && prev.from === from && prev.to === to ? prev : { from, to }));
@@ -132,7 +143,7 @@ export function AgendaCard({
         professionalId: appt.professional_id,
         notes: appt.notes,
         type: appt.type,
-        status: appt.status,
+        unitId: appt.unit_id ?? null,
       };
       return update.mutateAsync({ id: appt.id, input });
     },
@@ -141,16 +152,15 @@ export function AgendaCard({
 
   // Resumo da faixa visível (recalcula quando items muda — i.e., a cada datesSet/refetch).
   const summary = useMemo(() => {
-    const s = { internal: 0, confirmado: 0, pendente: 0, desmarcado: 0, google: 0 };
+    const bySituation = Object.fromEntries(SITUATION_ORDER.map((k) => [k, 0])) as Record<AppointmentSituation, number>;
+    const s = { internal: 0, bySituation, google: 0 };
     for (const it of items) {
       if (it.source === "google") {
         s.google += 1;
         continue;
       }
       s.internal += 1;
-      if (it.appointmentStatus === "confirmado") s.confirmado += 1;
-      else if (it.appointmentStatus === "pendente") s.pendente += 1;
-      else if (it.appointmentStatus === "desmarcado") s.desmarcado += 1;
+      if (it.appointment) bySituation[situationOf(it.appointment)] += 1;
     }
     return s;
   }, [items]);
@@ -159,7 +169,7 @@ export function AgendaCard({
     ...TYPE_LEGEND.map((t) => ({ key: t.key as string, label: t.label, color: t.color })),
     { key: "google", label: GOOGLE_META.label, color: GOOGLE_META.color },
   ];
-  const statusLegend = STATUS_LEGEND.map((s) => ({ key: s.key as string, label: s.label, color: s.color }));
+  const statusLegend = SITUATION_LEGEND.map((s) => ({ key: s.key, label: s.label, color: s.color }));
 
   return (
     <Card className="flex flex-col">
@@ -170,6 +180,13 @@ export function AgendaCard({
           <p className="tnum text-xs text-muted-foreground">{summaryText(summary)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {locations.length > 0 ? (
+            <select aria-label="Filtrar por local" className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
+              <option value="todos">Todos os locais</option>
+              {locations.filter((l) => l.is_active).map((l) => <option key={l.id} value={l.id}>{l.name}{l.is_telemedicine ? " (online)" : ""}</option>)}
+              <option value="sem">Sem local</option>
+            </select>
+          ) : null}
           <IntegrationsMenu clinicId={clinicId} professionalId={defaultProfessionalId} />
           <Button size="sm" onClick={openCreate} disabled={!clinicId}>
             <CalendarPlus className="h-4 w-4" />
@@ -216,13 +233,14 @@ export function AgendaCard({
             onSelectGoogle={onSelectGoogle}
             onCreateAt={onCreateAt}
             onMoveInternal={onMoveInternal}
+            unitNames={unitNames}
           />
         </Suspense>
 
         {/* Duas legendas (como o Nutrio): cores por TIPO de evento e por STATUS do agendamento. */}
         <div className="mt-3 flex flex-col gap-2 border-t pt-3 text-xs sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-8">
           <Legend title="Tipos de evento" items={typeLegend} />
-          <Legend title="Status do agendamento" items={statusLegend} />
+          <Legend title="Situação da consulta" items={statusLegend} />
           <p className="text-muted-foreground"><span className="font-medium">Marcas:</span> “Pelo paciente” = o paciente marcou no app · “A pedido” = a Recepção marcou a pedido do paciente · “✓ Paciente confirmou” = presença confirmada no app.</p>
         </div>
       </CardContent>
@@ -235,8 +253,11 @@ export function AgendaCard({
           existing={editing}
           defaultProfessionalId={defaultProfessionalId}
           initialStart={createStart}
+          defaultUnitId={unitFilter !== "todos" && unitFilter !== "sem" ? unitFilter : null}
+          onSlotFreed={(appt, entries) => { setDialogOpen(false); setFreed({ appt, entries }); }}
         />
       ) : null}
+      {clinicId ? <WaitlistFreedDialog clinicId={clinicId} freed={freed?.appt ?? null} entries={freed?.entries ?? []} defaultProfessionalId={defaultProfessionalId} onClose={() => setFreed(null)} /> : null}
 
       {/* Leitura de evento do Google (read-only — sem editar/excluir). */}
       <Dialog open={Boolean(googleView)} onOpenChange={(o) => !o && setGoogleView(null)}>

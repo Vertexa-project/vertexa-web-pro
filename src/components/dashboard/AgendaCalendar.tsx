@@ -7,7 +7,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import ptBrLocale from "@fullcalendar/core/locales/pt-br";
 import type { EventInput } from "@fullcalendar/core";
 
-import { GOOGLE_META, STATUS_META, TYPE_META } from "@/lib/domain/agenda";
+import { GOOGLE_META, isCanceledSituation, SITUATION_META, situationOf, TYPE_META } from "@/lib/domain/agenda";
 import type { AgendaItem, AppointmentView } from "@/types/db";
 
 /**
@@ -25,16 +25,18 @@ interface AgendaCalendarProps {
   onCreateAt: (start: Date, allDay: boolean) => void;
   /** Remarcar (drag/resize) — resolve a Promise da mutação; rejeição reverte o movimento. */
   onMoveInternal: (appt: AppointmentView, startISO: string, endISO: string | null) => Promise<unknown>;
+  /** Nome do local por id (aparece no texto do compromisso). */
+  unitNames?: Record<string, string>;
 }
 
-function toEvent(item: AgendaItem): EventInput {
+function toEvent(item: AgendaItem, unitNames: Record<string, string>): EventInput {
   const isGoogle = item.source === "google";
   const classNames: string[] = [];
   if (isGoogle) {
     classNames.push(GOOGLE_META.className);
   } else {
     if (item.appointmentType) classNames.push(TYPE_META[item.appointmentType].className); // cor (preenchimento) = TIPO
-    if (item.appointmentStatus) classNames.push(STATUS_META[item.appointmentStatus].className); // barra esquerda = STATUS
+    if (item.appointment) classNames.push("fc-evt-sit", SITUATION_META[situationOf(item.appointment)].className); // barra esquerda = SITUAÇÃO
   }
 
   // All-day do Google: usar a DATA pura (YYYY-MM-DD) sem hora/fuso evita o off-by-one (UTC↔BR).
@@ -61,6 +63,8 @@ function toEvent(item: AgendaItem): EventInput {
       appointmentStatus: item.appointmentStatus,
       googleEventStatus: item.googleEventStatus,
       origin: item.appointment?.origin,
+      situation: item.appointment ? situationOf(item.appointment) : undefined,
+      place: item.appointment?.unit_id ? unitNames[item.appointment.unit_id] : undefined,
       patientConfirmed: Boolean(item.appointment?.patient_confirmed_at),
     },
   };
@@ -73,8 +77,9 @@ export default function AgendaCalendar({
   onSelectGoogle,
   onCreateAt,
   onMoveInternal,
+  unitNames = {},
 }: AgendaCalendarProps) {
-  const events = useMemo(() => items.map(toEvent), [items]);
+  const events = useMemo(() => items.map((i) => toEvent(i, unitNames)), [items, unitNames]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   return (
@@ -113,13 +118,17 @@ export default function AgendaCalendar({
         eventDidMount={(arg) => {
           // Agenda online (E7): a marca vai em TEXTO (não só cor) — "Pelo paciente", "A pedido", "✓ Paciente confirmou".
           const tags: string[] = [];
+          // Situação e local em TEXTO (não só cor): só as que fogem do normal, para não poluir.
+          const sit = arg.event.extendedProps.situation as keyof typeof SITUATION_META | undefined;
+          if (sit && (sit === "em_consulta" || sit === "realizada" || sit === "faltou" || isCanceledSituation(sit))) tags.push(SITUATION_META[sit].label);
+          if (arg.event.extendedProps.place) tags.push(String(arg.event.extendedProps.place));
           if (arg.event.extendedProps.origin === "paciente") tags.push("Pelo paciente");
           if (arg.event.extendedProps.origin === "pedido") tags.push("A pedido");
           if (arg.event.extendedProps.patientConfirmed) tags.push("✓ Paciente confirmou");
           if (tags.length > 0) {
             const target = arg.el.querySelector(".fc-event-title, .fc-list-event-title");
             if (target) { const tag = document.createElement("span"); tag.className = "vtx-evt-tag"; tag.textContent = ` · ${tags.join(" · ")}`; target.appendChild(tag); }
-            const label = `${arg.event.title}. ${tags.map((t) => (t === "Pelo paciente" ? "Marcada pelo paciente" : t === "A pedido" ? "Marcada a pedido do paciente" : "Confirmada pelo paciente")).join(". ")}`;
+            const label = `${arg.event.title}. ${tags.map((t) => (t === "Pelo paciente" ? "Marcada pelo paciente" : t === "A pedido" ? "Marcada a pedido do paciente" : t === "✓ Paciente confirmou" ? "Confirmada pelo paciente" : t)).join(". ")}`;
             arg.el.setAttribute("aria-label", label);
             arg.el.setAttribute("title", label);
           }

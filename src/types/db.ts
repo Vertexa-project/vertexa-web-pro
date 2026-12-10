@@ -357,6 +357,8 @@ export type AppointmentType = "consulta" | "retorno" | "previsao_retorno" | "out
 // Status do compromisso (Sessão 12) — CICLO CLÍNICO. NÃO confundir com CalendarConnectionStatus
 // (saúde OAuth) nem com CalendarEventCache.status (valor cru do Google) — três domínios distintos.
 export type AppointmentStatus = "confirmado" | "pendente" | "desmarcado";
+// Situação da consulta (Quadro #2570 · E2) — como na Doctoralia. O banco mantém o `status` antigo em par (agendada→pendente, canceladas→desmarcado, demais→confirmado).
+export type AppointmentSituation = "agendada" | "confirmada" | "em_consulta" | "realizada" | "faltou" | "cancelada_profissional" | "cancelada_paciente";
 
 export interface Appointment {
   id: string;
@@ -378,6 +380,12 @@ export interface Appointment {
   patient_confirmed_at?: string | null;
   canceled_at?: string | null;
   canceled_by?: "paciente" | "equipe" | null;
+  // Agenda completa (Quadro #2570 · E2): situação, quem/quando mudou e o aceite das orientações ao marcar pelo app. Opcionais para não quebrar quem monta compromisso à mão.
+  situation?: AppointmentSituation;
+  situation_at?: string | null;
+  situation_by?: string | null;
+  notice_accepted_at?: string | null;
+  notice_accepted_text?: string | null;
 }
 
 // Compromisso com nomes resolvidos (paciente/profissional) para a lista da agenda.

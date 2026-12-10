@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Appointment, AppointmentStatus, AppointmentType, AppointmentView } from "@/types/db";
+import type { Appointment, AppointmentSituation, AppointmentType, AppointmentView } from "@/types/db";
 
 // Linha de appointments com paciente/profissional embutidos (joins PostgREST) p/ resolver nomes.
 interface RawAppointmentRow extends Appointment {
@@ -49,7 +49,10 @@ export interface AppointmentInput {
   professionalId: string | null;
   notes: string | null;
   type: AppointmentType;
-  status: AppointmentStatus;
+  /** Situação inicial (só ao criar). Depois de criada, a situação muda pelos botões da consulta (ag_set_situation), com quem e quando registrados. */
+  situation?: AppointmentSituation;
+  /** Local da consulta (unidade da clínica). */
+  unitId?: string | null;
 }
 
 function toRow(input: AppointmentInput) {
@@ -62,7 +65,7 @@ function toRow(input: AppointmentInput) {
     professional_id: input.professionalId,
     notes: input.notes?.trim() || null,
     type: input.type,
-    status: input.status,
+    unit_id: input.unitId ?? null,
   };
 }
 
@@ -75,10 +78,15 @@ export function toUpdateRow(input: AppointmentInput) {
   return row;
 }
 
+/** Ao criar, vai a situação escolhida (o banco ajusta o status antigo em par). */
+function toInsertRow(input: AppointmentInput) {
+  return { ...toRow(input), situation: input.situation ?? "agendada" };
+}
+
 export async function createAppointment(input: AppointmentInput): Promise<Appointment> {
   if (!input.clinicId) throw new Error("Sem clínica para vincular o compromisso.");
   if (!input.title.trim()) throw new Error("Dê um título ao compromisso.");
-  const { data, error } = await supabase.from("appointments").insert(toRow(input)).select("*").single();
+  const { data, error } = await supabase.from("appointments").insert(toInsertRow(input)).select("*").single();
   if (error) throw error;
   return data as Appointment;
 }
