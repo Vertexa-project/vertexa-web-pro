@@ -98,6 +98,7 @@ const JourneyBoardPage = lazy(() =>
 const JourneyColumnsAdminPage = lazy(() =>
   import("@/pages/JourneyColumnsAdminPage").then((m) => ({ default: m.JourneyColumnsAdminPage })),
 );
+const PatientDocTemplatesPage = lazy(() => import("@/pages/PatientDocTemplatesPage").then((m) => ({ default: m.PatientDocTemplatesPage })));
 const ExamTemplatesPage = lazy(() => import("@/pages/ExamTemplatesPage").then((m) => ({ default: m.ExamTemplatesPage })));
 const ClinicalTemplatesPage = lazy(() =>
   import("@/pages/ClinicalTemplatesPage").then((m) => ({ default: m.ClinicalTemplatesPage })),
@@ -418,6 +419,7 @@ export const router = createBrowserRouter(
             { path: "configuracoes/agenda-online", element: <AgendaOnlineSettingsPage /> },
             { path: "configuracoes/modelos-prontuario", element: <ClinicalTemplatesPage /> },
             { path: "configuracoes/modelos-exame", element: <ExamTemplatesPage /> },
+            { path: "configuracoes/modelos-documento", element: <PatientDocTemplatesPage /> },
             { path: "relatorios/lote", element: <BatchReportPage /> },
             { path: "*", element: <NotFoundPage /> },
           ],

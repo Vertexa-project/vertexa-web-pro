@@ -1,14 +1,18 @@
 // Financeiro/Documentos · Entrega 9: regras puras dos documentos clínicos (receita, atestado, exames, relatório).
 // O servidor (doc_* no Postgres) é a autoridade; aqui ficam rótulos, validação do rascunho para mensagem amigável e formatação.
 
-export type DocType = "receita" | "atestado" | "exames" | "relatorio";
-export const DOC_TYPES: DocType[] = ["receita", "atestado", "exames", "relatorio"];
-export const DOC_TYPE_LABEL: Record<DocType, string> = { receita: "Receita", atestado: "Atestado", exames: "Exames", relatorio: "Relatório" };
+export type DocType = "receita" | "atestado" | "exames" | "relatorio" | "declaracao";
+/** Todos os tipos (filtros e listas). */
+export const DOC_TYPES: DocType[] = ["receita", "atestado", "exames", "relatorio", "declaracao"];
+/** Tipos emitidos pelo provedor de prescrição da clínica (botão «Novo documento»). A declaração sai pelo fluxo «Documento ao paciente», com modelos. */
+export const PROVIDER_DOC_TYPES: DocType[] = ["receita", "atestado", "exames", "relatorio"];
+export const DOC_TYPE_LABEL: Record<DocType, string> = { receita: "Receita", atestado: "Atestado", exames: "Exames", relatorio: "Relatório", declaracao: "Declaração" };
 export const DOC_TYPE_HINT: Record<DocType, string> = {
   receita: "Medicamentos com dose, posologia e quantidade.",
   atestado: "Texto do atestado.",
   exames: "Solicitação de exames, com a lista do que pedir.",
   relatorio: "Relatório clínico livre.",
+  declaracao: "Declaração ao paciente, a partir de um modelo.",
 };
 
 /** Texto fixo do modo demonstração: aparece na tela, no PDF e na lista, sem esconder. */

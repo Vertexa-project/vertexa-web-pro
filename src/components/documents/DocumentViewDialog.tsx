@@ -41,7 +41,7 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
       <DialogContent className="max-w-[calc(100vw-1.5rem)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{d ? d.title : "Documento"}</DialogTitle>
-          <DialogDescription>{d ? `${DOC_TYPE_LABEL[d.doc_type]} · assinado em ${dateTimeBR(d.signed_at)}` : "Carregando…"}</DialogDescription>
+          <DialogDescription>{d ? `${DOC_TYPE_LABEL[d.doc_type]} · ${d.doc_type === "declaracao" ? "emitido" : "assinado"} em ${dateTimeBR(d.signed_at)}` : "Carregando…"}</DialogDescription>
         </DialogHeader>
         <DialogBody className="min-w-0 space-y-4">
           {q.isLoading ? <LoadingState /> : q.isError || !d ? <ErrorState onRetry={() => void q.refetch()} /> : (
@@ -50,7 +50,7 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
               {d.invalidated ? <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="status"><Badge tone="destructive">Invalidado</Badge> em {dateTimeBR(d.invalidated_at)} — {d.invalidated_reason}</p> : null}
               <div className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
                 <div className="min-w-0"><p className="text-xs text-muted-foreground">Paciente</p><p className="break-words font-medium">{d.patient.name}</p><p className="break-words text-xs text-muted-foreground">Nascimento {isoDateBR(d.patient.birth_date)}{d.patient.cpf ? ` · CPF ${formatCpf(d.patient.cpf)}` : ""}</p>{d.patient.address ? <p className="break-words text-xs text-muted-foreground">{d.patient.address}</p> : null}</div>
-                <div className="min-w-0"><p className="text-xs text-muted-foreground">Profissional</p><p className="break-words font-medium">{d.professional.name}</p><p className="break-words text-xs text-muted-foreground">{[d.professional.registry_number, d.professional.specialty].filter(Boolean).join(" · ")}</p>{d.sncr_number ? <p className="text-xs text-muted-foreground">SNCR {d.sncr_number}</p> : <p className="text-xs text-muted-foreground">Número SNCR: não se aplica (demonstração)</p>}</div>
+                <div className="min-w-0"><p className="text-xs text-muted-foreground">Profissional</p><p className="break-words font-medium">{d.professional.name}</p><p className="break-words text-xs text-muted-foreground">{[d.professional.registry_number, d.professional.specialty].filter(Boolean).join(" · ")}</p>{d.sncr_number ? <p className="text-xs text-muted-foreground">SNCR {d.sncr_number}</p> : d.doc_type === "declaracao" ? null : <p className="text-xs text-muted-foreground">Número SNCR: não se aplica (demonstração)</p>}</div>
               </div>
               {d.items.length > 0 ? (
                 <ul aria-label="Itens prescritos" className="min-w-0 divide-y rounded-md border text-sm">
