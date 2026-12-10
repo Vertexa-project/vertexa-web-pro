@@ -31,6 +31,6 @@ describe("Criar ou editar consulta relê a agenda e as marcas de teleconsulta", 
     const { result } = renderHook(() => useUpdateAppointment("c1"), { wrapper });
     result.current.mutate({ id: "a1", input: input as never });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(keys(spy)).toEqual(expect.arrayContaining([JSON.stringify(["agendaE2", "c1", "teleIds"]), JSON.stringify(["agendaE2", "tele"])]));
+    expect(keys(spy)).toEqual(expect.arrayContaining([JSON.stringify(["agendaE2", "c1", "teleIds"]), JSON.stringify(["agendaE2", "tele"]), JSON.stringify(["agendaMessages", "history"])]));
   });
 });

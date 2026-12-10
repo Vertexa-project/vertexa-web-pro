@@ -37,7 +37,7 @@ function MessageCard({ item, meta, canEdit, error, onChange }: { item: MsgItem; 
       </div>
       <CheckField id={`${id}-on`} label={`Enviar esta mensagem (${meta.label})`} checked={item.enabled} onChange={(v) => onChange({ enabled: v })} disabled={!canEdit} />
       {meta.hasLead ? (
-        <Field label={meta.leadLabel ?? "Antecedência (horas)"} htmlFor={`${id}-lead`} hint="De 1 a 168 horas antes do horário da consulta.">
+        <Field label={meta.leadLabel ?? "Antecedência (horas)"} htmlFor={`${id}-lead`} hint="De 1 a 168 horas antes do horário da consulta. Consulta marcada com menos tempo que isso não recebe esta mensagem.">
           <Input id={`${id}-lead`} type="number" inputMode="numeric" min={1} max={168} className="w-28" value={item.lead_hours ?? ""} disabled={!canEdit}
             onChange={(e) => onChange({ lead_hours: e.target.value === "" ? null : Number(e.target.value) })} />
         </Field>

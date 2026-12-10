@@ -51,7 +51,7 @@ export function useSituationMutation(clinicId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { id: string; situation: AppointmentSituation; note?: string }) => setSituation(v.id, v.situation, v.note),
-    onSuccess: (_r, v) => { void qc.invalidateQueries({ queryKey: ["appointments", clinicId] }); void qc.invalidateQueries({ queryKey: k.history(v.id) }); },
+    onSuccess: (_r, v) => { void qc.invalidateQueries({ queryKey: ["appointments", clinicId] }); void qc.invalidateQueries({ queryKey: k.history(v.id) }); void qc.invalidateQueries({ queryKey: ["agendaMessages", "history", v.id] }); },
   });
 }
 

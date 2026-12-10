@@ -139,6 +139,7 @@ export function refreshAgendaAndTele(qc: QueryClient, clinicId: string): Promise
     qc.invalidateQueries({ queryKey: invalidateClinicAgenda(clinicId) }),
     qc.invalidateQueries({ queryKey: ["agendaE2", clinicId, "teleIds"] }),
     qc.invalidateQueries({ queryKey: ["agendaE2", "tele"] }),
+    qc.invalidateQueries({ queryKey: ["agendaMessages", "history"] }),
   ]);
 }
 
