@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { useAgendaAccess, useAgendaMutations, useAgendaPros, useAgendaRequests, useAvailability } from "@/hooks/useAgendaOnline";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
-import { useUnits } from "@/hooks/useFin";
+import { useLocations } from "@/hooks/useAgendaE2";
 import { agendaErrorText, agendaTabsFor, BLOCK_LABEL, localToISO, validateBands, WEEKDAYS, whenBR, type AgendaBand, type BlockKind } from "@/lib/domain/agendaOnline";
 
 const sel = "h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm";
@@ -23,7 +23,7 @@ export function AgendaAvailabilityPage() {
   const allowed = Boolean(a && (a.can_manage || a.can_config_own));
   const pros = useAgendaPros(allowed ? clinicId : null);
   const open = useAgendaRequests(a?.can_manage ? clinicId : null);
-  const units = (useUnits(clinicId, allowed).data ?? []).filter((u) => u.is_active);
+  const units = (useLocations(allowed ? clinicId : null).data ?? []).filter((u) => u.is_active);
   const [proId, setProId] = useState<string | null>(null);
   useEffect(() => {
     if (proId || !pros.data?.length) return;
@@ -42,7 +42,7 @@ export function AgendaAvailabilityPage() {
   const [blockMsg, setBlockMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const tabs = useMemo(() => agendaTabsFor(a, open.data?.length ?? 0), [a, open.data]);
 
-  const head = <PageHeader title="Agenda" description="Disponibilidade dos profissionais: dias, faixas de horário e bloqueios." />;
+  const head = <PageHeader title="Agenda" description="Disponibilidade dos profissionais: dias, faixas de horário por local e bloqueios." />;
   if (access.isLoading || !clinicId) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Verificando suas permissões…</CardContent></Card></div>;
   if (!allowed) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não configura a disponibilidade da agenda.</CardContent></Card></div>;
 
@@ -102,9 +102,9 @@ export function AgendaAvailabilityPage() {
                     <span className="text-sm text-muted-foreground">até</span>
                     <Input type="time" className="w-28" aria-label={`${w.label}: fim`} value={b.end_time} onChange={(e) => setBand(i, { end_time: e.target.value })} disabled={!canEdit} />
                     {units.length > 1 ? (
-                      <select className={sel} aria-label={`${w.label}: unidade`} value={b.unit_id ?? ""} onChange={(e) => setBand(i, { unit_id: e.target.value || null })} disabled={!canEdit}>
-                        <option value="">Unidade principal</option>
-                        {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                      <select className={sel} aria-label={`${w.label}: local`} value={b.unit_id ?? ""} onChange={(e) => setBand(i, { unit_id: e.target.value || null })} disabled={!canEdit}>
+                        <option value="">Local principal</option>
+                        {units.map((u) => <option key={u.id} value={u.id}>{u.name}{u.is_telemedicine ? " (online)" : ""}{u.online_booking ? "" : " · só a equipe marca"}</option>)}
                       </select>
                     ) : null}
                     <Button size="sm" variant="ghost" aria-label={`Remover faixa da ${w.label.toLowerCase()}`} onClick={() => setBands((cur) => cur.filter((_, k) => k !== i))} disabled={!canEdit}><Trash2 className="h-4 w-4" aria-hidden /></Button>

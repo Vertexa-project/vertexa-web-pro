@@ -35,6 +35,8 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ 
 const AgendaPage = lazy(() => import("@/pages/AgendaPage").then((m) => ({ default: m.AgendaPage })));
 const AgendaRequestsPage = lazy(() => import("@/pages/AgendaRequestsPage").then((m) => ({ default: m.AgendaRequestsPage })));
 const AgendaAvailabilityPage = lazy(() => import("@/pages/AgendaAvailabilityPage").then((m) => ({ default: m.AgendaAvailabilityPage })));
+const AgendaWaitlistPage = lazy(() => import("@/pages/AgendaWaitlistPage").then((m) => ({ default: m.AgendaWaitlistPage })));
+const AgendaLocationsPage = lazy(() => import("@/pages/AgendaLocationsPage").then((m) => ({ default: m.AgendaLocationsPage })));
 const AgendaOnlineSettingsPage = lazy(() => import("@/pages/AgendaOnlineSettingsPage").then((m) => ({ default: m.AgendaOnlineSettingsPage })));
 const PatientsPage = lazy(() => import("@/pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
 const EncounterPage = lazy(() => import("@/pages/EncounterPage").then((m) => ({ default: m.EncounterPage })));
@@ -327,6 +329,8 @@ export const router = createBrowserRouter(
             { path: "agenda", element: <AgendaPage /> },
             { path: "agenda/pedidos", element: <AgendaRequestsPage /> },
             { path: "agenda/disponibilidade", element: <AgendaAvailabilityPage /> },
+            { path: "agenda/espera", element: <AgendaWaitlistPage /> },
+            { path: "agenda/locais", element: <AgendaLocationsPage /> },
             {
               // Relacionamento (redesign P2): sub-abas Mensagens e Campanhas. /mensagens e /campanhas (e
               // /mensagens?patient=ID) seguem montadas com a mesma moldura — deep link não quebra.
