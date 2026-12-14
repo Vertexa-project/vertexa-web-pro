@@ -154,6 +154,15 @@ select id, classification_version, modality, primary_muscle, secondary_muscles, 
   from public.exercise_library where id = any (array['costas_remada-baixa-na-polia-com-triangulo','quadriceps_agachamento-com-halter-ate-o-banco','panturrilha_panturrilha-em-pe-com-apoio','peito_crucifixo-na-polia-a-altura-do-peito','biceps_rosca-direta-com-halteres','quadriceps_afundo-estatico-com-apoio','panturrilha_panturrilha-sentada-com-halteres','peito_supino-inclinado-na-maquina','core_abdominal-infra-no-solo','mobilidade_livro-aberto','mobilidade_passar-a-agulha','mobilidade_postura-da-crianca','mobilidade_alongamento-de-dorsais-no-banco','mobilidade_alongamento-de-ombro-cruzado','mobilidade_alongamento-de-triceps-acima-da-cabeca','mobilidade_rotacao-externa-de-ombro-com-bastao','mobilidade_escapular-em-quatro-apoios','mobilidade_rotacao-cervical-sentada','mobilidade_inclinacao-lateral-cervical-sentada','mobilidade_alongamento-dos-flexores-do-punho','mobilidade_alongamento-dos-extensores-do-punho','mobilidade_pronacao-e-supinacao-do-antebraco','mobilidade_alongamento-posterior-em-meio-ajoelhado','mobilidade_adutores-em-quatro-apoios','mobilidade_alongamento-borboleta-sentado','mobilidade_inclinacao-a-frente-no-90-90','mobilidade_joelho-ao-peito-deitado','mobilidade_afundo-lateral','mobilidade_alongamento-de-soleo-na-parede','mobilidade_flexao-e-extensao-de-tornozelos-sentada','mobilidade_inversao-e-eversao-de-tornozelos-sentada','mobilidade_balanco-de-perna-a-frente-e-atras']::text[])
 on conflict do nothing;
 
+-- Treino prescrito com "halter" no singular (ex.: "Desenvolvimento com halter") não achava a animação de "… com halteres", e vice-versa:
+-- cada exercício ganha o outro número como sinônimo (o app e a web casam nome/sinônimo sem acento e sem caixa).
+update public.exercise_library l
+   set aliases = (select coalesce(array_agg(distinct a), '{}') from unnest(l.aliases || v.alt) a)
+  from (select id, array[case when name ~* 'com halteres' then regexp_replace(name, 'com halteres', 'com halter', 'i')
+                              else regexp_replace(name, 'com halter\M', 'com halteres', 'i') end] as alt
+          from public.exercise_library where name ~* 'com halter') v
+ where l.id = v.id and not (lower(v.alt[1]) = any (select lower(a) from unnest(l.aliases) a));
+
 insert into public.schema_migration_log (version, filename, description, session)
 values ('20261214140000', '20261214140000_c2777_biblioteca_completa_4x3.sql',
   'Quadro #2777: biblioteca completa 4:3 (124 animações): 92 existentes com mídia nova (74 sem mídia antes) e 32 exercícios novos',
