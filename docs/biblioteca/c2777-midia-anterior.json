@@ -1,0 +1,1062 @@
+[
+ {
+  "id": "abdutores_cadeira-abdutora",
+  "name": "Cadeira abdutora",
+  "aliases": [
+   "abduction machine",
+   "abdutor",
+   "Abdutora",
+   "cadeira abdutora"
+  ],
+  "media_webp": "abdutores/abdutores_cadeira-abdutora.webp",
+  "media_gif": "abdutores/abdutores_cadeira-abdutora.gif",
+  "media_mp4": "abdutores/abdutores_cadeira-abdutora.mp4"
+ },
+ {
+  "id": "biceps_rosca-direta-com-barra",
+  "name": "Rosca direta com barra",
+  "aliases": [
+   "barbell curl",
+   "rosca direta",
+   "rosca barra"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "biceps_rosca-direta-com-barra-w",
+  "name": "Rosca direta com barra W",
+  "aliases": [
+   "ez bar curl",
+   "rosca barra w",
+   "rosca w"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "biceps_rosca-inclinada-com-halteres",
+  "name": "Rosca inclinada com halteres",
+  "aliases": [
+   "incline curl",
+   "rosca inclinada"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "biceps_rosca-martelo-com-halteres",
+  "name": "Rosca martelo com halteres",
+  "aliases": [
+   "hammer curl",
+   "rosca martelo"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "biceps_rosca-martelo-na-corda",
+  "name": "Rosca martelo na corda",
+  "aliases": [
+   "rosca martelo corda",
+   "rope hammer curl"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "biceps_rosca-na-maquina",
+  "name": "Rosca na máquina",
+  "aliases": [
+   "biceps machine",
+   "rosca maquina"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "core_abdominal-bicicleta",
+  "name": "Abdominal bicicleta",
+  "aliases": [
+   "bicycle crunch",
+   "bicicleta no ar"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "core_abdominal-crunch",
+  "name": "Abdominal crunch",
+  "aliases": [
+   "abdominal",
+   "abdominal crunch",
+   "crunch"
+  ],
+  "media_webp": "core/core_abdominal-crunch.webp",
+  "media_gif": "core/core_abdominal-crunch.gif",
+  "media_mp4": "core/core_abdominal-crunch.mp4"
+ },
+ {
+  "id": "core_abdominal-na-maquina",
+  "name": "Abdominal na máquina",
+  "aliases": [
+   "crunch machine",
+   "abdominal maquina"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "core_abdominal-obliquo-na-polia-lenhador",
+  "name": "Abdominal oblíquo na polia (lenhador)",
+  "aliases": [
+   "wood chop",
+   "lenhador",
+   "rotacao na polia"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "core_dead-bug",
+  "name": "Dead bug",
+  "aliases": [
+   "dead bug",
+   "inseto morto"
+  ],
+  "media_webp": "core/core_dead-bug.webp",
+  "media_gif": "core/core_dead-bug.gif",
+  "media_mp4": "core/core_dead-bug.mp4"
+ },
+ {
+  "id": "core_elevacao-de-pernas-suspenso",
+  "name": "Elevação de pernas suspenso",
+  "aliases": [
+   "hanging leg raise",
+   "elevacao de pernas na barra",
+   "abdominal infra"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "core_roda-abdominal",
+  "name": "Roda abdominal",
+  "aliases": [
+   "ab wheel",
+   "rollout",
+   "abdominal roda"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "core_russian-twist",
+  "name": "Russian twist",
+  "aliases": [
+   "rotacao russa",
+   "giro russo"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_encolhimento-com-halteres",
+  "name": "Encolhimento com halteres",
+  "aliases": [
+   "shrug",
+   "trapezio",
+   "encolhimento de ombros"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_pulldown-com-corda-na-polia",
+  "name": "Pulldown com corda na polia",
+  "aliases": [
+   "pulldown corda",
+   "straight arm pulldown corda"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_puxada-com-triangulo-na-polia",
+  "name": "Puxada com triângulo na polia",
+  "aliases": [
+   "puxada triangulo",
+   "pulldown triangulo"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_puxada-frontal-aberta-na-polia",
+  "name": "Puxada frontal aberta na polia",
+  "aliases": [
+   "lat pulldown",
+   "puxada",
+   "puxada frente",
+   "pulley frente",
+   "pulldown"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_puxada-supinada-na-polia",
+  "name": "Puxada supinada na polia",
+  "aliases": [
+   "puxada fechada",
+   "reverse grip pulldown"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_remada-articulada-na-maquina",
+  "name": "Remada articulada na máquina",
+  "aliases": [
+   "remada maquina articulada",
+   "chest supported row",
+   "remada articulada"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_remada-curvada-com-barra",
+  "name": "Remada curvada com barra",
+  "aliases": [
+   "bent over row",
+   "remada curvada"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_remada-no-smith",
+  "name": "Remada no Smith",
+  "aliases": [
+   "smith row",
+   "remada smith"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "costas_remada-unilateral-com-halter",
+  "name": "Remada unilateral com halter",
+  "aliases": [
+   "serrote",
+   "remada serrote",
+   "one arm row",
+   "remada unilateral"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_abducao-de-quadril-na-polia",
+  "name": "Abdução de quadril na polia",
+  "aliases": [
+   "abducao polia",
+   "cable hip abduction"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_elevacao-pelvica-na-maquina",
+  "name": "Elevação pélvica na máquina",
+  "aliases": [
+   "hip thrust maquina",
+   "glute bridge machine"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_elevacao-pelvica-no-banco",
+  "name": "Elevação pélvica no banco",
+  "aliases": [
+   "hip thrust",
+   "ponte no banco",
+   "elevacao pelvica"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_elevacao-pelvica-unilateral",
+  "name": "Elevação pélvica unilateral",
+  "aliases": [
+   "hip thrust unilateral",
+   "single leg hip thrust"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_extensao-de-quadril-na-maquina",
+  "name": "Extensão de quadril na máquina",
+  "aliases": [
+   "glute kickback machine",
+   "coice maquina",
+   "gluteo maquina"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_gluteo-na-polia-coice",
+  "name": "Glúteo na polia (coice)",
+  "aliases": [
+   "cable kickback",
+   "coice polia",
+   "gluteo polia",
+   "glute kickback"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "gluteo_ponte-de-gluteo-com-elastico",
+  "name": "Ponte de glúteo com elástico",
+  "aliases": [
+   "glute bridge elastico",
+   "ponte com mini band"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_agachamento-profundo",
+  "name": "Agachamento profundo com pausa",
+  "aliases": [
+   "agachamento profundo",
+   "malasana"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_alongamento-de-gluteo-deitado-figura-4",
+  "name": "Alongamento de glúteo deitado (figura 4)",
+  "aliases": [
+   "figure four",
+   "alongamento piriforme",
+   "alongamento de gluteo"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_alongamento-de-panturrilha-na-parede",
+  "name": "Alongamento de panturrilha na parede",
+  "aliases": [
+   "calf stretch",
+   "alongamento de gemeos"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_alongamento-de-quadriceps-em-pe",
+  "name": "Alongamento de quadríceps em pé",
+  "aliases": [
+   "quad stretch",
+   "alongamento de coxa"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_alongamento-peitoral-porta",
+  "name": "Alongamento do peitoral na porta",
+  "aliases": [
+   "alongamento peitoral",
+   "peitoral na porta"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_extensao-toracica-no-rolo",
+  "name": "Extensão torácica no rolo",
+  "aliases": [
+   "foam roller thoracic",
+   "extensao toracica",
+   "rolo toracico"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_flexor-quadril",
+  "name": "Alongamento do flexor do quadril ajoelhado",
+  "aliases": [
+   "flexor quadril"
+  ],
+  "media_webp": "mobilidade/mobilidade_flexor-quadril.webp",
+  "media_gif": "mobilidade/mobilidade_flexor-quadril.gif",
+  "media_mp4": "mobilidade/mobilidade_flexor-quadril.mp4"
+ },
+ {
+  "id": "mobilidade_gato-camelo",
+  "name": "Gato-camelo",
+  "aliases": [
+   "gato camelo"
+  ],
+  "media_webp": "mobilidade/mobilidade_gato-camelo.webp",
+  "media_gif": "mobilidade/mobilidade_gato-camelo.gif",
+  "media_mp4": "mobilidade/mobilidade_gato-camelo.mp4"
+ },
+ {
+  "id": "mobilidade_isquiotibiais",
+  "name": "Alongamento de posteriores deitado",
+  "aliases": [
+   "isquiotibiais"
+  ],
+  "media_webp": "mobilidade/mobilidade_isquiotibiais.webp",
+  "media_gif": "mobilidade/mobilidade_isquiotibiais.gif",
+  "media_mp4": "mobilidade/mobilidade_isquiotibiais.mp4"
+ },
+ {
+  "id": "mobilidade_mobilidade-de-ombro-com-bastao",
+  "name": "Mobilidade de ombro com bastão",
+  "aliases": [
+   "shoulder dislocates",
+   "passagem de bastao",
+   "pass through"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_quadril-90-90",
+  "name": "Quadril 90/90",
+  "aliases": [
+   "quadril 90 90"
+  ],
+  "media_webp": "mobilidade/mobilidade_quadril-90-90.webp",
+  "media_gif": "mobilidade/mobilidade_quadril-90-90.gif",
+  "media_mp4": "mobilidade/mobilidade_quadril-90-90.mp4"
+ },
+ {
+  "id": "mobilidade_rotacao-toracica",
+  "name": "Rotação torácica em quatro apoios",
+  "aliases": [
+   "rotacao toracica"
+  ],
+  "media_webp": "mobilidade/mobilidade_rotacao-toracica.webp",
+  "media_gif": "mobilidade/mobilidade_rotacao-toracica.gif",
+  "media_mp4": "mobilidade/mobilidade_rotacao-toracica.mp4"
+ },
+ {
+  "id": "mobilidade_rotacao-tronco-deitado",
+  "name": "Rotação de tronco deitado",
+  "aliases": [
+   "open book",
+   "livro aberto"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "mobilidade_tornozelo-parede",
+  "name": "Mobilidade de tornozelo na parede",
+  "aliases": [
+   "tornozelo parede"
+  ],
+  "media_webp": "mobilidade/mobilidade_tornozelo-parede.webp",
+  "media_gif": "mobilidade/mobilidade_tornozelo-parede.gif",
+  "media_mp4": "mobilidade/mobilidade_tornozelo-parede.mp4"
+ },
+ {
+  "id": "mobilidade_wall-slide",
+  "name": "Deslizamento dos braços na parede",
+  "aliases": [
+   "wall slide"
+  ],
+  "media_webp": "mobilidade/mobilidade_wall-slide.v5.webp",
+  "media_gif": "mobilidade/mobilidade_wall-slide.v5.gif",
+  "media_mp4": "mobilidade/mobilidade_wall-slide.v5.mp4"
+ },
+ {
+  "id": "ombro_crucifixo-inverso-na-maquina",
+  "name": "Crucifixo inverso na máquina",
+  "aliases": [
+   "reverse fly",
+   "peck deck inverso",
+   "crucifixo inverso maquina"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_desenvolvimento-arnold",
+  "name": "Desenvolvimento Arnold",
+  "aliases": [
+   "arnold press"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_desenvolvimento-com-halteres",
+  "name": "Desenvolvimento com halteres",
+  "aliases": [
+   "dumbbell shoulder press",
+   "desenvolvimento halter",
+   "shoulder press"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_elevacao-frontal-com-halteres",
+  "name": "Elevação frontal com halteres",
+  "aliases": [
+   "front raise",
+   "elevacao frontal"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_elevacao-lateral-com-halteres",
+  "name": "Elevação lateral com halteres",
+  "aliases": [
+   "lateral raise",
+   "elevacao lateral"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_elevacao-lateral-na-polia",
+  "name": "Elevação lateral na polia",
+  "aliases": [
+   "cable lateral raise",
+   "elevacao lateral polia"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_face-pull-na-polia",
+  "name": "Face pull na polia",
+  "aliases": [
+   "face pull",
+   "puxada para o rosto"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "ombro_remada-alta-com-barra",
+  "name": "Remada alta com barra",
+  "aliases": [
+   "upright row",
+   "remada alta"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "panturrilha_panturrilha-em-degrau",
+  "name": "Panturrilha em degrau",
+  "aliases": [
+   "calf raise degrau",
+   "gemeos no degrau",
+   "panturrilha no step"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "panturrilha_panturrilha-em-pe-na-maquina",
+  "name": "Panturrilha em pé na máquina",
+  "aliases": [
+   "standing calf raise",
+   "gemeos em pe",
+   "panturrilha em pe",
+   "gastrocnemio"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "panturrilha_panturrilha-no-leg-press",
+  "name": "Panturrilha no leg press",
+  "aliases": [
+   "calf press",
+   "gemeos no leg press"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "panturrilha_panturrilha-no-smith",
+  "name": "Panturrilha no Smith",
+  "aliases": [
+   "smith calf raise",
+   "gemeos smith"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "panturrilha_panturrilha-sentado-na-maquina",
+  "name": "Panturrilha sentado na máquina",
+  "aliases": [
+   "seated calf raise",
+   "soleo",
+   "panturrilha sentado"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "panturrilha_panturrilha-unilateral-com-halter",
+  "name": "Panturrilha unilateral com halter",
+  "aliases": [
+   "single leg calf raise",
+   "gemeos unilateral"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_crossover-na-polia-alta",
+  "name": "Crossover na polia alta",
+  "aliases": [
+   "cross over",
+   "crossover",
+   "cable fly"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_crossover-na-polia-baixa",
+  "name": "Crossover na polia baixa",
+  "aliases": [
+   "cross over baixo",
+   "low cable fly"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_crucifixo-inclinado-com-halteres",
+  "name": "Crucifixo inclinado com halteres",
+  "aliases": [
+   "incline fly",
+   "crucifixo inclinado"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_flexao-de-bracos",
+  "name": "Flexão de braços",
+  "aliases": [
+   "push up",
+   "flexao no solo",
+   "apoio"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_peck-deck",
+  "name": "Voador (peck deck)",
+  "aliases": [
+   "Crucifixo máquina",
+   "Crucifixo na máquina",
+   "fly maquina",
+   "pec deck",
+   "peck deck",
+   "Voador"
+  ],
+  "media_webp": "peito/peito_peck-deck.v5.webp",
+  "media_gif": "peito/peito_peck-deck.v5.gif",
+  "media_mp4": "peito/peito_peck-deck.v5.mp4"
+ },
+ {
+  "id": "peito_supino-inclinado-com-barra",
+  "name": "Supino inclinado com barra",
+  "aliases": [
+   "incline bench press",
+   "supino inclinado"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_supino-inclinado-com-halteres",
+  "name": "Supino inclinado com halteres",
+  "aliases": [
+   "incline dumbbell press",
+   "supino inclinado halter"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_supino-inclinado-no-smith",
+  "name": "Supino inclinado no Smith",
+  "aliases": [
+   "incline smith press",
+   "supino inclinado smith"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_supino-reto-com-barra",
+  "name": "Supino reto com barra",
+  "aliases": [
+   "bench press",
+   "supino reto",
+   "supino barra"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "peito_supino-reto-halteres",
+  "name": "Supino reto com halteres",
+  "aliases": [
+   "dumbbell bench press",
+   "supino halter",
+   "supino reto",
+   "supino reto halteres"
+  ],
+  "media_webp": "peito/peito_supino-reto-halteres.webp",
+  "media_gif": "peito/peito_supino-reto-halteres.gif",
+  "media_mp4": "peito/peito_supino-reto-halteres.mp4"
+ },
+ {
+  "id": "posterior_cadeira-flexora",
+  "name": "Cadeira flexora",
+  "aliases": [
+   "leg curl sentado",
+   "seated leg curl",
+   "flexora sentada",
+   "flexora"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "posterior_flexora-em-pe-na-maquina",
+  "name": "Flexora em pé na máquina",
+  "aliases": [
+   "standing leg curl",
+   "flexora unilateral",
+   "leg curl em pe"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "posterior_levantamento-terra-romeno-com-barra",
+  "name": "Levantamento terra romeno com barra",
+  "aliases": [
+   "terra romeno",
+   "levantamento romeno"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "posterior_mesa-flexora",
+  "name": "Mesa flexora",
+  "aliases": [
+   "flexora",
+   "flexora deitada",
+   "leg curl",
+   "mesa flexora"
+  ],
+  "media_webp": "posterior/posterior_mesa-flexora.webp",
+  "media_gif": "posterior/posterior_mesa-flexora.gif",
+  "media_mp4": "posterior/posterior_mesa-flexora.mp4"
+ },
+ {
+  "id": "posterior_stiff-com-barra",
+  "name": "Stiff com barra",
+  "aliases": [
+   "romanian deadlift",
+   "stiff",
+   "terra romeno barra",
+   "rdl"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "posterior_stiff-com-halteres",
+  "name": "Stiff com halteres",
+  "aliases": [
+   "stiff halter",
+   "dumbbell rdl"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "posterior_terra-unilateral-com-halter",
+  "name": "Terra unilateral com halter",
+  "aliases": [
+   "single leg rdl",
+   "stiff unilateral"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_afundo-com-halteres",
+  "name": "Afundo com halteres",
+  "aliases": [
+   "lunge",
+   "avanco",
+   "passada estatica",
+   "afundo"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_agachamento-com-peso-corporal",
+  "name": "Agachamento com peso corporal",
+  "aliases": [
+   "air squat",
+   "agachamento livre sem peso",
+   "agachamento"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_agachamento-livre-com-barra",
+  "name": "Agachamento livre com barra",
+  "aliases": [
+   "back squat",
+   "agachamento livre",
+   "agachamento barra",
+   "squat"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_agachamento-smith",
+  "name": "Agachamento no Smith",
+  "aliases": [
+   "agachamento smith",
+   "smith squat"
+  ],
+  "media_webp": "quadriceps/quadriceps_agachamento-smith.webp",
+  "media_gif": "quadriceps/quadriceps_agachamento-smith.gif",
+  "media_mp4": "quadriceps/quadriceps_agachamento-smith.mp4"
+ },
+ {
+  "id": "quadriceps_avanco-no-smith",
+  "name": "Avanço no Smith",
+  "aliases": [
+   "smith lunge",
+   "afundo smith"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_cadeira-extensora",
+  "name": "Cadeira extensora",
+  "aliases": [
+   "leg extension",
+   "extensora",
+   "extensao de joelho"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_leg-press-45",
+  "name": "Leg press 45°",
+  "aliases": [
+   "leg press",
+   "leg press 45",
+   "leg"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "quadriceps_leg-press-unilateral",
+  "name": "Leg press unilateral",
+  "aliases": [
+   "leg press uma perna",
+   "single leg press"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "triceps_corda-polia",
+  "name": "Tríceps corda na polia",
+  "aliases": [
+   "corda polia",
+   "pulley",
+   "rope pushdown",
+   "Tríceps corda",
+   "triceps pulley corda"
+  ],
+  "media_webp": "triceps/triceps_corda-polia.webp",
+  "media_gif": "triceps/triceps_corda-polia.gif",
+  "media_mp4": "triceps/triceps_corda-polia.mp4"
+ },
+ {
+  "id": "triceps_flexao-diamante",
+  "name": "Flexão diamante",
+  "aliases": [
+   "diamond push up",
+   "flexao fechada"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "triceps_supino-fechado",
+  "name": "Supino fechado",
+  "aliases": [
+   "close grip bench press",
+   "supino pegada fechada"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "triceps_triceps-coice-na-polia",
+  "name": "Tríceps coice na polia",
+  "aliases": [
+   "triceps kickback polia",
+   "coice polia"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "triceps_triceps-na-maquina",
+  "name": "Tríceps na máquina",
+  "aliases": [
+   "triceps machine",
+   "triceps maquina"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "triceps_triceps-na-polia-com-barra-reta",
+  "name": "Tríceps na polia com barra reta",
+  "aliases": [
+   "triceps pulley",
+   "pushdown",
+   "triceps barra reta"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ },
+ {
+  "id": "triceps_triceps-testa-com-barra-w",
+  "name": "Tríceps testa com barra W",
+  "aliases": [
+   "skull crusher",
+   "triceps testa",
+   "french press"
+  ],
+  "media_webp": null,
+  "media_gif": null,
+  "media_mp4": null
+ }
+]
