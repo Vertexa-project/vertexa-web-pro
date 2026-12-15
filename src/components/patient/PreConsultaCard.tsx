@@ -12,7 +12,7 @@ import {
 } from "@/hooks/usePreConsulta";
 import { useAiSummaries, useGenerateAiSummary } from "@/hooks/useAiSummary";
 import { aiSummaryErrorMessage, pickSummary } from "@/lib/domain/aiSummary";
-import { answeredPairs, buildSummary, currentOf, dayMonthBR, statusText, type PreConsultaRow } from "@/lib/domain/preConsulta";
+import { answeredPairs, answeredSections, AREA_LABEL, buildSummary, currentOf, dayMonthBR, statusText, type PreConsultaRow } from "@/lib/domain/preConsulta";
 
 const TONE: Record<PreConsultaRow["status"], "success" | "primary" | "muted" | "warning"> = {
   respondida: "success", enviada: "primary", rascunho: "warning", cancelada: "muted",
@@ -23,6 +23,8 @@ function Details({ row }: { row: PreConsultaRow }) {
   const open = useOpenPreConsultaFile();
   const [error, setError] = useState<string | null>(null);
   const pairs = answeredPairs(row);
+  const sections = answeredSections(row);
+  const hasSections = sections.some((g) => g.section);
   const fileList = files.data ?? [];
   const summary = row.status === "respondida" ? buildSummary(row, fileList.length) : [];
   // Resumo por IA guardado: só LÊ ao abrir (uma consulta simples); gerar é sob clique. Sem acesso clínico a leitura falha e o botão some.
@@ -68,15 +70,37 @@ function Details({ row }: { row: PreConsultaRow }) {
       ) : null}
       {genError ? <p role="alert" className="text-sm text-destructive">{genError}</p> : null}
 
+      {row.area_escolhida ? (
+        <p className="text-sm text-foreground">Especialidade escolhida pelo paciente: <strong>{AREA_LABEL[row.area_escolhida]}</strong></p>
+      ) : null}
+
       {pairs.length > 0 ? (
-        <dl className="space-y-3">
-          {pairs.map(({ q, a }) => (
-            <div key={q.id}>
-              <dt className="text-xs font-medium text-muted-foreground">{q.label}</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">{a}</dd>
-            </div>
-          ))}
-        </dl>
+        hasSections ? (
+          <div className="space-y-4">
+            {sections.map((g) => (
+              <section key={g.section ?? "sem-secao"} aria-label={g.section ?? "Outras respostas"} className="min-w-0">
+                {g.section ? <h3 className="mb-1.5 border-b pb-1 text-sm font-semibold text-foreground">{g.section}</h3> : null}
+                <dl className="space-y-3">
+                  {g.items.map(({ q, a }) => (
+                    <div key={q.id}>
+                      <dt className="text-xs font-medium text-muted-foreground">{q.label}</dt>
+                      <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">{a}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <dl className="space-y-3">
+            {pairs.map(({ q, a }) => (
+              <div key={q.id}>
+                <dt className="text-xs font-medium text-muted-foreground">{q.label}</dt>
+                <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">{a}</dd>
+              </div>
+            ))}
+          </dl>
+        )
       ) : row.status === "respondida" ? <p className="text-sm text-muted-foreground">O paciente enviou só exames, sem respostas escritas.</p>
         : <p className="text-sm text-muted-foreground">Ainda sem respostas. Quando o paciente enviar, elas aparecem aqui.</p>}
 

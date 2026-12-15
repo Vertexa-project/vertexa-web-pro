@@ -129,4 +129,19 @@ describe("Cartão Pré-consulta na ficha (A1)", () => {
       expect(screen.queryByRole("button", { name: /Gerar resumo/ })).toBeNull();
     });
   });
+  it("respostas agrupadas por seção, com a especialidade escolhida; pula a área não escolhida", () => {
+    const questions = [
+      { id: "g1", label: "Qual é a sua profissão?", type: "short", section: "Identificação do paciente", area: "geral" },
+      { id: "c1", label: "Sente dor ou desconforto no peito?", type: "long", section: "Cardiologia — A. Queixa principal e sintomas", area: "cardio" },
+      { id: "n1", label: "Quantos litros de água costuma beber por dia?", type: "short", section: "Nutrição — E. Hidratação", area: "nutri" },
+    ];
+    h.rows = [row({ status: "respondida", answered_at: "2026-11-21T15:00:00Z", questions, area_escolhida: "cardio", answers: { g1: "Professora", c1: "Não sei", n1: "2 litros" } })];
+    render(<PreConsultaCard patientId="p" />);
+    expect(screen.getByText(/Especialidade escolhida pelo paciente:/)).toHaveTextContent("Cardiologia");
+    expect(screen.getByRole("heading", { name: "Identificação do paciente" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cardiologia — A. Queixa principal e sintomas" })).toBeInTheDocument();
+    expect(screen.getByText("Não sei", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Nutrição/ })).toBeNull();
+    expect(screen.queryByText("2 litros", { selector: "dd" })).toBeNull();
+  });
 });

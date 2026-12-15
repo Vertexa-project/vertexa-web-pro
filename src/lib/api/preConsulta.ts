@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import type { PreConsultaFile, PreConsultaQuestion, PreConsultaRow } from "@/lib/domain/preConsulta";
 
-const COLS = "id, patient_id, appointment_id, appointment_starts_at, status, source, questions, answers, sent_at, answered_at, canceled_at";
+const COLS = "id, patient_id, appointment_id, appointment_starts_at, status, source, questions, answers, area_escolhida, sent_at, answered_at, canceled_at";
 
 /** Pedidos de pré-consulta do paciente (mais novo primeiro). A RLS só entrega a quem tem acesso clínico ao paciente. */
 export async function listPreConsultas(patientId: string): Promise<PreConsultaRow[]> {

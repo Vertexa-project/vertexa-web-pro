@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
   const patP = user.from("patients").select("id, goal, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle();
   const preP = kind === "pre_consulta"
     ? Promise.all([
-      user.from("pre_consultas").select("id, status, questions, answers, sent_at, answered_at").eq("id", preId).eq("patient_id", patientId).maybeSingle(),
+      user.from("pre_consultas").select("id, status, questions, answers, sent_at, answered_at, area_escolhida").eq("id", preId).eq("patient_id", patientId).maybeSingle(),
       user.from("pre_consulta_files").select("document_id, created_at, doc:patient_documents ( title, file_path, mime_type )").eq("pre_consulta_id", preId).order("created_at", { ascending: true }).limit(MAX_FILES),
     ])
     : null;
@@ -141,9 +141,9 @@ Deno.serve(async (req: Request) => {
       if (mime !== "application/pdf") return { ...base, isImage: true, pages: null };
       return { ...base, isImage: false, pages: await pdfPages(bytes) };
     }));
-    const questions = Array.isArray(pc.questions) ? (pc.questions as Row[]).map((q) => ({ id: String(q.id), label: String(q.label ?? "") })) : [];
+    const questions = Array.isArray(pc.questions) ? (pc.questions as Row[]).map((q) => ({ id: String(q.id), label: String(q.label ?? ""), ...(typeof q.section === "string" && q.section ? { section: q.section } : {}) })) : [];
     const answers = (pc.answers && typeof pc.answers === "object" ? pc.answers : {}) as Record<string, string>;
-    set = preConsultaFacts(basics, { id: String(pc.id), sentAt: pc.sent_at, answeredAt: pc.answered_at, questions, answers }, files);
+    set = preConsultaFacts(basics, { id: String(pc.id), sentAt: pc.sent_at, answeredAt: pc.answered_at, questions, answers, area: typeof pc.area_escolhida === "string" ? pc.area_escolhida : null }, files);
     if (set.facts.length === 0 || (set.facts.length === 1 && set.facts[0]?.sourceId === "ficha")) {
       return jsonResponse({ error: "sem_dados" }, 422);
     }

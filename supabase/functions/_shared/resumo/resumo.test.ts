@@ -32,6 +32,16 @@ describe("fatos da pré-consulta", () => {
     expect(set.notes[1]).toMatch(/Não consegui ler o texto/);
     expect(set.notes[2]).toMatch(/grande demais/);
   });
+  it("pergunta de seção (#1497): o tópico é o título da seção e a pergunta curta vai no texto; a fonte cita a especialidade", () => {
+    const qs = [
+      { id: "card_dor_peito", label: "Sente dor ou desconforto no peito? Descreva localização, duração e intensidade.", section: "Cardiologia — A. Queixa principal e sintomas" },
+      { id: "profissao", label: "Qual é a sua profissão?" },
+    ];
+    const set = preConsultaFacts(patient, { ...pre, questions: qs, answers: { card_dor_peito: "Não sei", profissao: "Professora" }, area: "cardio" }, []);
+    expect(set.facts.map((f) => f.topic)).toEqual(["Ficha", "Cardiologia — A. Queixa principal e sintomas", "Qual é a sua profissão"]);
+    expect(set.facts[1]?.text).toBe("Sente dor ou desconforto no peito: Não sei");
+    expect(set.sources[1]?.label).toBe("Respostas da pré-consulta (Cardiologia)");
+  });
   it("respostas 'não informado' não entram", () => {
     const set = preConsultaFacts({ goal: null, currentWeight: null, targetWeight: null, heightCm: null }, { ...pre, answers: { objetivo: "não informado", saude: "Gastrite" } }, []);
     expect(set.facts.map((f) => f.topic)).toEqual(["Saúde e medicações"]);
