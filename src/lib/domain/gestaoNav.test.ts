@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { NO_FIN_ACCESS, rowToAccess } from "./finAccess";
-import { activeSectionTab, gestaoTabs, RELACIONAMENTO_TABS } from "./gestaoNav";
+import { activeSectionTab, gestaoTabs, relacionamentoTabs, RELACIONAMENTO_TABS } from "./gestaoNav";
 
 const to = (admin: boolean, raw?: Record<string, unknown>) => gestaoTabs(admin, raw ? rowToAccess(raw) : NO_FIN_ACCESS).map((t) => t.to);
 const labels = (admin: boolean, raw?: Record<string, unknown>) => gestaoTabs(admin, raw ? rowToAccess(raw) : NO_FIN_ACCESS).map((t) => t.label);
@@ -32,6 +32,11 @@ describe("sub-abas de Gestão por papel (mesma regra de antes: adminOnly + finMe
 describe("sub-abas de Relacionamento", () => {
   it("Mensagens e Campanhas, nessa ordem", () => {
     expect(RELACIONAMENTO_TABS.map((t) => t.label)).toEqual(["Mensagens", "Campanhas"]);
+  });
+  it("aba «Novidades do app» só entra para quem pode publicar e ativa pela própria rota", () => {
+    expect(relacionamentoTabs(false).map((t) => t.label)).toEqual(["Mensagens", "Campanhas"]);
+    expect(relacionamentoTabs(true, true).map((t) => t.label)).toEqual(["Mensagens", "Campanhas", "WhatsApp", "Novidades do app"]);
+    expect(activeSectionTab(relacionamentoTabs(false, true), "/relacionamento/novidades")?.label).toBe("Novidades do app");
   });
   it("rotas antigas e novas ativam a aba certa; /mensagens?patient=ID segue em Mensagens", () => {
     const act = (p: string) => activeSectionTab(RELACIONAMENTO_TABS, p)?.label;

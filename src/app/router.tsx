@@ -53,6 +53,7 @@ const MessagesPage = lazy(() => import("@/pages/MessagesPage").then((m) => ({ de
 const WhatsAppInboxPage = lazy(() => import("@/pages/WhatsAppInboxPage").then((m) => ({ default: m.WhatsAppInboxPage })));
 const WhatsAppSettingsPage = lazy(() => import("@/pages/WhatsAppSettingsPage").then((m) => ({ default: m.WhatsAppSettingsPage })));
 const CampaignsPage = lazy(() => import("@/pages/CampaignsPage").then((m) => ({ default: m.CampaignsPage })));
+const NovidadesAppPage = lazy(() => import("@/pages/NovidadesAppPage").then((m) => ({ default: m.NovidadesAppPage })));
 const ExpedicoesListaPage = lazy(() => import("@/pages/ExpedicoesListaPage").then((m) => ({ default: m.ExpedicoesListaPage })));
 const ExpedicoesAcompanhamentoPage = lazy(() => import("@/pages/ExpedicoesAcompanhamentoPage").then((m) => ({ default: m.ExpedicoesAcompanhamentoPage })));
 const ExpedicoesModeracaoPage = lazy(() => import("@/pages/ExpedicoesModeracaoPage").then((m) => ({ default: m.ExpedicoesModeracaoPage })));
@@ -376,6 +377,7 @@ export const router = createBrowserRouter(
                 { path: "relacionamento/mensagens", element: <MessagesPage /> },
                 { path: "relacionamento/campanhas", element: <CampaignsPage /> },
                 { path: "relacionamento/whatsapp", element: <WhatsAppInboxPage /> },
+                { path: "relacionamento/novidades", element: <NovidadesAppPage /> },
                 { path: "mensagens", element: <MessagesPage /> },
                 { path: "campanhas", element: <CampaignsPage /> },
               ],

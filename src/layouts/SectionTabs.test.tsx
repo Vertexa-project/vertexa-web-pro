@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 const wa = vi.hoisted(() => ({ allowed: false }));
+const nv = vi.hoisted(() => ({ allowed: false }));
+vi.mock("@/hooks/useCanManageNovidades", () => ({ useCanManageNovidades: () => ({ allowed: nv.allowed, isLoading: false, clinicId: "c1" }) }));
 vi.mock("@/hooks/useWhatsapp", () => ({ useCanSeeWhatsapp: () => ({ allowed: wa.allowed, loading: false, clinicId: "c1" }) }));
 
 import { RelacionamentoLayout } from "./RelacionamentoLayout";
@@ -47,6 +49,20 @@ describe("Relacionamento: aba WhatsApp (Quadro #2577)", () => {
     wa.allowed = false;
     renderRel("/relacionamento");
     expect(screen.queryByRole("link", { name: "WhatsApp" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Relacionamento: aba Novidades do app (Quadro #3017 E4)", () => {
+  it("quem publica avisos ganha a aba, com o link certo", () => {
+    nv.allowed = true; wa.allowed = false;
+    renderRel("/relacionamento");
+    expect(screen.getByRole("link", { name: "Novidades do app" })).toHaveAttribute("href", "/relacionamento/novidades");
+    nv.allowed = false;
+  });
+  it("Recepção/Financeiro/Estoque sozinhos não veem a aba", () => {
+    nv.allowed = false;
+    renderRel("/relacionamento");
+    expect(screen.queryByRole("link", { name: "Novidades do app" })).not.toBeInTheDocument();
   });
 });
 

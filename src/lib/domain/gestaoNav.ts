@@ -31,8 +31,11 @@ export const RELACIONAMENTO_TABS: SectionTab[] = [
 /** Aba «WhatsApp» (Quadro #2577): só para quem atende (admin, Gestor, Recepção). O plano máximo é checado na própria tela (aviso de upgrade). */
 export const WHATSAPP_TAB: SectionTab = { to: "/relacionamento/whatsapp", label: "WhatsApp", match: ["/relacionamento/whatsapp"] };
 
-export function relacionamentoTabs(canWhatsapp: boolean): SectionTab[] {
-  return canWhatsapp ? [...RELACIONAMENTO_TABS, WHATSAPP_TAB] : RELACIONAMENTO_TABS;
+/** Aba «Novidades do app» (Quadro #3017 E4): avisos da clínica para o app do paciente. Só admin, gestor e profissional clínico (mesma regra do servidor). */
+export const NOVIDADES_TAB: SectionTab = { to: "/relacionamento/novidades", label: "Novidades do app", match: ["/relacionamento/novidades"] };
+
+export function relacionamentoTabs(canWhatsapp: boolean, canNovidades = false): SectionTab[] {
+  return [...RELACIONAMENTO_TABS, ...(canWhatsapp ? [WHATSAPP_TAB] : []), ...(canNovidades ? [NOVIDADES_TAB] : [])];
 }
 
 /** `/financeiro` ativa a sub-aba `/financeiro`; `/financeiros` não. */
