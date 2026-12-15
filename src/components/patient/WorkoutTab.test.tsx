@@ -6,6 +6,7 @@ vi.mock("./AiFirstDraftSection", () => ({ AiFirstDraftSection: () => null })); /
 vi.mock("./MobilityWeekCard", () => ({ MobilityWeekCard: () => null })); // mobilidade tem teste próprio
 vi.mock("./TrainingWeekCard", () => ({ TrainingWeekCard: () => null })); // semana de treinamento tem teste próprio
 vi.mock("./MuscleMapCard", () => ({ MuscleMapCard: () => null })); // mapa muscular tem teste próprio
+vi.mock("./WorkoutHistoryCard", () => ({ WorkoutHistoryCard: ({ patientId }: { patientId: string }) => <div data-testid="workout-history-slot">{patientId}</div> })); // histórico do app tem teste próprio
 vi.mock("./docimport/DocImportSection", () => ({ DocImportSection: () => null })); // importação com Conferência tem teste próprio
 vi.mock("@/hooks/usePlans", () => ({ useWorkoutPlan: () => ({ data: plan.data, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useWorkoutPlanDraft", () => ({ useWorkoutPlanDraft: (_p: string, enabled: boolean) => ({ data: enabled ? plan.stored : null }) }));
@@ -23,6 +24,11 @@ import { WorkoutTab } from "./WorkoutTab";
 const ex = (id: string, extra: object = {}) => ({ id, workout_id: "w", name: `Ex ${id}`, muscle_groups: null, sets: 4, reps: 10, load_kg: null, rest_seconds: null, gif_url: null, notes: null, order_index: 1, ...extra });
 
 describe("WorkoutTab", () => {
+  it("traz 'Feito pelo paciente' (histórico do app) para o paciente da ficha (Quadro #3118)", () => {
+    plan.data = null;
+    render(<WorkoutTab patient={{ id: "pac-1" } as never} />);
+    expect(screen.getByTestId("workout-history-slot")).toHaveTextContent("pac-1");
+  });
   it("reps negativo vira — e colunas Carga/Grupos somem quando vazias", () => {
     plan.data = { id: "pl", title: "Plano", goal: null, workouts: [{ id: "w", workout_plan_id: "pl", letter: "A", name: "Treino A", primary_muscle_group: null, day_index: 0, estimated_minutes: null, workout_exercises: [ex("1", { reps: -35 }), ex("2")] }] };
     render(<WorkoutTab patient={{ id: "p" } as never} />);

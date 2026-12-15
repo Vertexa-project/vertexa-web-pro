@@ -10,6 +10,7 @@ import { GatedAction } from "./GatedAction";
 import { MobilityWeekCard } from "./MobilityWeekCard";
 import { MuscleMapCard } from "./MuscleMapCard";
 import { TrainingWeekCard } from "./TrainingWeekCard";
+import { WorkoutHistoryCard } from "./WorkoutHistoryCard";
 import { PublishWorkoutDialog } from "./PublishWorkoutDialog";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
@@ -66,6 +67,9 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
       ) : null}
       <div className="mb-4">
         <TrainingWeekCard patientId={patient.id} />
+      </div>
+      <div className="mb-4">
+        <WorkoutHistoryCard patientId={patient.id} />
       </div>
       <div className="mb-4">
         <MobilityWeekCard patientId={patient.id} />
