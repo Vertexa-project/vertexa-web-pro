@@ -35,6 +35,8 @@ const decimalBR = (v: string): string => (/^-?\d+\.\d+$/.test(v) ? v.replace("."
 const FACT_MAX = 900;
 const EXAM_MAX = 1500;
 const EMPTY = /^(n[aã]o informado|sem informa[cç][aã]o|nada a registrar|n\/a|-|—)\.?$/i;
+const NOT_APPLICABLE = /^n[aã]o se aplica\.?$/i;
+const DONT_KNOW = /^n[aã]o sei\.?$/i;
 const usable = (v: unknown): string | null => {
   const t = oneLine(v);
   return t && !EMPTY.test(t) ? t : null;
@@ -98,7 +100,12 @@ export function preConsultaFacts(patient: PatientBasics, pre: PreInput, files: E
   const f = ficha(patient);
   if (f.fact && f.source) { facts.push(f.fact); sources.push(f.source); }
 
-  const answer = (id: string) => usable(pre.answers[id]);
+  // "Não se aplica" não é fato (a IA lia como "não"); "Não sei" vira frase explícita para não ser lido como resposta (#1497, D217).
+  const answer = (id: string) => {
+    const t = usable(pre.answers[id]);
+    if (!t || NOT_APPLICABLE.test(t)) return null;
+    return DONT_KNOW.test(t) ? "o paciente respondeu que não sabe" : t;
+  };
   const byId = new Map(pre.questions.map((q) => [q.id, q] as const));
   const known = new Set(GROUPS.flatMap((g) => g.ids));
   const pcSrc: Source = {

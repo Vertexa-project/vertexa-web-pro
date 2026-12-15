@@ -45,7 +45,9 @@ function Details({ row }: { row: PreConsultaRow }) {
 
   return (
     <div className="space-y-4">
-      {saved ? (
+      {row.status === "respondida" && ai.isLoading ? (
+        <p className="text-sm text-muted-foreground" data-testid="pre-ai-loading">Carregando o resumo…</p>
+      ) : saved ? (
         <AiSummaryView title="Resumo para a consulta" summary={saved} generating={gen.isPending} onRefresh={generate} />
       ) : summary.length > 0 ? (
         <section aria-label="Resumo para a consulta" className="min-w-0 rounded-lg border border-primary/30 bg-primary/5 p-3">

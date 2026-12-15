@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[], files: [] as unknown[], loading: false,
   send: vi.fn(async (): Promise<{ id: string; created: boolean; appointment_id: string | null; appointment_starts_at: string | null }> => ({ id: "n", created: true, appointment_id: null, appointment_starts_at: null })), cancel: vi.fn(async () => undefined),
   openFile: vi.fn(async () => "https://signed.example/x"),
-  ai: [] as unknown[], aiError: false, gen: vi.fn(async () => ({ mode: "demo" })),
+  ai: [] as unknown[], aiError: false, aiLoading: false as boolean, gen: vi.fn(async () => ({ mode: "demo" })),
 }));
 vi.mock("@/hooks/usePreConsulta", () => ({
   usePreConsultas: () => ({ data: h.rows, isLoading: h.loading, isError: false, refetch: vi.fn() }),
@@ -16,7 +16,7 @@ vi.mock("@/hooks/usePreConsulta", () => ({
 }));
 
 vi.mock("@/hooks/useAiSummary", () => ({
-  useAiSummaries: () => ({ data: h.ai, isLoading: false, isError: h.aiError }),
+  useAiSummaries: () => ({ data: h.ai, isLoading: h.aiLoading ?? false, isError: h.aiError }),
   useGenerateAiSummary: () => ({ mutateAsync: h.gen, isPending: false }),
 }));
 
@@ -25,7 +25,7 @@ import { DEFAULT_QUESTIONS } from "@/lib/domain/preConsulta";
 
 const row = (o: object) => ({ id: "r1", patient_id: "p", appointment_id: "a", appointment_starts_at: "2026-11-25T15:00:00Z", status: "enviada", source: "auto", questions: DEFAULT_QUESTIONS, answers: {}, sent_at: "2026-11-20T12:00:00Z", answered_at: null, canceled_at: null, ...o });
 
-beforeEach(() => { h.ai = []; h.aiError = false; h.gen.mockClear(); h.rows = []; h.files = []; h.loading = false; h.send.mockClear(); h.cancel.mockClear(); h.openFile.mockClear(); });
+beforeEach(() => { h.ai = []; h.aiError = false; h.aiLoading = false; h.gen.mockClear(); h.rows = []; h.files = []; h.loading = false; h.send.mockClear(); h.cancel.mockClear(); h.openFile.mockClear(); });
 
 describe("Cartão Pré-consulta na ficha (A1)", () => {
   it("sem pedido: explica e oferece Enviar pré-consulta", async () => {
@@ -43,6 +43,13 @@ describe("Cartão Pré-consulta na ficha (A1)", () => {
     expect(screen.queryByRole("button", { name: /Enviar pré-consulta/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Cancelar pedido/ }));
     await waitFor(() => expect(h.cancel).toHaveBeenCalledWith("r1"));
+  });
+  it("respondida e resumo salvo ainda carregando: não pisca o Modo demonstração (D217)", () => {
+    h.aiLoading = true;
+    h.rows = [row({ status: "respondida", answered_at: "2026-11-21T15:00:00Z", answers: { objetivo: "Emagrecer" } })];
+    render(<PreConsultaCard patientId="p" />);
+    expect(screen.getByTestId("pre-ai-loading")).toBeInTheDocument();
+    expect(screen.queryByText("Modo demonstração")).toBeNull();
   });
   it("respondida: mostra respostas, exames, resumo com selo Modo demonstração", async () => {
     h.rows = [row({ status: "respondida", answered_at: "2026-11-21T15:00:00Z", answers: { objetivo: "Emagrecer", saude: "Gastrite" } })];

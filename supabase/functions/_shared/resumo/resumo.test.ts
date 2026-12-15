@@ -22,6 +22,13 @@ describe("fatos da pré-consulta", () => {
     expect(set.sources[1]?.date).toBe("21/11/2026");
     expect(set.facts[4]?.text).toBe("Glicose 92 mg/dL Colesterol total 210");
   });
+  it("'Não se aplica' não vira fato e 'Não sei' fica explícito (D217)", () => {
+    const qs = [{ id: "q1", label: "É a primeira consulta?", section: "Identificação" }, { id: "q2", label: "Sente palpitação?", section: "Cardiologia A" }];
+    const set = preConsultaFacts(patient, { ...pre, questions: qs, answers: { q1: "Não se aplica", q2: "Não sei" } }, []);
+    const texts = set.facts.map((f) => f.text).join(" | ");
+    expect(texts).not.toMatch(/primeira consulta/);
+    expect(texts).toContain("Sente palpitação: o paciente respondeu que não sabe");
+  });
   it("exame em foto, PDF sem texto ou grande demais vira aviso honesto, sem inventar conteúdo", () => {
     const set = preConsultaFacts(patient, pre, [
       { id: "a", title: "Foto do exame", isImage: true, pages: null }, { id: "b", title: "Escaneado.pdf", isImage: false, pages: null }, { id: "c", title: "Enorme.pdf", isImage: false, pages: null, tooBig: true },
@@ -39,7 +46,7 @@ describe("fatos da pré-consulta", () => {
     ];
     const set = preConsultaFacts(patient, { ...pre, questions: qs, answers: { card_dor_peito: "Não sei", profissao: "Professora" }, area: "cardio" }, []);
     expect(set.facts.map((f) => f.topic)).toEqual(["Ficha", "Cardiologia — A. Queixa principal e sintomas", "Qual é a sua profissão"]);
-    expect(set.facts[1]?.text).toBe("Sente dor ou desconforto no peito: Não sei");
+    expect(set.facts[1]?.text).toBe("Sente dor ou desconforto no peito: o paciente respondeu que não sabe");
     expect(set.sources[1]?.label).toBe("Respostas da pré-consulta (Cardiologia)");
   });
   it("respostas 'não informado' não entram", () => {
