@@ -1,7 +1,7 @@
 // Webhook do WhatsApp (Quadro #2577): verificação, assinatura, dono do número, dedupe, status, mídia. Sem rede e sem banco: dependências injetadas.
 import { describe, expect, it, vi } from "vitest";
 
-import { parseWebhook, type InboundMessage, type StatusEvent } from "./payload.ts";
+import { parseWebhook, type EchoMessage, type InboundMessage, type StatusEvent } from "./payload.ts";
 import { hmacSha256Hex, verifySignature } from "./signature.ts";
 import { handleWebhook, type IngestResult, type WebhookDeps } from "./webhook.ts";
 
@@ -26,6 +26,7 @@ function makeDeps(over: Partial<WebhookDeps> = {}) {
   const seen = new Set<string>();
   const ingested: InboundMessage[] = [];
   const statuses: StatusEvent[] = [];
+  const echoes: EchoMessage[] = [];
   const deps: WebhookDeps = {
     verifyTokenOk: async (t) => t === "TOKEN_DA_CLINICA_A_0123456789",
     anySecret: async () => true,
@@ -35,11 +36,16 @@ function makeDeps(over: Partial<WebhookDeps> = {}) {
       seen.add(e.wamid); ingested.push(e);
       return { inserted: true, clinic_id: "clinic-a", lead_id: "lead-1", message_id: `msg-${e.wamid}`, media_pending: Boolean(e.mediaId) };
     }),
+    ingestEcho: vi.fn(async (e: EchoMessage): Promise<IngestResult> => {
+      if (seen.has(e.wamid)) return { duplicate: true };
+      seen.add(e.wamid); echoes.push(e);
+      return { inserted: true, clinic_id: "clinic-a", lead_id: "lead-1", message_id: `msg-${e.wamid}`, media_pending: Boolean(e.mediaId) };
+    }),
     applyStatus: vi.fn(async (e: StatusEvent) => { statuses.push(e); }),
     afterIngest: vi.fn(),
     ...over,
   };
-  return { deps, ingested, statuses };
+  return { deps, ingested, statuses, echoes };
 }
 const post = async (o: unknown, deps: WebhookDeps, secret = SECRET) => {
   const body = enc(o);
@@ -203,5 +209,78 @@ describe("assinatura e leitura do corpo", () => {
   });
   it("sem phone_number_id o envelope é inválido", () => {
     expect(parseWebhook({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { messages: [] } }] }] }).valid).toBe(false);
+  });
+});
+
+// ───────── Coexistência: o que a clínica escreve pelo app do celular chega em smb_message_echoes
+function echoEnvelope(echoes: unknown[], field = "smb_message_echoes", pid = "PID_A") {
+  return { object: "whatsapp_business_account", entry: [{ id: "WABA1", changes: [{ field, value: {
+    messaging_product: "whatsapp", metadata: { display_phone_number: "559286342828", phone_number_id: pid }, message_echoes: echoes,
+  } }] }] };
+}
+const echoMsg = (id: string, extra: Record<string, unknown> = {}) => ({ from: "559286342828", to: "5541999998888", id, timestamp: "1765360100", type: "text", text: { body: "Olá, aqui é a clínica" }, ...extra });
+
+describe("coexistência: smb_message_echoes", () => {
+  it("o parser lê eco de texto e de mídia (legenda + media id)", () => {
+    const p = parseWebhook(echoEnvelope([echoMsg("wamid.E1"), echoMsg("wamid.E2", { type: "image", text: undefined, image: { id: "MEDIA99999", mime_type: "image/jpeg", caption: "receita" } })]));
+    expect(p.phoneNumberIds).toEqual(["PID_A"]);
+    expect(p.events[0]).toMatchObject({ kind: "echo", phoneNumberId: "PID_A", wamid: "wamid.E1", to: "5541999998888", type: "text", body: "Olá, aqui é a clínica", mediaId: null });
+    expect(p.events[1]).toMatchObject({ kind: "echo", type: "image", body: "receita", mediaId: "MEDIA99999", mime: "image/jpeg" });
+    expect((p.events[0] as EchoMessage).ts.toISOString()).toBe(new Date(1765360100 * 1000).toISOString());
+  });
+  it("eco gravado: 200, uma saída, sem passar pelo caminho de entrada nem de status", async () => {
+    const { deps, echoes } = makeDeps();
+    const r = await post(echoEnvelope([echoMsg("wamid.E1")]), deps);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toMatchObject({ echoes: 1, messages: 0, duplicates: 0 });
+    expect(echoes[0]).toMatchObject({ wamid: "wamid.E1", to: "5541999998888" });
+    expect(deps.ingest).not.toHaveBeenCalled();
+    expect(deps.afterIngest).toHaveBeenCalledTimes(1);
+  });
+  it("eco duplicado (reentrega da Meta): conta como duplicado e não grava outra vez", async () => {
+    const { deps, echoes } = makeDeps();
+    await post(echoEnvelope([echoMsg("wamid.E1")]), deps);
+    const r = await post(echoEnvelope([echoMsg("wamid.E1")]), deps);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toMatchObject({ echoes: 0, duplicates: 1 });
+    expect(echoes).toHaveLength(1);
+  });
+  it("eco com assinatura errada = 401 e nada é gravado", async () => {
+    const { deps } = makeDeps();
+    expect((await post(echoEnvelope([echoMsg("wamid.E1")]), deps, "outro-segredo-qualquer-0000")).status).toBe(401);
+    expect(deps.ingestEcho).not.toHaveBeenCalled();
+  });
+  it("clínica fora do plano ou número desconhecido: 200 e nada gravado", async () => {
+    const { deps } = makeDeps({ resolvePhone: async () => ({ clinicId: "clinic-a", appSecret: SECRET, entitled: false }) });
+    expect((await post(echoEnvelope([echoMsg("wamid.E1")]), deps)).status).toBe(200);
+    expect(deps.ingestEcho).not.toHaveBeenCalled();
+    const o = makeDeps();
+    expect((await post(echoEnvelope([echoMsg("wamid.E1")], "smb_message_echoes", "PID_FORA"), o.deps)).status).toBe(200);
+    expect(o.deps.ingestEcho).not.toHaveBeenCalled();
+  });
+  it("history, smb_app_state_sync e account_update: 200 e ignorados, sem importar nada", async () => {
+    for (const field of ["history", "smb_app_state_sync", "account_update"]) {
+      const { deps } = makeDeps();
+      const r = await post(echoEnvelope([echoMsg("wamid.H1")], field), deps);
+      expect(r.status).toBe(200);
+      expect(deps.ingest).not.toHaveBeenCalled();
+      expect(deps.ingestEcho).not.toHaveBeenCalled();
+      expect(deps.applyStatus).not.toHaveBeenCalled();
+    }
+    // account_update real não traz metadata nenhum
+    const { deps } = makeDeps();
+    const body = { object: "whatsapp_business_account", entry: [{ id: "W", changes: [{ field: "account_update", value: { event: "PARTNER_ADDED" } }] }] };
+    expect((await post(body, deps)).status).toBe(200);
+  });
+  it("history junto de eco no mesmo envelope: só o eco é gravado", async () => {
+    const { deps, echoes } = makeDeps();
+    const o = echoEnvelope([echoMsg("wamid.E1")]);
+    (o.entry[0].changes as unknown[]).push({ field: "history", value: { metadata: { phone_number_id: "PID_A" }, history: [{ threads: [] }] } });
+    expect((await post(o, deps)).status).toBe(200);
+    expect(echoes).toHaveLength(1);
+  });
+  it("eco de reação ou sem destino/wamid é ignorado", () => {
+    const p = parseWebhook(echoEnvelope([echoMsg("wamid.R", { type: "reaction" }), echoMsg("", {}), echoMsg("wamid.N", { to: undefined })]));
+    expect(p.events).toHaveLength(0);
   });
 });

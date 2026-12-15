@@ -20,7 +20,20 @@ export interface StatusEvent {
   ts: Date;
   error: string | null;
 }
-export type WaEvent = InboundMessage | StatusEvent;
+/** Mensagem enviada pelo celular da clínica (campo smb_message_echoes): saída que não passou pelo Vertexa. */
+export interface EchoMessage {
+  kind: "echo";
+  phoneNumberId: string;
+  wamid: string;
+  to: string;
+  type: string;
+  body: string | null;
+  mediaId: string | null;
+  mime: string | null;
+  filename: string | null;
+  ts: Date;
+}
+export type WaEvent = InboundMessage | StatusEvent | EchoMessage;
 
 type J = Record<string, unknown>;
 const isObj = (v: unknown): v is J => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -34,10 +47,10 @@ function toDate(ts: unknown): Date {
 
 const MEDIA_TYPES = ["image", "audio", "video", "document", "sticker"] as const;
 
-function parseMessage(phoneNumberId: string, m: J, names: Map<string, string>): InboundMessage | null {
-  const wamid = str(m.id);
-  const from = str(m.from);
-  if (!wamid || !from) return null;
+interface Content { type: string; body: string | null; mediaId: string | null; mime: string | null; filename: string | null }
+
+/** Tipo + texto/legenda + mídia de uma mensagem (igual para recebida e para eco do celular). Reação não é conversa (null). */
+function parseContent(m: J): Content | null {
   const type = str(m.type) ?? "text";
   let body: string | null = null;
   let mediaId: string | null = null;
@@ -60,7 +73,26 @@ function parseMessage(phoneNumberId: string, m: J, names: Map<string, string>): 
     body = `📍 Localização: ${l.latitude}, ${l.longitude}${str(l.name) ? ` (${str(l.name)})` : ""}`;
   } else if (type === "reaction") return null; // reação não é conversa
   else if (type !== "text") body = "[mensagem não suportada pelo painel: veja no celular]";
-  return { kind: "message", phoneNumberId, wamid, from, profileName: names.get(from) ?? null, type, body, mediaId, mime, filename, ts: toDate(m.timestamp) };
+  return { type, body, mediaId, mime, filename };
+}
+
+function parseMessage(phoneNumberId: string, m: J, names: Map<string, string>): InboundMessage | null {
+  const wamid = str(m.id);
+  const from = str(m.from);
+  if (!wamid || !from) return null;
+  const c = parseContent(m);
+  if (!c) return null;
+  return { kind: "message", phoneNumberId, wamid, from, profileName: names.get(from) ?? null, ...c, ts: toDate(m.timestamp) };
+}
+
+/** Eco: mensagem que a clínica mandou pelo app do celular (coexistência). `to` é o cliente. */
+function parseEcho(phoneNumberId: string, m: J): EchoMessage | null {
+  const wamid = str(m.id);
+  const to = str(m.to);
+  if (!wamid || !to) return null;
+  const c = parseContent(m);
+  if (!c) return null;
+  return { kind: "echo", phoneNumberId, wamid, to, ...c, ts: toDate(m.timestamp) };
 }
 
 function parseStatus(phoneNumberId: string, s: J): StatusEvent | null {
@@ -84,6 +116,9 @@ export function parseWebhook(json: unknown): { valid: boolean; events: WaEvent[]
     if (!isObj(entry)) continue;
     for (const change of arr(entry.changes)) {
       if (!isObj(change) || !isObj(change.value)) continue;
+      // Só "messages" e "smb_message_echoes" viram evento. history, smb_app_state_sync, account_update etc.: ignorados (200), nunca importados.
+      const field = change.field ?? "messages";
+      if (field !== "messages" && field !== "smb_message_echoes") continue;
       const v = change.value as J;
       const pid = isObj(v.metadata) ? str(v.metadata.phone_number_id) : null;
       if (!pid) return { valid: false, events: [], phoneNumberIds: [] };
@@ -91,8 +126,9 @@ export function parseWebhook(json: unknown): { valid: boolean; events: WaEvent[]
       const names = new Map<string, string>();
       for (const c of arr(v.contacts)) if (isObj(c)) { const wa = str(c.wa_id); const n = isObj(c.profile) ? str(c.profile.name) : null; if (wa && n) names.set(wa, n); }
       for (const m of arr(v.messages)) if (isObj(m)) { const e = parseMessage(pid, m, names); if (e) events.push(e); }
+      for (const m of arr(v.message_echoes)) if (isObj(m)) { const e = parseEcho(pid, m); if (e) events.push(e); }
       for (const s of arr(v.statuses)) if (isObj(s)) { const e = parseStatus(pid, s); if (e) events.push(e); }
     }
   }
-  return { valid: ids.size > 0, events, phoneNumberIds: [...ids] };
+  return { valid: true, events, phoneNumberIds: [...ids] };
 }

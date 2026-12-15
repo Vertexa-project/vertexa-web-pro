@@ -118,6 +118,15 @@ describe("WhatsApp: caixa e conversa", () => {
     expect(screen.getByLabelText("Entregue")).toBeInTheDocument();
     expect(h.read).toHaveBeenCalled();
   });
+  it("mensagem escrita no celular da clínica aparece como enviada, com o rótulo 'pelo celular'", () => {
+    h.messages = [msg({ id: "m3", direction: "out", body: "Respondi pelo app", status: "sent", source: "celular", occurred_at: new Date(NOW - 600_000).toISOString() }), ...h.messages];
+    renderPage("/relacionamento/whatsapp?conversa=l1");
+    const outs = screen.getAllByTestId("wa-bubble-out");
+    const phone = outs.find((b) => b.textContent?.includes("Respondi pelo app"));
+    expect(phone).toBeTruthy();
+    expect(within(phone as HTMLElement).getByTestId("wa-from-phone")).toHaveTextContent("pelo celular");
+    expect(within(outs.find((b) => b.textContent?.includes("Olá Maria!")) as HTMLElement).queryByTestId("wa-from-phone")).toBeNull();
+  });
   it("dentro das 24 h: escreve e envia texto com id de idempotência; texto vazio não envia", async () => {
     renderPage("/relacionamento/whatsapp?conversa=l1");
     expect(screen.getByTestId("wa-window")).toHaveTextContent("Pode responder");

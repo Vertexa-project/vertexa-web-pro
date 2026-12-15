@@ -72,6 +72,8 @@ export function waErrorMessage(code: string | null | undefined): string {
     case "WA_PLAN_REQUIRED": return "O WhatsApp está disponível só no plano máximo do Vertexa.";
     case "WA_WINDOW_CLOSED": return "Passaram 24 h desde a última mensagem da pessoa. Envie um modelo aprovado.";
     case "WA_NOT_CONNECTED": return "O WhatsApp da clínica não está conectado. Confira em Configurações > WhatsApp.";
+    case "feature_disabled": return "A conexão rápida ainda não foi liberada para o app Vertexa na Meta.";
+    case "WA_PHONE_NOT_IN_WABA": return "Este número não pertence à conta do WhatsApp Business informada.";
     case "WA_PHONE_IN_USE": return "Este Phone Number ID já está ligado a outra clínica.";
     case "WA_BAD_PHONE_NUMBER_ID": return "Phone Number ID inválido: use só os números que aparecem na Meta.";
     case "WA_BAD_WABA_ID": return "WABA ID inválido: use só os números que aparecem na Meta.";

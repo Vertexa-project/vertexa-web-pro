@@ -1,5 +1,5 @@
 // Caminho crítico do webhook: verificar assinatura → achar a clínica → deduplicar → gravar → responder. Sem IA, sem envio, sem espera.
-import { parseWebhook, type InboundMessage, type StatusEvent } from "./payload.ts";
+import { parseWebhook, type EchoMessage, type InboundMessage, type StatusEvent } from "./payload.ts";
 import { verifySignature } from "./signature.ts";
 
 export interface IngestResult { inserted?: boolean; duplicate?: boolean; ignored?: string; clinic_id?: string; lead_id?: string; message_id?: string; media_pending?: boolean }
@@ -13,8 +13,10 @@ export interface WebhookDeps {
   resolvePhone(phoneNumberId: string): Promise<{ clinicId: string; appSecret: string | null; entitled: boolean } | null>;
   ingest(e: InboundMessage): Promise<IngestResult>;
   applyStatus(e: StatusEvent): Promise<unknown>;
+  /** Eco do celular (coexistência): grava como saída, sem não lidas. */
+  ingestEcho(e: EchoMessage): Promise<IngestResult>;
   /** Depois de responder: baixar a mídia para o bucket privado (best effort; a tela refaz sob demanda). */
-  afterIngest?(e: InboundMessage, r: IngestResult): void;
+  afterIngest?(e: InboundMessage | EchoMessage, r: IngestResult): void;
   maxBodyBytes?: number;
 }
 
@@ -53,9 +55,10 @@ export async function handleWebhook(req: WebhookRequest, deps: WebhookDeps): Pro
     if (!(await verifySignature(req.body, req.signature, o.appSecret))) return json(401, { error: "bad_signature" });
     owners.set(pid, { clinicId: o.clinicId, entitled: o.entitled });
   }
+  if (parsed.phoneNumberIds.length === 0) return json(200, { ignored: "no_events" }); // só history/account_update etc.: nada a gravar
   if (owners.size === 0) return json(200, { ignored: "unknown_number" });
 
-  let messages = 0, statuses = 0, duplicates = 0, ignored = 0;
+  let messages = 0, echoes = 0, statuses = 0, duplicates = 0, ignored = 0;
   for (const e of parsed.events) {
     const owner = owners.get(e.phoneNumberId);
     if (!owner || !owner.entitled) { ignored++; continue; }
@@ -64,10 +67,15 @@ export async function handleWebhook(req: WebhookRequest, deps: WebhookDeps): Pro
       if (r.duplicate) duplicates++;
       else if (r.inserted) { messages++; deps.afterIngest?.(e, r); }
       else ignored++;
+    } else if (e.kind === "echo") {
+      const r = await deps.ingestEcho(e);
+      if (r.duplicate) duplicates++;
+      else if (r.inserted) { echoes++; deps.afterIngest?.(e, r); }
+      else ignored++;
     } else {
       await deps.applyStatus(e);
       statuses++;
     }
   }
-  return json(200, { messages, statuses, duplicates, ignored });
+  return json(200, { messages, echoes, statuses, duplicates, ignored });
 }

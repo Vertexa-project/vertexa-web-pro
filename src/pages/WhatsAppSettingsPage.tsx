@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CoexistenceCard } from "@/components/whatsapp/CoexistenceCard";
 import { UpgradeNotice } from "@/components/whatsapp/UpgradeNotice";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
@@ -158,6 +159,11 @@ export function WhatsAppSettingsPage() {
   return (
     <div className="space-y-6">
       {head}
+      <CoexistenceCard clinicId={clinicId} />
+      <div>
+        <h2 className="text-base font-semibold">Conectar manualmente (outro número)</h2>
+        <p className="text-sm text-muted-foreground">Para um número novo, que não está no app do celular: cole os dados da Meta abaixo.</p>
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="text-base">Passo a passo na Meta</CardTitle><CardDescription>Faça uma vez, com quem administra a conta da empresa na Meta. Leva cerca de 20 minutos.</CardDescription></CardHeader>

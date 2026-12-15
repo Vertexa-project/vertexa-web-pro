@@ -185,6 +185,7 @@ describe("ações da tela (handleAdmin)", () => {
         if (u.includes("PID_A?fields")) return res(200, { display_phone_number: "+55 41 3000-0000", verified_name: "Clínica A", quality_rating: "GREEN", status: "CONNECTED" });
         return res(200, { messages: [{ id: "wamid.SENT" }] });
       },
+      esEnv: () => ({ appId: null, appSecret: null, configId: null }), saveConnection: async () => undefined,
       checkAccess: async () => undefined, secrets: async () => SEC, applyCheck: vi.fn(async () => undefined), prepare, retry: vi.fn(async () => OB), pending: async () => [OB],
       dispatch: { claim, finish, secrets: async () => SEC },
       mediaRef: async () => ({ clinic_id: CLINIC, lead_id: LEAD, media_id: "123456", media_mime: "image/jpeg", media_path: null, media_state: "pending", direction: "in" }),

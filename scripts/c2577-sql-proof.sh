@@ -14,13 +14,14 @@ su postgres -s /bin/bash -c "$BIN/initdb -D $D/data -A trust -U postgres >/dev/n
 P=(psql -h 127.0.0.1 -p "$PORT" -U postgres -q -v ON_ERROR_STOP=1)
 "${P[@]}" -c "create database c2577" >/dev/null
 MIG="${MIGRATION:-$ROOT/supabase/migrations/20261210120000_c2577_whatsapp_crm.sql}"
-for f in "$ROOT/supabase/tests/fin_local_stub.sql" "$ROOT/supabase/tests/c2577_stub.sql" "$MIG"; do
+COEX="$ROOT/supabase/migrations/20261215120000_c2577_coexistencia.sql"
+for f in "$ROOT/supabase/tests/fin_local_stub.sql" "$ROOT/supabase/tests/c2577_stub.sql" "$MIG" "$MIG" "$COEX"; do
   "${P[@]}" -d c2577 -f "$f" >/dev/null 2>"$D/err" || { echo "falhou aplicar $f" >&2; cat "$D/err" >&2; exit 1; }
 done
 # como no Supabase: service_role tem os grants das tabelas do schema public (e nenhum no private)
 "${P[@]}" -d c2577 -c "grant all on all tables in schema public to service_role"
 # idempotência: aplicar a migration de novo não pode falhar
-"${P[@]}" -d c2577 -f "$MIG" >/dev/null 2>"$D/err" || { echo "migration NÃO é idempotente" >&2; cat "$D/err" >&2; exit 1; }
+for f in "$COEX"; do "${P[@]}" -d c2577 -f "$f" >/dev/null 2>"$D/err" || { echo "migration $f NÃO é idempotente" >&2; cat "$D/err" >&2; exit 1; }; done
 OUT="$(psql -h 127.0.0.1 -p "$PORT" -U postgres -d c2577 -q -At -F '|' -f "$ROOT/scripts/c2577-proof.sql" 2>&1)" || true
 echo "$OUT" | grep -E 'FALHA|ERROR|^[0-9]+\|[0-9]+$' || true
 echo "$OUT" | tail -1 | grep -q '|0$' && echo "PROVA SQL OK ($(echo "$OUT" | tail -1 | cut -d'|' -f1) asserções; migration idempotente)" || { echo "PROVA SQL COM FALHAS" >&2; echo "$OUT" | tail -15 >&2; exit 1; }

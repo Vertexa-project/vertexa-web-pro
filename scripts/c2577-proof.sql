@@ -316,6 +316,28 @@ begin
   perform pg_temp.chk('dados da QA seguem guardados (só o acesso fecha)', (select count(*) from public.wa_leads where clinic_id = cq) = 1);
   select verify_token into v_token from private.wa_secrets where clinic_id = cq; perform pg_temp.as_service(); perform pg_temp.chk('Verify Token de clínica fora do plano não verifica', not public.wa_server_verify_token_ok(v_token)); perform pg_temp.su();
 
+  -- ===== 10b. coexistência (20261215120000): eco do celular
+  perform pg_temp.as_service();
+  select unread_count, last_inbound_at into rec from public.wa_leads where id = lead1; n := rec.unread_count;
+  r := public.wa_ingest_echo(pidA, 'wamid.ECO1', '554199998888', 'text', 'Oi Maria, aqui é a clínica (pelo celular)', null, null, null, now() + interval '1 hour');
+  perform pg_temp.chk('eco: grava como saída enviada, origem celular, no MESMO lead (telefone sem o 9)', (r->>'inserted')::boolean and (r->>'lead_id')::uuid = lead1
+    and (select direction = 'out' and status = 'sent' and status_rank = 2 and source = 'celular' from public.wa_messages where wamid = 'wamid.ECO1'));
+  perform pg_temp.chk('eco: não mexe nas não lidas nem na janela de 24 h', (select unread_count = n and last_inbound_at is not distinct from rec.last_inbound_at from public.wa_leads where id = lead1)
+    and (select last_message_preview = 'Oi Maria, aqui é a clínica (pelo celular)' from public.wa_leads where id = lead1));
+  r := public.wa_ingest_echo(pidA, 'wamid.ECO1', '554199998888', 'text', 'Oi Maria, aqui é a clínica (pelo celular)', null, null, null, now() + interval '1 hour');
+  perform pg_temp.chk('eco: reentrega do mesmo wamid é duplicata (nenhuma linha nova)', (r->>'duplicate')::boolean and (select count(*) from public.wa_messages where wamid = 'wamid.ECO1') = 1);
+  r := public.wa_ingest_echo(pidA, 'wamid.ECO2', '5592988887777', 'image', 'receita', 'MEDIAECO1', 'image/jpeg', null, now());
+  perform pg_temp.chk('eco para telefone sem lead: cria lead em "novo" com 0 não lidas e mídia pendente', (r->>'lead_created')::boolean and (r->>'media_pending')::boolean
+    and (select stage = 'novo' and unread_count = 0 and last_inbound_at is null from public.wa_leads where id = (r->>'lead_id')::uuid));
+  perform pg_temp.chk('eco: lead criado registra o evento "created"', exists (select 1 from public.wa_lead_events where lead_id = (r->>'lead_id')::uuid and kind = 'created'));
+  perform pg_temp.chk('eco: número desconhecido é descartado', public.wa_ingest_echo('999999999999', 'wamid.ECOX', '5541999990000', 'text', 'x', null, null, null, now())->>'ignored' = 'unknown_number');
+  perform pg_temp.chk('eco: sem wamid é descartado', public.wa_ingest_echo(pidA, '', '5541999990000', 'text', 'x', null, null, null, now())->>'ignored' = 'bad_event');
+  perform pg_temp.su();
+  perform pg_temp.as_user(pa);
+  perform pg_temp.chk('tela lê a origem: wa_get_messages devolve source = celular', exists (select 1 from public.wa_get_messages(lead1) m where m.source = 'celular' and m.direction = 'out'));
+  perform pg_temp.expect('navegador não executa wa_ingest_echo', '42501', format('select public.wa_ingest_echo(%L, %L, %L, %L, %L, null, null, null, now())', pidA, 'wamid.HACK', '5541999990000', 'text', 'x'));
+  perform pg_temp.su();
+
   -- ===== 11. desconectar
   perform pg_temp.as_user(pa); r := public.wa_disconnect(ca); perform pg_temp.su();
   perform pg_temp.chk('desconectar apaga token, App Secret e solta o número, mantendo o histórico', r->>'status' = 'disconnected' and r->>'phone_number_id' is null

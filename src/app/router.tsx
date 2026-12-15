@@ -20,6 +20,8 @@ import { PlatformAdminGate } from "./PlatformAdminGate";
 import { ProtectedRoute } from "./ProtectedRoute";
 
 // Code-splitting por rota: cada página vira um chunk próprio (recharts/editores fora do bundle inicial).
+const PrivacyPage = lazy(() => import("@/pages/legal/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
+const DataDeletionPage = lazy(() => import("@/pages/legal/DataDeletionPage").then((m) => ({ default: m.DataDeletionPage })));
 const PublicBookingPage = lazy(() => import("@/pages/PublicBookingPage").then((m) => ({ default: m.PublicBookingPage })));
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const AuthCallback = lazy(() => import("@/app/AuthCallback").then((m) => ({ default: m.AuthCallback })));
@@ -222,6 +224,23 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<LoadingState />}>
               <LoginPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Páginas legais públicas (sem login), exigidas pela Meta para publicar o app. Antes do catch-all "*" do app logado.
+          path: "/privacidade",
+          element: (
+            <Suspense fallback={<LoadingState />}>
+              <PrivacyPage />
+            </Suspense>
+          ),
+        },
+        {
+          path: "/exclusao-de-dados",
+          element: (
+            <Suspense fallback={<LoadingState />}>
+              <DataDeletionPage />
             </Suspense>
           ),
         },

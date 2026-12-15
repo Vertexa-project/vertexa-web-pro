@@ -1,4 +1,4 @@
-// whatsapp-admin (verify_jwt=true) — ações da tela do WhatsApp (Quadro #2577): conferir na Meta, listar modelos, enviar (fila idempotente),
+// whatsapp-admin (verify_jwt=true) — ações da tela do WhatsApp (Quadro #2577): conexão por coexistência (es_config/es_complete), conferir na Meta, listar modelos, enviar (fila idempotente),
 // reenviar o que a Meta recusou, terminar fila e abrir mídia. Papel e plano são decididos pelo banco com o JWT da pessoa; segredos só aqui (service_role).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { corsHeaders, jsonResponse, preflight } from "../_shared/cors.ts";
@@ -20,6 +20,12 @@ Deno.serve(async (req: Request) => {
 
   const res = await handleAdmin(input, {
     fetchImpl: fetch as never,
+    // App do Vertexa na Meta (plataforma). Sem os 3, a conexão por coexistência fica desligada. O App ID não é segredo.
+    esEnv: () => ({ appId: Deno.env.get("META_APP_ID") || "1140599082313568", appSecret: Deno.env.get("META_APP_SECRET") || null, configId: Deno.env.get("META_ES_CONFIG_ID") || null }),
+    saveConnection: async (a) => {
+      const { error } = await user.rpc("wa_save_connection", { p_clinic: a.clinicId, p_phone_number_id: a.phoneNumberId, p_waba_id: a.wabaId, p_app_secret: a.appSecret, p_access_token: a.accessToken });
+      if (error) throw wrap(error);
+    },
     checkAccess: async (clinicId, admin) => {
       const { error } = await user.rpc("wa_check_access", { p_clinic: clinicId, p_admin: admin });
       if (error) throw wrap(error);
