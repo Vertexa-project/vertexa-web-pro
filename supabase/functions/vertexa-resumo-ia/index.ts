@@ -18,7 +18,7 @@ import {
 import { openaiSummary, summaryModel } from "../_shared/resumo/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/resumo/prompt.ts";
 import type { FactSet, SummaryContent } from "../_shared/resumo/types.ts";
-import { validateSummary } from "../_shared/resumo/validate.ts";
+import { lastRejects, validateSummary } from "../_shared/resumo/validate.ts";
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -176,7 +176,9 @@ Deno.serve(async (req: Request) => {
     for (let attempt = 0; attempt < 2 && !content; attempt++) {
       try {
         content = validateSummary(await openaiSummary(key, buildSystemPrompt(set.kind), buildUserPrompt(set)), set);
-      } catch (_e) {
+        if (!content) console.warn("resumo_ia_rejeitado", JSON.stringify({ attempt, motivos: lastRejects }));
+      } catch (e) {
+        console.warn("resumo_ia_falha", String((e as Error)?.message ?? e).slice(0, 120));
         break; // falha do provedor não se repete
       }
     }

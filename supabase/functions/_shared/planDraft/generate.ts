@@ -4,7 +4,7 @@ import type { BaseKey, DraftMeal, LibraryExercise, NutritionDraft, PatientTypeDe
 import { buildNutritionDraft, estimateEnergy } from "./nutrition.ts";
 import { buildWorkoutDraft } from "./workout.ts";
 import { detectRestrictions, type Restrictions } from "./restrictions.ts";
-import { canonicalizeWorkout, validateNutrition, validateWorkout } from "./validate.ts";
+import { canonicalizeWorkout, repairWorkout, validateNutrition, validateWorkout } from "./validate.ts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -144,8 +144,10 @@ export async function generateDraft(a: GenerateArgs): Promise<GenerateResult> {
       for (let i = 0; i < 2 && !ok; i++) {
         try {
           const cand = modelNutrition(await a.call(buildSystemPrompt("dieta", a.method), user, "vertexa_dieta", NUTRITION_SCHEMA), demo);
-          if (cand && validateNutrition(cand).length === 0) { draft = cand; mode = "openai"; ok = true; }
-        } catch (_e) { /* tenta de novo uma vez */ }
+          const errs = cand ? validateNutrition(cand) : ["formato"];
+          if (cand && errs.length === 0) { draft = cand; mode = "openai"; ok = true; }
+          else console.warn("plano_ia_dieta_rejeitado", JSON.stringify({ attempt: i, erros: errs.length, primeiro: errs[0]?.split(" em ")[0] }));
+        } catch (e) { console.warn("plano_ia_dieta_falha", String((e as Error)?.message ?? e).slice(0, 120)); /* tenta de novo uma vez */ }
       }
       if (!ok) draft = { ...demo, warnings: [...demo.warnings, "A IA não respondeu no formato esperado; usei o modelo-base do tipo de paciente."] };
     }
@@ -163,9 +165,12 @@ export async function generateDraft(a: GenerateArgs): Promise<GenerateResult> {
         const cand = modelWorkout(await a.call(buildSystemPrompt("treino", a.method), user, "vertexa_treino", WORKOUT_SCHEMA), demo);
         if (cand) {
           canonicalizeWorkout(cand, a.library);
-          if (validateWorkout(cand, a.library).length === 0) { draft = cand; mode = "openai"; ok = true; }
-        }
-      } catch (_e) { /* tenta de novo uma vez */ }
+          repairWorkout(cand, a.library);
+          const errs = validateWorkout(cand, a.library);
+          if (errs.length === 0) { draft = cand; mode = "openai"; ok = true; }
+          else console.warn("plano_ia_treino_rejeitado", JSON.stringify({ attempt: i, erros: errs.length, primeiro: errs[0]?.split(":")[0] }));
+        } else console.warn("plano_ia_treino_formato", JSON.stringify({ attempt: i }));
+      } catch (e) { console.warn("plano_ia_treino_falha", String((e as Error)?.message ?? e).slice(0, 120)); /* tenta de novo uma vez */ }
     }
     if (!ok) draft = { ...demo, warnings: [...demo.warnings, "A IA não respondeu no formato esperado; usei o modelo-base do tipo de paciente."] };
   }

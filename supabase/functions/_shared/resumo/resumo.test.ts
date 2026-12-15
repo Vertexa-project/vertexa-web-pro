@@ -157,6 +157,13 @@ describe("validação da resposta da IA", () => {
     expect(validateSummary(b({ text: "" }), set)).toBeNull();
     expect(validateSummary({ bullets: [] }, set)).toBeNull();
     expect(validateSummary({ nada: 1 }, set)).toBeNull();
+    // Tópico ruim sai sozinho; o resumo continua com os bons.
+    const misto = validateSummary({ bullets: [
+      { topic: "Objetivo", text: "Quer perder 15 kg.", date: null, sources: ["pre"] },
+      { topic: "Fonte", text: "Texto.", date: null, sources: ["fantasma"] },
+      ...ok.bullets,
+    ] }, set);
+    expect(misto?.bullets.map((x) => x.topic)).toEqual(ok.bullets.map((x) => x.topic));
     expect(validateSummary(null, set)).toBeNull();
     expect(validateSummary({ bullets: [{ topic: 1, text: "a", sources: ["pre"] }] }, set)).toBeNull();
   });

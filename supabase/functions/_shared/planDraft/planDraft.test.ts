@@ -173,6 +173,19 @@ describe("OpenAI pronto (modelo simulado)", () => {
     const boom: ModelCall = async () => { throw new Error("vertexa_provider_500"); };
     expect((await generateDraft({ kind: "dieta", facts: FACTS, type: type("emagrecimento"), library: [], method: null, call: boom })).mode).toBe("demo");
   });
+  it("conserta a resposta: tira só o exercício inventado e ajusta números e instrução vazia", async () => {
+    const mixed: ModelCall = async () => ({ ...goodWorkout, workouts: [{ ...goodWorkout.workouts[0], exercises: [
+      { name: "Supino inventado", sets: 3, reps: 10, rest_seconds: 60, notes: "x" },
+      { name: "puxada neutra na polia", sets: 0, reps: 0, rest_seconds: -5, notes: "" },
+      { name: `${LIB[0].name} (${LIB[0].group_key})`, sets: 3, reps: 12, rest_seconds: 60, notes: "ok" },
+    ] }] });
+    const r = await generateDraft({ kind: "treino", facts: FACTS, type: type("hipertrofia"), library: LIB, method: null, call: mixed });
+    expect(r.mode).toBe("openai");
+    const txt = JSON.stringify(r.payload);
+    expect(txt).not.toContain("Supino inventado"); expect(txt).toContain("Puxada neutra na polia"); expect(txt).not.toContain(`(${LIB[0].group_key})`);
+    const ex = (r.payload as { workouts: { exercises: { sets: number; reps: number; rest_seconds: number; notes: string }[] }[] }).workouts[0].exercises[0];
+    expect(ex.sets).toBe(1); expect(ex.reps).toBe(1); expect(ex.rest_seconds).toBe(0); expect(ex.notes.length).toBeGreaterThan(0);
+  });
   it("dieta pelo modelo é validada (total absurdo é rejeitado)", async () => {
     const meals = [{ time: "07:00", name: "Café", items: ["x"], calories: 9000 }];
     const r = await generateDraft({ kind: "dieta", facts: FACTS, type: type("emagrecimento"), library: [], method: null, call: async () => ({ title: "t", meals }) });

@@ -21,11 +21,44 @@ export function validateNutrition(d: NutritionDraft): string[] {
 const key = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 
 export function canonicalizeWorkout(d: WorkoutDraft, library: readonly LibraryExercise[]): void {
-  const by = new Map(library.map((x) => [key(x.name), x]));
+  // A lista vai ao modelo como "Nome (grupo)"; ele às vezes devolve o grupo junto do nome.
+  const by = new Map<string, LibraryExercise>();
+  for (const x of library) { by.set(key(`${x.name} (${x.group_key})`), x); by.set(key(`${x.name} (${x.group_label})`), x); }
+  for (const x of library) by.set(key(x.name), x);
   for (const w of d.workouts) for (const ex of w.exercises) {
     const hit = by.get(key(ex.name));
     if (hit) { ex.name = hit.name; if (!ex.muscle_groups?.length) ex.muscle_groups = [hit.group_key]; }
   }
+}
+
+const DEFAULT_NOTE = "Execute com controle, amplitude confortável e boa postura.";
+const clampInt = (v: unknown, min: number, max: number, dflt: number): number => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
+};
+
+/**
+ * Conserta o rascunho da IA em vez de jogá-lo fora: exercício fora da biblioteca sai, números ficam nos limites,
+ * instrução vazia ganha uma padrão e treino que ficou sem exercício sai. Devolve quantos exercícios tirou.
+ */
+export function repairWorkout(d: WorkoutDraft, library: readonly LibraryExercise[]): number {
+  const names = new Set(library.map((x) => key(x.name)));
+  let dropped = 0;
+  d.workouts = (d.workouts ?? []).map((w) => {
+    const kept = (w.exercises ?? []).filter((ex) => {
+      const ok = typeof ex.name === "string" && names.has(key(ex.name));
+      if (!ok) dropped++;
+      return ok;
+    }).slice(0, 14).map((ex) => ({
+      ...ex,
+      sets: clampInt(ex.sets, 1, 8, 3),
+      reps: clampInt(ex.reps, 1, 100, 12),
+      rest_seconds: clampInt(ex.rest_seconds, 0, 1800, 60),
+      notes: (String(ex.notes ?? "").trim() || DEFAULT_NOTE).slice(0, 500),
+    }));
+    return { ...w, name: String(w.name ?? "").trim() || `Treino ${w.letter || ""}`.trim(), exercises: kept };
+  }).filter((w) => w.exercises.length > 0).slice(0, 7);
+  return dropped;
 }
 
 export function validateWorkout(d: WorkoutDraft, library: readonly LibraryExercise[]): string[] {
