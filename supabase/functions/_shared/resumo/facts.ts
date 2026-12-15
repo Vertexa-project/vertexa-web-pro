@@ -57,13 +57,15 @@ function ficha(p: PatientBasics): { fact: Fact | null; source: Source | null } {
 }
 
 // ───────────────────────────── pré-consulta
-export interface PreQuestion { id: string; label: string }
+export interface PreQuestion { id: string; label: string; section?: string }
 export interface PreInput {
   id: string;
   sentAt: string | null;
   answeredAt: string | null;
   questions: PreQuestion[];
   answers: Record<string, string>;
+  /** Especialidade escolhida pelo paciente (#1497): cardio | nutri | ambas. */
+  area?: string | null;
 }
 export interface ExamFile {
   id: string;
@@ -86,6 +88,8 @@ const GROUPS: Array<{ label: string; ids: string[] }> = [
   { label: "Dúvidas", ids: ["duvidas"] },
 ];
 
+const AREA_LABEL: Record<string, string> = { cardio: "Cardiologia", nutri: "Nutrição", ambas: "Cardiologia e Nutrição" };
+
 export function preConsultaFacts(patient: PatientBasics, pre: PreInput, files: ExamFile[]): FactSet {
   const facts: Fact[] = [];
   const sources: Source[] = [];
@@ -98,7 +102,7 @@ export function preConsultaFacts(patient: PatientBasics, pre: PreInput, files: E
   const byId = new Map(pre.questions.map((q) => [q.id, q] as const));
   const known = new Set(GROUPS.flatMap((g) => g.ids));
   const pcSrc: Source = {
-    id: "pre", kind: "pre_consulta", label: pre.answeredAt ? "Respostas da pré-consulta" : "Respostas parciais da pré-consulta", date: dateBR(pre.answeredAt ?? pre.sentAt),
+    id: "pre", kind: "pre_consulta", label: `${pre.answeredAt ? "Respostas da pré-consulta" : "Respostas parciais da pré-consulta"}${AREA_LABEL[pre.area ?? ""] ? ` (${AREA_LABEL[pre.area ?? ""]})` : ""}`, date: dateBR(pre.answeredAt ?? pre.sentAt),
   };
   const pcFacts: Fact[] = [];
   for (const g of GROUPS) {
@@ -107,7 +111,11 @@ export function preConsultaFacts(patient: PatientBasics, pre: PreInput, files: E
   }
   for (const q of pre.questions) {
     if (!known.has(q.id) && answer(q.id)) {
-      pcFacts.push({ id: `pre.${q.id}`, sourceId: "pre", topic: clip(q.label.replace(/[?:]\s*$/, ""), 60), text: (answer(q.id) as string).slice(0, FACT_MAX), date: pcSrc.date });
+      const short = clip(q.label.replace(/[?:]\s*$/, ""), 60);
+      const section = oneLine(q.section);
+      // Pergunta de seção (#1497): o tópico é o título da seção; a pergunta curta vai no texto para a resposta ("Às vezes") não ficar solta.
+      if (section) pcFacts.push({ id: `pre.${q.id}`, sourceId: "pre", topic: clip(section, 80), text: `${clip(q.label.split("?")[0] ?? q.label, 90)}: ${answer(q.id) as string}`.slice(0, FACT_MAX), date: pcSrc.date });
+      else pcFacts.push({ id: `pre.${q.id}`, sourceId: "pre", topic: short, text: (answer(q.id) as string).slice(0, FACT_MAX), date: pcSrc.date });
     }
   }
   if (pcFacts.length) { facts.push(...pcFacts); sources.push(pcSrc); }
