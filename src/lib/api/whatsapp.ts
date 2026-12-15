@@ -61,6 +61,8 @@ export interface WaMessage {
   error: string | null;
   sent_by_name: string | null;
   occurred_at: string;
+  /** 'celular' = escrita no app WhatsApp Business do celular da clínica (coexistência); 'vertexa' = enviada por aqui. */
+  source?: "vertexa" | "celular";
 }
 export interface WaNote { id: string; body: string; author_name: string | null; created_at: string }
 export interface WaAttendant { professional_id: string; full_name: string }
@@ -99,6 +101,13 @@ export const saveWaConnection = (i: { clinicId: string; phoneNumberId: string; w
 export const disconnectWa = (clinicId: string) => rpc<WaSetup>("wa_disconnect", { p_clinic: clinicId });
 export const checkWaOnMeta = (clinicId: string) =>
   invokeWa<{ connected: boolean; display_phone?: string | null; verified_name?: string | null; quality?: string | null; error?: string }>({ action: "check", clinic_id: clinicId });
+
+export interface WaEsConfig { enabled: boolean; app_id: string | null; config_id: string | null }
+export interface WaEsResult { connected: boolean; display_phone: string | null; verified_name: string | null; coexistence: boolean }
+/** Dados públicos do Embedded Signup (App ID e config_id); enabled=false enquanto o app não foi liberado na Meta. */
+export const getWaEsConfig = (clinicId: string) => invokeWa<WaEsConfig>({ action: "es_config", clinic_id: clinicId });
+export const completeWaEs = (i: { clinicId: string; code: string; wabaId: string; phoneNumberId: string }) =>
+  invokeWa<WaEsResult>({ action: "es_complete", clinic_id: i.clinicId, code: i.code, waba_id: i.wabaId, phone_number_id: i.phoneNumberId });
 
 export const listWaLeads = (clinicId: string, f: WaLeadFilters = {}) =>
   rpc<WaLead[]>("wa_list_leads", { p_clinic: clinicId, p_search: f.search?.trim() || null, p_stage: f.stage ?? null, p_assigned: f.assigned ?? null, p_limit: f.limit ?? 60, p_offset: f.offset ?? 0 });

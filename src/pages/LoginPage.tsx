@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 
 import { Brand, BrandMark } from "@/components/Brand";
@@ -197,6 +197,10 @@ export function LoginPage() {
               Cadastre-se
             </button>
           </p>
+          <nav aria-label="Páginas legais" className="mt-4 flex justify-center gap-4 text-xs text-muted-foreground">
+            <Link to="/privacidade" className="hover:text-foreground hover:underline">Política de privacidade</Link>
+            <Link to="/exclusao-de-dados" className="hover:text-foreground hover:underline">Exclusão de dados</Link>
+          </nav>
         </div>
       </div>
     </div>

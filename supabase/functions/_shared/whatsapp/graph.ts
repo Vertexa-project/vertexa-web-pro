@@ -74,16 +74,40 @@ export async function graphGet(f: FetchLike, path: string, token: string, timeou
   return json;
 }
 
-export interface PhoneInfo { displayPhone: string | null; verifiedName: string | null; quality: string | null; status: string | null }
+export interface PhoneInfo { displayPhone: string | null; verifiedName: string | null; quality: string | null; status: string | null; isOnBizApp: boolean | null }
 
 export async function getPhoneNumber(f: FetchLike, phoneNumberId: string, token: string): Promise<PhoneInfo> {
-  const j = await graphGet(f, `${phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,status`, token);
+  const j = await graphGet(f, `${phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,status,is_on_biz_app,platform_type`, token);
   return {
     displayPhone: typeof j.display_phone_number === "string" ? j.display_phone_number : null,
     verifiedName: typeof j.verified_name === "string" ? j.verified_name : null,
     quality: typeof j.quality_rating === "string" ? j.quality_rating : null,
     status: typeof j.status === "string" ? j.status : null,
+    isOnBizApp: typeof j.is_on_biz_app === "boolean" ? j.is_on_biz_app : null,
   };
+}
+
+// ───────── Embedded Signup (coexistência): troca do code, inscrição do app na WABA
+/** Versão da Graph usada no Embedded Signup (a mesma do FB.init na tela). */
+export const ES_GRAPH_VERSION = "v23.0";
+
+/** code do Embedded Signup → token de negócio da clínica. O App Secret vai na URL (exigência da Meta) e NUNCA é logado. */
+export async function exchangeCode(f: FetchLike, appId: string, appSecret: string, code: string, timeoutMs = 12000): Promise<string> {
+  const q = new URLSearchParams({ client_id: appId, client_secret: appSecret, code });
+  const res = await call(f, graphUrl(`oauth/access_token?${q.toString()}`, ES_GRAPH_VERSION), { method: "GET" }, timeoutMs);
+  const json = await parse(res);
+  if (!res.ok) throw toError(res, json);
+  const token = typeof json.access_token === "string" ? json.access_token : "";
+  if (!token) throw new GraphError("Resposta da Meta sem token", "other", res.status, null, false);
+  return token;
+}
+
+/** Inscreve o app do Vertexa nos eventos da WABA da clínica. No coexist NÃO se chama /register: o número já está registrado. */
+export async function subscribeApp(f: FetchLike, wabaId: string, token: string, timeoutMs = 12000): Promise<void> {
+  const res = await call(f, graphUrl(`${wabaId}/subscribed_apps`, ES_GRAPH_VERSION), { method: "POST", headers: { Authorization: `Bearer ${token}` } }, timeoutMs);
+  const json = await parse(res);
+  if (!res.ok) throw toError(res, json);
+  if (json.success === false) throw new GraphError("A Meta não inscreveu o app na conta.", "other", res.status, null, false);
 }
 
 /** O número pertence mesmo a esta conta (WABA)? Lê a lista de números da WABA. */

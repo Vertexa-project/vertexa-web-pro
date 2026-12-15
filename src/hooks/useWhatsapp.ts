@@ -26,6 +26,9 @@ export const useWaAccess = (clinicId: string | null) =>
 export const useWaSetup = (clinicId: string | null, on: boolean) =>
   useQuery({ queryKey: [...K, "setup", clinicId], queryFn: () => api.getWaSetup(clinicId as string), enabled: Boolean(clinicId) && on, retry: false });
 
+export const useWaEsConfig = (clinicId: string | null) =>
+  useQuery({ queryKey: [...K, "es-config", clinicId], queryFn: () => api.getWaEsConfig(clinicId as string), enabled: Boolean(clinicId), staleTime: 5 * 60_000, retry: false });
+
 export const useWaLeads = (clinicId: string | null, filters: api.WaLeadFilters, on = true) =>
   useQuery({ queryKey: [...K, "leads", clinicId, filters], queryFn: () => api.listWaLeads(clinicId as string, filters), enabled: Boolean(clinicId) && on, refetchInterval: POLL_LIST, retry: false });
 
@@ -51,6 +54,10 @@ function useInvalidate() {
 export function useSaveWaConnection(clinicId: string) {
   const inv = useInvalidate();
   return useMutation({ mutationFn: (i: { phoneNumberId: string; wabaId: string; appSecret: string; accessToken: string }) => api.saveWaConnection({ clinicId, ...i }), onSuccess: inv });
+}
+export function useCompleteWaEs(clinicId: string) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (i: { code: string; wabaId: string; phoneNumberId: string }) => api.completeWaEs({ clinicId, ...i }), onSettled: inv });
 }
 export function useDisconnectWa(clinicId: string) {
   const inv = useInvalidate();

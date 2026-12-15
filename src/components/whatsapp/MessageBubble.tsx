@@ -58,6 +58,7 @@ export function MessageBubble({ m, onRetry }: { m: WaMessage; onRetry?: (id: str
         {hasMedia ? <Media m={m} /> : null}
         {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
         <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
+          {mine && m.source === "celular" ? <span data-testid="wa-from-phone" className="rounded bg-muted px-1 py-px text-[10px] font-medium">pelo celular</span> : null}
           {mine && m.sent_by_name ? <span className="truncate">{m.sent_by_name}</span> : null}
           <span>{time}</span>
           {mine ? <Ticks status={m.status} /> : null}

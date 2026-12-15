@@ -2,7 +2,7 @@
 // rodam com o JWT da pessoa); aqui só se fala com a Meta e se despacha a fila. Dependências injetadas: testável sem rede nem banco.
 import { dispatchMany, type ClaimedRow, type DispatchDeps, type DispatchOutcome, type Secrets } from "./dispatch.ts";
 import {
-  buildTemplatePayload, buildTextPayload, friendlyGraphError, GraphError, getPhoneNumber, listApprovedTemplates, renderTemplate, wabaHasPhone,
+  buildTemplatePayload, buildTextPayload, exchangeCode, friendlyGraphError, GraphError, getPhoneNumber, listApprovedTemplates, renderTemplate, subscribeApp, wabaHasPhone,
   type FetchLike, type TemplateVar, type WaTemplate,
 } from "./graph.ts";
 import { MEDIA_BUCKET, storeInboundMedia, type MediaDeps } from "./media.ts";
@@ -12,8 +12,14 @@ export interface PrepareRow { outbox_id: string; message_id: string; status: str
 export interface MediaRef { clinic_id: string; lead_id: string; media_id: string | null; media_mime: string | null; media_path: string | null; media_state: string; direction: string }
 export class DbError extends Error { constructor(public hint: string, message?: string) { super(message ?? hint); } }
 
+/** Segredos da PLATAFORMA (app Vertexa na Meta), um só para todas as clínicas. Vindos do ambiente da função; nulo = recurso desligado. */
+export interface EsEnv { appId: string | null; appSecret: string | null; configId: string | null }
+
 export interface AdminDeps {
   fetchImpl: FetchLike;
+  esEnv(): EsEnv;
+  /** Grava a conexão COMO O USUÁRIO (wa_save_connection confere admin e plano). */
+  saveConnection(a: { clinicId: string; phoneNumberId: string; wabaId: string; appSecret: string; accessToken: string }): Promise<void>;
   /** RPC como o usuário: lança DbError(hint) se não pode. */
   checkAccess(clinicId: string, admin: boolean): Promise<void>;
   secrets(clinicId: string): Promise<Secrets | null>;
@@ -28,6 +34,7 @@ export interface AdminDeps {
 }
 
 export interface AdminResponse { status: number; body: Record<string, unknown> }
+const DIGITS = /^[0-9]{5,25}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ok = (body: Record<string, unknown>, status = 200): AdminResponse => ({ status, body });
 const fail = (status: number, error: string, message?: string): AdminResponse => ({ status, body: { error, ...(message ? { message } : {}) } });
@@ -35,6 +42,7 @@ const fail = (status: number, error: string, message?: string): AdminResponse =>
 const HINT_STATUS: Record<string, number> = {
   WA_NOT_AUTHENTICATED: 401, WA_FORBIDDEN: 403, WA_ADMIN_ONLY: 403, WA_PLAN_REQUIRED: 403, WA_LEAD_NOT_FOUND: 404, WA_MESSAGE_NOT_FOUND: 404,
   WA_WINDOW_CLOSED: 409, WA_NOT_CONNECTED: 409, WA_NOT_RETRYABLE: 409, WA_BAD_TEXT: 422, WA_BAD_TEMPLATE: 422,
+  WA_PHONE_IN_USE: 409, WA_BAD_PHONE_NUMBER_ID: 422, WA_BAD_WABA_ID: 422, WA_BAD_APP_SECRET: 422, WA_BAD_TOKEN: 422,
 };
 
 export function buildOutboundPayload(row: ClaimedRow): unknown {
@@ -67,7 +75,7 @@ export async function handleAdmin(input: unknown, d: AdminDeps): Promise<AdminRe
       const ref = await d.mediaRef(mid); // RPC como o usuário: papel + plano + clínica da mensagem
       let path = ref.media_state === "stored" ? ref.media_path : null;
       if (!path) {
-        if (ref.direction !== "in" || !ref.media_id) return fail(404, "no_media");
+        if (!ref.media_id) return fail(404, "no_media"); // recebida ou eco do celular; saída do Vertexa não tem media_id
         const r = await storeInboundMedia({ messageId: mid, clinicId: ref.clinic_id, leadId: ref.lead_id, mediaId: ref.media_id }, { ...d.media, fetchImpl: d.fetchImpl });
         if (!r.ok || !r.path) return fail(502, "media_unavailable", "Não foi possível baixar a mídia da Meta agora. Tente de novo.");
         path = r.path;
@@ -92,6 +100,40 @@ export async function handleAdmin(input: unknown, d: AdminDeps): Promise<AdminRe
         const msg = e.kind === "param" && e.message.startsWith("Este número") ? e.message : friendlyGraphError(e);
         await d.applyCheck(clinicId, false, null, null, null, msg);
         return ok({ connected: false, error: msg });
+      }
+    }
+
+    if (action === "es_config") { // dados PÚBLICOS para abrir o Embedded Signup; o App Secret nunca sai daqui
+      await d.checkAccess(clinicId, true);
+      const e = d.esEnv();
+      const enabled = Boolean(e.appId && e.appSecret && e.configId);
+      return ok({ enabled, app_id: enabled ? e.appId : null, config_id: enabled ? e.configId : null });
+    }
+
+    if (action === "es_complete") {
+      await d.checkAccess(clinicId, true);
+      const e = d.esEnv();
+      if (!e.appId || !e.appSecret || !e.configId) return fail(409, "feature_disabled", "A conexão rápida ainda não foi liberada para o app Vertexa na Meta.");
+      const code = str(i.code, 2048), wabaId = str(i.waba_id, 30), pid = str(i.phone_number_id, 30);
+      if (!code || !/^[A-Za-z0-9._~-]{10,2048}$/.test(code)) return fail(422, "bad_code");
+      if (!wabaId || !DIGITS.test(wabaId)) return fail(422, "bad_waba_id");
+      if (!pid || !DIGITS.test(pid)) return fail(422, "bad_phone_number_id");
+      try {
+        let token: string;
+        try { token = await exchangeCode(d.fetchImpl, e.appId, e.appSecret, code); } catch (x) {
+          if (!(x instanceof GraphError) || x.kind === "network" || x.kind === "server") throw x;
+          return fail(422, "META_CODE_REJECTED", "A Meta recusou a conexão (o código venceu ou já foi usado). Clique em Conectar com a Meta e tente de novo.");
+        }
+        await subscribeApp(d.fetchImpl, wabaId, token);
+        const info = await getPhoneNumber(d.fetchImpl, pid, token);
+        if (!(await wabaHasPhone(d.fetchImpl, wabaId, pid, token))) return fail(422, "WA_PHONE_NOT_IN_WABA", "Este número não pertence à conta do WhatsApp Business informada.");
+        // Mesma gravação da tela manual (confere admin e plano com o JWT da pessoa); App Secret = o da plataforma.
+        await d.saveConnection({ clinicId, phoneNumberId: pid, wabaId, appSecret: e.appSecret, accessToken: token });
+        await d.applyCheck(clinicId, true, info.displayPhone, info.verifiedName, info.quality, null);
+        return ok({ connected: true, display_phone: info.displayPhone, verified_name: info.verifiedName, coexistence: info.isOnBizApp === true });
+      } catch (err) {
+        if (err instanceof GraphError) return fail(err.kind === "network" || err.kind === "server" ? 502 : 422, `META_${err.kind.toUpperCase()}`, friendlyGraphError(err));
+        throw err;
       }
     }
 

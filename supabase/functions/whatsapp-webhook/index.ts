@@ -38,6 +38,14 @@ Deno.serve(async (req: Request) => {
         if (error) throw new Error("db"); // 500 → a Meta reenvia; o wamid garante que não duplica
         return data as IngestResult;
       },
+      ingestEcho: async (e) => {
+        const { data, error } = await db.rpc("wa_ingest_echo", {
+          p_phone_number_id: e.phoneNumberId, p_wamid: e.wamid, p_to: e.to, p_type: e.type, p_body: e.body,
+          p_media_id: e.mediaId, p_mime: e.mime, p_filename: e.filename, p_ts: e.ts.toISOString(),
+        });
+        if (error) throw new Error("db");
+        return data as IngestResult;
+      },
       applyStatus: async (e) => {
         const { error } = await db.rpc("wa_apply_status", { p_phone_number_id: e.phoneNumberId, p_wamid: e.wamid, p_status: e.status, p_ts: e.ts.toISOString(), p_error: e.error });
         if (error) throw new Error("db");
