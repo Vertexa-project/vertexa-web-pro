@@ -128,3 +128,16 @@ describe("Gestão: sub-abas só para quem pode", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("SectionTabs no celular (aba aberta fora da vista)", () => {
+  it("rola a barra até a aba aberta ficar inteira à vista", () => {
+    const tabs = ["a", "b", "c", "d"].map((k) => ({ to: `/x/${k}`, label: `Aba ${k}`, match: [`/x/${k}`] }));
+    const offs: Record<string, number> = { "Aba a": 0, "Aba b": 120, "Aba c": 240, "Aba d": 360 };
+    const ol = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) { return offs[this.textContent ?? ""] ?? 0; });
+    const ow = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => 130);
+    const cw = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => 390);
+    render(<MemoryRouter initialEntries={["/x/d"]}><SectionTabs tabs={tabs} label="Seções" /></MemoryRouter>);
+    expect(screen.getByRole("navigation", { name: "Seções" }).scrollLeft).toBe(344);
+    ol.mockRestore(); ow.mockRestore(); cw.mockRestore();
+  });
+});

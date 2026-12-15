@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { activeSectionTab, type SectionTab } from "@/lib/domain/gestaoNav";
@@ -10,9 +11,20 @@ import { cn } from "@/lib/utils";
 export function SectionTabs({ tabs, label, dense = false }: { tabs: SectionTab[]; label: string; dense?: boolean }) {
   const { pathname } = useLocation();
   const active = activeSectionTab(tabs, pathname);
+  const navRef = useRef<HTMLElement>(null);
+  // No celular a barra rola de lado: a aba aberta precisa ficar inteira à vista (não «Novida…» cortada na borda).
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !el) return;
+    const left = el.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + el.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, left - 16);
+    }
+  }, [active?.to]);
   if (tabs.length === 0) return null;
   return (
-    <nav aria-label={label} className="min-w-0 max-w-full overflow-x-auto border-b border-border">
+    <nav ref={navRef} aria-label={label} className="min-w-0 max-w-full overflow-x-auto border-b border-border">
       <ul className="flex w-max min-w-full gap-1">
         {tabs.map((t) => {
           const on = active?.to === t.to;
