@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts,.tsx --max-warnings 0",
     "test": "vitest run",
+    "pdf:preview": "node scripts/pdf-preview.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
