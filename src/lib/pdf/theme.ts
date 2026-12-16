@@ -69,8 +69,9 @@ export function vriColor(level: string | null | undefined): {
 
 // ---- Tipografia (famílias registradas em fonts.ts) ----
 export const FONT = {
-  body: "Inter", // corpo/UI
-  display: "PlusJakarta", // títulos, números de métrica, wordmark
+  body: "Geist", // texto
+  display: "Geist", // títulos e números (peso 300 nos números grandes)
+  mono: "GeistMono", // rótulos e dados em caixa alta
 } as const;
 
 // ---- Página (A4 em pontos PDF) ----

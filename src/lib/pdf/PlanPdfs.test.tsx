@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import path from "node:path";
-import { Font, pdf } from "@react-pdf/renderer";
+import { pdf } from "@react-pdf/renderer";
 
 import { NutritionPlanPdf, WorkoutPlanPdf, type PlanPdfContext } from "./PlanPdfs";
 import { pdfBrandOf } from "@/lib/domain/deliveries";
+import { registerDiskFonts } from "./preview/diskFonts";
 
-// Mesmas famílias do registerReportFonts, com os .woff direto do disco (o import do Vite vira URL e não existe no runner).
-const fontFile = (pkg: string, f: string) => path.join(process.cwd(), "node_modules", "@fontsource", pkg, "files", f);
-Font.register({ family: "Inter", fonts: [400, 500, 600, 700].map((w) => ({ src: fontFile("inter", `inter-latin-${w}-normal.woff`), fontWeight: w })) });
-Font.register({ family: "PlusJakarta", fonts: [600, 700, 800].map((w) => ({ src: fontFile("plus-jakarta-sans", `plus-jakarta-sans-latin-${w}-normal.woff`), fontWeight: w })) });
+registerDiskFonts();
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 

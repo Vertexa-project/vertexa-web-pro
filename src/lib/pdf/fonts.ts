@@ -1,47 +1,54 @@
 /**
- * Registro das fontes da marca no @react-pdf/renderer para o PDF casar com o web:
- * corpo = Inter, display = Plus Jakarta Sans (mesma escolha do tailwind.config.ts).
+ * Registro das fontes da marca no @react-pdf/renderer (guia do redesign dos PDFs, Quadro #3180):
+ * texto = Geist (300 números grandes, 400 texto, 500 e 600 ênfase), rótulos e dados = Geist Mono
+ * (400 e 500). Nunca negrito acima de 18px: o 700 só existe para o texto pequeno legado.
  *
- * Formato: usamos os arquivos **.woff** do @fontsource (o Vite resolve o import para uma
- * URL de asset same-origin — sem CDN, sem CORS, funciona offline). @react-pdf suporta
- * TTF e WOFF; NÃO suporta WOFF2 (Brotli) no browser — por isso .woff, não .woff2.
+ * Formato: o react-pdf não lê WOFF2 (Brotli). Usamos os .woff estáticos do pacote @fontsource
+ * (latin, licença OFL-1.1) copiados para src/assets/fonts: o Vite resolve o import para uma URL de
+ * asset do próprio site, sem CDN, sem CORS e funciona offline. Os testes e o harness registram as
+ * mesmas famílias por caminho de disco (preview/diskFonts.ts, que lê FONT_FILES daqui).
  */
 import { Font } from "@react-pdf/renderer";
 
-import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff";
-import inter500 from "@fontsource/inter/files/inter-latin-500-normal.woff";
-import inter600 from "@fontsource/inter/files/inter-latin-600-normal.woff";
-import inter700 from "@fontsource/inter/files/inter-latin-700-normal.woff";
-import jakarta600 from "@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff";
-import jakarta700 from "@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff";
-import jakarta800 from "@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff";
+import geist300 from "@/assets/fonts/geist-latin-300-normal.woff";
+import geist400 from "@/assets/fonts/geist-latin-400-normal.woff";
+import geist500 from "@/assets/fonts/geist-latin-500-normal.woff";
+import geist600 from "@/assets/fonts/geist-latin-600-normal.woff";
+import geist700 from "@/assets/fonts/geist-latin-700-normal.woff";
+import mono400 from "@/assets/fonts/geist-mono-latin-400-normal.woff";
+import mono500 from "@/assets/fonts/geist-mono-latin-500-normal.woff";
+
+/** Famílias, pesos e nomes de arquivo (em src/assets/fonts). Fonte única para o registro e para o runner de testes. */
+export const FONT_FILES = {
+  Geist: [300, 400, 500, 600, 700].map((w) => ({ weight: w, file: `geist-latin-${w}-normal.woff` })),
+  GeistMono: [400, 500].map((w) => ({ weight: w, file: `geist-mono-latin-${w}-normal.woff` })),
+} as const;
 
 let registered = false;
 
-/** Idempotente — chamar antes de gerar qualquer relatório. */
+/** Idempotente: chamar antes de gerar qualquer PDF. */
 export function registerReportFonts(): void {
   if (registered) return;
   registered = true;
 
   Font.register({
-    family: "Inter",
+    family: "Geist",
     fonts: [
-      { src: inter400, fontWeight: 400 },
-      { src: inter500, fontWeight: 500 },
-      { src: inter600, fontWeight: 600 },
-      { src: inter700, fontWeight: 700 },
+      { src: geist300, fontWeight: 300 },
+      { src: geist400, fontWeight: 400 },
+      { src: geist500, fontWeight: 500 },
+      { src: geist600, fontWeight: 600 },
+      { src: geist700, fontWeight: 700 },
     ],
   });
-
   Font.register({
-    family: "PlusJakarta",
+    family: "GeistMono",
     fonts: [
-      { src: jakarta600, fontWeight: 600 },
-      { src: jakarta700, fontWeight: 700 },
-      { src: jakarta800, fontWeight: 800 },
+      { src: mono400, fontWeight: 400 },
+      { src: mono500, fontWeight: 500 },
     ],
   });
 
-  // Sem hifenização automática (quebraria "palavras" como "Bioimpedância" com hífens feios).
+  // Sem hifenização automática (quebraria palavras como "Bioimpedância" com hífens).
   Font.registerHyphenationCallback((word) => [word]);
 }

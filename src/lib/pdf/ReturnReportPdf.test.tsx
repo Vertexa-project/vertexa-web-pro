@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { Font, pdf } from "@react-pdf/renderer";
+import path from "node:path";
+import { pdf } from "@react-pdf/renderer";
 
 import { ReturnReportPdf } from "./ReturnReportPdf";
 import type { PlanPdfContext } from "./PlanPdfs";
 import { buildReturnReportDraft, DEFAULT_MILESTONES, type ReturnReportSource } from "@/lib/domain/returnReport";
 import { pdfBrandOf } from "@/lib/domain/deliveries";
+import { registerDiskFonts } from "./preview/diskFonts";
 
-const fontFile = (pkg: string, f: string) => path.join(process.cwd(), "node_modules", "@fontsource", pkg, "files", f);
-Font.register({ family: "Inter", fonts: [400, 500, 600, 700].map((w) => ({ src: fontFile("inter", `inter-latin-${w}-normal.woff`), fontWeight: w })) });
-Font.register({ family: "PlusJakarta", fonts: [600, 700, 800].map((w) => ({ src: fontFile("plus-jakarta-sans", `plus-jakarta-sans-latin-${w}-normal.woff`), fontWeight: w })) });
+registerDiskFonts();
 
 // Sem logo: o runner de teste (jsdom) não aceita o buffer de imagem do react-pdf (mesmo caso do PlanPdfs.test); a marca entra por nome e cor.
 const ctx: PlanPdfContext = (() => {
