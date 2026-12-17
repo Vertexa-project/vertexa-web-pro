@@ -1,0 +1,235 @@
+// @vitest-environment node
+/**
+ * Regras dos PDFs conferidas no arquivo gerado (Quadro #3180, D228): leem o PDF com o pdfjs, como um leitor de verdade, e não o modelo.
+ * Cobrem cor da clínica em todos os documentos, palavra partida, travessão, fonte padrão (Helvetica), faixa de demonstração, assinatura
+ * do pedido de exames, VRI com cobertura, pesagem inconsistente e série vazia do treino.
+ */
+import { describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.PDF_PREVIEW_BRAND = "#0E7490"; // cor da clínica de teste (azul-petróleo); lida pelas fixtures
+});
+
+import type { DocFull } from "@/lib/api/clinicalDocs";
+import type { IssuedExamBlock } from "@/lib/domain/examRequest";
+import { ClinicalDocumentPdf } from "./ClinicalDocumentPdf";
+import { ClosingPdf } from "./ClosingPdf";
+import { EvolutionReportDoc } from "./EvolutionReport";
+import { ExamRequestPdf } from "./ExamRequestPdf";
+import { PointsReportDoc } from "./PointsReport";
+import { WorkoutPlanPdf } from "./PlanPdfs";
+import { fontSafe, Text } from "./pdfText";
+import { brandTokens, contrastRatio, TOKENS } from "./theme";
+import { PREVIEW_DOCS } from "./preview/documents";
+import { registerDiskFonts } from "./preview/diskFonts";
+import { inspectPdf, renderBytes } from "./preview/pdfInspect";
+import * as F from "./preview/fixtures";
+
+registerDiskFonts();
+
+const CLINIC = "#0E7490";
+const ORANGE = "#FF4D1F";
+const allLines = (pages: Awaited<ReturnType<typeof inspectPdf>>) => pages.flatMap((p) => p.lines);
+/** Texto da página como lido em sequência: os itens do pdfjs vêm em pedaços, então junta e normaliza espaços. */
+const flat = (pages: Awaited<ReturnType<typeof inspectPdf>>) => allLines(pages).join(" ").replace(/\s+/g, " ");
+const render = async (el: unknown) => inspectPdf(await renderBytes(el));
+const words = (text: string) => text.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).filter(Boolean);
+
+describe("cor da clínica em todos os PDFs", () => {
+  it("cada documento do painel usa a cor cadastrada e nenhum sai com o laranja fixo", async () => {
+    for (const d of PREVIEW_DOCS) {
+      const pages = await render(d.element());
+      const fills = new Set(pages.flatMap((p) => [...p.fills]));
+      expect(fills.has(CLINIC), `${d.name} sem a cor da clínica`).toBe(true);
+      expect(fills.has(ORANGE), `${d.name} com laranja fixo`).toBe(false);
+    }
+  }, 240000);
+
+  it("sem cor cadastrada, o laranja Vertexa (#FF4D1F) vale em receita, pedido de exames, pontos e fechamento", async () => {
+    const docs = [
+      <ClinicalDocumentPdf key="r" doc={F.DOC_RECEITA} />,
+      <ExamRequestPdf key="e" doc={F.DOC_EXAMES} blocks={F.EXAM_BLOCKS} />,
+      <PointsReportDoc key="p" data={{ ...F.pointsData(), brand: null }} />,
+      <ClosingPdf key="c" period="2026-11" rows={F.CLOSING_ROWS} totals={F.CLOSING_TOTALS} />,
+    ];
+    for (const el of docs) {
+      const fills = new Set((await render(el)).flatMap((p) => [...p.fills]));
+      expect(fills.has(ORANGE), String(el.key)).toBe(true);
+      expect(fills.has(CLINIC), String(el.key)).toBe(false);
+    }
+  }, 120000);
+
+  it("cor clara demais para texto branco: só o fundo do bloco escurece (4,5:1); sem cor, #FF4D1F exato", async () => {
+    const yellow = "#FFE600";
+    const t = brandTokens(yellow);
+    expect(t.brand).toBe(yellow);
+    expect(contrastRatio(t.brandBg, TOKENS.white)).toBeGreaterThanOrEqual(4.5);
+    expect(t.brandBg).not.toBe(yellow);
+    expect(brandTokens(null).brandBg).toBe(ORANGE);
+    expect(brandTokens("#0E7490").brandBg).toBe(CLINIC); // já passa: não escurece
+    const fills = new Set((await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} brand={{ logoUri: null, color: yellow }} />)).flatMap((p) => [...p.fills]));
+    expect(fills.has(t.brandBg)).toBe(true);
+    expect(fills.has(yellow)).toBe(false);
+  }, 60000);
+});
+
+describe("texto corrido", () => {
+  const SOURCE = [
+    "Bioimpedanciometria elétrica para análise da composição corporal, preferencialmente multifrequencial e segmentar",
+    "Paciente em acompanhamento para tratamento de redução de gordura corporal com objetivo de emagrecimento. Exame indicado para avaliação inicial e acompanhamento da composição corporal, monitorização da preservação de massa magra durante o emagrecimento e orientação dos ajustes nutricionais e do treinamento físico. Peso registrado no atendimento recente.",
+    "Realizar preferencialmente no mesmo aparelho e em horário semelhante nas avaliações subsequentes",
+    "Aguardar pelo menos 3 horas após a última refeição, conforme protocolo do serviço",
+    "Manter hidratação habitual, evitando desidratação ou ingestão excessiva de líquidos imediatamente antes",
+    "Realizar antes do treino e após recuperação do exercício anterior; evitar treino intenso nas 24-48 horas anteriores, respeitando eventual intervalo maior recomendado pelo serviço",
+    "Esvaziar a bexiga antes da avaliação",
+    "Usar roupas leves e seguir as orientações para contato adequado das mãos e dos pés com os eletrodos",
+    "Não suspender medicamentos por conta própria. Levar resultados anteriores para comparação",
+  ];
+  const BLOCK: IssuedExamBlock = {
+    position: 1, title: "Bioimpedância (composição corporal)", requests: SOURCE[0]!, justification: SOURCE[1]!,
+    cids: [{ code: "E66.9", label: "Obesidade não especificada" }], orientations: SOURCE.slice(2),
+  };
+  const vocab = new Set(words([...SOURCE, "Bioimpedância (composição corporal)", "Obesidade não especificada"].join(" ")));
+
+  it("nenhuma palavra sai partida no pedido de exames ('E xame', 'm assa', 'r itmo')", async () => {
+    const pages = await render(<ExamRequestPdf doc={F.DOC_EXAMES} blocks={[BLOCK]} brand={{ logoUri: null, color: CLINIC }} />);
+    const body = allLines(pages).join("\n");
+    expect(body).not.toMatch(/\bE xame|\bm assa|\br itmo/);
+    // toda palavra do texto do pedido, lida do arquivo, existe inteira no texto de origem
+    const wanted = new Set(words(SOURCE.join(" ")));
+    const found = words(allLines(pages).filter((l) => SOURCE.some((s) => s.includes(l.trim().slice(0, 12)) || s.includes(l.trim().slice(-12)))).join(" "));
+    for (const w of found) expect(vocab.has(w) || wanted.has(w), `palavra partida: "${w}"`).toBe(true);
+  }, 60000);
+
+  it("o Text da casca nunca parte palavra em larguras variadas, inclusive com o recado do Relatório de Pontos", async () => {
+    const msg = "Parabéns! Sua adesão está excelente e a consistência aparece nos seus números. Continue nesse ritmo até o retorno, você está no caminho certo. Exame de massa corporal.";
+    const { Document, Page, View } = await import("@react-pdf/renderer");
+    const els = [];
+    for (let w = 180; w < 330; w += 6) els.push(<View key={w} style={{ width: w, marginBottom: 4 }}><Text style={{ fontSize: 8.4 }}>{msg}</Text></View>);
+    const pages = await render(<Document><Page size="A4" style={{ fontFamily: "Geist", padding: 20 }}>{els}</Page></Document>);
+    const v = new Set(words(msg));
+    for (const l of allLines(pages)) for (const w of words(l)) expect(v.has(w), `palavra partida: "${w}" em "${l}"`).toBe(true);
+  }, 60000);
+
+  it("fontSafe troca o que o Geist não tem e tira o travessão do texto vindo do banco", () => {
+    expect(fontSafe("≈ 1.610 kcal/dia")).toBe("~ 1.610 kcal/dia");
+    expect(fontSafe("E66.9 — Obesidade")).toBe("E66.9 · Obesidade");
+    expect(fontSafe("Ótimo 👍 resultado")).toBe("Ótimo resultado");
+    expect(fontSafe("24–48 horas × 3")).toBe("24–48 horas × 3");
+  });
+});
+
+describe("todos os PDFs: sem travessão, sem null, sem Helvetica", () => {
+  it("texto e fontes de cada documento do painel", async () => {
+    for (const d of PREVIEW_DOCS) {
+      const bytes = await renderBytes(d.element());
+      const pages = await inspectPdf(bytes);
+      const text = allLines(pages).join("\n");
+      expect(text, `${d.name}: travessão`).not.toContain("—");
+      expect(text, `${d.name}: null/undefined`).not.toMatch(/\b(null|undefined)\b/);
+      for (const f of new Set(pages.flatMap((p) => [...p.fonts]))) expect(f, `${d.name}: fonte`).toMatch(/^Geist/);
+      expect(Buffer.from(bytes).toString("latin1"), `${d.name}: Helvetica embutida`).not.toContain("Helvetica");
+    }
+  }, 240000);
+});
+
+describe("receita e documentos clínicos", () => {
+  const demo: DocFull = { ...F.DOC_RECEITA, is_demo: true };
+  it("a faixa de demonstração fica em fluxo, acima do título, sem cobrir nada", async () => {
+    const pages = await render(<ClinicalDocumentPdf doc={demo} brand={{ logoUri: null, color: CLINIC }} />);
+    const items = pages[0]!.items;
+    const band = items.find((i) => i.str.startsWith("DEMONSTRAÇÃO,")); // faixa (o rodapé e a marca d'água não começam assim)
+    const title = items.find((i) => i.str.trim() === demo.title);
+    expect(band, "faixa").toBeTruthy();
+    expect(title, "título").toBeTruthy();
+    expect(band!.y).toBeGreaterThan(title!.y + title!.h); // faixa acima do título, sem sobrepor
+    expect(band!.y - title!.y).toBeGreaterThan(14);
+  }, 60000);
+
+  it("item da receita sai como '1. Nome', sem ponto solto antes", async () => {
+    const text = flat(await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} />));
+    expect(text).toContain("1. Medicamento fictício A");
+    expect(text).not.toMatch(/·\s+(1\.\s+)?Medicamento/);
+  }, 60000);
+});
+
+describe("pedido de exames: assinatura", () => {
+  const block = (n: number, extra = ""): IssuedExamBlock => ({
+    position: 1, title: "Perfil lipídico", requests: "Colesterol total e frações, triglicerídeos.", justification: `Acompanhamento cardiometabólico.${extra}`,
+    cids: [{ code: "E78.5", label: "Hiperlipidemia não especificada" }], orientations: Array.from({ length: n }, (_, i) => `Orientação número ${i + 1} para a realização do exame com preparo adequado do paciente.`),
+  });
+  const sign = (pages: Awaited<ReturnType<typeof inspectPdf>>, i: number) => pages[i]!.lines.some((l) => /^VTX-/.test(l.trim()));
+
+  it("conteúdo curto ou médio cabe com a assinatura na 1ª página (sem página quase vazia)", async () => {
+    for (const n of [2, 8]) {
+      const pages = await render(<ExamRequestPdf doc={F.DOC_EXAMES} blocks={[block(n)]} />);
+      expect(pages, `${n} orientações`).toHaveLength(1);
+      expect(sign(pages, 0)).toBe(true);
+    }
+  }, 120000);
+
+  it("conteúdo que não cabe quebra levando as últimas orientações junto da assinatura", async () => {
+    const pages = await render(<ExamRequestPdf doc={F.DOC_EXAMES} blocks={[block(26)]} />);
+    expect(pages.length).toBeGreaterThanOrEqual(2);
+    const last = pages[pages.length - 1]!;
+    expect(sign(pages, pages.length - 1)).toBe(true);
+    expect(last.lines.filter((l) => /Orientação número/.test(l)).length).toBeGreaterThanOrEqual(2);
+  }, 120000);
+});
+
+describe("VRI com cobertura nos PDFs", () => {
+  const points = (coverage: { daysWith: number; days: number } | null) => ({ ...F.pointsData(), brand: null, vri: { ...F.pointsData().vri!, score: 87, level: "alta", coverage } });
+  it("Relatório de Pontos: cobertura abaixo de 30% mostra o número e 'indicativo', sem 'Alta'; sempre com o texto dos dias", async () => {
+    const text = flat(await render(<PointsReportDoc data={points({ daysWith: 4, days: 30 })} />));
+    expect(text).toContain("4 de 30 dias com registro");
+    expect(text).toMatch(/indicativo/i);
+    expect(text).toContain("87");
+    expect(text).not.toMatch(/\bAlta\b/);
+  }, 60000);
+  it("de 30% a 50% mostra o nível e 'indicativo'; acima de 50% só o nível", async () => {
+    const mid = flat(await render(<PointsReportDoc data={points({ daysWith: 12, days: 30 })} />));
+    expect(mid).toContain("12 de 30 dias com registro");
+    expect(mid).toMatch(/\bAlta\b/);
+    expect(mid).toMatch(/indicativo/i);
+    const ok = flat(await render(<PointsReportDoc data={points({ daysWith: 20, days: 30 })} />));
+    expect(ok).toContain("20 de 30 dias com registro");
+    expect(ok).toMatch(/\bAlta\b/);
+    expect(ok).not.toMatch(/indicativo/i);
+  }, 120000);
+  it("Evolução: o VRI também traz a cobertura", async () => {
+    const d = { ...F.evolutionData(), adherence: { score: 87, level: "alta", streak: 3, weeklyRate: 40, coverage: { daysWith: 5, days: 40 } } };
+    const text = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(text).toContain("5 de 40 dias com registro");
+    expect(text).not.toMatch(/\bAlta\b/);
+  }, 60000);
+});
+
+describe("peso inconsistente no Relatório de Evolução", () => {
+  it("78,4 kg entre 70,8 e 68,9: × fora do traço, legenda, nota com data, peso e motivo; variação só com as validadas", async () => {
+    const pts = [
+      { date: "2026-05-29T10:00:00Z", weight: 70.8, source: "app" as const, method: null },
+      { date: "2026-07-08T10:00:00Z", weight: 78.4, source: "app" as const, method: null },
+      { date: "2026-08-17T10:00:00Z", weight: 78.4, source: "app" as const, method: null },
+      { date: "2026-08-27T10:00:00Z", weight: 68.9, source: "app" as const, method: null },
+    ];
+    const d = { ...F.evolutionData(), weightPoints: pts, assessments: [], startWeight: 70.8, currentWeight: 68.9 };
+    const text = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(text).toContain("× pesagem inconsistente, fora do cálculo");
+    expect(text).toMatch(/× 08\/07\/2026 · 78,4 kg · \+7,6 kg em 40 d contra a última pesagem validada/);
+    expect(text).toMatch(/× 17\/08\/2026 · 78,4 kg/);
+    expect(text).toContain("2 pesagens inconsistentes fora do cálculo");
+    expect(text).toMatch(/−1,9/); // variação 70,8 -> 68,9 só com as validadas
+  }, 60000);
+});
+
+describe("treino", () => {
+  it("séries e repetições sempre '4 × 8' e exercício sem séries não gera '1 × — — —'", async () => {
+    const pages = await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha" goal="Teste" days={F.WORKOUT_DAYS} />);
+    const lines = allLines(pages);
+    expect(lines).toContain("4 × 8");
+    expect(lines.some((l) => /\d×\d/.test(l))).toBe(false);
+    expect(lines.some((l) => /×\s*[—–-]|[—–-]\s*×|^\s*1 ×\s*$/.test(l))).toBe(false);
+    const flat = lines.join("\n");
+    expect(flat).toContain("Alongamento final");
+  }, 60000);
+});

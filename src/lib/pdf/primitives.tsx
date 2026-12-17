@@ -486,6 +486,22 @@ export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record
   );
 }
 
+// ============================================================ TEXTO CORRIDO
+/**
+ * Texto de várias linhas/parágrafos. Linha em branco vira espaço entre parágrafos (um Text por parágrafo): "\n\n" dentro de um
+ * Text só cria linha vazia, que o react-pdf desenha com a fonte padrão (Helvetica) e a embute no arquivo.
+ */
+export function Paragraphs({ text, style, gap = 6 }: { text: string; style: object | object[]; gap?: number }) {
+  const parts = text.split(/\n[ \t]*\n+/).map((t) => t.trim()).filter((t) => t !== "");
+  return (
+    <View>
+      {parts.map((t, i) => (
+        <Text key={i} style={[...(Array.isArray(style) ? style : [style]), i < parts.length - 1 ? { marginBottom: gap } : {}]}>{t}</Text>
+      ))}
+    </View>
+  );
+}
+
 // ============================================================ ASSINATURA (documentos clínicos)
 export interface SignatureProps {
   /** Margem de cima menor (pedidos longos que precisam caber a assinatura na mesma página). */

@@ -6,14 +6,14 @@ import { Text } from "./pdfText";
 import { DEMO_BADGE, DOC_TYPE_LABEL, dateTimeBR, formatCpf, isoDateBR } from "@/lib/domain/clinicalDocs";
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import { cleanGenerated, docCode, fmtDateBR, joinPresent, present } from "./dataRules";
-import { MetaStrip, PageShell, Note, Section, Signature, Table, type ReportBrand } from "./primitives";
+import { MetaStrip, PageShell, Note, Paragraphs, Section, Signature, Table, type ReportBrand } from "./primitives";
 import { FONT, TOKENS } from "./theme";
 
 const s = StyleSheet.create({
   // Faixa em fluxo (logo abaixo do cabeçalho): não cobre título nem conteúdo, empurra o resto para baixo.
   demo: { textAlign: "center", fontFamily: FONT.mono, fontSize: 7.4, letterSpacing: 0.6, color: TOKENS.white, backgroundColor: TOKENS.inverse, paddingVertical: 4, borderRadius: 3, marginBottom: 4 },
   mark: { position: "absolute", top: 330, left: 20, width: 555, textAlign: "center", fontFamily: FONT.body, fontWeight: 300, fontSize: 52, color: TOKENS.line, opacity: 0.6, transform: "rotate(-30deg)" },
-  body: { fontSize: 10, lineHeight: 1.55, marginTop: 4 },
+  body: { fontSize: 10, lineHeight: 1.55 },
 });
 
 export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand?: ReportBrand | null }) {
@@ -52,7 +52,7 @@ export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand
             />
           </View>
         ) : null}
-        {present(doc.content) ? <Text style={s.body}>{doc.content}</Text> : null}
+        {present(doc.content) ? <View style={{ marginTop: 4 }}><Paragraphs text={doc.content} style={s.body} gap={8} /></View> : null}
         <Signature
           name={doc.professional.name}
           registry={doc.professional.registry_number}

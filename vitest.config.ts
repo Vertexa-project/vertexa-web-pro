@@ -52,6 +52,8 @@ export default defineConfig({
     // em runtime) e usam fetch/AbortController/setTimeout, todos disponíveis no Node deste
     // runner — por isso rodam sob Vitest sem precisar de Docker/Deno CLI (indisponíveis neste
     // ambiente). setupFiles/jsdom acima não afetam esses testes (não usam DOM).
+    // pdfRules lê PDFs gerados e exige Node puro (sob jsdom o @react-pdf quebra os subconjuntos de fonte): roda por `npm run pdf:rules`.
+    exclude: ["**/node_modules/**", "src/lib/pdf/pdfRules.test.tsx"],
     include: ["src/**/*.{test,spec}.{ts,tsx}", "supabase/functions/_shared/asaas/**/*.{test,spec}.ts", "supabase/functions/_shared/clinical/**/*.{test,spec}.ts", "supabase/functions/_shared/prescription/**/*.{test,spec}.ts", "supabase/functions/_shared/vertexa/**/*.{test,spec}.ts", "supabase/functions/_shared/planDraft/**/*.{test,spec}.ts", "supabase/functions/_shared/docread/**/*.{test,spec}.ts", "supabase/functions/_shared/comms/**/*.{test,spec}.ts", "supabase/functions/_shared/resumo/**/*.{test,spec}.ts", "supabase/functions/_shared/exame/**/*.{test,spec}.ts", "supabase/functions/_shared/foodestimate/**/*.{test,spec}.ts", "supabase/functions/_shared/whatsapp/**/*.{test,spec}.ts"],
   },
 });

@@ -48,13 +48,13 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
     ),
   },
   { name: "02-relatorio-de-evolucao", guide: "02-relatorio-de-evolucao", element: () => <EvolutionReportDoc data={F.evolutionData()} /> },
-  { name: "03-relatorio-de-pontos", guide: "03-relatorio-de-pontos", element: () => <PointsReportDoc data={F.pointsData()} /> },
+  { name: "03-relatorio-de-pontos", guide: "03-relatorio-de-pontos", element: () => <PointsReportDoc data={{ ...F.pointsData(), brand: brand() }} /> },
   { name: "04-plano-de-treino", guide: "04-plano-de-treino", element: () => <WorkoutPlanPdf ctx={F.planCtx()} title="Ficha ABC de teste" goal="Reduzir gordura" days={F.WORKOUT_DAYS} /> },
   { name: "05-plano-alimentar", guide: "05-plano-alimentar", element: () => <NutritionPlanPdf ctx={F.planCtx()} title="Plano de 1.800 kcal" meals={F.MEALS} /> },
-  { name: "06-receita", guide: "06-receita", element: () => <ClinicalDocumentPdf doc={F.DOC_RECEITA} /> },
-  { name: "07-atestado", guide: "07-atestado", element: () => <ClinicalDocumentPdf doc={F.DOC_ATESTADO} /> },
-  { name: "08-relatorio-clinico", guide: "08-relatorio-clinico", element: () => <ClinicalDocumentPdf doc={F.DOC_RELATORIO} /> },
-  { name: "09-pedido-de-exames", guide: "09-pedido-de-exames", element: () => <ExamRequestPdf doc={F.DOC_EXAMES} blocks={F.EXAM_BLOCKS} /> },
+  { name: "06-receita", guide: "06-receita", element: () => <ClinicalDocumentPdf doc={F.DOC_RECEITA} brand={brand()} /> },
+  { name: "07-atestado", guide: "07-atestado", element: () => <ClinicalDocumentPdf doc={F.DOC_ATESTADO} brand={brand()} /> },
+  { name: "08-relatorio-clinico", guide: "08-relatorio-clinico", element: () => <ClinicalDocumentPdf doc={F.DOC_RELATORIO} brand={brand()} /> },
+  { name: "09-pedido-de-exames", guide: "09-pedido-de-exames", element: () => <ExamRequestPdf doc={F.DOC_EXAMES} blocks={F.EXAM_BLOCKS} brand={brand()} /> },
   { name: "10-declaracao-de-comparecimento", guide: "10-declaracao-de-comparecimento", element: () => <PatientDocumentPdf doc={F.DOC_DECLARACAO} header={F.PDOC_HEADER} brand={brand()} /> },
   {
     name: "11-relatorio-em-lote", guide: "11-relatorio-em-lote",
@@ -69,7 +69,7 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
         now,
         { c: "Paciente Teste Três" },
       );
-      return <BatchReportDoc model={model} />;
+      return <BatchReportDoc model={model} brand={brand()} />;
     },
   },
   { name: "12-prontuario", guide: "12-prontuario", element: () => <EncounterReportDoc data={F.encounterData()} brand={brand()} /> },
@@ -83,7 +83,7 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
     guide: null,
     element: () => <AgendaReportPdf ctx={{ ...F.planCtx(), patientName: "Relatório da agenda" }} summary={F.AGENDA_SUMMARY} unitName="Todos os locais" professionalName="Todos os profissionais" list={F.AGENDA_LIST} />,
   },
-  { name: "16-estoque", guide: null, element: () => <StockReportPdf title="Posição de estoque" subtitle="Dezembro de 2026" columns={F.STOCK_COLUMNS} rows={F.STOCK_ROWS} totals={["3 itens"]} /> },
-  { name: "17-fechamento", guide: null, element: () => <ClosingPdf period="2026-11" rows={F.CLOSING_ROWS} totals={F.CLOSING_TOTALS} /> },
-  { name: "18-extrato", guide: null, element: () => <StatementPdf v={F.STATEMENT_VIEW} items={F.STATEMENT_ITEMS} /> },
+  { name: "16-estoque", guide: null, element: () => <StockReportPdf title="Posição de estoque" subtitle="Dezembro de 2026" columns={F.STOCK_COLUMNS} rows={F.STOCK_ROWS} totals={["3 itens"]} brand={brand()} /> },
+  { name: "17-fechamento", guide: null, element: () => <ClosingPdf period="2026-11" rows={F.CLOSING_ROWS} totals={F.CLOSING_TOTALS} brand={brand()} /> },
+  { name: "18-extrato", guide: null, element: () => <StatementPdf v={F.STATEMENT_VIEW} items={F.STATEMENT_ITEMS} brand={brand()} /> },
 ];

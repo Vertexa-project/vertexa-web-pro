@@ -8,14 +8,14 @@ import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { PdocHeader } from "@/lib/api/patientDocs";
 import { dateTimeBR, isoDateBR } from "@/lib/domain/clinicalDocs";
 import { docCode, fmtDateBR, joinPresent, present } from "./dataRules";
-import { Note, PageShell, Section, Signature, type ReportBrand } from "./primitives";
+import { Note, PageShell, Paragraphs, Section, Signature, type ReportBrand } from "./primitives";
 import { TOKENS } from "./theme";
 
 export const PATIENT_DOC_NOTICE = "Documento emitido pelo Vertexa em nome da clínica e da profissional, sem assinatura digital.";
 
 const s = StyleSheet.create({
   contact: { fontSize: 8.4, color: TOKENS.muted, marginTop: -6, marginBottom: 6 },
-  body: { fontSize: 11, lineHeight: 1.6, textAlign: "justify", marginTop: 6, marginBottom: 14 },
+  body: { fontSize: 11, lineHeight: 1.6, textAlign: "justify" },
   when: { fontSize: 10, marginTop: 6 },
 });
 
@@ -34,7 +34,7 @@ export function PatientDocumentPdf({ doc, header, brand }: { doc: DocFull; heade
         <Section title={doc.title} />
         {contact ? <Text style={s.contact}>{contact}</Text> : null}
         {doc.invalidated ? <Note>{`Documento invalidado em ${dateTimeBR(doc.invalidated_at)}.`}</Note> : null}
-        <Text style={s.body}>{doc.content}</Text>
+        <View style={{ marginTop: 6, marginBottom: 14 }}><Paragraphs text={doc.content} style={s.body} gap={8} /></View>
         <View wrap={false}>
           <Text style={s.when}>{`${present(header?.place) ? `${header?.place}, ` : ""}${isoDateBR(day)}.`}</Text>
           <Signature name={doc.professional.name} registry={doc.professional.registry_number} specialty={doc.professional.specialty} code={code} signedAt={dateTimeBR(doc.signed_at)} notice={PATIENT_DOC_NOTICE} />
