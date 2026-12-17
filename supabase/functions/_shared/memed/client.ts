@@ -2,7 +2,9 @@
 import { MEMED_URLS, type MemedConfig, type PrescriberAttrs } from "./prescriber.ts";
 
 export class MemedError extends Error {
-  constructor(public code: "chave_invalida" | "indisponivel" | "recusou", public detail?: string) { super(code); }
+  code: "chave_invalida" | "indisponivel" | "recusou";
+  detail?: string;
+  constructor(code: "chave_invalida" | "indisponivel" | "recusou", detail?: string) { super(code); this.code = code; this.detail = detail; }
 }
 type F = typeof fetch;
 const HEADERS = { Accept: "application/vnd.api+json", "Content-Type": "application/json", "Cache-Control": "no-cache" };
