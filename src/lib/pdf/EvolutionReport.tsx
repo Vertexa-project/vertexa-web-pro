@@ -144,7 +144,7 @@ function anthropometryRows(data: EvolutionReportData) {
     param: "% Gordura",
     inicio: bf0 != null ? `${num(Number(bf0))}%` : "",
     atual: bfLast != null ? `${num(Number(bfLast))}%` : "",
-    variacao: bfBoth ? <DeltaBadge value={Number(bfLast) - Number(bf0)} unit="%" goodDirection="down" /> : dash,
+    variacao: bfBoth ? <DeltaBadge value={Number(bfLast) - Number(bf0)} unit="p.p." goodDirection="down" /> : dash,
   });
 
   if (data.heightCm) {
