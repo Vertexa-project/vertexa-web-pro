@@ -1,6 +1,6 @@
 import { parseOptions } from "@/lib/domain/mealOptions";
-import { useState } from "react";
-import { Pencil, Plus, Send, Utensils } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { FileText, Pencil, Plus, Send, Utensils } from "lucide-react";
 
 import { AiFirstDraftSection } from "./AiFirstDraftSection";
 import { AsyncSection } from "./AsyncSection";
@@ -22,10 +22,13 @@ import { formatNumber } from "@/lib/domain/format";
 import { energyLabel, planEnergy, planStructureIssues } from "@/lib/domain/planEnergy";
 import type { PatientDetail } from "@/types/db";
 
+const MealShareDialog = lazy(() => import("./mealShare/MealShareDialog").then((m) => ({ default: m.MealShareDialog })));
+
 export function NutritionTab({ patient }: { patient: PatientDetail }) {
   const { data, isLoading, isError, refetch } = useNutritionPlan(patient.id);
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [sentNotice, showSentNotice] = useSentNotice();
   const { perms } = useDisciplinePermissions();
   const { data: professional } = useCurrentProfessional();
@@ -94,6 +97,17 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                 >
                   <Send className="h-4 w-4" />
                   Enviar ao paciente
+                </GatedAction>
+                <GatedAction
+                  canEdit={canEdit}
+                  reason={DISCIPLINE_REASON.nutrition}
+                  wrapperClassName="items-end"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => setSharing(true)}
+                >
+                  <FileText className="h-4 w-4" />
+                  Gerar PDF para o paciente
                 </GatedAction>
                 <GatedAction
                   canEdit={canEdit}
@@ -183,6 +197,12 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
           build={() => preparePlanPdf("plano_alimentar", data, { patientName: patient.profile?.full_name ?? "Paciente", professionalName: myName ?? null })}
           onSent={showSentNotice}
         />
+      ) : null}
+
+      {data && sharing ? (
+        <Suspense fallback={null}>
+          <MealShareDialog open={sharing} onOpenChange={setSharing} patient={patient} plan={data} />
+        </Suspense>
       ) : null}
 
       <NutritionPlanEditor
