@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildReturnReportDraft, latestWeightKg, DEFAULT_MILESTONES, MARCO_TITLE, milestoneDueIso, milestoneRows, normalizeContent, normalizeMilestones, normalizeSavedMilestones,
+  buildReturnReportDraft, latestWeightKg, refreshDraftMeasures, DEFAULT_MILESTONES, MARCO_TITLE, milestoneDueIso, milestoneRows, normalizeContent, normalizeMilestones, normalizeSavedMilestones,
   returnReportFileName, sectionIsEmpty, supplementInUse, validateForIssue, type ReturnReportSource,
 } from "./returnReport";
 
@@ -139,5 +139,21 @@ describe("latestWeightKg (D236)", () => {
   it("ignora peso vazio no fim e devolve null sem série", () => {
     expect(latestWeightKg([{ weight: 71 }, { weight: null }])).toBe(71);
     expect(latestWeightKg([])).toBeNull();
+  });
+});
+
+describe("refreshDraftMeasures (D238)", () => {
+  const sec = (items: string[], text = "") => ({ key: "partida" as const, title: "t", lead: "l", text, items, include: true });
+  const content = (items: string[], extra = "Nota minha") => ({ version: 1 as const, mode: "demo" as const, periodFrom: null, sections: [sec(items, extra)] });
+  it("troca peso e IMC antigos do rascunho pelos de agora e mantém o resto", () => {
+    const draft = content(["Peso registrado: 78,4 kg", "Minha observação", "IMC: 28,8 kg/m²"]);
+    const fresh = content(["Peso registrado: 70,3 kg", "Altura: 1,65 m", "IMC: 25,8 kg/m²"], "");
+    const out = refreshDraftMeasures(draft as never, fresh as never);
+    expect(out.sections[0]!.items).toEqual(["Peso registrado: 70,3 kg", "Minha observação", "IMC: 25,8 kg/m²", "Altura: 1,65 m"]);
+    expect(out.sections[0]!.text).toBe("Nota minha");
+  });
+  it("devolve o mesmo rascunho quando os números já estão certos", () => {
+    const draft = content(["Peso registrado: 70,3 kg"]);
+    expect(refreshDraftMeasures(draft as never, content(["Peso registrado: 70,3 kg"]) as never)).toBe(draft);
   });
 });

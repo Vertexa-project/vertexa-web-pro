@@ -256,3 +256,41 @@ export function latestWeightKg(series: ReadonlyArray<{ weight: number | string |
   }
   return null;
 }
+
+/** Itens de medida que o sistema escreve sozinho no "Ponto de partida" (peso, IMC, altura, peso no período). */
+const MEASURE_PREFIXES = ["Peso registrado:", "IMC:", "Altura:", "Peso no período:"] as const;
+const measurePrefix = (item: string): string | null => MEASURE_PREFIXES.find((p) => item.trim().startsWith(p)) ?? null;
+
+/**
+ * Rascunho salvo antes de uma pesagem nova (ou de uma correção do cálculo) ficava com o peso antigo (D238).
+ * Troca só os itens de medida do "Ponto de partida" pelos números de agora; o resto do que o profissional escreveu fica igual.
+ * Devolve o mesmo objeto quando nada muda.
+ */
+export function refreshDraftMeasures(draft: ReturnReportContent, fresh: ReturnReportContent): ReturnReportContent {
+  const freshPartida = fresh.sections.find((x) => x.key === "partida");
+  if (!freshPartida) return draft;
+  const freshByPrefix = new Map<string, string>();
+  for (const it of freshPartida.items) {
+    const p = measurePrefix(it);
+    if (p) freshByPrefix.set(p, it);
+  }
+  let changed = false;
+  const sections = draft.sections.map((sec) => {
+    if (sec.key !== "partida") return sec;
+    const used = new Set<string>();
+    const items = sec.items.map((it) => {
+      const p = measurePrefix(it);
+      if (!p || !freshByPrefix.has(p)) return it;
+      used.add(p);
+      const next = freshByPrefix.get(p)!;
+      if (next !== it) changed = true;
+      return next;
+    });
+    // Medida que o rascunho não tinha (ex.: IMC) entra no fim, sem mexer no resto.
+    for (const [p, it] of freshByPrefix) {
+      if (!used.has(p) && !sec.items.some((x) => measurePrefix(x) === p)) { items.push(it); changed = true; }
+    }
+    return { ...sec, items };
+  });
+  return changed ? { ...draft, sections } : draft;
+}

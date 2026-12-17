@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { useIssueReturnReport, useReturnReportSource, useReturnReportState, useSaveReturnReport } from "@/hooks/useReturnReport";
-import {
+import { refreshDraftMeasures,
   buildReturnReportDraft, DEFAULT_MILESTONES, MARCO_KINDS, MARCO_TITLE, MAX_MILESTONES, MAX_WEEKS, milestoneDueIso, normalizeContent, normalizeMilestones,
   returnReportErrorMessage, returnReportFileName, returnReportTitle, SECTION_META, tidyContent, validateForIssue, weeksLabel,
   type ReportMilestone, type ReturnReportContent,
@@ -38,7 +38,7 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
   const stateQ = useReturnReportState(patientId);
   const draft = stateQ.data?.draft ?? null;
   const today = todayIsoBR();
-  const sourceQ = useReturnReportSource({ patientId, patientName, encounterId, periodFrom: stateQ.data?.lastIssuedOn ?? null, enabled: open && stateQ.isSuccess && !draft });
+  const sourceQ = useReturnReportSource({ patientId, patientName, encounterId, periodFrom: stateQ.data?.lastIssuedOn ?? null, enabled: open && stateQ.isSuccess });
   const save = useSaveReturnReport(patientId);
   const issue = useIssueReturnReport(patientId);
   const professional = useCurrentProfessional().data;
@@ -74,6 +74,15 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
       setContent(buildReturnReportDraft(sourceQ.data, today));
     }
   }, [open, content, draft, sourceQ.data, patientName, today, stateQ.data?.lastIssuedOn]);
+
+  // Rascunho salvo: atualiza só os números de peso e IMC pelo que está registrado agora (D238), mantendo o que foi escrito.
+  const refreshedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { refreshedFor.current = null; return; }
+    if (!draft || !content || !sourceQ.data || refreshedFor.current === draft.id) return;
+    refreshedFor.current = draft.id;
+    setContent((c) => (c ? refreshDraftMeasures(c, buildReturnReportDraft(sourceQ.data!, today)) : c));
+  }, [open, draft, content, sourceQ.data, today]);
 
   const clean = useMemo(() => (content ? tidyContent(content) : null), [content]);
   const check = useMemo(() => (clean ? validateForIssue(clean, milestones) : { errors: [], warnings: [] }), [clean, milestones]);

@@ -40,7 +40,8 @@ export function BillingIdentityForm({
   const [saved, setSaved] = useState(false);
 
   const identity = profile.data;
-  useEffect(() => {
+  // Volta os campos ao que está salvo (abrir a tela e "Cancelar" a edição, D239).
+  function resetToSaved() {
     if (!identity) return;
     setLegalName(identity.legalName ?? "");
     setTaxId(identity.taxId ?? "");
@@ -51,6 +52,10 @@ export function BillingIdentityForm({
     setProvince(identity.billingProvince ?? "");
     setPostalCode(formatPostalCode(identity.billingPostalCode));
     setEditing(!identity.exists);
+    setFormError(null);
+  }
+  useEffect(() => {
+    resetToSaved();
     // Só quando os dados salvos mudam de fato: um refetch com o mesmo conteúdo não pode fechar a edição.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity?.exists, identity?.legalName, identity?.taxId, identity?.email, identity?.mobilePhone, identity?.billingAddress, identity?.billingAddressNumber, identity?.billingProvince, identity?.billingPostalCode]);
@@ -269,6 +274,7 @@ export function BillingIdentityForm({
             Editar
           </Button>
         ) : (
+          <>
           <Button key="salvar" type="submit" disabled={busy}>
             {save.isPending ? (
               <>
@@ -279,6 +285,12 @@ export function BillingIdentityForm({
               "Salvar dados de cobrança"
             )}
           </Button>
+          {identity?.exists ? (
+            <Button key="cancelar" type="button" variant="ghost" disabled={save.isPending} onClick={() => resetToSaved()}>
+              Cancelar
+            </Button>
+          ) : null}
+          </>
         )}
       </div>
     </form>

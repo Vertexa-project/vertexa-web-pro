@@ -32,6 +32,18 @@ describe("BillingIdentityForm — Editar (cartão 1568)", () => {
     expect(screen.getByRole("button", { name: "Salvar dados de cobrança" })).toBeInTheDocument();
   });
 
+  it("Cancelar volta ao que estava salvo, fecha a edição e não salva (D239)", () => {
+    render(<BillingIdentityForm clinicId="c1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    const nome = screen.getByLabelText("Razão social / nome legal");
+    fireEvent.change(nome, { target: { value: "Outro nome" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Razão social / nome legal")).toBeDisabled();
+    expect(screen.getByLabelText("Razão social / nome legal")).toHaveValue("QA TESTE Clinica");
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+  });
+
   it("sem endereço, salva só os dados básicos (Pix segue igual)", () => {
     render(<BillingIdentityForm clinicId="c1" />);
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
