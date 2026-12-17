@@ -39,15 +39,17 @@ describe("edição do plano", () => {
   it("itens: da opção e do 'Em todas'; ligar à base preenche nome e medida sem sobrescrever o que o profissional escreveu", () => {
     let p = addMeal(base);
     const id = p.refeicoes[0].id;
-    const it = emptyItem({ quantidade: 2 });
+    const it = emptyItem({ quantidade: 50 });
     p = addItem(p, id, "A", it);
     p = addItem(p, id, null, emptyItem({ nome: "Legume" }));
     expect(p.refeicoes[0].itens_comuns).toHaveLength(1);
     const ovo = SAMPLE_FOODS.find((f) => f.id === "f-ovo");
     if (!ovo) throw new Error("fixture");
     const linked = linkItemToFood(it, { ...ovo, household_default: "1 unidade (50 g)" });
-    expect(linked).toMatchObject({ alimento_id: "f-ovo", nome: "Ovo cozido", medida_caseira: "1 unidade (50 g)", quantidade: 2 });
+    expect(linked).toMatchObject({ alimento_id: "f-ovo", nome: "Ovo cozido", medida_caseira: "1 unidade (50 g)", quantidade: 50 });
     expect(linkItemToFood({ ...it, medida_caseira: "2 ovos" }, ovo).medida_caseira).toBe("2 ovos");
+    // quantidade que não bate com a medida padrão: não leva o "50 g" junto
+    expect(linkItemToFood({ ...it, quantidade: 130 }, { ...ovo, household_default: "1 unidade (50 g)" }).medida_caseira).not.toContain("50 g");
     p = updateItem(p, id, "A", it.id, { quantidade: 3 });
     expect(p.refeicoes[0].opcoes[0].itens[0].quantidade).toBe(3);
     expect(itemFromFood(ovo)).toMatchObject({ quantidade: 1, unidade: "un" });

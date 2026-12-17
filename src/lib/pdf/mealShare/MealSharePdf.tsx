@@ -3,6 +3,7 @@
 import { Document, Image, Page, Path, Svg, Circle, Text, View } from "@react-pdf/renderer";
 import type { ReactElement, ReactNode } from "react";
 
+import { blockColor } from "@/lib/domain/mealShare/brandColor";
 import type { ViewItem, ViewMeal, ViewOption, ViewPlan } from "@/lib/domain/mealShare/view";
 import { C, FONT, PAGE_PT, RADIUS, px } from "./tokens";
 
@@ -68,7 +69,7 @@ function Ring({ frac, color, g, label }: { frac: number; color: string; g: strin
 function Note({ emoji, titulo, texto }: { emoji: string; titulo: string; texto: string }): ReactElement {
   return (
     <View wrap={false} style={{ flexDirection: "row", alignItems: "flex-start", backgroundColor: C.card, borderRadius: RADIUS.card, paddingVertical: px(10), paddingHorizontal: px(12), marginTop: px(3) }}>
-      <Text style={{ fontFamily: FONT.sans, fontSize: px(17), width: px(27), lineHeight: 1.2 }}>{emoji}</Text>
+      {emoji ? <Text style={{ fontFamily: FONT.sans, fontSize: px(17), width: px(27), lineHeight: 1.2 }}>{emoji}</Text> : null}
       <Text style={{ fontFamily: FONT.sans, fontSize: px(10.8), lineHeight: 1.45, color: C.ink2, flex: 1 }}>
         <Text style={{ fontWeight: 600, color: C.ink }}>{/[.?!:]$/.test(titulo.trim()) ? titulo.trim() : `${titulo.trim()}.`} </Text>
         {texto}
@@ -198,7 +199,7 @@ function MealPage({ m, color, clinicName, logoUri, wordmarkSrc, rodape }: { m: V
       <OrangeBlock color={color}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: FONT.mono, fontSize: px(9), letterSpacing: px(0.9), color: C.white }}>{[m.horario, m.opcoesLabel].filter(Boolean).join(" · ").toUpperCase()}</Text>
-          <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(26), letterSpacing: -px(0.78), color: C.white, marginTop: px(6) }}>{`${m.nome} ${m.emoji}`}</Text>
+          <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(26), letterSpacing: -px(0.78), color: C.white, marginTop: px(6) }}>{`${m.nome} ${m.emoji}`.trim()}</Text>
         </View>
         {m.kcalA ? (
           <View style={{ alignItems: "flex-end", marginLeft: px(8) }}>
@@ -239,7 +240,7 @@ function RoutinePage({ p, color, clinicName, logoUri }: { p: MealSharePdfProps; 
         <View key={m.id} wrap={false} style={{ backgroundColor: C.card, borderRadius: RADIUS.card, paddingTop: px(10), paddingHorizontal: px(12), paddingBottom: px(8), marginTop: px(3) }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={{ fontFamily: FONT.mono, fontSize: px(8.5), letterSpacing: px(0.68), color: C.white, backgroundColor: C.ink, paddingVertical: px(3), paddingHorizontal: px(6), borderRadius: RADIUS.chip, marginRight: px(7) }}>EXTRA</Text>
-            <Text style={{ fontFamily: FONT.sans, fontWeight: 500, fontSize: px(14), color: C.ink, flex: 1 }}>{`${m.emoji} ${m.nome}`}</Text>
+            <Text style={{ fontFamily: FONT.sans, fontWeight: 500, fontSize: px(14), color: C.ink, flex: 1 }}>{`${m.emoji} ${m.nome}`.trim()}</Text>
             {m.kcalA ? <Text style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: px(13), color: C.ink }}>{m.kcalA} kcal</Text> : null}
           </View>
           {m.opcoes.flatMap((o) => o.itens).map((it) => (
@@ -259,7 +260,8 @@ function RoutinePage({ p, color, clinicName, logoUri }: { p: MealSharePdfProps; 
 }
 
 export function MealSharePdf(p: MealSharePdfProps): ReactElement {
-  const color = p.color ?? C.orange;
+  // cor da clínica (pdfBrandOf) com texto branco; sem cor, #FF4D1F; cor clara demais é escurecida só no fundo (brandColor.ts)
+  const color = blockColor(p.color);
   const v = p.view;
   return (
     <Document title={`Plano alimentar${v.paciente ? ` de ${v.paciente}` : ""}`} author={p.clinicName} creator="Vertexa" producer="Vertexa" language="pt-BR">

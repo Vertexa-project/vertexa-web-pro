@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { usePdocProfile } from "@/hooks/usePatientDocs";
-import { useDeleteGuidanceModel, useFoodCatalog, useGuidanceModels, useMarkMealShareExported, useSaveGuidanceModel, useSaveMealShareDraft, useMealShareDraft } from "@/hooks/useMealShare";
+import { useDeleteGuidanceModel, useFoodCatalog, useGuidanceModels, useMarkMealShareExported, useMealOptionItems, useSaveGuidanceModel, useSaveMealShareDraft, useMealShareDraft } from "@/hooks/useMealShare";
 import { runChecks } from "@/lib/domain/mealShare/checks";
 import { addMeal, moveMeal, removeMeal, updateFooter, updatePlanFields } from "@/lib/domain/mealShare/editPlan";
 import { buildInitialPlan, type InitialResult } from "@/lib/domain/mealShare/initialPlan";
+import type { SourceMeal } from "@/lib/domain/mealShare/splitPlan";
 import type { Food, SharePlan } from "@/lib/domain/mealShare/types";
 import { buildView } from "@/lib/domain/mealShare/view";
 import { downloadPdf, mealShareFileName, shareOnWhatsapp } from "@/lib/mealShare/shareFile";
@@ -56,6 +57,8 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const registry = pdocProfile?.registry_number ?? "";
   const foodsQ = useFoodCatalog();
   const draftQ = useMealShareDraft(patient.id);
+  const mealIds = useMemo(() => source.meals.map((m) => m.id), [source.meals]);
+  const itemsQ = useMealOptionItems(mealIds);
   const modelsQ = useGuidanceModels();
   const saveDraft = useSaveMealShareDraft(patient.id);
   const markExported = useMarkMealShareExported(patient.id);
@@ -76,13 +79,15 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [label, setLabel] = useState<{ name: string; onCreated: (f: Food) => void } | null>(null);
 
+  // itens estruturados (meal_option_items) têm prioridade sobre o texto; sem eles (ou sem leitura), o parser lê o texto do item
+  const sourceMeals = (): SourceMeal[] => source.meals.map((m) => ({ ...m, structured: itemsQ.data?.[m.id] ?? null }));
   const fromActive = (): InitialResult =>
-    buildInitialPlan(source.meals, allFoods, { patientName, professionalName: myName ?? "", registro: registry });
+    buildInitialPlan(sourceMeals(), allFoods, { patientName, professionalName: myName ?? "", registro: registry });
 
   // Primeira montagem: rascunho salvo (se houver) ou separação do plano ativo.
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || !foodsQ.isSuccess || !draftQ.isSuccess) return;
+    if (started.current || !foodsQ.isSuccess || !draftQ.isSuccess || !(itemsQ.isSuccess || itemsQ.isError)) return;
     started.current = true;
     const d = draftQ.data;
     if (d && isSharePlan(d.data)) {
@@ -92,15 +97,24 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
       const r = fromActive();
       setPlan(r.plan);
       setInitial(r.stats);
+      // a separação inicial é o ponto de partida: só vira "alteração não salva" o que o profissional mudar depois
+      setSavedJson(JSON.stringify(r.plan));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [foodsQ.isSuccess, draftQ.isSuccess]);
+  }, [foodsQ.isSuccess, draftQ.isSuccess, itemsQ.isSuccess, itemsQ.isError]);
 
   // Rodapé: completa nome e registro do profissional quando chegam depois e o campo está vazio.
+  // Isso é normalização do estado inicial: se o plano ainda estava igual ao salvo/inicial, o ponto de comparação acompanha.
   useEffect(() => {
     if (!plan) return;
-    if (!plan.rodape.profissional_nome && myName) setPlan((p) => (p ? updateFooter(p, { profissional_nome: myName }) : p));
-    if (!plan.rodape.registro && registry) setPlan((p) => (p ? updateFooter(p, { registro: registry }) : p));
+    let next = plan;
+    if (!next.rodape.profissional_nome && myName) next = updateFooter(next, { profissional_nome: myName });
+    if (!next.rodape.registro && registry) next = updateFooter(next, { registro: registry });
+    if (next !== plan) {
+      const clean = JSON.stringify(plan) === savedJson;
+      setPlan(next);
+      if (clean) setSavedJson(JSON.stringify(next));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registry, myName, plan === null]);
 
@@ -116,14 +130,14 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
 
   const update = (fn: (p: SharePlan) => SharePlan) => setPlan((p) => (p ? fn(p) : p));
 
-  const persist = async (): Promise<boolean> => {
+  const persist = async (quiet = false): Promise<boolean> => {
     if (!plan) return false;
     try {
       await saveDraft.mutateAsync(plan);
       setSavedJson(JSON.stringify(plan));
       return true;
     } catch {
-      setMessage({ kind: "error", text: "Não foi possível salvar o rascunho. Tente de novo." });
+      if (!quiet) setMessage({ kind: "error", text: "Não foi possível salvar o rascunho. Tente de novo." });
       return false;
     }
   };
@@ -147,9 +161,11 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
       if ("cancelled" in res && res.cancelled) {
         setMessage({ kind: "ok", text: "Compartilhamento cancelado." });
       } else if ("channel" in res) {
-        // registra o envio no rascunho (não entrega nada ao app do paciente)
-        if (await persist()) await markExported.mutateAsync(res.channel).catch(() => undefined);
-        setMessage({ kind: "ok", text: kind === "download" ? "PDF baixado." : res.via === "share" ? "PDF enviado para o compartilhamento do aparelho." : "PDF baixado e WhatsApp aberto. Anexe o arquivo à conversa." });
+        // registra o envio no rascunho (não entrega nada ao app do paciente); se o rascunho não salvar, o PDF já saiu e o aviso diz isso
+        const saved = await persist(true);
+        if (saved) await markExported.mutateAsync(res.channel).catch(() => undefined);
+        const done = kind === "download" ? "PDF baixado." : res.via === "share" ? "PDF enviado para o compartilhamento do aparelho." : "PDF baixado e WhatsApp aberto. Anexe o arquivo à conversa.";
+        setMessage(saved ? { kind: "ok", text: done } : { kind: "error", text: `PDF gerado, mas o rascunho não foi salvo. ${done} Use "Salvar rascunho" para tentar de novo.` });
       }
     } catch {
       setMessage({ kind: "error", text: "Não foi possível gerar o PDF. Tente de novo." });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createLabelFood, deleteGuidanceModel, getMealShareDraft, listFoods, listGuidanceModels, markMealShareExported, saveGuidanceModel, saveMealShareDraft, type ExportChannel, type LabelFoodInput } from "@/lib/api/mealShare";
+import { createLabelFood, deleteGuidanceModel, getMealShareDraft, listFoods, listMealOptionItems, listGuidanceModels, markMealShareExported, saveGuidanceModel, saveMealShareDraft, type ExportChannel, type LabelFoodInput } from "@/lib/api/mealShare";
 import type { GuidanceModel, SharePlan } from "@/lib/domain/mealShare/types";
 
 const keys = {
@@ -12,6 +12,8 @@ const keys = {
 export const useFoodCatalog = (enabled = true) => useQuery({ queryKey: keys.foods, queryFn: listFoods, enabled, staleTime: 5 * 60_000 });
 
 export const useMealShareDraft = (patientId: string, enabled = true) => useQuery({ queryKey: keys.draft(patientId), queryFn: () => getMealShareDraft(patientId), enabled: enabled && Boolean(patientId) });
+
+export const useMealOptionItems = (mealIds: string[]) => useQuery({ queryKey: ["mealShare", "optionItems", ...mealIds] as const, queryFn: () => listMealOptionItems(mealIds), staleTime: 60_000 });
 
 export const useGuidanceModels = (enabled = true) => useQuery({ queryKey: keys.models, queryFn: listGuidanceModels, enabled });
 

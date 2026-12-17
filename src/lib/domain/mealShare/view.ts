@@ -1,6 +1,7 @@
 // Modelo de exibição do PDF (Quadro #3181): tudo já calculado e formatado. O PDF e a prévia só desenham isto.
 // Arredonda SÓ aqui, na exibição.
 import { calcItem, dayTotal, firstOption, macroPercents, optionTotal, type FoodIndex } from "./calc";
+import { stripUnsupportedEmoji as clean, supportedEmoji } from "./emojiSet";
 import type { ShareItem, ShareMeal, SharePlan } from "./types";
 
 export const fmt0 = (n: number): string => Math.round(n).toLocaleString("pt-BR");
@@ -59,12 +60,14 @@ export interface ViewPlan {
   rodape: { nome: string; registro: string };
 }
 
+const guidanceView = ({ id, emoji, titulo, texto }: { id: string; emoji: string; titulo: string; texto: string }) => ({ id, emoji: supportedEmoji(emoji), titulo: clean(titulo), texto: clean(texto) });
+
 function viewItem(it: ShareItem, foods: FoodIndex): ViewItem {
   const c = calcItem(it, foods);
   const food = it.alimento_id ? foods.get(it.alimento_id) : undefined;
   const porcao = c.grams != null && it.unidade === "un" ? `${fmtQty(c.grams)} ${food?.base_unit ?? "g"}` : it.quantidade != null ? `${fmtQty(it.quantidade)} ${it.unidade === "un" ? "un." : it.unidade}` : "";
   const medida = it.medida_caseira.trim() || (it.unidade === "un" && it.quantidade != null ? `${fmtQty(it.quantidade)} ${it.quantidade === 1 ? "unidade" : "unidades"}` : "");
-  return { id: it.id, emoji: food?.emoji ?? null, nome: it.nome, medida, porcao, kcal: c.macros ? `${fmt0(c.macros.kcal)} kcal` : null };
+  return { id: it.id, emoji: supportedEmoji(food?.emoji) || null, nome: clean(it.nome), medida: clean(medida), porcao, kcal: c.macros ? `${fmt0(c.macros.kcal)} kcal` : null };
 }
 
 function viewMeal(m: ShareMeal, plan: SharePlan, foods: FoodIndex): ViewMeal {
@@ -75,8 +78,8 @@ function viewMeal(m: ShareMeal, plan: SharePlan, foods: FoodIndex): ViewMeal {
   const comunsCounted = m.itens_comuns.some((it) => calcItem(it, foods).macros);
   return {
     id: m.id,
-    nome: m.nome,
-    emoji: m.emoji,
+    nome: clean(m.nome),
+    emoji: supportedEmoji(m.emoji),
     horario: m.horario,
     opcoesLabel: incl.length === 1 ? "1 opção" : `${incl.length} opções`,
     kcalA: ta && ta.counted > 0 ? fmt0(ta.macros.kcal) : null,
@@ -85,8 +88,8 @@ function viewMeal(m: ShareMeal, plan: SharePlan, foods: FoodIndex): ViewMeal {
       const t = optionTotal(m, o, foods);
       return {
         letra: o.letra,
-        nome: o.nome,
-        observacao: o.observacao ?? "",
+        nome: clean(o.nome),
+        observacao: clean(o.observacao ?? ""),
         kcal: t.counted > 0 ? `${fmt0(t.macros.kcal)} kcal` : null,
         macros: t.counted > 0 ? `P ${fmt0(t.macros.protein)} g · C ${fmt0(t.macros.carb)} g · G ${fmt0(t.macros.fat)} g` : null,
         itens: o.itens.map((it) => viewItem(it, foods)),
@@ -94,8 +97,8 @@ function viewMeal(m: ShareMeal, plan: SharePlan, foods: FoodIndex): ViewMeal {
     }),
     comuns: m.itens_comuns.map((it) => viewItem(it, foods)),
     comunsKcal: comunsCounted ? `${fmt0(comunsSum)} kcal` : null,
-    aviso: m.aviso ?? "",
-    orientacoes: plan.orientacoes.filter((g) => g.refeicao_id === m.id).sort((x, y) => x.ordem - y.ordem).map(({ id, emoji, titulo, texto }) => ({ id, emoji, titulo, texto })),
+    aviso: clean(m.aviso ?? ""),
+    orientacoes: plan.orientacoes.filter((g) => g.refeicao_id === m.id).sort((x, y) => x.ordem - y.ordem).map(guidanceView),
     extra: Boolean(m.extra),
   };
 }
@@ -127,8 +130,8 @@ export function buildView(plan: SharePlan, foods: FoodIndex): ViewPlan {
   const { faixa_kcal_min: min, faixa_kcal_max: max } = plan;
   const faixa = min != null && max != null ? `${fmt0(min)} a ${fmt0(max)}` : min != null || max != null ? fmt0((min ?? max) as number) : null;
   return {
-    paciente: plan.paciente_nome,
-    saudacao: plan.saudacao,
+    paciente: clean(plan.paciente_nome),
+    saudacao: clean(plan.saudacao),
     faixa,
     kcalDia: day.counted > 0 ? fmt0(day.macros.kcal) : null,
     macros: pct
@@ -142,7 +145,7 @@ export function buildView(plan: SharePlan, foods: FoodIndex): ViewPlan {
     fonte: sourceText(plan, foods),
     refeicoes: meals.filter((m) => !m.extra),
     extras: meals.filter((m) => m.extra),
-    rotina: plan.orientacoes.filter((g) => g.refeicao_id == null || !plan.refeicoes.some((m) => m.id === g.refeicao_id)).sort((x, y) => x.ordem - y.ordem).map(({ id, emoji, titulo, texto }) => ({ id, emoji, titulo, texto })),
-    rodape: { nome: plan.rodape.profissional_nome, registro: plan.rodape.registro },
+    rotina: plan.orientacoes.filter((g) => g.refeicao_id == null || !plan.refeicoes.some((m) => m.id === g.refeicao_id)).sort((x, y) => x.ordem - y.ordem).map(guidanceView),
+    rodape: { nome: clean(plan.rodape.profissional_nome), registro: clean(plan.rodape.registro) },
   };
 }

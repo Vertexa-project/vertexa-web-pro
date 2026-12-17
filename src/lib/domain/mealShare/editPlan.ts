@@ -105,15 +105,36 @@ export function removeItem(plan: SharePlan, mealId: string, letra: string | null
   return mapItems(plan, mealId, letra, (items) => items.filter((it) => it.id !== itemId));
 }
 
-/** Liga o item a um alimento da base: nome, medida caseira e unidade padrão vêm do cadastro (só preenche o que está vazio). */
+/**
+ * Medida caseira padrão do alimento ("1 unidade pequena (80 g)") só quando a quantidade do item BATE com ela.
+ * Quantidade diferente: recalcula em meias unidades ("≈ 1½ unidade pequena") quando cabe; senão vazio, para o profissional escrever.
+ */
+export function householdFor(item: Pick<ShareItem, "quantidade" | "unidade">, food: Food): string {
+  const def = (food.household_default ?? "").trim();
+  const gpu = food.grams_per_unit != null && food.grams_per_unit > 0 ? food.grams_per_unit : null;
+  if (!def || item.quantidade == null || !gpu) return "";
+  const grams = item.unidade === "un" ? item.quantidade * gpu : item.quantidade;
+  const m = /^(\d+(?:[.,]\d+)?)\s+(.+?)(?:\s*\([^)]*\))?$/.exec(def);
+  if (!m) return "";
+  const count = Number(m[1].replace(",", "."));
+  if (!(count > 0)) return "";
+  if (Math.abs(grams - count * gpu) <= Math.max(0.5, count * gpu * 0.01)) return def;
+  // recalcula só quando a medida padrão é UMA unidade (singular) e o resultado fica em ½ ou 1½
+  if (count !== 1) return "";
+  const half = Math.round((grams / gpu) * 2) / 2;
+  if (half !== 0.5 && half !== 1.5) return "";
+  return `≈ ${half === 0.5 ? "½" : "1½"} ${m[2]}`;
+}
+
+/** Liga o item a um alimento da base: o nome vem do cadastro; unidade e medida caseira só se a quantidade combinar (ver householdFor). */
 export function linkItemToFood(item: ShareItem, food: Food): ShareItem {
   const unit: ShareUnit = food.base_unit;
+  const next = { ...item, unidade: item.quantidade == null ? unit : item.unidade };
   return {
-    ...item,
+    ...next,
     alimento_id: food.id,
     nome: food.name,
-    unidade: item.quantidade == null ? unit : item.unidade,
-    medida_caseira: item.medida_caseira.trim() ? item.medida_caseira : (food.household_default ?? ""),
+    medida_caseira: item.medida_caseira.trim() ? item.medida_caseira : householdFor(next, food),
   };
 }
 

@@ -1,4 +1,5 @@
 // Prévia ao vivo do PDF (mesmo modelo de exibição e mesmas cores/medidas do PDF 104 x 225 mm). Atualiza a cada edição.
+import { blockColor } from "@/lib/domain/mealShare/brandColor";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { ViewItem, ViewMeal, ViewOption, ViewPlan } from "@/lib/domain/mealShare/view";
@@ -272,7 +273,7 @@ function RoutinePage({ v, color }: { v: ViewPlan; color: string }) {
 
 export function PlanPreview({ view, clinicName, logoUri, color, active }: PlanPreviewProps) {
   const [ref, scale] = useScale(active);
-  const c = color ?? C.orange;
+  const c = blockColor(color);
   const total = view.refeicoes.length + 2;
   const common = { scale, view, clinicName, logoUri, total };
   return (

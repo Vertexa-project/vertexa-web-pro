@@ -3,7 +3,7 @@
 import { matchFood } from "./foodMatch";
 import { mealEmojiFor } from "./library";
 import { normalizeName } from "./normalize";
-import { parseItemLine } from "./parseText";
+import { parseItemLine, type ParsedLine } from "./parseText";
 import { MAX_OPTIONS, OPTION_LETTERS } from "./types";
 import type { Food, ShareItem, ShareMeal, ShareOption } from "./types";
 
@@ -16,6 +16,16 @@ export interface SourceMeal {
   calories: number | null;
   order_index?: number | null;
   options?: Array<{ items: string[]; calories: number | null }> | null;
+  /** Itens estruturados (meal_option_items) por option_index (1 = a própria refeição; 2.. = options[0..]). Têm prioridade sobre o texto. */
+  structured?: Record<number, StructuredItem[]> | null;
+}
+
+/** Linha de meal_option_items como o plano ativo grava (quantidade decimal, unidade e g por unidade quando conhecidos). */
+export interface StructuredItem {
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  grams_per_unit: number | null;
 }
 
 /** Item que o profissional precisa confirmar: o nome bate com mais de um alimento (ou só parece com algum). */
@@ -76,6 +86,25 @@ function optionName(items: ShareItem[]): string {
   return names.join(" e ").slice(0, 60);
 }
 
+/** Item estruturado → campos do compartilhável. Quantidade/unidade vazias: cai no texto do nome. Unidade de medida caseira (colher...) vira medida e, com g por unidade, também gramas. */
+export function structuredToLine(it: StructuredItem): ParsedLine | null {
+  const text = parseItemLine(it.name);
+  if (!text) return null;
+  const q = it.quantity != null && Number(it.quantity) > 0 ? Number(it.quantity) : null;
+  if (q == null) return text;
+  const u = (it.unit ?? "").trim().toLowerCase();
+  const fmt = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+  if (u === "g" || u === "gr" || u === "grama" || u === "gramas") return { ...text, quantidade: q, unidade: "g" };
+  if (u === "kg") return { ...text, quantidade: q * 1000, unidade: "g" };
+  if (u === "ml") return { ...text, quantidade: q, unidade: "ml" };
+  if (u === "l") return { ...text, quantidade: q * 1000, unidade: "ml" };
+  if (u === "" || u === "un" || u === "unidade" || u === "unidades") return { ...text, quantidade: q, unidade: "un" };
+  const house = `${fmt(q)} ${u}`;
+  const medida = [house, text.medida_caseira].filter(Boolean).join(", ");
+  const gpu = it.grams_per_unit != null && Number(it.grams_per_unit) > 0 ? Number(it.grams_per_unit) : null;
+  return gpu ? { ...text, quantidade: Math.round(q * gpu * 100) / 100, unidade: "g", medida_caseira: medida } : { ...text, quantidade: null, unidade: "g", medida_caseira: medida };
+}
+
 export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory = defaultIdFactory()): SplitResult {
   const pending: PendingLink[] = [];
   const stats = { items: 0, linked: 0, suggested: 0, free: 0 };
@@ -90,9 +119,14 @@ export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory 
       if (lines.length) groups.push(lines);
     }
     const limited = groups.slice(0, MAX_OPTIONS);
+    // meal_option_items: usa a linha estruturada quando o grupo tem o mesmo número de itens; senão lê o texto
+    const structuredFor = (gi: number, lines: string[]): StructuredItem[] | null => {
+      const rows = src.structured?.[gi + 1];
+      return rows && rows.length === lines.length ? rows : null;
+    };
 
-    const toItem = (text: string): ShareItem => {
-      const p = parseItemLine(text);
+    const toItem = (text: string, st: StructuredItem | null = null): ShareItem => {
+      const p = st ? structuredToLine(st) ?? parseItemLine(text) : parseItemLine(text);
       const id = newId();
       stats.items += 1;
       const base: ShareItem = { id, nome: p?.nome ?? text.trim(), alimento_id: null, quantidade: p?.quantidade ?? null, unidade: p?.unidade ?? "g", medida_caseira: p?.medida_caseira ?? "" };
@@ -108,7 +142,10 @@ export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory 
       return base;
     };
 
-    const parsed = limited.map((lines) => lines.map(toItem));
+    const parsed = limited.map((lines, gi) => {
+      const st = structuredFor(gi, lines);
+      return lines.map((l, k) => toItem(l, st ? st[k] : null));
+    });
     let opcoes: ShareOption[] = parsed.map((itens, i) => ({ letra: OPTION_LETTERS[i], nome: optionName(itens), incluida: true, ordem: i, itens }));
 
     // itens iguais em TODAS as opções (com pelo menos 2) vão para "Em todas"; se alguma opção ficaria vazia, nada é separado
