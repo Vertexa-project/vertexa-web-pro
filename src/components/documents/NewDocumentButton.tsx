@@ -11,7 +11,7 @@ export function NewDocumentButton({ patientId, patientName, encounterId, appoint
 }) {
   const { clinicId, access } = useDocContext();
   const [open, setOpen] = useState(false);
-  if (!clinicId || access.kind !== "clinical") return null;
+  if (!clinicId || access.kind !== "clinical" || access.provider === "memed") return null; // com a Memed ligada, a emissão é «Prescrever com Memed»
   const why = access.registry_missing ? "Cadastre seu conselho/registro no perfil para emitir documentos." : !access.provider_ready ? "O provedor de prescrição desta clínica ainda não está conectado." : !access.can_emit ? "Só profissional com conselho/registro cadastrado emite documentos." : undefined;
   return (
     <>
