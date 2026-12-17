@@ -182,7 +182,7 @@ const PRINTED = { prescricao: { id: 4455, created_at: "17/12/2026 12:00:00", med
 
 describe("memed-prescriber · register / delete / pdf", () => {
   const pdfFetch = (status = 200) => async (u: string) =>
-    u.includes("/url-document/full") ? jres(status, { data: { attributes: { link: "https://api.memed.com.br/v1/prescricoes/abc/pdf?ticket=t1" } } })
+    u.includes("/url-document/full") ? jres(status, { data: [{ type: "prescricoes", attributes: { link: "https://api.memed.com.br/v1/prescricoes/abc/pdf?ticket=t1", signed: 0 } }], meta: { total: 1 } })
       : u.includes("/pdf?ticket") ? new Response(new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52]), { status: 200, headers: { "content-type": "application/pdf" } })
       : jres(200, USER_OK);
   it("prescricaoImpressa: confirma na Memed, baixa e guarda o PDF, abre a sessão e grava o documento da Memed", async () => {

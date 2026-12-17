@@ -80,8 +80,11 @@ export async function confirmAndDownloadPdf(cfg: MemedConfig, f: F, prescription
   } catch { return { state: "unknown" }; }
   if (res.status === 401 || res.status === 403 || res.status === 404) return { state: "denied" };
   if (res.status !== 200) return { state: "unknown" };
-  const j = (await res.json().catch(() => null)) as { data?: { attributes?: { link?: unknown }; link?: unknown }; link?: unknown } | null;
-  const link = [j?.data?.attributes?.link, j?.data?.link, j?.link].find((v): v is string => typeof v === "string");
+  type Node = { attributes?: { link?: unknown }; link?: unknown };
+  const j = (await res.json().catch(() => null)) as { data?: Node | Node[]; link?: unknown } | null;
+  // a Memed devolve data como LISTA ({ data: [{ attributes: { link } }] }); aceita também objeto
+  const d = Array.isArray(j?.data) ? j?.data[0] : j?.data;
+  const link = [d?.attributes?.link, d?.link, j?.link].find((v): v is string => typeof v === "string");
   if (!link) return { state: "confirmed", pdf: null };
   let host = "";
   try { const u = new URL(link); if (u.protocol !== "https:") return { state: "confirmed", pdf: null }; host = u.hostname; } catch { return { state: "confirmed", pdf: null }; }
