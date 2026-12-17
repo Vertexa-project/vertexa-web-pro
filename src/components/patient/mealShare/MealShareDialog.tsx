@@ -9,6 +9,7 @@ import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useC
 import { usePdocProfile } from "@/hooks/usePatientDocs";
 import { useDeleteGuidanceModel, useFoodCatalog, useGuidanceModels, useMarkMealShareExported, useMealOptionItems, useSaveGuidanceModel, useSaveMealShareDraft, useMealShareDraft } from "@/hooks/useMealShare";
 import { runChecks } from "@/lib/domain/mealShare/checks";
+import { preparePlan } from "@/lib/domain/mealShare/validatePlan";
 import { addMeal, moveMeal, removeMeal, updateFooter, updatePlanFields } from "@/lib/domain/mealShare/editPlan";
 import { buildInitialPlan, type InitialResult } from "@/lib/domain/mealShare/initialPlan";
 import type { SourceMeal } from "@/lib/domain/mealShare/splitPlan";
@@ -130,11 +131,23 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
 
   const update = (fn: (p: SharePlan) => SharePlan) => setPlan((p) => (p ? fn(p) : p));
 
-  const persist = async (quiet = false): Promise<boolean> => {
-    if (!plan) return false;
+  /** Descarta cards vazios e valida como o banco; com dado inválido mostra o motivo e devolve nulo. */
+  const readyPlan = (): SharePlan | null => {
+    if (!plan) return null;
+    const r = preparePlan(plan);
+    if (r.plan !== plan) setPlan(r.plan);
+    if (!r.ok) {
+      setMessage({ kind: "error", text: r.reason });
+      return null;
+    }
+    return r.plan;
+  };
+
+  const persist = async (quiet = false, ready: SharePlan | null = readyPlan()): Promise<boolean> => {
+    if (!ready) return false;
     try {
-      await saveDraft.mutateAsync(plan);
-      setSavedJson(JSON.stringify(plan));
+      await saveDraft.mutateAsync(ready);
+      setSavedJson(JSON.stringify(ready));
       return true;
     } catch {
       if (!quiet) setMessage({ kind: "error", text: "Não foi possível salvar o rascunho. Tente de novo." });
@@ -150,9 +163,10 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   };
 
   const exportPdf = async (kind: "download" | "whatsapp") => {
+    setMessage(null);
+    const plan = readyPlan();
     if (!plan) return;
     setBusy(kind);
-    setMessage(null);
     try {
       const { buildMealSharePdf } = await import("@/lib/pdf/mealShare/generateMealSharePdf");
       const blob = await buildMealSharePdf({ plan, foods: allFoods, patientName: plan.paciente_nome || patientName, professionalName: myName ?? null });
@@ -162,7 +176,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
         setMessage({ kind: "ok", text: "Compartilhamento cancelado." });
       } else if ("channel" in res) {
         // registra o envio no rascunho (não entrega nada ao app do paciente); se o rascunho não salvar, o PDF já saiu e o aviso diz isso
-        const saved = await persist(true);
+        const saved = await persist(true, plan);
         if (saved) await markExported.mutateAsync(res.channel).catch(() => undefined);
         const done = kind === "download" ? "PDF baixado." : res.via === "share" ? "PDF enviado para o compartilhamento do aparelho." : "PDF baixado e WhatsApp aberto. Anexe o arquivo à conversa.";
         setMessage(saved ? { kind: "ok", text: done } : { kind: "error", text: `PDF gerado, mas o rascunho não foi salvo. ${done} Use "Salvar rascunho" para tentar de novo.` });
