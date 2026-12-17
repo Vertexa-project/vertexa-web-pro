@@ -17,10 +17,10 @@ export function contextSentence(ctx: ExamContext): string {
   const q = byId(ctx.facts, "queixa"); if (q) parts.push(`queixa principal: ${q}`);
   const obj = byId(ctx.facts, "objetivo"); if (obj) parts.push(`objetivo: ${obj}`);
   const med = ["peso", "imc", "pa", "fc"].map((id) => ({ id, t: byId(ctx.facts, id) })).filter((m) => m.t);
-  if (med.length) parts.push(`medidas registradas: ${med.map((m) => `${ctx.facts.find((f) => f.id === m.id)!.label.replace(/ \(ficha\)$/, "").toLowerCase()} ${m.t}`).join(", ")}`);
+  if (med.length) parts.push(`medidas registradas: ${med.map((m) => `${ctx.facts.find((f) => f.id === m.id)!.label.replace(/ \((ficha|última pesagem validada)\)$/, "").toLowerCase()} ${m.t}`).join(", ")}`);
   if (!parts.length) return "";
   const when = ctx.encounterDate ? `Dados do atendimento de ${ctx.encounterDate}` : "Dados do atendimento";
-  return `${when} — ${parts.join("; ")}.`;
+  return `${when}: ${parts.join("; ")}.`;
 }
 
 export function buildDemoJustification(t: ExamTemplateInput, ctx: ExamContext): ExamJustification {

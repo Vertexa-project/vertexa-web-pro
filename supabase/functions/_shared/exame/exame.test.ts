@@ -24,6 +24,30 @@ const FIELDS = {
   "exame_fisico.pressao_arterial": { value: "128/82 mmHg" },
 };
 
+describe("peso do pedido = última pesagem validada (Quadro #3180, D228)", () => {
+  const PAT = { goal: null, currentWeight: 78.4, heightCm: 165 };
+  it("troca o peso do atendimento antigo (78,4 kg) pela última pesagem validada, com a data", () => {
+    const c = examContext(enc({ ...FIELDS, "exame_fisico.peso": { value: "78,4" } }), { ...PAT, validatedWeight: { kg: 68.9, date: "2026-08-27" } });
+    const peso = c.facts.filter((f) => f.id === "peso");
+    expect(peso).toHaveLength(1);
+    expect(peso[0]).toMatchObject({ label: "Peso (última pesagem validada)", text: "68,9 kg em 27/08/2026" });
+    expect(c.facts.map((f) => f.id)).toEqual(["impressao", "hipoteses", "peso", "pa"]);
+    expect(JSON.stringify(c.facts)).not.toContain("78,4");
+  });
+  it("sem peso no atendimento, o validado entra no lugar do peso da ficha; sem validado, a ficha continua valendo", () => {
+    const sem = examContext(enc({}), { ...PAT, validatedWeight: { kg: 70.8, date: "2026-05-29" } });
+    expect(sem.facts.find((f) => f.id === "peso")?.text).toBe("70,8 kg em 29/05/2026");
+    const ficha = examContext(enc({}), PAT);
+    expect(ficha.facts.find((f) => f.id === "peso")).toMatchObject({ label: "Peso (ficha)", text: "78,4 kg" });
+  });
+  it("a justificativa em modo demonstração repete o peso validado, nunca o antigo", () => {
+    const c = examContext(enc({ ...FIELDS, "exame_fisico.peso": { value: "78,4" } }), { ...PAT, validatedWeight: { kg: 68.9, date: "2026-08-27" } });
+    const j = buildDemoJustification(MAPA, c);
+    expect(j.text).toContain("peso 68,9 kg em 27/08/2026");
+    expect(j.text).not.toContain("78,4");
+  });
+});
+
 describe("fatos do atendimento", () => {
   it("lê impressão, hipóteses, peso e pressão, com data e decimal em pt-BR", () => {
     const c = examContext(enc(FIELDS), null);

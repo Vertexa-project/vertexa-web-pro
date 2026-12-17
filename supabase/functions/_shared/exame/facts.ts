@@ -4,7 +4,13 @@ import type { ExamContext, ExamFact } from "./types.ts";
 type FieldMap = Record<string, { value?: unknown } | string | null | undefined>;
 interface SectionLike { id?: unknown; fields?: Array<{ id?: unknown; label?: unknown }> }
 export interface EncounterFields { date: string | null; sections: SectionLike[]; fields: FieldMap }
-export interface PatientBasics { goal: string | null; currentWeight: number | null; heightCm: number | null }
+export interface PatientBasics {
+  goal: string | null;
+  currentWeight: number | null;
+  heightCm: number | null;
+  /** Última pesagem VALIDADA (regra do guia; ver weight.ts). Quando existe, é o peso do pedido: vale mais que o do atendimento e o da ficha. */
+  validatedWeight?: { kg: number; date: string } | null;
+}
 
 export const oneLine = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
 const EMPTY = /^(n[aã]o informado|sem informa[cç][aã]o|nada a registrar|n\/a|-|—)\.?$/i;
@@ -73,7 +79,19 @@ export function examContext(enc: EncounterFields | null, patient: PatientBasics 
       facts.push({ id: w.id, label: w.label, text: w.unit && !new RegExp(`${w.unit}\\s*$`, "i").test(base) ? `${base} ${w.unit}` : base });
     }
   }
-  // Sem peso no atendimento: usa o peso e o objetivo da ficha do paciente.
+  // Peso do pedido = a última pesagem validada (pesagem fora da curva ou de um atendimento antigo não entra nem se repete na justificativa).
+  if (patient?.validatedWeight && patient.validatedWeight.kg > 0) {
+    const old = facts.findIndex((f) => f.id === "peso");
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(patient.validatedWeight.date);
+    const when = m ? `${m[3]}/${m[2]}/${m[1]}` : null; // dia civil já em Brasília: não passa por fuso
+    const fact: ExamFact = { id: "peso", label: "Peso (última pesagem validada)", text: `${num(patient.validatedWeight.kg)} kg${when ? ` em ${when}` : ""}` };
+    if (old >= 0) facts[old] = fact;
+    else {
+      const imc = facts.findIndex((f) => f.id === "imc");
+      facts.splice(imc >= 0 ? imc : facts.length, 0, fact);
+    }
+  }
+  // Sem peso validado nem no atendimento: usa o peso e o objetivo da ficha do paciente.
   if (patient) {
     if (!facts.some((f) => f.id === "peso") && patient.currentWeight != null && patient.currentWeight > 0) facts.push({ id: "peso", label: "Peso (ficha)", text: `${num(patient.currentWeight)} kg` });
     if (!facts.some((f) => f.id === "objetivo") && usable(patient.goal)) facts.push({ id: "objetivo", label: "Objetivo (ficha)", text: noTrailingPunct(clip(oneLine(patient.goal), 300)) });

@@ -11,6 +11,7 @@ import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { hasClinicalAccess } from "../_shared/docread/access.ts";
 import { examContext, type EncounterFields } from "../_shared/exame/facts.ts";
+import { lastValidatedWeight, type WeighingInput } from "../_shared/exame/weight.ts";
 import { justifyAll, type AskModel } from "../_shared/exame/justify.ts";
 import { openaiJustification } from "../_shared/exame/openai.ts";
 import type { ExamTemplateInput } from "../_shared/exame/types.ts";
@@ -52,7 +53,10 @@ Deno.serve(async (req: Request) => {
   let encQ = user.from("clinical_encounters").select("id, status, started_at, finalized_at, template_snapshot, final_fields").eq("patient_id", patientId).neq("status", "cancelado");
   encQ = encounterId ? encQ.eq("id", encounterId) : encQ.order("started_at", { ascending: false }).limit(1);
   const encP = encQ.maybeSingle();
-  for (const p of [tplP, patP, encP]) Promise.resolve(p).catch(() => null);
+  // pesagens (app e avaliações clínicas) para o peso do pedido: a última VALIDADA, não o peso de um atendimento antigo
+  const wP = user.from("weight_logs").select("weight_kg, measured_at, source, review_status").eq("patient_id", patientId).order("measured_at", { ascending: false }).limit(60);
+  const aP = user.from("body_assessments").select("weight, assessed_at").eq("patient_id", patientId).order("assessed_at", { ascending: false }).limit(30);
+  for (const p of [tplP, patP, encP, wP, aP]) Promise.resolve(p).catch(() => null);
 
   const mePromise = user.from("professionals")
     .select("id, clinic_id, profile:profiles!professionals_profile_id_fkey!inner ( auth_user_id )")
@@ -65,7 +69,7 @@ Deno.serve(async (req: Request) => {
   const roles: string[] = ((acc?.roles ?? []) as Row[]).map((r) => String(r.role));
   if (!hasClinicalAccess(Boolean(acc?.is_admin), roles) || chk.error || chk.data !== true) return jsonResponse({ error: "sem_acesso" }, 403);
 
-  const [{ data: tpls }, { data: pat }, { data: enc }] = await Promise.all([tplP, patP, encP]);
+  const [{ data: tpls }, { data: pat }, { data: enc }, { data: wl }, { data: ba }] = await Promise.all([tplP, patP, encP, wP, aP]);
   if (!pat) return jsonResponse({ error: "sem_acesso" }, 403);
   if (encounterId && !enc) return jsonResponse({ error: "not_found" }, 404);
   const byId = new Map(((tpls ?? []) as Row[]).map((t) => [String(t.id), t]));
@@ -87,8 +91,13 @@ Deno.serve(async (req: Request) => {
   const encFields: EncounterFields | null = enc
     ? { date: String(enc.finalized_at ?? enc.started_at ?? ""), sections: Array.isArray(enc.template_snapshot?.sections) ? enc.template_snapshot.sections : [], fields }
     : null;
+  const weighings: WeighingInput[] = [
+    ...((wl ?? []) as Row[]).filter((w) => w.review_status !== "rejected" && w.review_status !== "pending").map((w) => ({ date: String(w.measured_at ?? ""), weight: Number(w.weight_kg), source: String(w.source ?? "app") })),
+    ...((ba ?? []) as Row[]).filter((a) => a.weight != null).map((a) => ({ date: String(a.assessed_at ?? ""), weight: Number(a.weight), source: "assessment" })),
+  ].filter((w) => /^\d{4}-\d{2}-\d{2}/.test(w.date) && Number.isFinite(w.weight) && w.weight > 0);
   const ctx = examContext(encFields, {
     goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null,
+    validatedWeight: lastValidatedWeight(weighings),
   });
 
   const key = aiKey();
