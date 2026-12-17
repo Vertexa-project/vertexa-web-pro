@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   download: vi.fn(),
   share: vi.fn(),
   draft: null as unknown,
+  optionItems: {} as Record<string, unknown>,
 }));
 h.foods = SAMPLE_FOODS;
 h.models = [{ id: "mod1", name: "Gestação", is_seed: true, orientations: [{ emoji: "💧", titulo: "Água", texto: "Beba [X] L por dia." }, { emoji: "📞", titulo: "Quando falar com a equipe", texto: "Fome persistente." }] } satisfies GuidanceModel];
@@ -23,6 +24,7 @@ h.models = [{ id: "mod1", name: "Gestação", is_seed: true, orientations: [{ em
 vi.mock("@/hooks/useMealShare", () => ({
   useFoodCatalog: () => ({ data: h.foods, isSuccess: true, isError: false }),
   useMealShareDraft: () => ({ data: h.draft, isSuccess: true, isError: false }),
+  useMealOptionItems: () => ({ data: h.optionItems, isSuccess: true, isError: false }),
   useGuidanceModels: () => ({ data: h.models }),
   useSaveMealShareDraft: () => ({ mutateAsync: h.saveDraft, isPending: false }),
   useMarkMealShareExported: () => ({ mutateAsync: h.markExported }),
@@ -191,5 +193,59 @@ describe("editor do plano compartilhável", () => {
     expect(await screen.findByDisplayValue("Outro Nome")).toBeInTheDocument();
     expect(screen.queryByTestId("share-import-summary")).toBeNull();
     expect(screen.queryAllByTestId("share-meal")).toHaveLength(0);
+  });
+
+  it("ao abrir sem editar não mostra 'Alterações não salvas'; ao editar mostra, e salvar limpa", async () => {
+    renderIt();
+    await screen.findAllByTestId("share-meal");
+    expect(screen.queryByText("Alterações não salvas.")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Saudação"), { target: { value: "Olá!" } });
+    expect(screen.getByText("Alterações não salvas.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Saudação"), { target: { value: "Seu plano, Ana 👋" } });
+    expect(screen.queryByText("Alterações não salvas.")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Saudação"), { target: { value: "Olá!" } });
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
+    await screen.findByText("Rascunho salvo.");
+  });
+
+  it("rascunho salvo com rodapé vazio: completar o rodapé não conta como alteração", async () => {
+    h.draft = { id: "d1", updated_at: "", exported_at: null, data: { versao: 1, paciente_nome: "Ana", saudacao: "Oi", faixa_kcal_min: null, faixa_kcal_max: null, refeicoes: [], orientacoes: [], rodape: { profissional_nome: "", registro: "" } } };
+    renderIt();
+    expect(await screen.findByDisplayValue("Ana")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("Dra. Teste")).toBeInTheDocument();
+    expect(screen.queryByText("Alterações não salvas.")).toBeNull();
+  });
+
+  it("exportar PDF com o rascunho falhando: avisa e o download acontece", async () => {
+    h.saveDraft.mockRejectedValueOnce(new Error("403"));
+    renderIt();
+    await screen.findAllByTestId("share-meal");
+    fireEvent.click(screen.getByRole("button", { name: /Exportar PDF/ }));
+    await waitFor(() => expect(h.download).toHaveBeenCalled());
+    expect(await screen.findByText(/PDF gerado, mas o rascunho não foi salvo/)).toBeInTheDocument();
+    expect(h.markExported).not.toHaveBeenCalled();
+  });
+
+  it("card de orientação novo usa o 💡 do conjunto e o PDF recebe o emoji", async () => {
+    renderIt();
+    await screen.findAllByTestId("share-meal");
+    fireEvent.click(screen.getByText("Adicionar orientação"));
+    fireEvent.change(screen.getByLabelText("Título da orientação"), { target: { value: "Dica" } });
+    fireEvent.click(screen.getByRole("button", { name: /Exportar PDF/ }));
+    await waitFor(() => expect(h.build).toHaveBeenCalled());
+    expect(h.build.mock.calls[0][0].plan.orientacoes[0].emoji).toBe("💡");
+  });
+
+  it("itens do plano com a quantidade no nome chegam com quantidade e unidade preenchidas", async () => {
+    const p2 = { ...plan, meals: [{ id: "m9", nutrition_plan_id: "np1", time: "07:00", name: "Café da manhã", calories: null, order_index: 0, items: ["Leite integral 200 mL", "Banana 65 g"] }] } as unknown as NutritionPlanFull;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MealShareDialog open onOpenChange={() => {}} patient={patient} plan={p2} />
+      </QueryClientProvider>,
+    );
+    const m = (await screen.findAllByTestId("share-meal"))[0];
+    expect(within(m).getAllByLabelText("Quantidade").map((i) => (i as HTMLInputElement).value)).toEqual(["200", "65"]);
+    expect(within(m).getAllByLabelText("Nome do alimento").map((i) => (i as HTMLInputElement).value)).toEqual(["Leite integral", "Banana"]);
   });
 });
