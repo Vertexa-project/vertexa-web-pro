@@ -17,7 +17,7 @@
 // O relatório não leva nome de paciente, só ids.
 import fs from "node:fs";
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { buildReport } from "../../src/lib/domain/mealShare/blockedReport";
 import type { PlanRow } from "../../src/lib/domain/mealShare/blockedReport";
@@ -37,8 +37,8 @@ async function main(): Promise<void> {
   if (apply && !arg("--backup")) throw new Error("Escrita exige --backup <arquivo.json>.");
   let rows: PlanRow[];
   let fonte: string;
-  type Db = ReturnType<typeof createClient>;
-  let db: Db | null = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let db: SupabaseClient<any, "public", any> | null = null;
 
   if (input) {
     rows = JSON.parse(fs.readFileSync(input, "utf8")) as PlanRow[];

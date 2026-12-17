@@ -8,6 +8,8 @@ import { groupOptionLines } from "./splitPlan";
 
 export interface MigMeal extends EnergyMeal {
   id: string;
+  time?: string | null;
+  order_index?: number | null;
   items: string[] | null;
   options?: Array<{ items: string[]; calories: number | null }> | null;
 }
