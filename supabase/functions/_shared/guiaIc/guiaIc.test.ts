@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { BIBLIOTECA_IC, factsFicticios } from "./fixtures";
-import { demoIa, gerarGuia, lerIaSaida, type ModelCall } from "./generate";
+import { demoIa } from "./demo";
+import { gerarGuia, lerIaSaida, type ModelCall } from "./generate";
 import { assertNoIdentity, scrubText } from "./privacy";
 import { atualizarMedicamentos, campoVazio, confirmarCampo, editarCampo, estaNoTexto, medDiferencas, montarDoc, validarDoc } from "./plano";
 import { buildAiPayload, iaSchema, SYSTEM_PROMPT } from "./prompt";
