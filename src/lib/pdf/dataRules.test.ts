@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  clean, coverage, docCode, fitWithin, fmtDateBR, fmtDateChip, fmtDateTimeBR, fmtDelta, fmtNumber, fmtPage, initialsOf, isBlank,
+  joinPresent, numUnit, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf,
+} from "./dataRules";
+
+const w = (date: string, weight: number, source?: string) => ({ date, weight, source });
+
+describe("validateWeighings", () => {
+  it("série parecida com a do guia: 108 kg contra 115 kg em 21 dias sai da curva", () => {
+    const r = validateWeighings([w("2026-09-21", 117.5, "assessment"), w("2026-09-23", 117), w("2026-11-16", 115), w("2026-12-07", 108)]);
+    expect(r.items.map((i) => i.status)).toEqual(["clinica", "validado", "validado", "inconsistente"]);
+    expect(r.start).toEqual({ weight: 117.5, date: "2026-09-21", origin: "avaliacao" });
+    expect(r.current).toEqual({ weight: 115, date: "2026-11-16" });
+  });
+
+  it("117 e 108 no mesmo dia: o 108 sai da curva; variação validada -2,0 desde a avaliação de 119 kg", () => {
+    const r = validateWeighings([w("2026-09-21", 119, "assessment"), w("2026-12-07", 117), w("2026-12-07", 108)]);
+    expect(r.items.map((i) => i.status)).toEqual(["clinica", "validado", "inconsistente"]);
+    expect(r.items[2]!.reason).toMatch(/9,0 kg no mesmo dia/);
+    expect(r.delta).toBe(-2);
+    expect(r.deltaPct).toBeCloseTo(-1.68, 2);
+  });
+
+  it("sem avaliação clínica, o peso inicial é a 1ª validada", () => {
+    const r = validateWeighings([w("2026-10-01", 100), w("2026-10-10", 98.5), w("2026-10-20", 97)]);
+    expect(r.start).toEqual({ weight: 100, date: "2026-10-01", origin: "primeira_validada" });
+    expect(r.delta).toBe(-3);
+  });
+
+  it("mesmo dia e mesmo peso é duplicado e não vira a referência", () => {
+    const r = validateWeighings([w("2026-10-01", 100), w("2026-10-01", 100), w("2026-10-03", 99)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "duplicado", "validado"]);
+    expect(r.duplicates[0]!.reason).toBeTruthy();
+  });
+
+  it("salto grande, mas em ritmo plausível, continua validado", () => {
+    // -6 kg (6%) em 60 dias = 0,1 kg/dia
+    const r = validateWeighings([w("2026-08-01", 100), w("2026-09-30", 94)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "validado"]);
+  });
+
+  it("ordena por data e compara com a última VALIDADA, não com a anterior", () => {
+    const r = validateWeighings([w("2026-10-03", 99), w("2026-10-01", 100), w("2026-10-02", 70), w("2026-10-04", 98)]);
+    expect(r.items.map((i) => [i.date, i.status])).toEqual([
+      ["2026-10-01", "validado"], ["2026-10-02", "inconsistente"], ["2026-10-03", "validado"], ["2026-10-04", "validado"],
+    ]);
+  });
+
+  it("período limita as pesagens; poucos pontos não geram variação; nada vira null", () => {
+    const r = validateWeighings([w("2026-01-01", 90), w("2026-10-01", 80)], { from: "2026-09-01", to: "2026-12-31" });
+    expect(r.items).toHaveLength(1);
+    expect(r.delta).toBeNull();
+    const vazio = validateWeighings([]);
+    expect(vazio.start).toBeNull();
+    expect(vazio.current).toBeNull();
+    expect(vazio.delta).toBeNull();
+  });
+});
+
+describe("coverage", () => {
+  it("texto 'média · N de M dias' e indicativo abaixo de 50%", () => {
+    const c = coverage(11, 91, "2,9 L");
+    expect(c.text).toBe("2,9 L · 11 de 91 dias");
+    expect(c.indicative).toBe(true);
+    expect(c.ratio).toBeCloseTo(0.1209, 3);
+    const ok = coverage(60, 91);
+    expect(ok.text).toBe("60 de 91 dias");
+    expect(ok.indicative).toBe(false);
+    expect(coverage(1, 1).text).toBe("1 de 1 dia");
+  });
+  it("periodDays conta as duas pontas", () => {
+    expect(periodDays("2026-09-17", "2026-12-16")).toBe(91);
+    expect(periodDays("2026-12-16", "2026-09-17")).toBe(0);
+  });
+});
+
+describe("vriDisplay", () => {
+  it("não mostra 'Alta' com cobertura abaixo de 30%: número com 'indicativo' e nível neutro (Ernani 92 com 12%)", () => {
+    const v = vriDisplay(92, "alta", 12);
+    expect(v.scoreText).toBe("92");
+    expect(v.levelLabel).toBeNull();
+    expect(v.tag).toBe("indicativo");
+    expect(v.tone).toBe("neutral");
+    expect(v.downgraded).toBe(true);
+  });
+  it("cobertura entre 30% e 50% mantém o nível, com a tag", () => {
+    const v = vriDisplay(80, "alta", 40);
+    expect(v.levelLabel).toBe("Alta");
+    expect(v.tag).toBe("indicativo");
+    expect(v.tone).toBe("brand");
+  });
+  it("cobertura boa ou desconhecida não muda nada", () => {
+    expect(vriDisplay(90, "alta", 80)).toMatchObject({ levelLabel: "Alta", tag: null, tone: "brand", downgraded: false });
+    expect(vriDisplay(90, "alta", null)).toMatchObject({ levelLabel: "Alta", tag: null });
+  });
+  it("sem pontuação, sem tag", () => {
+    expect(vriDisplay(null, null, 10)).toMatchObject({ scoreText: null, tag: null, levelLabel: null });
+  });
+  it("nível baixo com cobertura baixa continua baixo", () => {
+    expect(vriDisplay(30, "baixa", 10)).toMatchObject({ levelLabel: "Baixa", downgraded: false });
+  });
+});
+
+describe("campos vazios", () => {
+  it("reconhece vazio em todas as formas", () => {
+    for (const v of [null, undefined, "", "  ", "—", "-", "–", "1 × — — —", "3 x --", "undefined", "null", "Calorias não calculadas", NaN, []]) expect(isBlank(v), String(v)).toBe(true);
+    for (const v of ["0", 0, "Treino A", false, "3 × 12"]) expect(isBlank(v), String(v)).toBe(false);
+    expect(present("x")).toBe(true);
+    expect(clean(" a ")).toBe("a");
+    expect(clean("—")).toBeNull();
+  });
+  it("joinPresent junta só o que existe", () => {
+    expect(joinPresent(["CRM-SP 123", "", null, "RQE 45"])).toBe("CRM-SP 123 · RQE 45");
+    expect(joinPresent([null, "—"])).toBeNull();
+  });
+  it("cleanGenerated: VertexAI, sem emoji, sem travessão, sem undefined", () => {
+    const t = cleanGenerated("Resumo da Vertexa IA 😀 — pronto, 10–12 kg undefined");
+    expect(t).not.toMatch(/[—–]|undefined|null|Vertexa IA/);
+    expect(t).toContain("VertexAI");
+    expect(t).toContain("10-12");
+  });
+});
+
+describe("docCode", () => {
+  it("é estável e no formato VTX-xxxxxxxx", () => {
+    expect(docCode("abc")).toBe(docCode("abc"));
+    expect(docCode("abc")).not.toBe(docCode("abd"));
+    expect(docCode("abc")).toMatch(/^VTX-[0-9A-Z]{8}$/);
+    expect(docCode({ a: 1, b: 2 })).toBe(docCode({ b: 2, a: 1 }));
+    expect(docCode("9f86d081884c7d65")).toBe("VTX-9F86D081");
+  });
+});
+
+describe("formatadores pt-BR", () => {
+  it("números, variações, datas e página", () => {
+    expect(fmtNumber(78.94)).toBe("78,9");
+    expect(fmtNumber(null)).toBeNull();
+    expect(fmtNumber(NaN)).toBeNull();
+    expect(fmtDelta(-2)).toBe("\u22122,0");
+    expect(fmtDelta(3)).toBe("+3,0");
+    expect(fmtDelta(0)).toBe("0,0");
+    expect(numUnit(2.9, "L")).toEqual({ value: "2,9", unit: "L" });
+    expect(fmtDateBR("2026-12-16")).toBe("16/12/2026");
+    expect(fmtDateBR(null)).toBeNull();
+    expect(fmtDateChip("2026-12-15")).toBe("15 dez 2026");
+    expect(fmtDateTimeBR("2026-12-16T12:15:00Z")).toBe("16/12/2026 às 09:15");
+    expect(fmtPage(1, 6)).toBe("01 / 06");
+    expect(initialsOf("Dra. Juliana Santiago")).toBe("JS");
+    expect(initialsOf("")).toBe("");
+  });
+});
+
+describe("fotos", () => {
+  it("fitWithin limita a 1600 no maior lado e nunca amplia", () => {
+    expect(fitWithin(4000, 3000)).toEqual({ width: 1600, height: 1200 });
+    expect(fitWithin(3000, 4000)).toEqual({ width: 1200, height: 1600 });
+    expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+  it("sem canvas (teste/servidor) devolve o arquivo original", async () => {
+    const b = new Blob(["x"], { type: "image/jpeg" });
+    expect(await compressImageForPdf(b)).toBe(b);
+  });
+});
