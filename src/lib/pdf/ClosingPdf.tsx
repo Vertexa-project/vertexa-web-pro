@@ -1,62 +1,72 @@
-/** PDF do extrato do profissional e do fechamento do mês (Entrega 6). Fonte padrão do PDF (Helvetica), tabelas simples, sem dado clínico. */
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+/** PDF do extrato do profissional e do fechamento do mês (Entrega 6) na casca nova: papel branco, tabelas finas, sem dado clínico. */
+import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 import { ACCEPTANCE_LABEL, negCents, NF_LABEL, STATEMENT_STATUS_LABEL, brDate, paymentText, periodLabel, withholdingName, type ClosingRow, type StatementItem } from "@/lib/domain/finClosing";
 import { formatBRL } from "@/lib/domain/finance";
 import type { ClosingTotals, StatementView } from "@/lib/api/finClosing";
+import { docCode, fmtDateBR } from "./dataRules";
+import { HeroBlock, MetaStrip, PageShell, Table } from "./primitives";
+import { FONT, TOKENS } from "./theme";
 
+const today = () => fmtDateBR(new Date().toISOString()) ?? "";
 const s = StyleSheet.create({
-  page: { padding: 28, fontSize: 9, fontFamily: "Helvetica", color: "#111" },
-  h1: { fontSize: 15, fontWeight: 700, marginBottom: 2 }, sub: { color: "#555", marginBottom: 10 },
-  row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#ddd", paddingVertical: 3 },
-  head: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#999", paddingVertical: 3, fontWeight: 700 },
-  cell: { flexGrow: 1, flexBasis: 0, paddingRight: 4 }, num: { textAlign: "right" },
-  box: { marginTop: 10, padding: 6, borderWidth: 0.5, borderColor: "#bbb" }, bold: { fontWeight: 700 }, foot: { marginTop: 8, color: "#666", fontSize: 8 },
+  box: { marginTop: 12, backgroundColor: TOKENS.panel, borderRadius: 4, paddingVertical: 8, paddingHorizontal: 12 },
+  line: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
+  mono: { fontFamily: FONT.mono, fontSize: 8.6 },
+  foot: { marginTop: 8, color: TOKENS.muted, fontSize: 8 },
 });
-const Cell = ({ children, w = 1, right }: { children: React.ReactNode; w?: number; right?: boolean }) => <Text style={[s.cell, right ? s.num : {}, { flexGrow: w }]}>{children}</Text>;
 
 export function ClosingPdf({ period, rows, totals }: { period: string; rows: ClosingRow[]; totals: ClosingTotals }) {
+  const label = periodLabel(period);
+  const money = (c: number) => formatBRL(c);
+  const body = rows.map((r) => ({
+    name: r.name, pct: money(r.pct_cents), fixed: money(r.fixed_exec_cents + r.fixed_monthly_cents), guar: money(r.guarantee_cents + r.commission_cents),
+    fee: money(r.usage_fee_cents + r.adjustment_cents), gross: money(r.gross_cents), ret: money(negCents(r.withholding_cents)), net: money(r.net_cents),
+    acc: ACCEPTANCE_LABEL[r.acceptance], nf: NF_LABEL[r.nf_status], pay: paymentText(r),
+  }));
+  const total = { name: "Total geral", pct: money(totals.pct_cents), fixed: money(totals.fixed_exec_cents + totals.fixed_monthly_cents), guar: money(totals.guarantee_cents + totals.commission_cents),
+    fee: money(totals.usage_fee_cents + totals.adjustment_cents), gross: money(totals.gross_cents), ret: money(negCents(totals.withholding_cents)), net: money(totals.net_cents), acc: "", nf: "", pay: "" };
   return (
-    <Document title={`Fechamento ${period}`}>
-      <Page size="A4" orientation="landscape" style={s.page}>
-        <Text style={s.h1}>Fechamento do repasse · {periodLabel(period)}</Text>
-        <Text style={s.sub}>{rows.length} profissional(is)</Text>
-        <View style={s.head} fixed><Cell w={2.4}>Profissional</Cell><Cell right>Percentual</Cell><Cell right>Fixos</Cell><Cell right>Garantia/Comissões</Cell><Cell right>Taxa de uso/Ajustes</Cell><Cell right>Total bruto</Cell><Cell right>Retenções</Cell><Cell right>Líquido</Cell><Cell w={1.6}>Aceite</Cell><Cell w={1.2}>NF</Cell><Cell w={1.6}>Pagamento</Cell></View>
-        {rows.map((r) => (
-          <View key={r.id} style={s.row} wrap={false}>
-            <Cell w={2.4}>{r.name}</Cell><Cell right>{formatBRL(r.pct_cents)}</Cell><Cell right>{formatBRL(r.fixed_exec_cents + r.fixed_monthly_cents)}</Cell><Cell right>{formatBRL(r.guarantee_cents + r.commission_cents)}</Cell>
-            <Cell right>{formatBRL(r.usage_fee_cents + r.adjustment_cents)}</Cell><Cell right>{formatBRL(r.gross_cents)}</Cell><Cell right>{formatBRL(negCents(r.withholding_cents))}</Cell><Cell right>{formatBRL(r.net_cents)}</Cell>
-            <Cell w={1.6}>{ACCEPTANCE_LABEL[r.acceptance]}</Cell><Cell w={1.2}>{NF_LABEL[r.nf_status]}</Cell><Cell w={1.6}>{paymentText(r)}</Cell>
-          </View>
-        ))}
-        <View style={[s.row, s.bold]}><Cell w={2.4}>Total geral</Cell><Cell right>{formatBRL(totals.pct_cents)}</Cell><Cell right>{formatBRL(totals.fixed_exec_cents + totals.fixed_monthly_cents)}</Cell><Cell right>{formatBRL(totals.guarantee_cents + totals.commission_cents)}</Cell>
-          <Cell right>{formatBRL(totals.usage_fee_cents + totals.adjustment_cents)}</Cell><Cell right>{formatBRL(totals.gross_cents)}</Cell><Cell right>{formatBRL(negCents(totals.withholding_cents))}</Cell><Cell right>{formatBRL(totals.net_cents)}</Cell><Cell w={4.4}>{" "}</Cell></View>
-      </Page>
+    <Document title={`Fechamento ${period}`} creator="VERTEXA">
+      <PageShell paper="white" orientation="landscape" header={{ clinicName: "Vertexa", code: docCode(`fechamento|${period}`), typeLabel: "Fechamento do repasse", dateLabel: today() }} footer={{ emittedAt: today(), clinicName: "Vertexa" }}>
+        <HeroBlock label="Fechamento do repasse" title={label} subtitle={`${rows.length} ${rows.length === 1 ? "profissional" : "profissionais"}`} />
+        <View style={{ marginTop: 12 }}>
+          <Table
+            columns={[
+              { key: "name", label: "Profissional", flex: 2.4 }, { key: "pct", label: "Percentual", align: "right" }, { key: "fixed", label: "Fixos", align: "right" },
+              { key: "guar", label: "Garantia e comissões", align: "right" }, { key: "fee", label: "Taxa e ajustes", align: "right" }, { key: "gross", label: "Bruto", align: "right" },
+              { key: "ret", label: "Retenções", align: "right" }, { key: "net", label: "Líquido", align: "right" }, { key: "acc", label: "Aceite", flex: 1.6 }, { key: "nf", label: "NF", flex: 1.2 }, { key: "pay", label: "Pagamento", flex: 1.6 },
+            ]}
+            rows={[...body, total]}
+          />
+        </View>
+      </PageShell>
     </Document>
   );
 }
 
 export function StatementPdf({ v, items }: { v: StatementView; items: StatementItem[] }) {
   const r = v.row;
+  const pay = `${paymentText(r)}${r.requires_invoice ? ` · NF: ${NF_LABEL[r.nf_status]}${r.invoice_number ? ` nº ${r.invoice_number}` : ""}` : ""}`;
   return (
-    <Document title={`Extrato ${v.professional.name} ${v.closing.period}`}>
-      <Page size="A4" style={s.page}>
-        <Text style={s.h1}>Extrato de repasse · {periodLabel(v.closing.period)}</Text>
-        <Text style={s.sub}>{v.professional.name} · {STATEMENT_STATUS_LABEL[r.status]} · aceite: {ACCEPTANCE_LABEL[r.acceptance]}</Text>
-        <View style={s.head} fixed><Cell>Data</Cell><Cell w={1.6}>Paciente</Cell><Cell w={3}>Serviço / papel</Cell><Cell w={1.6}>Tipo</Cell><Cell right>Liquidado</Cell><Cell right>Base</Cell><Cell right>Regra</Cell><Cell right>Repasse</Cell></View>
-        {items.map((i, n) => (
-          <View key={n} style={s.row} wrap={false}>
-            <Cell>{brDate(i.date)}</Cell><Cell w={1.6}>{i.patient ?? ""}</Cell><Cell w={3}>{[i.service, i.role].filter(Boolean).join(" · ")}</Cell><Cell w={1.6}>{i.type}</Cell>
-            <Cell right>{i.gross === null ? "" : formatBRL(i.gross)}</Cell><Cell right>{i.base === null ? "" : formatBRL(i.base)}</Cell><Cell right>{i.pct === null ? "" : `${String(i.pct).replace(".", ",")}%`}</Cell><Cell right>{formatBRL(i.amount)}</Cell>
-          </View>
-        ))}
-        <View style={s.box} wrap={false}>
-          <View style={s.row}><Cell w={3}>Total bruto</Cell><Cell right>{formatBRL(r.gross_cents)}</Cell></View>
-          {v.withholdings.map((w) => <View key={`${w.rule_type}-${w.label ?? ""}`} style={s.row}><Cell w={3}>Retenção {withholdingName(w)} ({String(w.rate_pct).replace(".", ",")}%)</Cell><Cell right>{w.waived ? "dispensada" : formatBRL(negCents(w.amount_cents))}</Cell></View>)}
-          <View style={[s.row, s.bold]}><Cell w={3}>Líquido a pagar</Cell><Cell right>{formatBRL(r.net_cents)}</Cell></View>
+    <Document title={`Extrato ${v.professional.name} ${v.closing.period}`} creator="VERTEXA">
+      <PageShell paper="white" header={{ clinicName: "Vertexa", code: docCode(`extrato|${v.professional.name}|${v.closing.period}`), typeLabel: "Extrato de repasse", dateLabel: today() }} footer={{ professional: v.professional.name, emittedAt: today(), clinicName: "Vertexa" }}>
+        <HeroBlock label="Extrato de repasse" title={v.professional.name} subtitle={`${periodLabel(v.closing.period)} · ${STATEMENT_STATUS_LABEL[r.status]}`} />
+        <MetaStrip paper="white" items={[{ label: "Período", value: periodLabel(v.closing.period) }, { label: "Situação", value: STATEMENT_STATUS_LABEL[r.status] }, { label: "Aceite", value: ACCEPTANCE_LABEL[r.acceptance] }, { label: "Pagamento", value: pay }]} />
+        <View style={{ marginTop: 12 }}>
+          <Table
+            columns={[{ key: "d", label: "Data" }, { key: "p", label: "Paciente", flex: 1.6 }, { key: "sv", label: "Serviço e papel", flex: 3 }, { key: "t", label: "Tipo", flex: 1.6 }, { key: "g", label: "Liquidado", align: "right" }, { key: "b", label: "Base", align: "right" }, { key: "rg", label: "Regra", align: "right" }, { key: "a", label: "Repasse", align: "right" }]}
+            rows={items.map((i) => ({ d: brDate(i.date), p: i.patient ?? "", sv: [i.service, i.role].filter(Boolean).join(" · "), t: i.type, g: i.gross === null ? "" : formatBRL(i.gross), b: i.base === null ? "" : formatBRL(i.base), rg: i.pct === null ? "" : `${String(i.pct).replace(".", ",")}%`, a: formatBRL(i.amount) }))}
+          />
         </View>
-        <Text style={s.foot}>Pagamento: {paymentText(r)}{r.requires_invoice ? ` · NF: ${NF_LABEL[r.nf_status]}${r.invoice_number ? ` nº ${r.invoice_number}` : ""}` : ""}</Text>
-      </Page>
+        <View style={s.box} wrap={false}>
+          <View style={s.line}><Text>Total bruto</Text><Text style={s.mono}>{formatBRL(r.gross_cents)}</Text></View>
+          {v.withholdings.map((w) => (
+            <View key={`${w.rule_type}-${w.label ?? ""}`} style={s.line}><Text>{`Retenção ${withholdingName(w)} (${String(w.rate_pct).replace(".", ",")}%)`}</Text><Text style={s.mono}>{w.waived ? "dispensada" : formatBRL(negCents(w.amount_cents))}</Text></View>
+          ))}
+          <View style={s.line}><Text style={{ fontWeight: 500 }}>Líquido a pagar</Text><Text style={[s.mono, { fontWeight: 500 }]}>{formatBRL(r.net_cents)}</Text></View>
+        </View>
+      </PageShell>
     </Document>
   );
 }

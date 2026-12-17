@@ -1,56 +1,44 @@
-/** PDF dos documentos ao paciente (#2570 E7): cabeçalho com a marca da clínica (logo, nome, endereço e telefone da profissional), título, texto revisado,
- *  local e data, linha de assinatura com nome e registro. Sem faixa de demonstração: o documento é emitido pela própria clínica, sem assinatura digital. */
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+/** PDF dos documentos ao paciente (#2570 E7) na casca nova: cabeçalho com a marca da clínica (logo, nome, endereço e telefone da profissional),
+ *  título, texto revisado, local e data, assinatura com o código do documento. Sem faixa de demonstração: o documento é emitido pela própria clínica,
+ *  sem assinatura digital. */
+import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { PdocHeader } from "@/lib/api/patientDocs";
 import { dateTimeBR, isoDateBR } from "@/lib/domain/clinicalDocs";
-import type { ReportBrand } from "./primitives";
+import { docCode, fmtDateBR, joinPresent, present } from "./dataRules";
+import { Note, PageShell, Section, Signature, type ReportBrand } from "./primitives";
+import { TOKENS } from "./theme";
 
 export const PATIENT_DOC_NOTICE = "Documento emitido pelo Vertexa em nome da clínica e da profissional, sem assinatura digital.";
-const ACCENT = "#111111";
 
 const s = StyleSheet.create({
-  page: { paddingTop: 40, paddingBottom: 64, paddingHorizontal: 48, fontSize: 11.5, fontFamily: "Helvetica", color: "#111", lineHeight: 1.55 },
-  head: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
-  clinic: { fontSize: 14, fontWeight: 700 },
-  meta: { fontSize: 9, color: "#444", lineHeight: 1.4 },
-  rule: { height: 2, marginTop: 8, marginBottom: 26 },
-  title: { fontSize: 15, fontWeight: 700, textAlign: "center", letterSpacing: 1, textTransform: "uppercase", marginBottom: 22 },
-  body: { textAlign: "justify", marginBottom: 20 },
-  inval: { color: "#b91c1c", fontWeight: 700, marginBottom: 10, textAlign: "center" },
-  when: { marginTop: 8, marginBottom: 6 },
-  sign: { marginTop: 56, alignItems: "center" },
-  line: { width: 260, borderTopWidth: 0.8, borderTopColor: "#111", marginBottom: 3 },
-  small: { fontSize: 9, color: "#444" },
-  foot: { position: "absolute", bottom: 26, left: 48, right: 48, fontSize: 8, color: "#555", textAlign: "center" },
+  contact: { fontSize: 8.4, color: TOKENS.muted, marginTop: -6, marginBottom: 6 },
+  body: { fontSize: 11, lineHeight: 1.6, textAlign: "justify", marginTop: 6, marginBottom: 14 },
+  when: { fontSize: 10, marginTop: 6 },
 });
 
 export function PatientDocumentPdf({ doc, header, brand }: { doc: DocFull; header: PdocHeader | null; brand: ReportBrand | null }) {
-  const reg = [doc.professional.registry_number, doc.professional.specialty].filter(Boolean).join(" · ");
-  const contact = [header?.professional_address, header?.professional_phone ? `Tel. ${header.professional_phone}` : ""].filter(Boolean).join(" · ");
+  const contact = joinPresent([header?.professional_address, header?.professional_phone ? `Tel. ${header.professional_phone}` : ""]);
+  const code = docCode(doc.content_hash);
+  const day = brtDate(doc.signed_at);
   return (
-    <Document title={`${doc.title} — ${doc.patient.name}`}>
-      <Page size="A4" style={s.page}>
-        <View style={s.head}>
-          {brand?.logoUri ? <Image src={brand.logoUri} style={{ height: 38, maxWidth: 110, objectFit: "contain", marginRight: 12 }} /> : null}
-          <View style={{ flex: 1 }}>
-            <Text style={s.clinic}>{doc.clinic_name}</Text>
-            {contact ? <Text style={s.meta}>{contact}</Text> : null}
-          </View>
-        </View>
-        <View style={[s.rule, { backgroundColor: brand?.color || ACCENT }]} />
-        <Text style={s.title}>{doc.title}</Text>
-        {doc.invalidated ? <Text style={s.inval}>{`DOCUMENTO INVALIDADO em ${dateTimeBR(doc.invalidated_at)}`}</Text> : null}
+    <Document title={`${doc.title} · ${doc.patient.name}`} author={doc.clinic_name} creator="VERTEXA">
+      <PageShell
+        paper="white"
+        brand={brand}
+        header={{ clinicName: doc.clinic_name, specialty: doc.professional.specialty, code, typeLabel: "Declaração", dateLabel: fmtDateBR(day) ?? "" }}
+        footer={{ professional: doc.professional.name, registry: doc.professional.registry_number, emittedAt: dateTimeBR(doc.signed_at), clinicName: doc.clinic_name }}
+      >
+        <Section title={doc.title} />
+        {contact ? <Text style={s.contact}>{contact}</Text> : null}
+        {doc.invalidated ? <Note>{`Documento invalidado em ${dateTimeBR(doc.invalidated_at)}.`}</Note> : null}
         <Text style={s.body}>{doc.content}</Text>
-        <Text style={s.when}>{`${header?.place ? `${header.place}, ` : ""}${isoDateBR(brtDate(doc.signed_at))}.`}</Text>
-        <View style={s.sign} wrap={false}>
-          <View style={s.line} />
-          <Text>{doc.professional.name}</Text>
-          {reg ? <Text style={s.small}>{reg}</Text> : null}
+        <View wrap={false}>
+          <Text style={s.when}>{`${present(header?.place) ? `${header?.place}, ` : ""}${isoDateBR(day)}.`}</Text>
+          <Signature name={doc.professional.name} registry={doc.professional.registry_number} specialty={doc.professional.specialty} code={code} signedAt={dateTimeBR(doc.signed_at)} notice={PATIENT_DOC_NOTICE} />
         </View>
-        <Text style={s.foot} fixed>{`${PATIENT_DOC_NOTICE} · Emitido em ${dateTimeBR(doc.signed_at)} · Código ${doc.content_hash.slice(0, 16)}`}</Text>
-      </Page>
+      </PageShell>
     </Document>
   );
 }

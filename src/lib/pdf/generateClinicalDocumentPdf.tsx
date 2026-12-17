@@ -8,6 +8,7 @@ import { examRequestFilename } from "@/lib/domain/examRequest";
 import { ClinicalDocumentPdf } from "./ClinicalDocumentPdf";
 import { ExamRequestPdf } from "./ExamRequestPdf";
 import { PatientDocumentPdf } from "./PatientDocumentPdf";
+import { registerReportFonts } from "./fonts";
 import { loadReportBrand } from "./reportBrand";
 
 const plain = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -28,6 +29,7 @@ async function examBlocksOf(doc: DocFull) {
 }
 
 export async function buildClinicalDocumentPdf(doc: DocFull): Promise<Blob> {
+  registerReportFonts();
   if (doc.doc_type === "declaracao") {
     const [header, brand] = await Promise.all([getPdocHeader(doc.id).catch(() => null), loadReportBrand()]);
     return pdf(<PatientDocumentPdf doc={doc} header={header} brand={brand} />).toBlob();

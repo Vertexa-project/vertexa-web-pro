@@ -9,6 +9,9 @@ vi.mock("./reportBrand", () => ({ loadReportBrand: vi.fn() }));
 
 import { clinicalDocFilename, patientDocFilename } from "./generateClinicalDocumentPdf";
 import { PatientDocumentPdf } from "./PatientDocumentPdf";
+import { registerDiskFonts } from "./preview/diskFonts";
+
+registerDiskFonts();
 
 const DOC: DocFull = {
   id: "d1", clinic_id: "c1", patient_id: "p1", patient_name: "Maria Fictícia", encounter_id: null, appointment_id: null, doc_type: "declaracao", title: "Declaração de comparecimento",

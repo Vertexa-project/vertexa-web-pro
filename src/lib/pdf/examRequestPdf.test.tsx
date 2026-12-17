@@ -9,6 +9,9 @@ vi.mock("@/lib/api/examRequest", () => ({ getExamBlocks: h.getExamBlocks }));
 
 import { ExamRequestPdf, EXAM_PDF_NOTICE } from "./ExamRequestPdf";
 import { buildClinicalDocumentPdf } from "./generateClinicalDocumentPdf";
+import { registerDiskFonts } from "./preview/diskFonts";
+
+registerDiskFonts();
 
 const DOC: DocFull = {
   id: "d1", clinic_id: "c1", patient_id: "p1", patient_name: "Paciente Fictício", encounter_id: null, appointment_id: null, doc_type: "exames", title: "Pedido de exames (2 exames)",
