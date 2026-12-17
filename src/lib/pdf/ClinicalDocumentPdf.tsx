@@ -5,16 +5,19 @@ import { Text } from "./pdfText";
 
 import { DEMO_BADGE, DOC_TYPE_LABEL, dateTimeBR, formatCpf, isoDateBR } from "@/lib/domain/clinicalDocs";
 import type { DocFull } from "@/lib/api/clinicalDocs";
-import { cleanGenerated, docCode, fmtDateBR, joinPresent, present } from "./dataRules";
-import { MetaStrip, PageShell, Note, Paragraphs, Section, Signature, Table, type ReportBrand } from "./primitives";
-import { FONT, TOKENS } from "./theme";
+import { brtDay, cleanGenerated, docCode, fmtDateBR, hashGroups, joinPresent, present } from "./dataRules";
+import { PageShell, Note, Section, Signature, Table, type ReportBrand } from "./primitives";
+import { BodyText, LabeledText, PatientPanels, PrescriptionCard, TextBox } from "./clinicalBlocks";
+import { DocTitle } from "./EncounterReport";
+import { FONT, SP, TOKENS } from "./theme";
 
 const s = StyleSheet.create({
   // Faixa em fluxo (logo abaixo do cabeçalho): não cobre título nem conteúdo, empurra o resto para baixo.
   demo: { textAlign: "center", fontFamily: FONT.mono, fontSize: 7.4, letterSpacing: 0.6, lineHeight: 1.3, color: TOKENS.white, backgroundColor: TOKENS.inverse, paddingVertical: 5, borderRadius: 3, marginBottom: 4 },
   mark: { position: "absolute", top: 330, left: 20, width: 555, textAlign: "center", fontFamily: FONT.body, fontWeight: 300, fontSize: 52, color: TOKENS.line, opacity: 0.6, transform: "rotate(-30deg)" },
-  body: { fontSize: 10, lineHeight: 1.55 },
 });
+
+const TAG: Record<string, string> = { receita: "Prescrição", atestado: "Atestado médico", relatorio: "Relatório clínico", exames: "Solicitação de exames", declaracao: "Declaração" };
 
 export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand?: ReportBrand | null }) {
   const isReceita = doc.doc_type === "receita";
@@ -23,6 +26,8 @@ export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand
   const code = docCode(doc.content_hash);
   const sign = fmtDateBR(doc.signed_at) ?? isoDateBR(doc.signed_at);
   const demo = cleanGenerated(DEMO_BADGE);
+  const day = brtDay(doc.signed_at);
+  const cpf = doc.patient.cpf ? formatCpf(doc.patient.cpf) : "";
   return (
     <Document title={`${DOC_TYPE_LABEL[doc.doc_type]} · ${doc.patient.name}`} author={doc.clinic_name} creator="VERTEXA">
       <PageShell
@@ -33,32 +38,44 @@ export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand
       >
         {doc.is_demo ? <Text style={s.demo}>{demo}</Text> : null}
         {doc.is_demo ? <Text style={s.mark} fixed>DEMONSTRAÇÃO</Text> : null}
-        <Section title={title} />
-        {doc.invalidated ? <Note>{`Documento invalidado em ${dateTimeBR(doc.invalidated_at)}.`}</Note> : null}
-        <MetaStrip
-          paper="white"
-          items={[
-            { label: "Paciente", value: doc.patient.name },
-            { label: "Nascimento", value: isoDateBR(doc.patient.birth_date) },
-            { label: "CPF", value: doc.patient.cpf ? formatCpf(doc.patient.cpf) : "" },
-            { label: "Endereço", value: doc.patient.address ?? "" },
-          ]}
-        />
-        {hasItems ? (
-          <View style={{ marginTop: 14 }}>
-            <Table
-              // O número do item numa coluna só dele (sem "1." colado ao nome: o ponto ficava solto quando o dígito não saía).
-              columns={isReceita ? [{ key: "i", label: "", flex: 0.25 }, { key: "n", label: "Prescrição", flex: 3 }, { key: "d", label: "Dose e posologia", flex: 3 }, { key: "q", label: "Qtd.", align: "right" }] : [{ key: "i", label: "", flex: 0.25 }, { key: "n", label: "Itens solicitados", flex: 5 }]}
-              rows={doc.items.map((it, i) => ({ i: String(i + 1), n: it.name, d: isReceita ? joinPresent([it.dose, it.posology]) ?? "" : "", q: isReceita ? it.quantity : "" }))}
-            />
+        <DocTitle tag={TAG[doc.doc_type] ?? DOC_TYPE_LABEL[doc.doc_type]} title={title} subtitle={joinPresent([cpf ? `CPF ${cpf}` : null, doc.patient.address])} code={code} />
+        {doc.invalidated ? <View style={{ marginTop: 6 }}><Note>{`Documento invalidado em ${dateTimeBR(doc.invalidated_at)}.`}</Note></View> : null}
+        <PatientPanels name={doc.patient.name} birthIso={doc.patient.birth_date} refIso={day} emission={isoDateBR(doc.signed_at)} />
+        {hasItems && isReceita ? (
+          <View>
+            <Section index="Prescrição" title="Itens prescritos" desc={`${doc.items.length} ${doc.items.length === 1 ? "item" : "itens"}`} />
+            {doc.items.map((it, i) => (
+              <PrescriptionCard key={i} n={i + 1} name={it.name} detail={joinPresent([it.dose, it.posology])} quantity={it.quantity || null} />
+            ))}
           </View>
         ) : null}
-        {present(doc.content) ? <View style={{ marginTop: 4 }}><Paragraphs text={doc.content} style={s.body} gap={8} /></View> : null}
+        {hasItems && !isReceita ? (
+          <View style={{ marginTop: SP.lg }}>
+            <Table columns={[{ key: "i", label: "", flex: 0.25 }, { key: "n", label: "Itens solicitados", flex: 5 }]} rows={doc.items.map((it, i) => ({ i: String(i + 1), n: it.name }))} />
+          </View>
+        ) : null}
+        {present(doc.content) ? (
+          isReceita ? (
+            <View style={{ marginTop: SP.md }}>
+              <Note>
+                <Text>
+                  <Text style={{ fontWeight: 600 }}>Orientações. </Text>
+                  {doc.content.replace(/\s*\n\s*/g, " ").trim()}
+                </Text>
+              </Note>
+            </View>
+          ) : doc.doc_type === "relatorio" ? (
+            <TextBox label="Relatório"><LabeledText text={doc.content} /></TextBox>
+          ) : (
+            <TextBox label={doc.is_demo ? "Modelo para teste de layout · sem validade legal" : null}><BodyText text={doc.content} /></TextBox>
+          )
+        ) : null}
         <Signature
           name={doc.professional.name}
           registry={doc.professional.registry_number}
           specialty={doc.professional.specialty}
           code={code}
+          hash={hashGroups(doc.content_hash)}
           signedAt={dateTimeBR(doc.signed_at)}
           notice={doc.is_demo ? "Assinatura de demonstração" : doc.sncr_number ? `SNCR ${doc.sncr_number}` : null}
         />

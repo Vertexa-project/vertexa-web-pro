@@ -49,7 +49,7 @@
  * texto pequeno sobre laranja com no mínimo 9,5pt e peso 500; só as cores de ./theme.
  */
 import { Children, createContext, isValidElement, useContext, type ReactElement, type ReactNode } from "react";
-import { Document, Page, View, Image, StyleSheet } from "@react-pdf/renderer";
+import { Document, Page, View, Image, StyleSheet, Svg, Path } from "@react-pdf/renderer";
 
 import { Text } from "./pdfText";
 
@@ -151,13 +151,13 @@ const s = StyleSheet.create({
 
   // ---- assinatura ----
   sign: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: 34 },
-  signLeft: { width: 260 },
+  signLeft: { width: 245 },
   signLine: { borderTopWidth: 0.8, borderTopColor: TOKENS.inverse, marginBottom: 4 },
   signName: { fontFamily: FONT.body, fontWeight: 500, fontSize: 10.5 },
   signReg: { fontFamily: FONT.mono, fontSize: TYPE.mono, letterSpacing: MONO_TRACK, textTransform: "uppercase", color: TOKENS.muted, marginTop: 2 },
-  signCode: { borderRadius: RADIUS.md, backgroundColor: TOKENS.inverse, paddingVertical: 10, paddingHorizontal: 14, minWidth: 150 },
+  signCode: { borderRadius: RADIUS.md, backgroundColor: TOKENS.inverse, paddingVertical: 10, paddingHorizontal: 14, width: 250 },
   signCodeText: { fontFamily: FONT.mono, fontWeight: 500, fontSize: 10, letterSpacing: 10 * 0.06, color: TOKENS.white },
-  signCodeSub: { fontFamily: FONT.mono, fontSize: 6.6, letterSpacing: 6.6 * 0.06, textTransform: "uppercase", color: TOKENS.white, marginTop: 3 },
+  signCodeSub: { fontFamily: FONT.mono, fontSize: 6.6, letterSpacing: 6.6 * 0.06, textTransform: "uppercase", color: TOKENS.white, lineHeight: 1.3 },
 });
 
 // ============================================================ CASCA
@@ -513,21 +513,38 @@ export interface SignatureProps {
   specialty?: string | null;
   code: string;
   signedAt?: string | null;
+  /** Aviso curto dentro do painel preto (sem assinatura digital, demonstração, SNCR). */
   notice?: string | null;
+  /** Hash do conteúdo em grupos de 4 ("73f8 fa11 d162 f34a"), sob o código. */
+  hash?: string | null;
+  /** Linhas extras sob o registro (ex.: "Atendimento de 15/12/2026"). */
+  lines?: Array<string | null | undefined>;
 }
-export function Signature({ name, registry, specialty, code, signedAt, notice, compact }: SignatureProps) {
-  const reg = joinPresent([registry, specialty]);
+/** Documentos clínicos: linha + nome + CRM/RQE + emissão à esquerda; painel preto com o código do documento à direita. */
+export function Signature({ name, registry, specialty, code, signedAt, notice, compact, hash, lines }: SignatureProps) {
+  const reg = joinPresent([registry, specialty ? `(${specialty})` : null], " ");
   return (
     <View style={[s.sign, compact ? { marginTop: 16 } : {}]} wrap={false}>
       <View style={s.signLeft}>
         <View style={s.signLine} />
         <Text style={s.signName}>{name}</Text>
         {reg ? <Text style={s.signReg}>{reg}</Text> : null}
-        {present(notice) ? <Text style={[s.signReg, { textTransform: "none", letterSpacing: 0 }]}>{notice}</Text> : null}
+        {present(signedAt) ? <Text style={[s.signReg, { textTransform: "none", letterSpacing: 0 }]}>{`Emitido em ${signedAt}`}</Text> : null}
+        {(lines ?? []).filter(present).map((l, i) => (
+          <Text key={i} style={[s.signReg, { textTransform: "none", letterSpacing: 0 }]}>{l}</Text>
+        ))}
       </View>
-      <View style={s.signCode}>
-        <Text style={s.signCodeText}>{code}</Text>
-        {present(signedAt) ? <Text style={s.signCodeSub}>{`Emitido em ${signedAt}`}</Text> : null}
+      <View style={[s.signCode, { flexDirection: "row", alignItems: "center" }]}>
+        <Svg width={22} height={22} viewBox="0 0 22 22" style={{ marginRight: 9 }}>
+          <Path d="M11 3 L20 18.5 H2 Z" fill="none" stroke={TOKENS.white} strokeWidth={1.2} />
+          <Path d="M11 9 V13.5 M11 15.4 V16" stroke={TOKENS.white} strokeWidth={1.2} />
+        </Svg>
+        <View style={{ flex: 1 }}>
+          <Text style={s.signCodeSub}>Código do documento</Text>
+          <Text style={s.signCodeText}>{code}</Text>
+          {present(hash) ? <Text style={[s.signCodeSub, { textTransform: "none", marginTop: 1 }]}>{hash}</Text> : null}
+          {present(notice) ? <Text style={[s.signCodeSub, { textTransform: "none", letterSpacing: 0, marginTop: 3, lineHeight: 1.3 }]}>{notice}</Text> : null}
+        </View>
       </View>
     </View>
   );

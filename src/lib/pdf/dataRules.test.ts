@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clean, coverage, docCode, fitWithin, fmtDateBR, fmtDateChip, fmtDateTimeBR, fmtDelta, fmtNumber, fmtPage, initialsOf, isBlank,
-  joinPresent, numUnit, shortWeighingReason, weeklyPace, weighingQuality, bodyComposition, photoProtocolNote, periodLabelDays, fmtCompact, sampleEven, missingPhotosNote, goalProgress, fatMethodCheck, vriIncoherenceNote, trainingSyncNote, planImportIssues, isForgottenSession, averageSessionMinutes, workoutReviewIssues, weeklySetsByGroup, mealEnergyRange, optionCodes, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
+  joinPresent, numUnit, shortWeighingReason, weeklyPace, weighingQuality, bodyComposition, photoProtocolNote, periodLabelDays, fmtCompact, sampleEven, missingPhotosNote, goalProgress, fatMethodCheck, vriIncoherenceNote, trainingSyncNote, planImportIssues, isForgottenSession, averageSessionMinutes, workoutReviewIssues, weeklySetsByGroup, mealEnergyRange, optionCodes, ageYears, ageLabel, birthDateIssue, hashGroups, labeledParagraphs, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
 } from "./dataRules";
 
 const w = (date: string, weight: number, source?: string) => ({ date, weight, source });
@@ -391,5 +391,34 @@ describe("planos: pontos a revisar do treino, séries por grupo, faixa de energi
   });
   it("código das opções pela inicial da refeição, sem repetir letra", () => {
     expect(optionCodes(["Café da manhã", "Almoço", "Lanche da tarde", "Jantar", "Ceia", "Colação"])).toEqual(["C", "A", "L", "J", "E", "O"]);
+  });
+});
+
+describe("documentos clínicos: idade, nascimento, código e relatório rotulado", () => {
+  it("idade em anos completos na data do documento", () => {
+    expect(ageYears("2004-11-11", "2026-12-15")).toBe(22);
+    expect(ageYears("2004-12-16", "2026-12-15")).toBe(21);
+    expect(ageYears("2026-12-16", "2026-12-15")).toBeNull();
+    expect(ageYears(null, "2026-12-15")).toBeNull();
+    expect(ageLabel(1)).toBe("1 ano");
+    expect(ageLabel(22)).toBe("22 anos");
+  });
+  it("nascimento fora do esperado no cadastro vira aviso (futuro, mais de 120 anos, data padrão); normal não avisa", () => {
+    expect(birthDateIssue("2004-11-11", "2026-12-15")).toBeNull();
+    expect(birthDateIssue("2030-01-01", "2026-12-15")).toMatch(/fora do esperado/);
+    expect(birthDateIssue("1890-05-01", "2026-12-15")).toMatch(/fora do esperado/);
+    expect(birthDateIssue("1970-01-01", "2026-12-15")).toMatch(/fora do esperado/);
+    expect(birthDateIssue(null, "2026-12-15")).toBeNull();
+  });
+  it("código do documento em grupos de 4", () => {
+    expect(hashGroups("73F8FA11D162F34A99887766")).toBe("73f8 fa11 d162 f34a");
+    expect(hashGroups("abc")).toBeNull();
+  });
+  it("relatório clínico: 'Evolução: ...' vira linha rotulada; parágrafo sem rótulo fica sem", () => {
+    expect(labeledParagraphs("Paciente em acompanhamento.\n\nEvolução: redução de 3 kg.\n\nConduta: manter o plano.")).toEqual([
+      { label: null, text: "Paciente em acompanhamento." },
+      { label: "Evolução", text: "redução de 3 kg." },
+      { label: "Conduta", text: "manter o plano." },
+    ]);
   });
 });

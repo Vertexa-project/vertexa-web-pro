@@ -13,6 +13,7 @@ vi.hoisted(() => {
 
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { IssuedExamBlock } from "@/lib/domain/examRequest";
+import { PatientDocumentPdf } from "./PatientDocumentPdf";
 import { ClinicalDocumentPdf } from "./ClinicalDocumentPdf";
 import { ClosingPdf } from "./ClosingPdf";
 import { EvolutionReportDoc } from "./EvolutionReport";
@@ -194,8 +195,8 @@ describe("receita e documentos clínicos", () => {
 
   it("item da receita: o número fica numa coluna só dele e o nome nunca começa com ponto solto", async () => {
     const text = flat(await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} />));
-    expect(text).toMatch(/(^| )1 Medicamento fictício A/);
-    expect(text).toMatch(/(^| )2 Medicamento fictício B/);
+    expect(text).toMatch(/(^| )01 Medicamento fictício A/);
+    expect(text).toMatch(/(^| )02 Medicamento fictício B/);
     expect(text).not.toMatch(/(^| )\. Medicamento/);
     expect(text).not.toMatch(/·\s+(1\.\s+)?Medicamento/);
   }, 60000);
@@ -462,4 +463,32 @@ describe("parte 3: planos no modelo do cliente", () => {
     expect(t).toMatch(/Total parcial: 1\.610 kcal \(3 de 4 refeições com calorias\)/);
     expect(t).not.toMatch(/Calorias não calculadas/);
   }, 120000);
+});
+
+describe("parte 4: documentos clínicos no modelo do cliente", () => {
+  it("receita: painéis do paciente com idade, cartões numerados com quantidade e orientações em nota; código em grupos de 4 na assinatura", async () => {
+    const t = flat(await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} />));
+    expect(t).toMatch(/PACIENTE Mariana Teste NASCIMENTO 17\/05\/1990 IDADE 36 anos EMISSÃO 16\/12\/2026/);
+    expect(t).toMatch(/01 Medicamento fictício A 500 mg[\s\S]*30 comprimidos/);
+    expect(t).toMatch(/Orientações\. Tomar em jejum/);
+    expect(t).toMatch(/CÓDIGO DO DOCUMENTO VTX-CCCCCCCC cccc cccc cccc cccc/);
+    expect(t).not.toMatch(/[—–]/);
+  }, 60000);
+  it("nascimento fora do esperado (1970-01-01) não vira idade: o documento avisa para conferir o cadastro", async () => {
+    const doc = { ...F.DOC_RECEITA, patient: { ...F.DOC_RECEITA.patient, birth_date: "1970-01-01" } };
+    const t = flat(await render(<ClinicalDocumentPdf doc={doc} />));
+    expect(t).toContain("Data de nascimento fora do esperado no cadastro");
+    expect(t).not.toMatch(/IDADE 56 anos/);
+    expect(t).not.toMatch(/NASCIMENTO 01\/01\/1970/);
+  }, 60000);
+  it("relatório clínico: 'Evolução:' e 'Conduta:' viram linhas rotuladas", async () => {
+    const doc = { ...F.DOC_RECEITA, doc_type: "relatorio" as const, items: [], title: "Relatório", content: "Paciente em acompanhamento.\n\nEvolução: redução de 3 kg.\n\nConduta: manter o plano." };
+    const t = flat(await render(<ClinicalDocumentPdf doc={doc} />));
+    expect(t).toMatch(/EVOLUÇÃO redução de 3 kg\. CONDUTA manter o plano\./i);
+  }, 60000);
+  it("declaração: data, horário e local em painéis e a assinatura com o código", async () => {
+    const t = flat(await render(<PatientDocumentPdf doc={F.DOC_RECEITA} header={{ professional_address: null, professional_phone: null, place: "Clínica Teste", event_start: "2026-12-16T12:15:00Z", event_end: "2026-12-16T13:00:00Z", template_title: null }} brand={null} />));
+    expect(t).toMatch(/DATA 16\/12\/2026 HORÁRIO 09:15 às 10:00 LOCAL Clínica Teste/i);
+    expect(t).toContain("CÓDIGO DO DOCUMENTO");
+  }, 60000);
 });

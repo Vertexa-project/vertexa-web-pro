@@ -670,3 +670,52 @@ export function optionCodes(mealNames: ReadonlyArray<string | null | undefined>)
     return pick;
   });
 }
+
+// ============================================================================ documentos clínicos (Quadro #3180, parte 4)
+/** Idade em anos completos na data de referência (AAAA-MM-DD ou ISO). null sem nascimento válido ou com nascimento depois da referência. */
+export function ageYears(birthIso: string | null | undefined, refIso: string | null | undefined): number | null {
+  const b = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthIso ?? "");
+  const r = /^(\d{4})-(\d{2})-(\d{2})/.exec(brtDay(refIso ?? "") || "");
+  if (!b || !r) return null;
+  const by = Number(b[1]), bm = Number(b[2]), bd = Number(b[3]);
+  const ry = Number(r[1]), rm = Number(r[2]), rd = Number(r[3]);
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age -= 1;
+  return age >= 0 ? age : null;
+}
+/** "22 anos" / "1 ano"; null sem idade. */
+export function ageLabel(age: number | null): string | null {
+  return age === null ? null : `${age} ${age === 1 ? "ano" : "anos"}`;
+}
+/**
+ * Problema "Conferir data de nascimento de pacientes de teste" (guia, P3 Cadastro): nascimento no futuro, depois da emissão, com mais de 120 anos
+ * ou em data de preenchimento padrão (01/01/1900, 01/01/1970, 31/12/1899) não é impresso como se fosse real: o documento avisa para conferir o cadastro.
+ */
+export function birthDateIssue(birthIso: string | null | undefined, refIso: string | null | undefined): string | null {
+  if (!birthIso) return null;
+  const b = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthIso);
+  if (!b) return "Data de nascimento inválida no cadastro: confira antes de imprimir.";
+  const age = ageYears(birthIso, refIso);
+  const placeholder = ["1900-01-01", "1970-01-01", "1899-12-31"].includes(`${b[1]}-${b[2]}-${b[3]}`);
+  if (age === null || age > 120 || placeholder) return "Data de nascimento fora do esperado no cadastro: confira antes de imprimir.";
+  return null;
+}
+
+/** Código do documento em grupos de 4 (hash do conteúdo): "73f8 fa11 d162 f34a". null sem hexadecimal suficiente. */
+export function hashGroups(hash: string | null | undefined, groups = 4): string | null {
+  const h = (hash ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
+  if (h.length < groups * 4) return null;
+  return Array.from({ length: groups }, (_, i) => h.slice(i * 4, i * 4 + 4)).join(" ");
+}
+
+/** Parágrafos do tipo "Rótulo: texto" viram linhas rotuladas (relatório clínico: Evolução, Conduta); o resto fica como parágrafo sem rótulo. */
+export function labeledParagraphs(text: string): Array<{ label: string | null; text: string }> {
+  return text
+    .split(/\n[ \t]*\n+/)
+    .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
+    .filter(Boolean)
+    .map((p) => {
+      const m = /^([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ ]{2,24}):\s+(.+)$/u.exec(p);
+      return m ? { label: m[1]!.trim(), text: m[2]! } : { label: null, text: p };
+    });
+}
