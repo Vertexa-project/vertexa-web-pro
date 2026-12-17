@@ -105,6 +105,38 @@ export function structuredToLine(it: StructuredItem): ParsedLine | null {
   return gpu ? { ...text, quantidade: Math.round(q * gpu * 100) / 100, unidade: "g", medida_caseira: medida } : { ...text, quantidade: null, unidade: "g", medida_caseira: medida };
 }
 
+const HOUSE_RE = /^(\d+(?:[.,]\d+)?|\d+\/\d+|½)\s+([^\s,(]+)/;
+const stemWord = (w: string) => normalizeName(w).replace(/res$/, "r").replace(/s$/, "");
+
+function houseParts(txt: string): { n: number; word: string } | null {
+  const m = HOUSE_RE.exec(txt.trim());
+  if (!m) return null;
+  const n = m[1] === "½" ? 0.5 : m[1].includes("/") ? Number(m[1].split("/")[0]) / Number(m[1].split("/")[1]) : Number(m[1].replace(",", "."));
+  return n > 0 && Number.isFinite(n) ? { n, word: stemWord(m[2]) } : null;
+}
+
+/**
+ * Medida caseira lida do texto ("2 fatias", "1 xícara") + alimento da base com g por unidade: converte para gramas (ou ml) para o cálculo.
+ * Só converte quando a medida do alimento é a mesma palavra (ou o alimento não diz qual é a medida): "2 fatias" de um alimento cuja unidade é "1 unidade" inteira não vira gramas, para não errar o total.
+ * Item que ficou em "un" por causa da medida e não pôde ser convertido perde a quantidade (a medida caseira continua escrita).
+ */
+export function applyFoodHousehold(item: ShareItem, food: Food): ShareItem {
+  const house = houseParts(item.medida_caseira);
+  if (!house) return item;
+  const fromHouse = item.unidade === "un" && item.quantidade != null; // veio de "2 fatias": quantidade = número da medida
+  if (!fromHouse && item.quantidade != null) return item; // já tem peso/volume claro
+  const gpu = food.grams_per_unit != null && food.grams_per_unit > 0 ? food.grams_per_unit : null;
+  const def = houseParts(food.household_default ?? "");
+  const same = gpu != null && (def ? def.word === house.word : COUNT_WORDS.has(house.word));
+  if (same && gpu != null) {
+    const perUnit = def ? gpu / def.n : gpu;
+    return { ...item, quantidade: Math.round(house.n * perUnit * 100) / 100, unidade: food.base_unit };
+  }
+  return fromHouse && gpu != null ? { ...item, quantidade: null, unidade: food.base_unit } : item;
+}
+
+const COUNT_WORDS = new Set(["fatia", "pedaco", "unidade", "un"]);
+
 export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory = defaultIdFactory()): SplitResult {
   const pending: PendingLink[] = [];
   const stats = { items: 0, linked: 0, suggested: 0, free: 0 };
@@ -133,7 +165,7 @@ export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory 
       const m = matchFood(base.nome, foods);
       if (m.status === "linked" && m.food) {
         stats.linked += 1;
-        return { ...base, alimento_id: m.food.id, nome: m.food.name };
+        return applyFoodHousehold({ ...base, alimento_id: m.food.id, nome: m.food.name }, m.food);
       }
       if (m.status === "suggest") {
         stats.suggested += 1;
