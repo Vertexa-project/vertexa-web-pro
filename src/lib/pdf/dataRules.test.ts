@@ -110,6 +110,34 @@ describe("validateWeighings: pico que volta à linha (série do revisor, Quadro 
   });
 });
 
+describe("validateWeighings: avaliação clínica na mesma série (Quadro #3180, D230)", () => {
+  // 70,8 (pesagem) -> 78,4 (avaliação 08/07) -> 70,5 -> 78,4 (avaliação 17/08) -> 68,9 (10/09) -> 70,3
+  const serie = [w("2026-06-20", 70.8), w("2026-07-08", 78.4, "assessment"), w("2026-07-12", 70.5), w("2026-08-17", 78.4, "assessment"), w("2026-09-10", 68.9), w("2026-09-15", 70.3)];
+  it("só os dois 78,4 (avaliações) são inconsistentes; 68,9 e 70,3 não são marcados", () => {
+    for (const ordem of [serie, [...serie].reverse()]) {
+      const r = validateWeighings(ordem);
+      expect(r.items.map((i) => `${i.weight}:${i.status}`)).toEqual(["70.8:validado", "78.4:inconsistente", "70.5:validado", "78.4:inconsistente", "68.9:validado", "70.3:validado"]);
+      expect(r.clinical).toHaveLength(0);
+      expect(r.current).toEqual({ weight: 70.3, date: "2026-09-15" });
+    }
+  });
+  it("a avaliação que abre a série é a base: o 78,4 que vem depois e volta à linha é inconsistente, e a pesagem seguinte não", () => {
+    const r = validateWeighings([w("2026-05-23", 72.5, "assessment"), w("2026-07-08", 78.4, "assessment"), w("2026-07-25", 70.8, "assessment"), w("2026-08-17", 78.4, "assessment"), w("2026-09-10", 68.9)]);
+    expect(r.items.map((i) => `${i.weight}:${i.status}`)).toEqual(["72.5:clinica", "78.4:inconsistente", "70.8:clinica", "78.4:inconsistente", "68.9:validado"]);
+  });
+  it("mesma data: vale a avaliação coerente e a pesagem do app no dia fica de fora; avaliação incoerente deixa valer a do app", () => {
+    const a = validateWeighings([w("2026-06-20", 70.8), w("2026-07-01", 70.2), w("2026-07-01", 70.6, "assessment")]);
+    expect(a.items.map((i) => `${i.weight}:${i.status}`)).toEqual(["70.8:validado", "70.6:clinica", "70.2:duplicado"]);
+    expect(a.items[2]!.reason).toMatch(/avaliação clínica no dia/);
+    const b = validateWeighings([w("2026-06-20", 70.8), w("2026-07-01", 70.2), w("2026-07-01", 78.4, "assessment")]);
+    expect(b.items.map((i) => `${i.weight}:${i.status}`)).toEqual(["70.8:validado", "78.4:inconsistente", "70.2:validado"]);
+  });
+  it("avaliação coerente vira a referência da pesagem seguinte", () => {
+    const r = validateWeighings([w("2026-06-01", 80), w("2026-06-10", 76, "assessment"), w("2026-06-20", 72.5)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "clinica", "validado"]);
+  });
+});
+
 describe("vriDisplay", () => {
   it("não mostra 'Alta' com cobertura abaixo de 30%: número com 'indicativo' e nível neutro (Ernani 92 com 12%)", () => {
     const v = vriDisplay(92, "alta", 12);

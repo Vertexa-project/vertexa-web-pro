@@ -8,6 +8,8 @@ const SERIES = [
   [{ date: "2026-05-29", weight: 70.8 }, { date: "2026-07-08", weight: 78.4 }, { date: "2026-08-17", weight: 78.4 }, { date: "2026-08-27", weight: 68.9 }],
   [{ date: "2026-05-29", weight: 70.8 }, { date: "2026-07-08", weight: 78.4, source: "assessment" }, { date: "2026-08-17", weight: 78.4, source: "assessment" }, { date: "2026-08-27", weight: 68.9 }],
   [{ date: "2026-09-21", weight: 117.5, source: "assessment" }, { date: "2026-09-23", weight: 117 }, { date: "2026-11-16", weight: 115 }, { date: "2026-12-07", weight: 108 }],
+  [{ date: "2026-06-20", weight: 70.8 }, { date: "2026-07-08", weight: 78.4, source: "assessment" }, { date: "2026-07-12", weight: 70.5 }, { date: "2026-08-17", weight: 78.4, source: "assessment" }, { date: "2026-09-10", weight: 68.9 }, { date: "2026-09-15", weight: 70.3 }],
+  [{ date: "2026-07-01", weight: 70.2 }, { date: "2026-07-01", weight: 70.6, source: "assessment" }],
   [{ date: "2026-05-01", weight: 90 }, { date: "2026-07-01", weight: 85 }, { date: "2026-08-31", weight: 80 }],
   [{ date: "2026-10-05", weight: 80.8 }, { date: "2026-10-05", weight: 80.8 }],
 ];
@@ -21,6 +23,9 @@ describe("pesagem validada do pedido de exames", () => {
   it("série do revisor: a última validada é 68,9 kg de 27/08, não 78,4", () => {
     expect(lastValidatedWeight(SERIES[0]!)).toEqual({ kg: 68.9, date: "2026-08-27" });
     expect(lastValidatedWeight(SERIES[1]!)).toEqual({ kg: 68.9, date: "2026-08-27" });
+  });
+  it("série com avaliações de 78,4: a última validada é 70,3 kg de 15/09", () => {
+    expect(lastValidatedWeight(SERIES[3]!)).toEqual({ kg: 70.3, date: "2026-09-15" });
   });
   it("sem pesagem nenhuma devolve null", () => {
     expect(lastValidatedWeight([])).toBeNull();

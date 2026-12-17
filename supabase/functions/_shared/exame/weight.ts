@@ -51,18 +51,22 @@ const kgText = (n: number): string => Math.abs(n).toLocaleString("pt-BR", { mini
  *   salto > 5% e |dif| / dias > 0,15 kg/dia  => inconsistente (fora da curva)
  *   salto > 5% e uma das próximas 2 pesagens (até 60 dias depois) volta a até 5% da `ult` => inconsistente (pico que volta à
  *     linha, mesmo devagar: 70,8 → 78,4 → 78,4 → 68,9 com 40 dias entre as duas de 78,4 passaria pelo ritmo, mas não pela volta)
- *   mesma data e mesmo peso que a validada anterior => duplicado
+ *   mesma data e mesmo peso que a validada anterior, ou pesagem do app no dia de uma avaliação coerente => duplicado (vale a avaliação)
  *   senão => validado
- * A 1ª pesagem é validada. Avaliação clínica (source "assessment") é ponto de referência (status "clinica", não entra na sequência
- * validada), mas passa pelas mesmas duas regras contra a última pesagem validada: se destoa, vira inconsistente e sai da curva
- * e da variação. Sem pesagem validada antes dela, fica como referência. `period` limita as pesagens e a escolha da avaliação inicial.
+ * A 1ª pesagem é validada. Avaliação clínica (source "assessment") passa pelas MESMAS regras, na mesma série e na ordem da data,
+ * contra a última pesagem aceita: se destoa (salto > 5% e > 0,15 kg/dia, ou pico que volta), vira inconsistente e sai da curva e da
+ * variação, mesmo sendo avaliação, e não vira a referência da próxima (que então volta à tendência sem ser marcada). Se é coerente, fica
+ * como ponto de referência (status "clinica") e a próxima pesagem compara com ela. A 1ª avaliação ou pesagem do período é a base da série. `period` limita as pesagens e a escolha da avaliação inicial.
  */
 export function validateWeighings<T extends WeighingInput>(raw: readonly T[], period?: { from?: string | null; to?: string | null }): WeighingValidation<T> {
   const from = period?.from ? dayKey(period.from) : null;
   const to = period?.to ? dayKey(period.to) : null;
   const inRange = raw.filter((w) => Number.isFinite(w.weight) && (!from || dayKey(w.date) >= from) && (!to || dayKey(w.date) <= to));
-  // Ordem de data; empate mantém a ordem recebida (sort estável).
-  const sorted = inRange.map((w, i) => ({ w, i })).sort((a, b) => dayKey(a.w.date).localeCompare(dayKey(b.w.date)) || a.i - b.i).map((x) => x.w);
+  // Ordem de data; no mesmo dia a avaliação clínica vem antes da pesagem do app (vale a avaliação, se for coerente); depois, a ordem recebida (sort estável).
+  const sorted = inRange
+    .map((w, i) => ({ w, i }))
+    .sort((a, b) => dayKey(a.w.date).localeCompare(dayKey(b.w.date)) || Number(b.w.source === "assessment") - Number(a.w.source === "assessment") || a.i - b.i)
+    .map((x) => x.w);
 
   /** A pesagem `idx` volta à faixa da última validada logo depois (2 pesagens seguintes, até 60 dias)? */
   const returnsToLine = (idx: number, ult: { weight: number }): boolean => {
@@ -82,11 +86,8 @@ export function validateWeighings<T extends WeighingInput>(raw: readonly T[], pe
     const base = { input: w, date: dayKey(w.date), weight: w.weight };
     const clinical = w.source === "assessment";
     if (!ult) {
-      if (clinical) {
-        items.push({ ...base, status: "clinica", reason: null });
-        continue;
-      }
-      const r: WeighingResult<T> = { ...base, status: "validado", reason: null };
+      // O 1º ponto (pesagem ou avaliação) é a base da série: tudo o que vem depois é comparado com ele.
+      const r: WeighingResult<T> = { ...base, status: clinical ? "clinica" : "validado", reason: null };
       items.push(r);
       ult = r;
       continue;
@@ -101,9 +102,12 @@ export function validateWeighings<T extends WeighingInput>(raw: readonly T[], pe
       const volta = spike ? ", e a pesagem seguinte volta à faixa anterior" : "";
       items.push({ ...base, status: "inconsistente", reason: `${diff > 0 ? "+" : "\u2212"}${kgText(diff)} kg ${quando} contra a última pesagem validada${volta}` });
     } else if (clinical) {
-      items.push({ ...base, status: "clinica", reason: null });
-    } else if (dayKey(w.date) === ult.date && w.weight === ult.weight) {
-      items.push({ ...base, status: "duplicado", reason: "Mesmo peso já registrado no dia" });
+      // Avaliação coerente: entra na MESMA série (a próxima pesagem compara com ela). O status segue "clinica" (ponto de referência).
+      const r: WeighingResult<T> = { ...base, status: "clinica", reason: null };
+      items.push(r);
+      ult = r;
+    } else if (dayKey(w.date) === ult.date && (w.weight === ult.weight || ult.status === "clinica")) {
+      items.push({ ...base, status: "duplicado", reason: ult.status === "clinica" ? "Já há avaliação clínica no dia" : "Mesmo peso já registrado no dia" });
     } else {
       const r: WeighingResult<T> = { ...base, status: "validado", reason: null };
       items.push(r);
