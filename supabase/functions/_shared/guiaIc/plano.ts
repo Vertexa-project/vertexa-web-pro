@@ -122,8 +122,7 @@ export function montarDoc(lib: Biblioteca, facts: GuiaFacts, ia: IaSaida, opts: 
     add(s.id_biblioteca, s.ilustracao_id, true);
   }
   // O guia sai inteiro, como a cartilha da Dra. (17 páginas, D242): a IA só escolhe as ilustrações; o profissional tira seções no editor se quiser.
-  for (const s of lib.secoes) if (s.obrigatoria) add(s.id, s.ilustracao_padrao, true);
-  for (const s of lib.secoes) add(s.id, s.ilustracao_padrao, false);
+  for (const s of lib.secoes) add(s.id, s.ilustracao_padrao, true);
 
   // ordem: a da biblioteca (a do guia original), capa primeiro, plano individual e contracapa por último
   const libIndex = new Map(lib.secoes.map((s, i) => [s.id, i]));
