@@ -33,9 +33,9 @@ export function ClosingPdf({ period, rows, totals }: { period: string; rows: Clo
         <View style={{ marginTop: 12 }}>
           <Table
             columns={[
-              { key: "name", label: "Profissional", flex: 2.4 }, { key: "pct", label: "Percentual", align: "right" }, { key: "fixed", label: "Fixos", align: "right" },
-              { key: "guar", label: "Garantia e comissões", align: "right" }, { key: "fee", label: "Taxa e ajustes", align: "right" }, { key: "gross", label: "Bruto", align: "right" },
-              { key: "ret", label: "Retenções", align: "right" }, { key: "net", label: "Líquido", align: "right" }, { key: "acc", label: "Aceite", flex: 1.6 }, { key: "nf", label: "NF", flex: 1.2 }, { key: "pay", label: "Pagamento", flex: 1.6 },
+              { key: "name", label: "Profissional", flex: 2 }, { key: "pct", label: "Percentual", align: "right", flex: 1.3 }, { key: "fixed", label: "Fixos", align: "right" },
+              { key: "guar", label: "Garantia", align: "right" }, { key: "fee", label: "Ajustes", align: "right" }, { key: "gross", label: "Bruto", align: "right", flex: 1.3 },
+              { key: "ret", label: "Retenções", align: "right", flex: 1.4 }, { key: "net", label: "Líquido", align: "right", flex: 1.3 }, { key: "acc", label: "Aceite", flex: 1.2 }, { key: "nf", label: "NF", flex: 1 }, { key: "pay", label: "Pagamento", flex: 1.6 },
             ]}
             rows={[...body, total]}
           />

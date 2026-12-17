@@ -440,7 +440,11 @@ export interface Column {
   label: string;
   flex?: number; // largura relativa (default 1)
   align?: "left" | "right" | "center";
+  /** Valor em fonte mono (números e datas). Mais largo que o texto normal: use em colunas folgadas. */
+  mono?: boolean;
 }
+/** Sinal de menos verdadeiro no início de número ("-R$ 600,00" não quebra a linha no hífen). */
+const cellText = (v: string | number): string => String(v).replace(/^-(?=R\$|\d)/, "\u2212");
 const alignOf = (a?: Column["align"]) => (a === "right" ? "right" : a === "center" ? "center" : "left");
 const itemsOf = (a?: Column["align"]) => (a === "right" ? "flex-end" : a === "center" ? "center" : "flex-start");
 
@@ -449,7 +453,7 @@ export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record
     <View>
       <View style={[s.thRow, { borderBottomColor: TOKENS.line }]} wrap={false}>
         {columns.map((c) => (
-          <View key={c.key} style={{ flex: c.flex ?? 1, paddingVertical: 7, paddingHorizontal: 8 }}>
+          <View key={c.key} style={{ flex: c.flex ?? 1, paddingVertical: 7, paddingHorizontal: 6 }}>
             <Text style={[s.th, { textAlign: alignOf(c.align) }]}>{c.label}</Text>
           </View>
         ))}
@@ -462,10 +466,10 @@ export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record
               const content = row[c.key];
               const text = typeof content === "string" || typeof content === "number";
               return (
-                <View key={c.key} style={{ flex: c.flex ?? 1, alignItems: itemsOf(c.align), paddingVertical: 5, paddingHorizontal: 8 }}>
+                <View key={c.key} style={{ flex: c.flex ?? 1, alignItems: itemsOf(c.align), paddingVertical: 5, paddingHorizontal: 6 }}>
                   {text ? (
                     isBlank(content) ? null : (
-                      <Text style={[s.td, { textAlign: alignOf(c.align), color: muted ? TOKENS.faint : TOKENS.inverse }, c.align === "right" ? { fontFamily: FONT.mono } : {}]}>{String(content)}</Text>
+                      <Text style={[s.td, { textAlign: alignOf(c.align), color: muted ? TOKENS.faint : TOKENS.inverse }, c.mono ? { fontFamily: FONT.mono, fontSize: 8 } : {}]}>{cellText(content)}</Text>
                     )
                   ) : typeof content === "boolean" ? null : (
                     (content ?? null)
