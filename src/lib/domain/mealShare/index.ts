@@ -1,5 +1,6 @@
 export * from "./calc";
 export * from "./checks";
+export * from "./emojiSet";
 export * from "./foodMatch";
 export * from "./initialPlan";
 export * from "./library";

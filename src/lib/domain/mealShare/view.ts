@@ -51,6 +51,8 @@ export interface ViewPlan {
   /** Fração 0..1 de cada macro na energia (para o anel). */
   macros: { proteina: { g: string; pct: string; frac: number }; carbo: { g: string; pct: string; frac: number }; gordura: { g: string; pct: string; frac: number } } | null;
   semCalculo: boolean;
+  /** Texto da fonte dos valores (TACO e/ou rótulo), conforme os alimentos que entraram na conta. */
+  fonte: string;
   refeicoes: ViewMeal[];
   extras: ViewMeal[];
   rotina: Array<{ id: string; emoji: string; titulo: string; texto: string }>;
@@ -98,6 +100,25 @@ function viewMeal(m: ShareMeal, plan: SharePlan, foods: FoodIndex): ViewMeal {
   };
 }
 
+/** "Calorias e macronutrientes estimados pela tabela TACO e pelos rótulos dos produtos. Valores aproximados." conforme o que entrou na conta. */
+export function sourceText(plan: SharePlan, foods: FoodIndex): string {
+  let taco = false;
+  let rot = false;
+  for (const m of plan.refeicoes) {
+    const items = [...m.itens_comuns, ...m.opcoes.filter((o) => o.incluida).flatMap((o) => o.itens)];
+    for (const it of items) {
+      const food = it.alimento_id ? foods.get(it.alimento_id) : undefined;
+      if (!food || !calcItem(it, foods).macros) continue;
+      if (food.source === "rotulo") rot = true;
+      else taco = true;
+    }
+  }
+  if (taco && rot) return "Calorias e macronutrientes estimados pela tabela TACO e pelos rótulos dos produtos. Valores aproximados.";
+  if (rot) return "Calorias e macronutrientes estimados pelos rótulos dos produtos. Valores aproximados.";
+  if (taco) return "Calorias e macronutrientes estimados pela tabela TACO. Valores aproximados.";
+  return "Este plano não traz valores nutricionais calculados; as porções são as indicadas pelo profissional.";
+}
+
 export function buildView(plan: SharePlan, foods: FoodIndex): ViewPlan {
   const day = dayTotal(plan, foods);
   const pct = day.counted > 0 ? macroPercents(day.macros) : null;
@@ -118,6 +139,7 @@ export function buildView(plan: SharePlan, foods: FoodIndex): ViewPlan {
         }
       : null,
     semCalculo: day.counted === 0,
+    fonte: sourceText(plan, foods),
     refeicoes: meals.filter((m) => !m.extra),
     extras: meals.filter((m) => m.extra),
     rotina: plan.orientacoes.filter((g) => g.refeicao_id == null || !plan.refeicoes.some((m) => m.id === g.refeicao_id)).sort((x, y) => x.ordem - y.ordem).map(({ id, emoji, titulo, texto }) => ({ id, emoji, titulo, texto })),
