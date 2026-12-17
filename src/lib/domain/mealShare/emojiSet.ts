@@ -39,6 +39,7 @@ export const TWEMOJI_SET: readonly string[] = [
   "\u{1f41f}",
   "\u{1f422}",
   "\u{1f44b}",
+  "\u{1f4a1}",
   "\u{1f4a7}",
   "\u{1f4aa}",
   "\u{1f4de}",
@@ -98,4 +99,23 @@ export function inTwemojiSet(emoji: string): boolean {
 
 export function twemojiUrl(emoji: string): string {
   return `/twemoji/${twemojiName(emoji)}.png`;
+}
+
+/** Emoji que o editor e o PDF mostram: o do conjunto, ou vazio (nunca um emoji sem PNG, que sairia como texto quebrado no PDF). */
+export function supportedEmoji(emoji: string | null | undefined): string {
+  const e = (emoji ?? "").trim();
+  return e && inTwemojiSet(e) ? e : "";
+}
+
+const EMOJI_CLUSTER = /\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*/gu;
+
+/** Texto livre sem os emojis fora do conjunto (o PDF só desenha os que têm PNG local). */
+export function stripUnsupportedEmoji(text: string): string {
+  let removed = false;
+  const out = text.replace(EMOJI_CLUSTER, (m) => {
+    if (inTwemojiSet(m)) return m;
+    removed = true;
+    return "";
+  });
+  return removed ? out.replace(/[ \t]{2,}/g, " ").replace(/^[ \t]+|[ \t]+$/gm, "") : text;
 }
