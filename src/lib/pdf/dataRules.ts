@@ -603,3 +603,70 @@ export function averageSessionMinutes(durations: ReadonlyArray<number | null | u
   const ok = durations.filter((d): d is number => d != null && Number.isFinite(d) && !isForgottenSession(d));
   return ok.length ? Math.round(ok.reduce((a, b) => a + b, 0) / ok.length) : null;
 }
+
+// ============================================================================ planos (Quadro #3180, parte 3)
+export interface WorkoutReviewExercise {
+  name: string;
+  sets: number | null;
+  reps: number | string | null;
+  load_kg: number | null;
+  rest_seconds: number | null;
+}
+const hasReps = (r: number | string | null): boolean => r != null && String(r).trim() !== "";
+/**
+ * Pontos a revisar do treino antes de enviar (problemas.csv, 10 arquivos "Pontos a revisar antes de enviar"):
+ *  - exercício sem séries e sem repetições;
+ *  - nome começando em minúscula ou terminando em "…": primeira letra cortada na importação ("gachamento até banco alto, c…");
+ *  - instrução de carga ou intervalo colada no nome ("Carga: 60-70% da força máxima. Intervalo: 90 segundos.");
+ *  - pausa de 1 a 19 s (provável digitação, como o descanso "12");
+ *  - carga e intervalo vazios em todos os exercícios.
+ * A carga em branco sozinha NÃO é problema: fica em branco para o paciente anotar.
+ */
+export function workoutReviewIssues(days: ReadonlyArray<{ exercises: readonly WorkoutReviewExercise[] }>): string[] {
+  const out: string[] = [];
+  const all = days.flatMap((d) => d.exercises);
+  for (const e of all) {
+    const name = e.name.trim();
+    if (!name) continue;
+    const noSeries = (e.sets == null || e.sets <= 0) && !hasReps(e.reps);
+    if (/^(carga|intervalo|descanso)\b/i.test(name) || /\b(carga|intervalo)\s*:/i.test(name)) out.push(`${name}: instrução de carga ou intervalo no lugar do nome do exercício`);
+    else if (/^[a-zà-ú]/.test(name) || name.endsWith("…")) out.push(`"${name}": primeira letra cortada na importação`);
+    else if (noSeries) out.push(`${name}: séries e repetições vazias`);
+    if (e.rest_seconds != null && e.rest_seconds > 0 && e.rest_seconds < 20) out.push(`${name}: pausa de ${e.rest_seconds} s parece erro de digitação`);
+  }
+  if (all.length > 0 && all.every((e) => !(e.load_kg != null && e.load_kg > 0) && !(e.rest_seconds != null && e.rest_seconds > 0))) out.push("Carga e intervalo vazios em todos os exercícios");
+  return out;
+}
+
+/** Séries por semana de cada grupo muscular: soma das séries dos exercícios do plano, cada sessão uma vez por semana. Ordem do maior para o menor. */
+export function weeklySetsByGroup(days: ReadonlyArray<{ exercises: ReadonlyArray<{ sets: number | null; groups?: readonly string[] | null }> }>): Array<{ group: string; sets: number }> {
+  const m = new Map<string, number>();
+  for (const d of days)
+    for (const e of d.exercises) {
+      const s = e.sets != null && e.sets > 0 ? e.sets : 0;
+      if (!s) continue;
+      for (const g of e.groups ?? []) if (g.trim()) m.set(g, (m.get(g) ?? 0) + s);
+    }
+  return [...m.entries()].map(([group, sets]) => ({ group, sets })).sort((a, b) => b.sets - a.sets || a.group.localeCompare(b.group));
+}
+
+/** Faixa de energia por refeição e do dia: menor e maior kcal entre a refeição e as opções (a soma das menores e das maiores). null sem refeição com kcal. */
+export function mealEnergyRange(meals: ReadonlyArray<{ calories: number | null; options?: ReadonlyArray<{ calories: number | null }> | null }>): { perMeal: Array<{ min: number; max: number } | null>; dayMin: number | null; dayMax: number | null } {
+  const perMeal = meals.map((m) => {
+    const vals = [m.calories, ...(m.options ?? []).map((o) => o.calories)].filter((v): v is number => v != null && Number.isFinite(v) && v > 0);
+    return vals.length ? { min: Math.min(...vals), max: Math.max(...vals) } : null;
+  });
+  const ok = perMeal.filter((p): p is { min: number; max: number } => p !== null);
+  return { perMeal, dayMin: ok.length ? Math.round(ok.reduce((a, p) => a + p.min, 0)) : null, dayMax: ok.length ? Math.round(ok.reduce((a, p) => a + p.max, 0)) : null };
+}
+
+/** Código curto das opções de cada refeição: "B1", "B2"... pela inicial do nome; inicial repetida entre refeições usa a próxima letra livre. */
+export function optionCodes(mealNames: ReadonlyArray<string | null | undefined>): string[] {
+  const used = new Set<string>();
+  return mealNames.map((n, i) => {
+    const letters = (n ?? "").toUpperCase().normalize("NFD").replace(/[^A-Z]/g, "");
+    const pick = [...letters].find((l) => !used.has(l)) ?? String.fromCharCode(65 + (i % 26));
+    used.add(pick);
+    return pick;
+  });
+}

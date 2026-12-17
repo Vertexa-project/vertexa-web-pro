@@ -1,5 +1,6 @@
 /** Gera (no navegador) o PDF de treino ou plano alimentar com a marca da clínica. A marca vem do cadastro da clínica (logo + cor + nome). */
 import { tidyDayName } from "@/lib/domain/dayName";
+import { muscleGroupLabel } from "@/lib/domain/muscleRecovery";
 import { pdf } from "@react-pdf/renderer";
 import { BLOCK_KIND_LABEL, blockSummary, isExtraBlock, kindOf } from "@/lib/domain/trainingBlocks";
 
@@ -71,7 +72,7 @@ export function workoutDays(plan: WorkoutPlanFull): WorkoutPdfDay[] {
       letter: w.letter,
       name: tidyDayName(w.name),
       minutes: w.estimated_minutes,
-      exercises: w.workout_exercises.map((e) => ({ name: e.name, sets: e.sets, reps: e.reps, load_kg: e.load_kg, rest_seconds: e.rest_seconds, notes: isExtraBlock(e.kind) ? [`${BLOCK_KIND_LABEL[kindOf(e)]}: ${blockSummary(e)}`.replace(/: $/, ""), e.notes].filter(Boolean).join(" · ") : e.notes })),
+      exercises: w.workout_exercises.map((e) => ({ groups: (e.muscle_groups ?? []).map(muscleGroupLabel), name: e.name, sets: e.sets, reps: e.reps, load_kg: e.load_kg, rest_seconds: e.rest_seconds, notes: isExtraBlock(e.kind) ? [`${BLOCK_KIND_LABEL[kindOf(e)]}: ${blockSummary(e)}`.replace(/: $/, ""), e.notes].filter(Boolean).join(" · ") : e.notes })),
     }));
 }
 

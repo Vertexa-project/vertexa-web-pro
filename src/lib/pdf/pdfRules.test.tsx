@@ -18,7 +18,7 @@ import { ClosingPdf } from "./ClosingPdf";
 import { EvolutionReportDoc } from "./EvolutionReport";
 import { ExamRequestPdf } from "./ExamRequestPdf";
 import { PointsReportDoc } from "./PointsReport";
-import { WorkoutPlanPdf } from "./PlanPdfs";
+import { NutritionPlanPdf, WorkoutPlanPdf } from "./PlanPdfs";
 import { fontSafe, Text } from "./pdfText";
 import { brandTokens, contrastRatio, TOKENS } from "./theme";
 import { PREVIEW_DOCS } from "./preview/documents";
@@ -420,5 +420,46 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
     const h = flat(await render(<HistoryPrintDoc data={F.historyData()} brand={{ logoUri: null, color: F.BRAND_COLOR }} />));
     expect(h).toMatch(/ATENDIMENTO 02/i);
     expect(h).toMatch(/Do mais antigo ao mais recente/i);
+  }, 120000);
+});
+
+describe("parte 3: planos no modelo do cliente", () => {
+  it("treino: herói claro com a semana, mosaico, divisão semanal, séries por grupo, sessões em tabela e carga em branco para anotar", async () => {
+    const pages = await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha ABC de teste" goal="Reduzir gordura" days={F.WORKOUT_DAYS} />);
+    const t = flat(pages);
+    expect(t).toMatch(/Plano de treino · 2 sessões/);
+    expect(t).toMatch(/Semana de treino/i);
+    expect(t).toMatch(/Sessões \/ semana/i);
+    expect(t).toContain("Divisão semanal");
+    expect(t).toMatch(/Séries semanais por grupo muscular/i);
+    expect(t).toContain("Treinos A e B");
+    expect(t).toContain("Animações no app");
+    expect(t).toMatch(/Tríceps na polia[\s\S]*_____/); // sem carga cadastrada: linha para o paciente anotar
+    expect(t).toMatch(/30 kg/);
+    expect(t).not.toMatch(/[—–]/);
+  }, 120000);
+
+  it("treino: pontos a revisar antes de enviar (séries vazias, letra cortada, pausa 12 s)", async () => {
+    const days = [{ letter: "A", name: "Pernas", minutes: 50, exercises: [
+      { name: "gachamento até banco alto, c…", sets: 3, reps: 10, load_kg: null, rest_seconds: 60, notes: null },
+      { name: "Cardio", sets: null, reps: null, load_kg: null, rest_seconds: null, notes: null },
+      { name: "Cadeira abdutora", sets: 3, reps: 12, load_kg: null, rest_seconds: 12, notes: null },
+    ] }];
+    const t = flat(await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha" goal={null} days={days} />));
+    expect(t).toContain("Para revisar antes de enviar ao paciente");
+    expect(t).toContain("primeira letra cortada na importação");
+    expect(t).toContain("Cardio: séries e repetições vazias");
+    expect(t).toContain("pausa de 12 s parece erro de digitação");
+  }, 120000);
+
+  it("alimentar: faixa diária pelas opções, rotina com códigos das opções, opções por refeição com kcal e total parcial quando falta caloria", async () => {
+    const t = flat(await render(<NutritionPlanPdf ctx={F.planCtx()} title="Plano de 1.800 kcal" meals={F.MEALS} />));
+    expect(t).toMatch(/Faixa diária/i);
+    expect(t).toContain("Seu dia alimentar");
+    expect(t).toMatch(/Opções C1, C2, C3/);
+    expect(t).toContain("Opções por refeição");
+    expect(t).toMatch(/Uma opção por refeição/);
+    expect(t).toMatch(/Total parcial: 1\.610 kcal \(3 de 4 refeições com calorias\)/);
+    expect(t).not.toMatch(/Calorias não calculadas/);
   }, 120000);
 });

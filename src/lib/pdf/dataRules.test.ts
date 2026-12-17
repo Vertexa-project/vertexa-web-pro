@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clean, coverage, docCode, fitWithin, fmtDateBR, fmtDateChip, fmtDateTimeBR, fmtDelta, fmtNumber, fmtPage, initialsOf, isBlank,
-  joinPresent, numUnit, shortWeighingReason, weeklyPace, weighingQuality, bodyComposition, photoProtocolNote, periodLabelDays, fmtCompact, sampleEven, missingPhotosNote, goalProgress, fatMethodCheck, vriIncoherenceNote, trainingSyncNote, planImportIssues, isForgottenSession, averageSessionMinutes, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
+  joinPresent, numUnit, shortWeighingReason, weeklyPace, weighingQuality, bodyComposition, photoProtocolNote, periodLabelDays, fmtCompact, sampleEven, missingPhotosNote, goalProgress, fatMethodCheck, vriIncoherenceNote, trainingSyncNote, planImportIssues, isForgottenSession, averageSessionMinutes, workoutReviewIssues, weeklySetsByGroup, mealEnergyRange, optionCodes, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
 } from "./dataRules";
 
 const w = (date: string, weight: number, source?: string) => ({ date, weight, source });
@@ -362,5 +362,34 @@ describe("avisos do problemas.csv", () => {
     expect(isForgottenSession(180)).toBe(false);
     expect(averageSessionMinutes([50, 70, 600])).toBe(60);
     expect(averageSessionMinutes([600])).toBeNull();
+  });
+});
+
+describe("planos: pontos a revisar do treino, séries por grupo, faixa de energia e código das opções", () => {
+  const ex = (name: string, sets: number | null, reps: number | string | null, load: number | null, rest: number | null) => ({ name, sets, reps, load_kg: load, rest_seconds: rest });
+  it("treino: séries vazias, primeira letra cortada, instrução no nome, pausa 12 s e carga/intervalo vazios em todos", () => {
+    const r = workoutReviewIssues([{ exercises: [ex("Puxada alta aberta", null, null, null, 90), ex("gachamento até banco alto, c…", 3, 10, null, 60), ex("Carga: 60–70% da força máxima. Intervalo: 90 segundos.", null, null, null, null), ex("Cadeira abdutora", 3, 12, null, 12)] }]);
+    expect(r).toEqual([
+      "Puxada alta aberta: séries e repetições vazias",
+      '"gachamento até banco alto, c…": primeira letra cortada na importação',
+      "Carga: 60–70% da força máxima. Intervalo: 90 segundos.: instrução de carga ou intervalo no lugar do nome do exercício",
+      "Cadeira abdutora: pausa de 12 s parece erro de digitação",
+    ]);
+    expect(workoutReviewIssues([{ exercises: [ex("Supino", 4, 8, null, null), ex("Remada", 3, 10, null, null)] }])).toEqual(["Carga e intervalo vazios em todos os exercícios"]);
+    // carga em branco para o paciente anotar não é problema quando há pausa
+    expect(workoutReviewIssues([{ exercises: [ex("Supino", 4, 8, null, 90)] }])).toEqual([]);
+  });
+  it("séries por semana de cada grupo", () => {
+    const r = weeklySetsByGroup([{ exercises: [{ sets: 4, groups: ["Peito", "Tríceps"] }, { sets: 3, groups: ["Peito"] }, { sets: null, groups: ["Costas"] }] }, { exercises: [{ sets: 3, groups: ["Tríceps"] }] }]);
+    expect(r).toEqual([{ group: "Peito", sets: 7 }, { group: "Tríceps", sets: 7 }]);
+  });
+  it("faixa de energia: menor e maior kcal por refeição e no dia; refeição sem kcal não entra", () => {
+    const r = mealEnergyRange([{ calories: 420, options: [{ calories: 330 }, { calories: 310 }] }, { calories: 650, options: [] }, { calories: null, options: [] }]);
+    expect(r.perMeal).toEqual([{ min: 310, max: 420 }, { min: 650, max: 650 }, null]);
+    expect([r.dayMin, r.dayMax]).toEqual([960, 1070]);
+    expect(mealEnergyRange([{ calories: null }]).dayMin).toBeNull();
+  });
+  it("código das opções pela inicial da refeição, sem repetir letra", () => {
+    expect(optionCodes(["Café da manhã", "Almoço", "Lanche da tarde", "Jantar", "Ceia", "Colação"])).toEqual(["C", "A", "L", "J", "E", "O"]);
   });
 });
