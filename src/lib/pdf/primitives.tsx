@@ -70,6 +70,8 @@ export const useBrand = (): BrandTokens => useContext(BrandCtx);
 export interface ReportBrand {
   logoUri: string | null;
   color: string | null;
+  /** Nome da clínica para o cabeçalho dos PDFs sem contexto de paciente (estoque, fechamento, extrato). */
+  clinicName?: string | null;
 }
 
 // ============================================================ ESTILOS

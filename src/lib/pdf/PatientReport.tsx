@@ -126,7 +126,7 @@ export function PatientReportDoc({
 }) {
   const view = model.view;
   const goal = model.identity.find((f) => f.label === "Objetivo")?.value ?? "";
-  const facts = buildWeightFacts(view.weightPoints, view.goalKg, goal);
+  const facts = buildWeightFacts(view.weightSeries, view.goalKg, goal);
   const fatCheck = fatMethodCheckOf(model);
   const hasWeight = facts.v.items.length > 0;
   const hasVri = view.adherence?.score != null;

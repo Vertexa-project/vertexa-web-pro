@@ -101,10 +101,13 @@ const brDate = (iso: string | null): string => (iso ? isoDateBRText(iso.slice(0,
 
 function partida(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
   const items: string[] = [];
-  if (s.weightKg && s.weightKg > 0) items.push(`Peso registrado: ${num(s.weightKg)} kg`);
+  // Peso atual = a pesagem mais recente da série (fonte única do peso, como as telas e os outros PDFs); o peso do cadastro só sem série.
+  const lastKg = s.weights.length ? s.weights[s.weights.length - 1]!.kg : null;
+  const nowKg = lastKg != null && lastKg > 0 ? lastKg : s.weightKg;
+  if (nowKg && nowKg > 0) items.push(`Peso registrado: ${num(nowKg)} kg`);
   if (s.targetKg && s.targetKg > 0) items.push(`Meta de peso: ${num(s.targetKg)} kg`);
   if (s.heightCm && s.heightCm > 0) items.push(`Altura: ${num(s.heightCm / 100, 2)} m`);
-  if (s.weightKg && s.heightCm && s.weightKg > 0 && s.heightCm > 0) items.push(`IMC: ${num(s.weightKg / (s.heightCm / 100) ** 2)} kg/m²`);
+  if (nowKg && s.heightCm && nowKg > 0 && s.heightCm > 0) items.push(`IMC: ${num(nowKg / (s.heightCm / 100) ** 2)} kg/m²`);
   if (s.weights.length >= 2) {
     const a = s.weights[0], b = s.weights[s.weights.length - 1];
     const diff = Math.round((b.kg - a.kg) * 10) / 10;

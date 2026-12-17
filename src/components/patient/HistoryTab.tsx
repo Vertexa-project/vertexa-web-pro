@@ -48,6 +48,7 @@ import {
   type PeriodPreset,
 } from "@/lib/domain/patientHistory";
 import { cn } from "@/lib/utils";
+import { usePdfWarmup } from "@/hooks/usePdfWarmup";
 
 const TYPE_ICON: Record<HistoryType, LucideIcon> = {
   textolivre: Stethoscope,
@@ -81,6 +82,7 @@ interface Props {
 
 /** Aba "Histórico": tudo o que já aconteceu com o paciente numa linha do tempo só, mais novo em cima. */
 export function HistoryTab({ patientId, patientName, clinicId }: Props) {
+  usePdfWarmup();
   const { data, isLoading, isError, refetch } = usePatientHistory(patientId, clinicId);
   const [filter, setFilter] = useState<HistoryFilter>(EMPTY_FILTER);
   const [pages, setPages] = useState(1);
@@ -126,13 +128,13 @@ export function HistoryTab({ patientId, patientName, clinicId }: Props) {
     setPrintBusy(true);
     try {
       const picked = printable.slice(0, MAX_PRINT_ENCOUNTERS);
-      const [rows, brand, model] = await Promise.all([
+      const [rows, brand, model, { downloadHistoryPrint }] = await Promise.all([
         getEncountersForPrint(picked.map((p) => p.encounter?.id ?? "")),
         getMyClinicBrand().catch(() => null),
         import("@/lib/pdf/historyPrintModel"),
+        import("@/lib/pdf/generateHistoryPrint"),
       ]);
       const meta = new Map(picked.map((p) => [p.encounter?.id ?? "", { professional: p.author, kindLabel: p.badges.includes("Retorno") ? "Retorno" : "Consulta inicial", templateName: p.encounter?.templateName ?? null }]));
-      const { downloadHistoryPrint } = await import("@/lib/pdf/generateHistoryPrint");
       await downloadHistoryPrint(
         model.buildHistoryPrintData({
           patientName,

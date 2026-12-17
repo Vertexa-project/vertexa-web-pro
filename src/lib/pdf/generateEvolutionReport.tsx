@@ -6,7 +6,7 @@
 import { pdf } from "@react-pdf/renderer";
 
 import { EvolutionReportDoc, type EvolutionReportData } from "./EvolutionReport";
-import { getActivityDates } from "@/lib/api/activityDays";
+import { getRecordDates } from "@/lib/api/activityDays";
 import { brtDay, recordCoverage } from "./dataRules";
 import { registerReportFonts } from "./fonts";
 import { urlToDataUri } from "./images";
@@ -55,11 +55,15 @@ export function evolutionReportFilename(patientName: string, now: Date): string 
 export async function buildEvolutionReportData(input: EvolutionReportInput): Promise<EvolutionReportData> {
   const now = input.now ?? new Date();
   const from = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000) : null;
+  // Período por DIA (hora de Brasília), como o relatório completo: a pesagem do 1º dia do período entra.
+  const fromKey = from ? brtDay(from.toISOString()) : null;
+  const toKey = brtDay(new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString());
   const inPeriod = (iso: string | null | undefined): boolean => {
     if (!iso) return false;
-    if (!from) return true;
-    const t = new Date(iso).getTime();
-    return t >= from.getTime() && t <= now.getTime() + 24 * 60 * 60 * 1000;
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : brtDay(iso);
+    if (!d) return false;
+    if (!fromKey) return true;
+    return d >= fromKey && d <= toKey;
   };
 
   // Fonte única do peso: série COMPLETA (não só o período) — igual às telas.
@@ -139,7 +143,7 @@ export async function generateEvolutionReportBlob(data: EvolutionReportData): Pr
 export async function downloadEvolutionReport(input: EvolutionReportInput): Promise<void> {
   const now = input.now ?? new Date();
   const since = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000).toISOString() : null;
-  const recordDates = input.recordDates ?? (await getActivityDates(input.patient.id, since));
+  const recordDates = input.recordDates ?? (await getRecordDates(input.patient.id, since));
   const data = await buildEvolutionReportData({ ...input, recordDates, now });
   const blob = await generateEvolutionReportBlob(data);
   const url = URL.createObjectURL(blob);

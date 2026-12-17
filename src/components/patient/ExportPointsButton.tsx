@@ -14,6 +14,7 @@ import { useWeightSeries } from "@/hooks/useBodyAssessments";
 import { useClinic } from "@/hooks/useClinic";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import type { PatientDetail } from "@/types/db";
+import { usePdfWarmup } from "@/hooks/usePdfWarmup";
 
 const PERIODS: Array<{ value: string; label: string; days: number | null }> = [
   { value: "90", label: "Últimos 90 dias", days: 90 },
@@ -29,6 +30,7 @@ const PERIODS: Array<{ value: string; label: string; days: number | null }> = [
  * peso. Estados: carregando dados, gerando, erro amigável.
  */
 export function ExportPointsButton({ patient }: { patient: PatientDetail }) {
+  usePdfWarmup();
   const series = useWeightSeries(patient.id);
   const adherence = useAdherenceSnapshot(patient.id);
   const professional = useCurrentProfessional();

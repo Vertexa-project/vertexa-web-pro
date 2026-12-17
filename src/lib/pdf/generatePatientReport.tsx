@@ -79,10 +79,14 @@ async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>
 export async function generatePatientReportBlob(rpc: ReportExportResponse, now: Date): Promise<{ blob: Blob; patientName: string }> {
   // Cobertura do VRI da mesma fonte e da mesma janela do Relatório de Pontos: atividade no app desde o início do período.
   const since = /^\d{4}-\d{2}-\d{2}/.test(String(rpc.meta.from)) ? new Date(`${String(rpc.meta.from).slice(0, 10)}T00:00:00-03:00`).toISOString() : null;
-  const activity = rpc.meta.patient_id ? await getActivityDates(rpc.meta.patient_id, since) : undefined;
-  const model = buildPatientReportModel(rpc, now, activity);
-  const [photos, brand] = await Promise.all([buildPhotoPairs(model), loadReportBrand()]);
+  // Leituras independentes em paralelo (D235: o relatório passava de 3 s): atividade, fotos e marca. As fotos só dependem do RPC.
   registerReportFonts();
+  const [activity, photos, brand] = await Promise.all([
+    rpc.meta.patient_id ? getActivityDates(rpc.meta.patient_id, since) : Promise.resolve(undefined),
+    buildPhotoPairs(buildPatientReportModel(rpc, now, undefined)),
+    loadReportBrand(),
+  ]);
+  const model = buildPatientReportModel(rpc, now, activity);
   const blob = await pdf(<PatientReportDoc model={model} photos={photos} brand={brand} />).toBlob();
   return { blob, patientName: model.patientName };
 }

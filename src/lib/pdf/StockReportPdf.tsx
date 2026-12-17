@@ -11,7 +11,7 @@ export function StockReportPdf({ title, subtitle, columns, rows, totals, brand =
   const today = fmtDateBR(new Date().toISOString()) ?? "";
   return (
     <Document title={title} creator="VERTEXA">
-      <PageShell paper="white" orientation="landscape" brand={brand} header={{ clinicName: "Vertexa", code: docCode(`estoque|${title}|${subtitle}`), typeLabel: "Estoque", dateLabel: today }} footer={{ emittedAt: today, clinicName: "Vertexa" }}>
+      <PageShell paper="white" orientation="landscape" brand={brand} header={{ clinicName: brand?.clinicName || "Vertexa", code: docCode(`estoque|${title}|${subtitle}`), typeLabel: "Estoque", dateLabel: today }} footer={{ emittedAt: today, clinicName: brand?.clinicName || "Vertexa" }}>
         <HeroBlock label="Relatório de estoque" title={title} subtitle={subtitle} />
         <View style={{ marginTop: 12 }}>
           <Table

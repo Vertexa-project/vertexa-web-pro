@@ -22,6 +22,7 @@ import {
   ymd,
 } from "@/lib/domain/reportPeriod";
 import { captureException } from "@/lib/observability/sentry";
+import { usePdfWarmup } from "@/hooks/usePdfWarmup";
 
 /**
  * Botão "Relatório completo (PDF)". O ÚNICO caminho para o pacote é a RPC export_patient_report
@@ -29,6 +30,7 @@ import { captureException } from "@/lib/observability/sentry";
  * → mensagem clara + Sentry source:"authz" (SEM PII). Período default: 90 dias.
  */
 export function ExportPatientReportButton({ patientId }: { patientId: string }) {
+  usePdfWarmup();
   const [periodValue, setPeriodValue] = useState<string>("90");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");

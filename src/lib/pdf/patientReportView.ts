@@ -75,6 +75,8 @@ export interface PatientReportView {
   to: string;
   goalKg: number | null;
   weightPoints: Array<{ date: string; weight: number; source: string }>;
+  /** Pesagens do app + peso das avaliações clínicas (source "assessment"), igual à série dos PDFs de evolução e pontos. */
+  weightSeries: Array<{ date: string; weight: number; source: string }>;
   adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null; coverage: Coverage } | null;
   fatCount: number;
   lastFat: { pct: number; method: string | null; date: string } | null;
@@ -174,6 +176,10 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
     to,
     goalKg: toNum((rpc.patient ?? {}).target_weight),
     weightPoints,
+    weightSeries: [
+      ...weightPoints,
+      ...assess.filter((a) => a.weight != null && Number.isFinite(a.weight)).map((a) => ({ date: a.date, weight: a.weight as number, source: "assessment" })),
+    ].sort((x, y) => x.date.localeCompare(y.date)),
     adherence: a ? { score: toNum(a.score), level: (a.level as string | null) ?? null, streak: toNum(a.streak), weeklyRate: toNum(a.weekly_completion_rate), coverage: coverage(overall.daysWith, overall.days) } : null,
     fatCount: fats.length,
     fatFirst: fats[0] ? { pct: fats[0].fat as number, date: fats[0].date } : null,

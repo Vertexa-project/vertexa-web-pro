@@ -58,6 +58,15 @@ describe("rascunho por regras (só o que está registrado)", () => {
       "Peso no período: 82 kg em 01/11/2026 e 80 kg em 01/12/2026 (perda de 2 kg)",
     ]);
   });
+  it("peso atual = pesagem mais recente da série, não o peso antigo do cadastro (Quadro #3180, D235)", () => {
+    const c = buildReturnReportDraft(base({
+      weightKg: 78.4, heightCm: 165,
+      weights: [{ kg: 72.5, at: "2026-09-25T10:00:00Z" }, { kg: 70.3, at: "2026-12-17T10:00:00Z" }],
+    }), TODAY);
+    expect(c.sections[0].items).toContain("Peso registrado: 70,3 kg");
+    expect(c.sections[0].items).toContain("IMC: 25,8 kg/m²");
+    expect(c.sections[0].items.join(" ")).not.toContain("78,4");
+  });
   it("exames: pendentes e entregues, arquivo anexado e achados do atendimento; dispensado não entra", () => {
     const c = buildReturnReportDraft(base({
       exams: [{ name: "Hemograma", status: "received", orderDate: "2026-11-20T12:00:00Z" }, { name: "ECG", status: "pending", orderDate: null }, { name: "Glicemia", status: "dismissed", orderDate: null }],

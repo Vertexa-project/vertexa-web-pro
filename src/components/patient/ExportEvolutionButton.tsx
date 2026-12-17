@@ -14,6 +14,7 @@ import { useBodyAssessments, useProgressPhotos, useWeightSeries } from "@/hooks/
 import { useClinic } from "@/hooks/useClinic";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import type { PatientDetail } from "@/types/db";
+import { usePdfWarmup } from "@/hooks/usePdfWarmup";
 
 const PERIODS: Array<{ value: string; label: string; days: number | null }> = [
   { value: "90", label: "Últimos 90 dias", days: 90 },
@@ -28,6 +29,7 @@ const PERIODS: Array<{ value: string; label: string; days: number | null }> = [
  * default: últimos 90 dias (selecionável). Estados: carregando dados, gerando, erro amigável.
  */
 export function ExportEvolutionButton({ patient }: { patient: PatientDetail }) {
+  usePdfWarmup();
   const series = useWeightSeries(patient.id);
   const assessments = useBodyAssessments(patient.id);
   const photos = useProgressPhotos(patient.id);

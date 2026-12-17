@@ -29,7 +29,7 @@ export function ClosingPdf({ period, rows, totals, brand = null }: { period: str
     fee: money(totals.usage_fee_cents + totals.adjustment_cents), gross: money(totals.gross_cents), ret: money(negCents(totals.withholding_cents)), net: money(totals.net_cents), acc: "", nf: "", pay: "" };
   return (
     <Document title={`Fechamento ${period}`} creator="VERTEXA">
-      <PageShell paper="white" orientation="landscape" brand={brand} header={{ clinicName: "Vertexa", code: docCode(`fechamento|${period}`), typeLabel: "Fechamento do repasse", dateLabel: today() }} footer={{ emittedAt: today(), clinicName: "Vertexa" }}>
+      <PageShell paper="white" orientation="landscape" brand={brand} header={{ clinicName: brand?.clinicName || "Vertexa", code: docCode(`fechamento|${period}`), typeLabel: "Fechamento do repasse", dateLabel: today() }} footer={{ emittedAt: today(), clinicName: brand?.clinicName || "Vertexa" }}>
         <HeroBlock label="Fechamento do repasse" title={label} subtitle={`${rows.length} ${rows.length === 1 ? "profissional" : "profissionais"}`} />
         <View style={{ marginTop: 12 }}>
           <Table
@@ -51,7 +51,7 @@ export function StatementPdf({ v, items, brand = null }: { v: StatementView; ite
   const pay = `${paymentText(r)}${r.requires_invoice ? ` · NF: ${NF_LABEL[r.nf_status]}${r.invoice_number ? ` nº ${r.invoice_number}` : ""}` : ""}`;
   return (
     <Document title={`Extrato ${v.professional.name} ${v.closing.period}`} creator="VERTEXA">
-      <PageShell paper="white" brand={brand} header={{ clinicName: "Vertexa", code: docCode(`extrato|${v.professional.name}|${v.closing.period}`), typeLabel: "Extrato de repasse", dateLabel: today() }} footer={{ professional: v.professional.name, emittedAt: today(), clinicName: "Vertexa" }}>
+      <PageShell paper="white" brand={brand} header={{ clinicName: brand?.clinicName || "Vertexa", code: docCode(`extrato|${v.professional.name}|${v.closing.period}`), typeLabel: "Extrato de repasse", dateLabel: today() }} footer={{ professional: v.professional.name, emittedAt: today(), clinicName: brand?.clinicName || "Vertexa" }}>
         <HeroBlock label="Extrato de repasse" title={v.professional.name} subtitle={`${periodLabel(v.closing.period)} · ${STATEMENT_STATUS_LABEL[r.status]}`} />
         <MetaStrip paper="white" items={[{ label: "Período", value: periodLabel(v.closing.period) }, { label: "Situação", value: STATEMENT_STATUS_LABEL[r.status] }, { label: "Aceite", value: ACCEPTANCE_LABEL[r.acceptance] }, { label: "Pagamento", value: pay }]} />
         <View style={{ marginTop: 12 }}>
