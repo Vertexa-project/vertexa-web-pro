@@ -7,6 +7,10 @@ export type CheckCode = "kcal_faixa" | "sem_medida" | "rotulo_sem_valores" | "se
 export interface PlanCheck {
   code: CheckCode;
   texto: string;
+  /** "dica" não conta como aviso: é só sugestão (ex.: alimento em g/ml já tem quantidade clara). */
+  severity?: "aviso" | "dica";
+  /** Linhas do grupo (um alimento por linha), para o aviso expansível. */
+  details?: string[];
   mealId?: string;
   itemId?: string;
 }
@@ -35,14 +39,21 @@ export function runChecks(plan: SharePlan, foods: FoodIndex): PlanCheck[] {
     for (const o of m.opcoes) if (o.incluida && o.itens.length === 0 && m.itens_comuns.length === 0) out.push({ code: "opcao_vazia", mealId: m.id, texto: `${m.nome}, opção ${o.letra}: sem alimentos.` });
   }
 
+  // "sem medida caseira" vai num aviso só. Em unidades a medida é a própria quantidade ("2 unidades"); em g/ml com quantidade clara a falta é só dica.
+  const noHouse: string[] = [];
+  const noHouseTip: string[] = [];
   eachItem(plan, (it, mealId, mealName, where) => {
     const label = `${mealName}, ${where}: ${it.nome}`;
-    // em unidades a medida é a própria quantidade ("2 unidades"); só falta quando não há medida nem quantidade em unidades
-    if (!it.medida_caseira.trim() && !(it.unidade === "un" && it.quantidade != null)) out.push({ code: "sem_medida", mealId, itemId: it.id, texto: `${label} está sem medida caseira.` });
+    if (!it.medida_caseira.trim() && !(it.unidade === "un" && it.quantidade != null)) (it.quantidade != null && it.quantidade > 0 ? noHouseTip : noHouse).push(label);
     const food = it.alimento_id ? foods.get(it.alimento_id) : undefined;
     if (food && food.source === "rotulo" && !hasAllValues(food)) out.push({ code: "rotulo_sem_valores", mealId, itemId: it.id, texto: `${label} é de rótulo sem valores nutricionais; não entra na soma.` });
     else if (!food) out.push({ code: "sem_cadastro", mealId, itemId: it.id, texto: `${label} não está na base; o PDF mostra só a porção e não soma.` });
     else if (calcItem(it, foods).reason === "sem_conversao") out.push({ code: "sem_cadastro", mealId, itemId: it.id, texto: `${label}: sem peso por unidade; informe em gramas para somar.` });
   });
+  const group = (list: string[], severity: "aviso" | "dica", tail: string) => {
+    if (list.length) out.push({ code: "sem_medida", severity, texto: `${list.length} ${list.length === 1 ? "alimento sem medida caseira" : "alimentos sem medida caseira"}${tail}`, details: list });
+  };
+  group(noHouse, "aviso", "");
+  group(noHouseTip, "dica", " (já têm quantidade em g/ml; a medida caseira é opcional)");
   return out;
 }
