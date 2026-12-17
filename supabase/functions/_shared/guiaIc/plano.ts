@@ -121,13 +121,16 @@ export function montarDoc(lib: Biblioteca, facts: GuiaFacts, ia: IaSaida, opts: 
     else if (s.texto_adaptado) descartes.push(`Texto adaptado da seção "${s.id_biblioteca}" descartado: os textos do guia são os aprovados`);
     add(s.id_biblioteca, s.ilustracao_id, true);
   }
-  // obrigatórias entram sempre; as demais não escolhidas ficam fora, disponíveis no editor
+  // O guia sai inteiro, como a cartilha da Dra. (17 páginas, D242): a IA só escolhe as ilustrações; o profissional tira seções no editor se quiser.
   for (const s of lib.secoes) if (s.obrigatoria) add(s.id, s.ilustracao_padrao, true);
   for (const s of lib.secoes) add(s.id, s.ilustracao_padrao, false);
 
-  // ordem: capa primeiro, plano individual e contracapa por último
+  // ordem: a da biblioteca (a do guia original), capa primeiro, plano individual e contracapa por último
+  const libIndex = new Map(lib.secoes.map((s, i) => [s.id, i]));
   const byId = new Map(secoes.map((s) => [s.id_biblioteca, s]));
-  const meio = secoes.filter((s) => s.id_biblioteca !== "capa" && !ORDEM_FIXA_FIM.includes(s.id_biblioteca));
+  const meio = secoes
+    .filter((s) => s.id_biblioteca !== "capa" && !ORDEM_FIXA_FIM.includes(s.id_biblioteca))
+    .sort((x, y) => (libIndex.get(x.id_biblioteca) ?? 0) - (libIndex.get(y.id_biblioteca) ?? 0));
   const ordered = [byId.get("capa"), ...meio, ...ORDEM_FIXA_FIM.map((id) => byId.get(id))].filter((s): s is SecaoDoc => Boolean(s));
 
   const code = camposDoProntuario(facts);

@@ -81,7 +81,9 @@ describe("documento: montagem a partir da IA", () => {
     expect(doc.secoes[0]!.id_biblioteca).toBe("capa");
     expect(doc.secoes.slice(-2).map((s) => s.id_biblioteca)).toEqual(["meu_plano_individual", "informacao_acompanhamento"]);
     for (const id of ["sinais_de_alerta", "meu_plano_individual", "informacao_acompanhamento"]) expect(doc.secoes.find((s) => s.id_biblioteca === id)!.incluir).toBe(true);
-    expect(doc.secoes.find((s) => s.id_biblioteca === "causas")!.incluir).toBe(false); // a IA não escolheu: fica disponível no editor
+    // D242: o guia sai inteiro, na ordem da biblioteca, mesmo quando a IA escolhe só algumas seções
+    expect(doc.secoes.find((s) => s.id_biblioteca === "causas")!.incluir).toBe(true);
+    expect(doc.secoes.filter((s) => s.incluir).map((s) => s.id_biblioteca)).toEqual(lib.secoes.map((s) => s.id));
   });
 });
 
