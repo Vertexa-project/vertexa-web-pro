@@ -34,8 +34,10 @@ describe("PDF do plano com a marca da clínica", () => {
     expect(comLogo).toContain(pdfText("Clínica Ápice"));
     expect(semLogo).toContain(pdfText("Clínica Ápice"));
     expect(comLogo.length).toBeGreaterThan(semLogo.length);
-    expect(comLogo).toContain("/Subtype /Image");
-    expect(semLogo).not.toContain("/Subtype /Image");
+    // O wordmark VERTEXA do rodapé é sempre uma imagem; a logo da clínica soma mais uma.
+    const imagens = (b: string) => (b.match(/\/Subtype \/Image/g) ?? []).length;
+    expect(imagens(semLogo)).toBeGreaterThanOrEqual(1);
+    expect(imagens(comLogo)).toBeGreaterThan(imagens(semLogo));
   });
   it("plano alimentar: gera com opções, total de kcal e plano vazio sem quebrar", async () => {
     const meals = [{ time: "08:00", name: "Café da manhã", items: ["2 ovos", "1 fruta"], calories: 320, options: [{ items: ["Iogurte"], calories: 150 }] }];
