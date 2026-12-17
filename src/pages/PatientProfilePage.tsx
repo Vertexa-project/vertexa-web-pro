@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { ExamRequestButton } from "@/components/exams/ExamRequestButton";
 import { NewDocumentButton } from "@/components/documents/NewDocumentButton";
+import { GuiaIcButton } from "@/components/patient/guiaIc/GuiaIcDialog";
 import { StartEncounterButton } from "@/components/clinical/StartEncounterButton";
 import { ClinicalRecordTab } from "@/components/patient/ClinicalRecordTab";
 import { AnthropometryTab } from "@/components/patient/AnthropometryTab";
@@ -171,6 +172,7 @@ export function PatientProfilePage() {
         <StartEncounterButton patientId={patient.id} variant="outline" />
         <NewAppointmentButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <NewDocumentButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
+        <GuiaIcButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <ExamRequestButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <NewSaleButton patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
         <ExportPatientReportButton patientId={patient.id} />
