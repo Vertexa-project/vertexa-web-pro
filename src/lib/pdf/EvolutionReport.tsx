@@ -25,7 +25,8 @@ import {
   type IdentityField,
 } from "./primitives";
 import { WeightChartPdf } from "./WeightChartPdf";
-import { BRAND, STATUS, NEUTRAL, SP } from "./theme";
+import { NEUTRAL, SP, TOKENS } from "./theme";
+import { validateWeighings, vriDisplay } from "./dataRules";
 import { plural, streakLabel } from "@/lib/domain/plural";
 import { computeBmi, normalizeHeightCm } from "@/lib/domain/bodyMetrics";
 import { formatBmi, formatWeight, professionalTypeLabel } from "@/lib/domain/format";
@@ -77,11 +78,11 @@ const MEAS_ROWS: Array<{ key: string; label: string }> = [
   { key: "panturrilha", label: "Panturrilha" },
 ];
 
-function buildKpis(data: EvolutionReportData): Kpi[] {
-  const current = data.currentWeight;
-  const target = data.targetWeight;
+function buildKpis(data: EvolutionReportData): Kpi[] {  const target = data.targetWeight;
 
-  // Peso atual + meta (sem seta unicode — fora do subset das fontes; usamos "·").
+  // Peso atual = último peso VALIDADO (regra do guia); sem série, o valor recebido.
+  const wv = validateWeighings(data.weightPoints);
+  const current = wv.current?.weight ?? data.currentWeight;
   const pesoValue = formatWeight(current);
   let pesoSub: string;
   if (target != null && current != null) {
@@ -92,14 +93,15 @@ function buildKpis(data: EvolutionReportData): Kpi[] {
   }
 
   const streak = data.adherence?.streak;
-  const score = data.adherence?.score;
+  // VRI nunca "Alta" com cobertura baixa: a conclusão semanal serve de cobertura dos registros.
+  const vri = vriDisplay(data.adherence?.score, data.adherence?.level, data.adherence?.weeklyRate);
 
   return [
     // "Objetivo" é texto: fonte menor (valueSize) p/ caber/quebrar sem cortar.
-    { label: "Objetivo", value: data.goal ?? "—", valueSize: 12 },
+    { label: "Objetivo", value: data.goal ?? "", valueSize: 12 },
     { label: "Peso atual · meta", value: pesoValue, sub: pesoSub },
     { label: "Sequência", value: streakLabel(streak), sub: "dias ativos no app" },
-    { label: "Adesão (VRI)", value: score != null ? `${score}` : "—", sub: <VriBadge level={data.adherence?.level} /> },
+    { label: "Adesão (VRI)", value: vri.scoreText ?? "", sub: vri.scoreText ? <VriBadge level={data.adherence?.level} coveragePct={data.adherence?.weeklyRate} /> : undefined },
   ];
 }
 
@@ -113,26 +115,24 @@ function anthropometryRows(data: EvolutionReportData) {
   const a = data.assessments;
   if (wp.length === 0 && a.length === 0) return null;
 
-  let w0: number | null = null;
-  let w1: number | null = null;
-  let hasTwoW = false;
-  if (wp.length > 0) {
-    w0 = Number(wp[0].weight);
-    w1 = Number(wp[wp.length - 1].weight);
-    hasTwoW = wp.length >= 2;
-  } else if (a.length > 0) {
+  // Peso: início = avaliação clínica do período (senão a 1ª validada); atual = último validado; só pesagens VALIDADAS entram na variação.
+  const wv = validateWeighings(wp);
+  let w0: number | null = wv.start?.weight ?? null;
+  let w1: number | null = wv.current?.weight ?? null;
+  let hasTwoW = wv.delta !== null;
+  if (wp.length === 0 && a.length > 0) {
     w0 = a[0].weight != null ? Number(a[0].weight) : null;
     w1 = a[a.length - 1].weight != null ? Number(a[a.length - 1].weight) : null;
     hasTwoW = a.length >= 2;
   }
 
-  const dash = <Text style={{ fontSize: 9.5, color: NEUTRAL.inkFaint }}>—</Text>;
+  const dash = null;
   const rows: Array<Record<string, ReactNode>> = [];
 
   rows.push({
     param: "Peso",
-    inicio: w0 != null ? formatWeight(w0) : "—",
-    atual: w1 != null ? formatWeight(w1) : "—",
+    inicio: w0 != null ? formatWeight(w0) : "",
+    atual: w1 != null ? formatWeight(w1) : "",
     variacao: hasTwoW && w0 != null && w1 != null ? <DeltaBadge value={w1 - w0} unit="kg" goodDirection="down" /> : dash,
   });
 
@@ -142,8 +142,8 @@ function anthropometryRows(data: EvolutionReportData) {
   const bfBoth = bf0 != null && bfLast != null && bf0 !== bfLast;
   rows.push({
     param: "% Gordura",
-    inicio: bf0 != null ? `${num(Number(bf0))}%` : "—",
-    atual: bfLast != null ? `${num(Number(bfLast))}%` : "—",
+    inicio: bf0 != null ? `${num(Number(bf0))}%` : "",
+    atual: bfLast != null ? `${num(Number(bfLast))}%` : "",
     variacao: bfBoth ? <DeltaBadge value={Number(bfLast) - Number(bf0)} unit="%" goodDirection="down" /> : dash,
   });
 
@@ -152,8 +152,8 @@ function anthropometryRows(data: EvolutionReportData) {
     const imc1 = imcOf(w1, data.heightCm);
     rows.push({
       param: "IMC",
-      inicio: imc0 != null ? formatBmi(imc0) : "—",
-      atual: imc1 != null ? formatBmi(imc1) : "—",
+      inicio: imc0 != null ? formatBmi(imc0) : "",
+      atual: imc1 != null ? formatBmi(imc1) : "",
       variacao: hasTwoW && imc0 != null && imc1 != null ? <DeltaBadge value={imc1 - imc0} goodDirection="down" /> : dash,
     });
   }
@@ -182,21 +182,22 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
     ? data.professionalType
       ? `${data.professionalName} · ${professionalTypeLabel(data.professionalType)}`
       : data.professionalName
-    : "—";
+    : "";
 
   const identity: IdentityField[] = [
     { label: "Profissional", value: professionalLabel },
     { label: "Clínica", value: data.clinicName },
     { label: "Período", value: data.periodLabel },
-    { label: "Altura", value: normalizeHeightCm(data.heightCm) != null ? `${num(normalizeHeightCm(data.heightCm) as number, 0)} cm` : "—" },
+    { label: "Altura", value: normalizeHeightCm(data.heightCm) != null ? `${num(normalizeHeightCm(data.heightCm) as number, 0)} cm` : "" },
   ];
 
   const rows = anthropometryRows(data);
   const wpFirst = data.weightPoints[0]?.date ?? null;
   const wpLast = data.weightPoints[data.weightPoints.length - 1]?.date ?? null;
+  const fora = validateWeighings(data.weightPoints);
   const anthroCaption =
     data.weightPoints.length > 0
-      ? `Peso: ${fmtShort(wpFirst)} a ${fmtShort(wpLast)} · ${plural(data.weightPoints.length, "registro")} · ${plural(data.assessments.length, "avaliação clínica", "avaliações clínicas")}`
+      ? `Peso: ${fmtShort(wpFirst)} a ${fmtShort(wpLast)} · ${plural(data.weightPoints.length, "registro")} · ${plural(data.assessments.length, "avaliação clínica", "avaliações clínicas")}${fora.inconsistent.length ? ` · ${plural(fora.inconsistent.length, "pesagem inconsistente", "pesagens inconsistentes")} fora do cálculo` : ""}`
       : data.assessments.length > 0
         ? `${plural(data.assessments.length, "avaliação clínica", "avaliações clínicas")} no período`
         : null;
@@ -205,7 +206,7 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
   const hasPhotos = photoPairs.length > 0;
 
   return (
-    <Document title={`Relatório de Evolução — ${data.patientName}`} author={data.clinicName} subject="Relatório de Evolução do paciente" creator="VERTEXA">
+    <Document title={`Relatório de Evolução · ${data.patientName}`} author={data.clinicName} subject="Relatório de Evolução do paciente" creator="VERTEXA">
       <ReportShell
         eyebrow="Relatório de Evolução"
         patientName={data.patientName}
@@ -218,13 +219,20 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
         <KpiRow items={buildKpis(data)} />
 
         <SectionTitle title="Evolução de peso" hint="peso (kg) no período" />
-        <WeightChartPdf points={data.weightPoints} />
-        <View style={{ flexDirection: "row", marginTop: SP.md }}>
-          <View style={{ marginRight: SP.lg }}>
-            <Chip label="Registro do app" color={BRAND.orangeDeep} tint={BRAND.orangeTint} dotColor={BRAND.orange} />
+        <WeightChartPdf points={data.weightPoints} goal={data.targetWeight} />
+        {data.weightPoints.length > 0 ? (
+          <View style={{ flexDirection: "row", marginTop: SP.md }}>
+            <View style={{ marginRight: SP.lg }}>
+              <Chip label="Registro validado" color={TOKENS.brandInk} tint={TOKENS.brandSoft} dotColor={TOKENS.brand} />
+            </View>
+            <View style={{ marginRight: SP.lg }}>
+              <Chip label="Avaliação clínica" color={TOKENS.inverse} tint={TOKENS.panel} dotColor={TOKENS.inverse} />
+            </View>
+            {fora.inconsistent.length > 0 ? <Chip label="Inconsistente, fora do traço" color={TOKENS.muted} tint={TOKENS.panel} dotColor={TOKENS.muted} /> : null}
           </View>
-          <Chip label="Avaliação clínica" color={STATUS.infoText} tint={STATUS.infoTint} dotColor={STATUS.info} />
-        </View>
+        ) : (
+          <EmptyState text="Sem registros de peso no período." />
+        )}
 
         <SectionTitle title="Antropometria e composição" hint={rows ? "início · atual" : undefined} />
         {rows ? (
@@ -248,7 +256,7 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
         {hasPhotos ? (
           photoPairs.map((p, i) => (
             <View key={p.label ?? `p${i}`} wrap={false} style={i > 0 ? { marginTop: SP.lg } : undefined}>
-              {p.label ? <Text style={{ fontSize: 9, fontWeight: 700, color: NEUTRAL.inkSoft, marginBottom: SP.sm }}>{p.label}</Text> : null}
+              {p.label ? <Text style={{ fontSize: 9, fontWeight: 500, color: NEUTRAL.inkSoft, marginBottom: SP.sm }}>{p.label}</Text> : null}
               <PhotoPair before={{ uri: p.beforeUri, caption: p.beforeCaption }} after={{ uri: p.afterUri, caption: p.afterCaption }} />
             </View>
           ))
@@ -262,7 +270,7 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
 
 // Data curta pt-BR sem depender do fuso (assessed_at é DATE "yyyy-mm-dd").
 function fmtShort(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "";
   const [y, m, d] = iso.slice(0, 10).split("-");
   if (!y || !m || !d) return iso;
   return `${d}/${m}/${y}`;

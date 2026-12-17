@@ -53,17 +53,17 @@ export function ReturnReportPdf({ ctx, content, milestones, professionalRegistry
   const others = sections.filter((s) => s.key !== "proximos");
   const period = content.periodFrom ? `Período: ${isoDateBRText(content.periodFrom)} a ${isoDateBRText(ctx.emittedIso)}` : `Emitido em ${isoDateBRText(ctx.emittedIso)}`;
   return (
-    <Document title={`Relatório de retorno — ${ctx.patientName}`} author={ctx.clinicName} subject="Relatório de retorno" creator="VERTEXA">
+    <Document title={`Relatório de retorno · ${ctx.patientName}`} author={ctx.clinicName} subject="Relatório de retorno" creator="VERTEXA">
       <ReportShell
         brand={ctx.brand}
         eyebrow="Relatório de retorno"
         patientName={ctx.patientName}
         subtitle={period}
         identity={[
-          { label: "Profissional", value: ctx.professionalName ?? "—" },
+          { label: "Profissional", value: ctx.professionalName ?? "" },
           { label: "Clínica", value: ctx.clinicName },
           { label: "Emitido em", value: isoDateBRText(ctx.emittedIso) },
-          { label: "Próximo marco", value: rows[0] ? `${rows[0].what} · ${rows[0].date}` : "—" },
+          { label: "Próximo marco", value: rows[0] ? `${rows[0].what} · ${rows[0].date}` : "" },
         ]}
         clinicName={ctx.clinicName}
         emittedAt={isoDateBRText(ctx.emittedIso)}
@@ -89,7 +89,7 @@ export function ReturnReportPdf({ ctx, content, milestones, professionalRegistry
         ) : null}
         <Text style={st.note}>
           {[ctx.professionalName, professionalRegistry].filter(Boolean).join(" · ")}
-          {ctx.professionalName ? " — " : ""}Plano de acompanhamento individual e confidencial; não substitui pedidos e receitas emitidos separadamente.
+          {ctx.professionalName ? ". " : ""}Plano de acompanhamento individual e confidencial; não substitui pedidos e receitas emitidos separadamente.
         </Text>
       </ReportShell>
     </Document>

@@ -10,7 +10,7 @@ export async function loadReportBrand(): Promise<ReportBrand | null> {
   try {
     const b = await getMyClinicBrand();
     if (!b || (!b.logoPath && !b.color)) return null;
-    return { logoUri: await urlToDataUri(clinicLogoUrl(b.logoPath)), color: b.color };
+    return { logoUri: await urlToDataUri(clinicLogoUrl(b.logoPath), { compress: false }), color: b.color };
   } catch {
     return null;
   }

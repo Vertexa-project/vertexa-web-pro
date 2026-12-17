@@ -19,7 +19,7 @@ export function agendaListPdf(list: ReportList): { columns: Column[]; rows: Arra
   const columns: Column[] = cols.map((c, i) => ({ key: `c${i}`, label: c.header === "Valor (R$)" ? "Valor" : c.header, flex: flex[i] ?? 1, align: c.header === "Valor (R$)" ? "right" as const : undefined }));
   const rows = list.rows.map((r) => Object.fromEntries(cols.map((c, i) => {
     const raw = c.value(r);
-    return [`c${i}`, c.header === "Valor (R$)" ? moneyOrDash(r.value_cents) : raw == null || raw === "" ? "—" : String(raw)];
+    return [`c${i}`, c.header === "Valor (R$)" ? moneyOrDash(r.value_cents) : raw == null || raw === "" ? "" : String(raw)];
   })));
   return { columns, rows };
 }
@@ -40,7 +40,7 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, l
     ...(v ? [{ key: "earned", label: "Ganhos", align: "right" as const, flex: 1.3 }] : []),
   ];
   return (
-    <Document title={`Relatório da agenda — ${periodText(s.from, s.to)}`} author={ctx.clinicName} subject="Relatório da agenda" creator="VERTEXA">
+    <Document title={`Relatório da agenda · ${periodText(s.from, s.to)}`} author={ctx.clinicName} subject="Relatório da agenda" creator="VERTEXA">
       <ReportShell
         brand={ctx.brand}
         eyebrow="Relatório da agenda"

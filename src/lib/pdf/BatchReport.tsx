@@ -52,7 +52,7 @@ export function BatchReportDoc({ model }: { model: BatchReportModel }) {
             <View style={s.sectionBody}>
               {model.failed.map((f) => (
                 <Text key={f.patientId} style={s.failText}>
-                  • {f.name ?? "Paciente"} — não incluído neste lote.
+                  • {f.name ?? "Paciente"}: não incluído neste lote.
                 </Text>
               ))}
             </View>

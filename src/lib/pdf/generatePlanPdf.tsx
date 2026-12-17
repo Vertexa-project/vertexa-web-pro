@@ -35,7 +35,7 @@ function cachedLogo(path: string): Promise<string | null> {
   const key = url ?? path;
   let hit = logoCache.get(key);
   if (!hit) {
-    hit = urlToDataUri(url).then((v) => {
+    hit = urlToDataUri(url, { compress: false }).then((v) => {
       if (!v) logoCache.delete(key); // falha não fica gravada
       return v;
     });

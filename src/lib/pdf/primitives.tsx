@@ -53,7 +53,7 @@ import { Document, Page, View, Text, Image, StyleSheet } from "@react-pdf/render
 
 import { VERTEXA_WORDMARK_PNG as wordmarkPng } from "@/assets/vertexaWordmark";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
-import { docCode, fmtDelta, fmtPage, initialsOf, isBlank, joinPresent, present } from "./dataRules";
+import { docCode, fmtDelta, fmtPage, initialsOf, isBlank, joinPresent, present, vriDisplay } from "./dataRules";
 import { brandTokens, FONT, GAP, PAGE, RADIUS, SP, TOKENS, TYPE, vriColor, type BrandTokens } from "./theme";
 
 export * from "./charts";
@@ -605,16 +605,24 @@ export function DeltaBadge({ value, unit = "", digits = 1, goodDirection = "neut
   );
 }
 
-/** Badge de adesão (VRI). Com `coveragePct`, nunca "Alta" abaixo de 30% de cobertura: nível neutro "Indicativo". */
+/** Badge de adesão (VRI), pela regra de vriDisplay: nunca "Alta" com cobertura abaixo de 30% (vira "Indicativo" neutro);
+ *  abaixo de 50% mantém o nível e leva a tag "indicativo". */
 export function VriBadge({ level, coveragePct }: { level: string | null | undefined; coveragePct?: number | null }) {
   const brand = useBrand();
-  const key = (level ?? "").toLowerCase();
-  const low = coveragePct != null && Number.isFinite(coveragePct) && coveragePct < 30 && (key === "alta" || key === "");
-  if (low) return <Chip label="Indicativo" tint={TOKENS.panel} color={TOKENS.muted} />;
+  const d = vriDisplay(0, level, coveragePct);
+  if (d.downgraded) return <Chip label="Indicativo" tint={TOKENS.panel} color={TOKENS.muted} />;
   if (isBlank(level)) return null;
   const c = vriColor(level);
   const accent = c.fg === TOKENS.brand;
-  return <Chip label={vriLevelShortLabel(level)} tint={accent ? brand.brandSoft : c.tint} color={accent ? brand.brandInk : c.text} />;
+  const chip = <Chip label={vriLevelShortLabel(level)} tint={accent ? brand.brandSoft : c.tint} color={accent ? brand.brandInk : c.text} />;
+  if (!d.tag) return chip;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      {chip}
+      <View style={{ width: 4 }} />
+      <Tag label="indicativo" />
+    </View>
+  );
 }
 
 // ---- Fotos ----

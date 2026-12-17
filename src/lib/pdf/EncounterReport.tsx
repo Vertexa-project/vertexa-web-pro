@@ -28,7 +28,7 @@ const st = StyleSheet.create({
 
 export function EncounterReportDoc({ data, brand }: { data: EncounterPdfData; brand?: ReportBrand | null }) {
   return (
-    <Document title={`Prontuário — ${data.patientName}`} author={data.clinicName} subject="Prontuário do atendimento" creator="VERTEXA">
+    <Document title={`Prontuário · ${data.patientName}`} author={data.clinicName} subject="Prontuário do atendimento" creator="VERTEXA">
       <ReportShell
         brand={brand}
         eyebrow="Prontuário do atendimento"
@@ -38,7 +38,7 @@ export function EncounterReportDoc({ data, brand }: { data: EncounterPdfData; br
           { label: "Profissional", value: data.professionalName },
           { label: "Clínica", value: data.clinicName },
           { label: "Início", value: data.startedAt },
-          { label: "Finalizado em", value: data.finalizedAt ?? "—" },
+          { label: "Finalizado em", value: data.finalizedAt ?? "" },
         ]}
         clinicName={data.clinicName}
         emittedAt={data.emittedAt}
@@ -46,7 +46,7 @@ export function EncounterReportDoc({ data, brand }: { data: EncounterPdfData; br
       >
         {data.demo ? (
           <View style={st.demo}>
-            <Text style={st.demoText}>DEMONSTRAÇÃO — conteúdo simulado (consulta fictícia), sem valor clínico.</Text>
+            <Text style={st.demoText}>DEMONSTRAÇÃO: conteúdo simulado (consulta fictícia), sem valor clínico.</Text>
           </View>
         ) : null}
         {data.sections.map((s) => (

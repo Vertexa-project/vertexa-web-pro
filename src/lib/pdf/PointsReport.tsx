@@ -17,12 +17,14 @@ import {
   Chip,
   VriBadge,
   DeltaBadge,
+  useBrand,
   EmptyState,
   type Kpi,
   type IdentityField,
 } from "./primitives";
 import { WeightChartPdf } from "./WeightChartPdf";
-import { BRAND, NEUTRAL, STATUS, SP, RADIUS, FONT, vriColor } from "./theme";
+import { NEUTRAL, SP, RADIUS, FONT, TOKENS } from "./theme";
+import { cleanGenerated, validateWeighings, vriDisplay } from "./dataRules";
 import { formatWeight, formatPercent, professionalTypeLabel } from "@/lib/domain/format";
 import { streakLabel } from "@/lib/domain/plural";
 import type { ProfessionalType, WeightPoint } from "@/types/db";
@@ -65,22 +67,22 @@ const h = StyleSheet.create({
     flexDirection: "row",
     borderWidth: 1,
     borderColor: NEUTRAL.hair,
-    borderRadius: RADIUS.xl,
+    borderRadius: RADIUS.md,
     backgroundColor: NEUTRAL.surface,
     overflow: "hidden",
   },
-  heroAccent: { width: 6, backgroundColor: BRAND.orange },
+  heroAccent: { width: 4, backgroundColor: TOKENS.inverse },
   heroMain: { flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: SP.xl, paddingHorizontal: SP.xxl },
   heroScoreCol: { flex: 1.3 },
   heroLabel: { fontSize: 8, letterSpacing: 0.8, textTransform: "uppercase", color: NEUTRAL.inkSoft, marginBottom: SP.sm },
   heroScoreRow: { flexDirection: "row", alignItems: "flex-end" },
-  heroScore: { fontFamily: FONT.display, fontWeight: 800, fontSize: 46, lineHeight: 1 },
+  heroScore: { fontFamily: FONT.display, fontWeight: 300, fontSize: 46, lineHeight: 1 },
   heroScoreMax: { fontSize: 12, color: NEUTRAL.inkFaint, marginLeft: 4, marginBottom: 6 },
   heroBadgeRow: { flexDirection: "row", alignItems: "center", marginTop: SP.md },
   heroStatus: { fontSize: 9, color: NEUTRAL.inkSoft, marginLeft: SP.md },
   heroStats: { flex: 1, borderLeftWidth: 1, borderLeftColor: NEUTRAL.hair, paddingLeft: SP.xxl, marginLeft: SP.lg },
   heroStat: { marginBottom: SP.lg },
-  heroStatValue: { fontFamily: FONT.display, fontWeight: 700, fontSize: 18, color: NEUTRAL.ink },
+  heroStatValue: { fontFamily: FONT.display, fontWeight: 300, fontSize: 18, color: NEUTRAL.ink },
   heroStatLabel: { fontSize: 8, letterSpacing: 0.6, textTransform: "uppercase", color: NEUTRAL.inkSoft, marginTop: 1 },
 
   factorsWrap: { flexDirection: "row", flexWrap: "wrap" },
@@ -92,10 +94,8 @@ const h = StyleSheet.create({
   callout: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: BRAND.orange,
     borderRadius: RADIUS.lg,
-    backgroundColor: BRAND.orangeTintSoft,
+    backgroundColor: TOKENS.brandSoft,
     paddingVertical: SP.lg,
     paddingHorizontal: SP.xl,
   },
@@ -114,7 +114,9 @@ function SparkIcon({ color }: { color: string }) {
 function VriHero({ vri }: { vri: PointsReportData["vri"] }) {
   const score = vri?.score ?? null;
   const level = vri?.level ?? null;
-  const c = vriColor(level);
+  const brand = useBrand();
+  // VRI nunca "Alta" com cobertura baixa: a adesão semanal serve de cobertura dos registros.
+  const d = vriDisplay(score, level, vri?.weeklyRate);
   const statusLabel = vri?.status ? (STATUS_LABEL[vri.status] ?? null) : null;
 
   return (
@@ -124,13 +126,11 @@ function VriHero({ vri }: { vri: PointsReportData["vri"] }) {
         <View style={h.heroScoreCol}>
           <Text style={h.heroLabel}>Índice VERTEXA de Retenção (VRI)</Text>
           <View style={h.heroScoreRow}>
-            <Text style={[h.heroScore, { color: score != null ? c.fg : NEUTRAL.inkFaint }]}>
-              {score != null ? score : "—"}
-            </Text>
-            {score != null ? <Text style={h.heroScoreMax}>/100</Text> : null}
+            <Text style={[h.heroScore, { color: d.tone === "brand" ? brand.brandInk : NEUTRAL.ink }]}>{d.scoreText ?? ""}</Text>
+            {d.scoreText ? <Text style={h.heroScoreMax}>/100</Text> : null}
           </View>
           <View style={h.heroBadgeRow}>
-            <VriBadge level={level} />
+            <VriBadge level={level} coveragePct={vri?.weeklyRate} />
             {statusLabel ? <Text style={h.heroStatus}>{statusLabel}</Text> : null}
           </View>
         </View>
@@ -154,29 +154,33 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
     ? data.professionalType
       ? `${data.professionalName} · ${professionalTypeLabel(data.professionalType)}`
       : data.professionalName
-    : "—";
+    : "";
 
   const identity: IdentityField[] = [
     { label: "Profissional", value: professionalLabel },
     { label: "Clínica", value: data.clinicName },
     { label: "Período", value: data.periodLabel },
-    { label: "Objetivo", value: data.goal ?? "—" },
+    { label: "Objetivo", value: data.goal ?? "" },
   ];
 
+  // Peso pela regra do guia: início = avaliação clínica (senão 1ª validada), atual = último validado; inconsistentes ficam fora.
+  const wv = validateWeighings(data.weightPoints);
+  const start = wv.start?.weight ?? data.startWeight;
+  const current = wv.current?.weight ?? data.currentWeight;
   const weightKpis: Kpi[] = [
-    { label: "Peso inicial", value: formatWeight(data.startWeight) },
-    { label: "Peso atual", value: formatWeight(data.currentWeight) },
+    { label: "Peso inicial", value: formatWeight(start) },
+    { label: "Peso atual", value: formatWeight(current) },
     { label: "Meta", value: formatWeight(data.targetWeight) },
   ];
-  const hasWeightDelta = data.startWeight != null && data.currentWeight != null;
-  const weightDelta = hasWeightDelta ? data.currentWeight! - data.startWeight! : 0;
+  const weightDelta = wv.delta !== null ? wv.delta : start != null && current != null && wv.items.length === 0 ? current - start : null;
+  const hasWeightDelta = weightDelta !== null && Number.isFinite(weightDelta);
 
   const hasPositives = data.positiveFactors.length > 0;
   const hasRisks = data.riskFactors.length > 0;
 
   return (
     <Document
-      title={`Relatório de Pontos — ${data.patientName}`}
+      title={`Relatório de Pontos · ${data.patientName}`}
       author={data.clinicName}
       subject="Relatório de Pontos / VRI do paciente"
       creator="VERTEXA"
@@ -197,7 +201,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
           <View style={h.factorsWrap}>
             {data.positiveFactors.map((f, i) => (
               <View key={i} style={h.factorChip}>
-                <Chip label={f} color={STATUS.successText} tint={STATUS.successTint} dotColor={STATUS.success} />
+                <Chip label={f} color={TOKENS.brandInk} tint={TOKENS.brandSoft} dotColor={TOKENS.brand} />
               </View>
             ))}
           </View>
@@ -210,12 +214,12 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
           <View style={h.factorsWrap}>
             {data.riskFactors.map((f, i) => (
               <View key={i} style={h.factorChip}>
-                <Chip label={f} color={STATUS.warningText} tint={STATUS.warningTint} dotColor={STATUS.warning} />
+                <Chip label={f} color={TOKENS.inverse} tint={TOKENS.panel} dotColor={TOKENS.inverse} />
               </View>
             ))}
           </View>
         ) : (
-          <EmptyState text="Nenhum ponto de atenção no momento. Continue assim — você está no caminho certo!" />
+          <EmptyState text="Nenhum ponto de atenção no momento. Continue assim, você está no caminho certo!" />
         )}
 
         <SectionTitle title="Resumo de peso" hint="início · atual · meta" />
@@ -224,17 +228,17 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
           <View style={h.weightDeltaRow}>
             <Text style={h.weightDeltaLabel}>Variação no período:</Text>
             {/* goodDirection neutro: o objetivo varia (perda x ganho) — não julgamos a cor. */}
-            <DeltaBadge value={weightDelta} unit="kg" goodDirection="neutral" />
+            <DeltaBadge value={weightDelta as number} unit="kg" goodDirection="neutral" />
           </View>
         ) : null}
         <View style={{ marginTop: SP.lg }}>
-          <WeightChartPdf points={data.weightPoints} />
+          <WeightChartPdf points={data.weightPoints} goal={data.targetWeight} />
         </View>
 
         <SectionTitle title="Recado da sua equipe" />
         <View style={h.callout}>
-          <SparkIcon color={BRAND.orange} />
-          <Text style={h.calloutText}>{data.motivationalMessage}</Text>
+          <SparkIcon color={TOKENS.brand} />
+          <Text style={h.calloutText}>{cleanGenerated(data.motivationalMessage)}</Text>
         </View>
       </ReportShell>
     </Document>

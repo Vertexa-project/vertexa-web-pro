@@ -409,3 +409,39 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     }
   });
 });
+
+describe("buildPatientReportModel — regras de dado do guia (Quadro #3180)", () => {
+  const meta = { from: "2026-09-01", to: "2026-12-16" };
+  const withSections = (sections: Record<string, unknown>) => buildPatientReportModel(rpc({ meta: { ...rpc().meta, ...meta }, sections }), NOW);
+
+  it("117 kg e 108 kg no mesmo dia: o 108 vira inconsistente, sai da variação (-2,0 e não -2,5) e aparece marcado na tabela", () => {
+    const m = withSections({
+      weight: [
+        { measured_at: "2026-09-21", weight_kg: 119, source: "assessment" },
+        { measured_at: "2026-12-07", weight_kg: 117, source: "app" },
+        { measured_at: "2026-12-07", weight_kg: 108, source: "app" },
+      ],
+    });
+    const peso = m.sections.find((x) => x.key === "evolution")?.kpis?.[0];
+    expect(peso?.value).toBe("117 kg");
+    expect(peso?.sub).toContain("−2 kg desde 119 kg");
+    expect(peso?.sub).toContain("1 pesagem inconsistente fora do cálculo");
+    const tabela = m.sections.find((x) => x.key === "weight")?.table;
+    expect(tabela?.columns.map((c) => c.key)).toContain("status");
+    expect(tabela?.rows.map((r) => r.status)).toEqual(["Avaliação clínica", "Validada", expect.stringMatching(/^Inconsistente: .*9,0 kg no mesmo dia/)]);
+    expect(m.sections.find((x) => x.key === "evolution")?.kpis?.[1]?.value).toBe("2 de 3 pesagens validadas");
+  });
+
+  it("pesagens limpas não ganham coluna de situação", () => {
+    const m = withSections({ weight: [{ measured_at: "2026-10-01", weight_kg: 80, source: "app" }, { measured_at: "2026-10-10", weight_kg: 79, source: "app" }] });
+    expect(m.sections.find((x) => x.key === "weight")?.table?.columns.map((c) => c.key)).toEqual(["date", "weight", "source"]);
+  });
+
+  it("VRI 92 com 12% de conclusão: número com 'indicativo' e sem o nível 'Alta'", () => {
+    const m = withSections({ adherence: { score: 92, level: "alta", streak: 1, weekly_completion_rate: 12 } });
+    const kpis = m.sections.find((x) => x.key === "adherence")?.kpis ?? [];
+    expect(kpis[0]).toEqual({ label: "Score", value: "92", sub: "indicativo" });
+    expect(kpis.map((k) => k.label)).not.toContain("Nível");
+    expect(JSON.stringify(kpis)).not.toMatch(/Alta/);
+  });
+});

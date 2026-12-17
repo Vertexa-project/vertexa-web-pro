@@ -7,6 +7,7 @@ import { streakLabel } from "@/lib/domain/plural";
 import { methodLabel } from "@/lib/domain/anthropometry";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
 import { lowCoverageNotice } from "@/lib/domain/reportCoverage";
+import { validateWeighings, vriDisplay, type WeighingResult, type WeighingStatus } from "./dataRules";
 import {
   activityTypeLabel,
   appointmentStatusLabel,
@@ -66,6 +67,7 @@ const arr = (v: unknown): Array<Record<string, unknown>> => (Array.isArray(v) ? 
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 
+const STATUS_TEXT: Record<WeighingStatus, string> = { validado: "Validada", inconsistente: "Inconsistente", duplicado: "Duplicada", clinica: "Avaliação clínica" };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT_WEEKS = 8; // tabelas semanais/sessões cabem numa página (seção não quebra)
 const RECENT_SESSIONS = 8;
@@ -120,29 +122,57 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
 
   // Evolução no período: início → fim do que veio nos dados (peso e % de gordura). Só mostra o que existe.
   {
-    const w = arr(sec.weight)
-      .map((x) => ({ at: dayMs(String(x.measured_at)), kg: toNum(x.weight_kg) }))
-      .filter((x): x is { at: number; kg: number } => !isNaN(x.at) && x.kg != null)
-      .sort((a, b) => a.at - b.at);
+    // Peso validado pela regra do guia (dataRules.validateWeighings): pesagem inconsistente ou duplicada fica fora da
+    // variação; peso inicial = avaliação clínica do período, senão a 1ª pesagem validada.
+    const wv = validateWeighings(
+      arr(sec.weight)
+        .map((x) => ({ date: String(x.measured_at ?? "").slice(0, 10), weight: toNum(x.weight_kg), source: (x.source as string | null) ?? "app" }))
+        .filter((x): x is { date: string; weight: number; source: string } => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.weight != null),
+    );
+    const w = wv.items;
     const a = arr(sec.anthropometry)
       .map((x) => ({ at: dayMs(String(x.assessed_at)), fat: toNum(x.body_fat_pct) }))
       .filter((x) => !isNaN(x.at))
       .sort((p, q) => p.at - q.at);
     const fats = a.filter((x): x is { at: number; fat: number } => x.fat != null);
     const kpis: Array<{ label: string; value: string; sub?: string }> = [];
-    if (w.length >= 2) // Sem seta "→": a fonte do PDF não tem o glifo e ela some. Valor final + variação desde o início.
-    kpis.push({ label: "Peso", value: `${dec(w[w.length - 1].kg)} kg`, sub: `${signed(w[w.length - 1].kg - w[0].kg)} kg desde ${dec(w[0].kg)} kg` });
-    else if (w.length === 1) kpis.push({ label: "Peso", value: `${dec(w[0].kg)} kg`, sub: "1 registro" });
+    const fora = wv.inconsistent.length + wv.duplicates.length;
+    if (wv.delta !== null && wv.start && wv.current)
+      kpis.push({
+        label: "Peso",
+        value: `${dec(wv.current.weight)} kg`,
+        sub: `${signed(wv.delta)} kg desde ${dec(wv.start.weight)} kg${wv.inconsistent.length ? `. ${wv.inconsistent.length === 1 ? "1 pesagem inconsistente fora" : `${wv.inconsistent.length} pesagens inconsistentes fora`} do cálculo` : ""}`,
+      });
+    else if (wv.current) kpis.push({ label: "Peso", value: `${dec(wv.current.weight)} kg`, sub: "1 registro" });
     if (fats.length >= 2) kpis.push({ label: "% Gordura", value: `${dec(fats[fats.length - 1].fat)}%`, sub: `${signed(fats[fats.length - 1].fat - fats[0].fat)} p.p. desde ${dec(fats[0].fat)}%` });
     else if (fats.length === 1) kpis.push({ label: "% Gordura", value: `${dec(fats[0].fat)}%`, sub: "1 avaliação" });
-    if (w.length || a.length) kpis.push({ label: "Medições", value: `${w.length} ${w.length === 1 ? "pesagem" : "pesagens"}`, sub: `${a.length} ${a.length === 1 ? "avaliação" : "avaliações"}` });
+    if (w.length || a.length)
+      kpis.push({
+        label: "Medições",
+        value: fora ? `${wv.validated.length + wv.clinical.length} de ${w.length} pesagens validadas` : `${w.length} ${w.length === 1 ? "pesagem" : "pesagens"}`,
+        sub: `${a.length} ${a.length === 1 ? "avaliação" : "avaliações"}`,
+      });
     if (kpis.length) push({ key: "evolution", title: "Evolução no período", kpis });
   }
 
   if ("weight" in sec) {
-    const rows = arr(sec.weight).map((w) => ({ date: fmtD(w.measured_at), weight: num(w.weight_kg, " kg"), source: weightSourceLabel(w.source as string) }));
+    const raw = arr(sec.weight);
+    const wv = validateWeighings(
+      raw.map((x) => ({ date: String(x.measured_at ?? "").slice(0, 10), weight: toNum(x.weight_kg) ?? NaN, source: (x.source as string | null) ?? "app" })),
+    );
+    // Situação por pesagem, na ordem recebida: a linha inconsistente aparece marcada e não entra na variação.
+    const byDate = new Map<string, WeighingResult[]>();
+    for (const r of wv.items) byDate.set(`${r.date}|${r.weight}`, [...(byDate.get(`${r.date}|${r.weight}`) ?? []), r]);
+    const statusOf = (r: WeighingResult | undefined): string => (!r ? "" : STATUS_TEXT[r.status] + (r.reason ? `: ${r.reason}` : ""));
+    const flagged = wv.inconsistent.length + wv.duplicates.length > 0;
+    const rows = raw.map((w) => {
+      const hit = byDate.get(`${String(w.measured_at ?? "").slice(0, 10)}|${toNum(w.weight_kg)}`)?.shift();
+      return { date: fmtD(w.measured_at), weight: num(w.weight_kg, " kg"), source: weightSourceLabel(w.source as string), ...(flagged ? { status: statusOf(hit) } : {}) };
+    });
+    const columns: ReportColumn[] = [{ key: "date", label: "Data" }, { key: "weight", label: "Peso", align: "right" }, { key: "source", label: "Origem" }];
+    if (flagged) columns.push({ key: "status", label: "Situação", flex: 2 });
     push(rows.length
-      ? { key: "weight", title: "Peso", table: { columns: [{ key: "date", label: "Data" }, { key: "weight", label: "Peso", align: "right" }, { key: "source", label: "Origem" }], rows } }
+      ? { key: "weight", title: "Peso", table: { columns, rows } }
       : { key: "weight", title: "Peso", emptyText: "Sem registros de peso no período." });
   }
   if ("anthropometry" in sec) {
@@ -153,10 +183,12 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
   if ("adherence" in sec) {
     const a = obj(sec.adherence);
+    // VRI nunca "Alta" com cobertura baixa: o snapshot só traz a conclusão semanal, que serve de cobertura dos registros.
+    const vri = a ? vriDisplay(toNum(a.score), a.level as string, toNum(a.weekly_completion_rate)) : null;
     push(a
       ? { key: "adherence", title: "Adesão (VRI)", kpis: [
-          { label: "Score", value: num(a.score) },
-          { label: "Nível", value: vriLevelShortLabel(a.level as string) },
+          { label: "Score", value: num(a.score), sub: vri?.tag ?? undefined },
+          ...(vri?.downgraded ? [] : [{ label: "Nível", value: vriLevelShortLabel(a.level as string) }]),
           { label: "Sequência", value: a.streak == null ? "—" : streakLabel(Number(a.streak)) },
           { label: "Conclusão semanal", value: num(a.weekly_completion_rate, "%") },
         ] }

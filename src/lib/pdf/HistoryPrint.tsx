@@ -1,6 +1,7 @@
 /** PDF "Imprimir atendimentos": vários atendimentos seguidos, com a marca da clínica (mesma casca dos outros relatórios). */
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 
+import { joinPresent, present } from "./dataRules";
 import { Document, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
 import { FONT, NEUTRAL, SP, STATUS } from "./theme";
 import type { HistoryPrintData } from "./historyPrintModel";
@@ -25,7 +26,7 @@ const st = StyleSheet.create({
 export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand?: ReportBrand | null }) {
   const n = data.entries.length;
   return (
-    <Document title={`Atendimentos — ${data.patientName}`} author={data.clinicName} subject="Atendimentos do paciente" creator="VERTEXA">
+    <Document title={`Atendimentos · ${data.patientName}`} author={data.clinicName} subject="Atendimentos do paciente" creator="VERTEXA">
       <ReportShell
         brand={brand}
         eyebrow="Atendimentos"
@@ -44,7 +45,7 @@ export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand
         {data.demoCount > 0 ? (
           <View style={st.demo}>
             <Text style={st.demoText}>
-              DEMONSTRAÇÃO — {data.demoCount === 1 ? "1 atendimento é simulado" : `${data.demoCount} atendimentos são simulados`} (consulta fictícia), sem valor clínico.
+              DEMONSTRAÇÃO: {data.demoCount === 1 ? "1 atendimento é simulado" : `${data.demoCount} atendimentos são simulados`} (consulta fictícia), sem valor clínico.
             </Text>
           </View>
         ) : null}
@@ -54,7 +55,7 @@ export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand
             <View style={st.entryHead} wrap={false}>
               <Text style={st.entryDate}>{e.startedAt}</Text>
               <Text style={st.entryMeta}>
-                Profissional: {e.professional}
+                {present(e.professional) ? `Profissional: ${e.professional}` : ""}
                 {e.model ? ` · ${e.model}` : ""}
                 {e.finalizedAt ? ` · Finalizado em ${e.finalizedAt}` : ""}
                 {e.demo ? " · DEMONSTRAÇÃO" : ""}
@@ -81,7 +82,7 @@ export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand
             {e.addenda.map((a, j) => (
               <View key={j} style={st.addendum} wrap={false}>
                 <Text style={st.addMeta}>
-                  Adendo · {a.author} · {a.date}
+                  {joinPresent(["Adendo", a.author, a.date])}
                 </Text>
                 <Text>{a.text}</Text>
               </View>
