@@ -115,7 +115,7 @@ const s = StyleSheet.create({
 
   // ---- faixa de metadados ----
   metaRow: { flexDirection: "row" },
-  metaCell: { width: "25%", paddingTop: 8, paddingBottom: 9, paddingLeft: 12, borderLeftWidth: 1 },
+  metaCell: { width: "25%", paddingTop: 6, paddingBottom: 6, paddingLeft: 12, borderLeftWidth: 1 },
   metaLabel: { fontFamily: FONT.mono, fontSize: TYPE.mono, letterSpacing: MONO_TRACK, textTransform: "uppercase", color: TOKENS.muted },
   metaValue: { fontFamily: FONT.body, fontWeight: 500, fontSize: 10, marginTop: 3, lineHeight: 1.3 },
 
@@ -145,9 +145,9 @@ const s = StyleSheet.create({
 
   // ---- tabela ----
   thRow: { flexDirection: "row", borderBottomWidth: 1 },
-  th: { fontFamily: FONT.mono, fontSize: 7, letterSpacing: 7 * 0.08, textTransform: "uppercase", color: TOKENS.muted },
+  th: { fontFamily: FONT.mono, fontSize: 7, letterSpacing: 7 * 0.08, textTransform: "uppercase", color: TOKENS.muted, lineHeight: 1.25 },
   tr: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1 },
-  td: { fontSize: 8.6 },
+  td: { fontSize: 8.6, lineHeight: 1.3 },
 
   // ---- assinatura ----
   sign: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: 34 },
@@ -306,7 +306,7 @@ export function MetaStrip({ items, paper = "canvas" }: { items: IdentityField[];
   const rows: IdentityField[][] = [];
   for (let i = 0; i < shown.length; i += 4) rows.push(shown.slice(i, i + 4));
   return (
-    <View style={{ marginTop: 14, borderTopWidth: 1, borderTopColor: rule, borderBottomWidth: 1, borderBottomColor: rule }}>
+    <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: rule, borderBottomWidth: 1, borderBottomColor: rule }}>
       {rows.map((row, ri) => (
         <View key={ri} style={[s.metaRow, ri > 0 ? { borderTopWidth: 1, borderTopColor: rule } : {}]} wrap={false}>
           {row.map((f, i) => (
@@ -556,10 +556,12 @@ export interface ReportShellProps {
   code?: string;
   /** false tira o bloco laranja (o documento traz o seu). */
   hero?: boolean;
+  /** Herói próprio do documento (ver ./blocks Hero); substitui o bloco com o nome do paciente. */
+  heroNode?: ReactNode;
 }
 
 /** Casca completa: PageShell + Header + herói com o nome + faixa de metadados + conteúdo + Footer. */
-export function ReportShell({ eyebrow, patientName, subtitle, identity, clinicName, emittedAt, children, brand, paper = "canvas", orientation, professional, registry, specialty, code, hero = true }: ReportShellProps) {
+export function ReportShell({ eyebrow, patientName, subtitle, identity, clinicName, emittedAt, children, brand, paper = "canvas", orientation, professional, registry, specialty, code, hero = true, heroNode }: ReportShellProps) {
   const prof = professional ?? identity.find((f) => /^profissional$/i.test(f.label) && present(f.value))?.value ?? null;
   return (
     <PageShell
@@ -569,7 +571,7 @@ export function ReportShell({ eyebrow, patientName, subtitle, identity, clinicNa
       header={{ clinicName, specialty, code: code ?? docCode([eyebrow, patientName, clinicName, emittedAt].join("|")), typeLabel: eyebrow, dateLabel: emittedAt }}
       footer={{ professional: prof, registry, emittedAt, clinicName }}
     >
-      {hero ? <HeroBlock label={eyebrow} title={patientName} subtitle={subtitle} /> : null}
+      {heroNode ?? (hero ? <HeroBlock label={eyebrow} title={patientName} subtitle={subtitle} /> : null)}
       <MetaStrip items={identity} paper={paper} />
       {children}
     </PageShell>

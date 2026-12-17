@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clean, coverage, docCode, fitWithin, fmtDateBR, fmtDateChip, fmtDateTimeBR, fmtDelta, fmtNumber, fmtPage, initialsOf, isBlank,
-  joinPresent, numUnit, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
+  joinPresent, numUnit, shortWeighingReason, weeklyPace, weighingQuality, bodyComposition, photoProtocolNote, periodLabelDays, fmtCompact, sampleEven, missingPhotosNote, goalProgress, fatMethodCheck, vriIncoherenceNote, trainingSyncNote, planImportIssues, isForgottenSession, averageSessionMinutes, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
 } from "./dataRules";
 
 const w = (date: string, weight: number, source?: string) => ({ date, weight, source });
@@ -250,5 +250,117 @@ describe("fotos", () => {
   it("sem canvas (teste/servidor) devolve o arquivo original", async () => {
     const b = new Blob(["x"], { type: "image/jpeg" });
     expect(await compressImageForPdf(b)).toBe(b);
+  });
+});
+
+describe("derivados da série de peso (guia do cliente)", () => {
+  const ernani = validateWeighings([
+    w("2026-09-21", 117), w("2026-09-23", 117), w("2026-09-23", 117), w("2026-09-23", 108), w("2026-10-22", 108),
+    w("2026-11-16", 120), w("2026-11-24", 117), w("2026-12-07", 115),
+  ]);
+  it("motivo curto da tabela: salto e dias, mesmo dia, duplicado", () => {
+    const reasons = ernani.items.map((i) => shortWeighingReason(i));
+    expect(reasons[0]).toBeNull();
+    expect(reasons[2]).toBe("duplicado");
+    expect(reasons[3]).toBe("\u22129,0 kg \u00b7 mesmo dia");
+    expect(reasons[4]).toBe("\u22129,0 kg \u00b7 29 d");
+  });
+  it("ritmo semanal: -2,0 kg em 77 dias = -0,18 kg/sem, 11 semanas; menos de 7 dias não tem ritmo", () => {
+    const p = weeklyPace(ernani);
+    expect(p?.perWeek).toBeCloseTo(-0.18, 2);
+    expect(p?.weeks).toBe(11);
+    expect(weeklyPace(validateWeighings([w("2026-12-01", 80), w("2026-12-04", 79)]))).toBeNull();
+  });
+  it("qualidade: pesagens usadas no cálculo sobre o total registrado", () => {
+    const q = weighingQuality(ernani);
+    expect(q?.total).toBe(8);
+    expect(q?.used).toBe(q!.total - q!.inconsistent - q!.duplicates);
+    expect(weighingQuality(validateWeighings([]))).toBeNull();
+  });
+  it("composição: 117 kg a 31% = 36,3 kg de gordura e 80,7 kg livres; sem dado ou % fora de 0-100 não calcula", () => {
+    expect(bodyComposition(117, 31)).toEqual({ fatKg: 36.3, leanKg: 80.7, fatPct: 31 });
+    expect(bodyComposition(null, 31)).toBeNull();
+    expect(bodyComposition(80, 140)).toBeNull();
+  });
+  it("nota de foto: só avisa 'sem evolução real' quando as fotos estão a menos de 7 dias", () => {
+    expect(photoProtocolNote("2026-09-21", "2026-09-23")).toMatch(/2 dias após as "antes" e ainda não mostram evolução real/);
+    expect(photoProtocolNote("2026-09-21", "2026-12-07")).not.toMatch(/evolução real/);
+    expect(photoProtocolNote(null, null)).toMatch(/^Protocolo para a próxima foto/);
+  });
+  it("dias do período a partir do texto dd/mm/aaaa – dd/mm/aaaa", () => {
+    expect(periodLabelDays("16/09/2026 – 15/12/2026")).toBe(91);
+    expect(periodLabelDays("Todo o período")).toBeNull();
+  });
+});
+
+describe("fmtCompact e sampleEven", () => {
+  it("tira zeros à toa e usa vírgula", () => {
+    expect(fmtCompact(117)).toBe("117");
+    expect(fmtCompact(117.5)).toBe("117,5");
+    expect(fmtCompact(0.18, 2)).toBe("0,18");
+    expect(fmtCompact(null)).toBeNull();
+  });
+  it("amostra por igual com o primeiro e o último", () => {
+    expect(sampleEven([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 4)).toEqual([1, 4, 7, 10]);
+    expect(sampleEven([1, 2], 6)).toEqual([1, 2]);
+    expect(sampleEven([1, 2, 3], 0)).toEqual([]);
+  });
+});
+
+describe("missingPhotosNote (problemas.csv: fotos não carregadas)", () => {
+  it("avisa quantas fotos com data ficaram sem imagem; some quando todas vieram", () => {
+    expect(missingPhotosNote([{ uri: "data:x", hasDate: true }, { uri: null, hasDate: true }, { uri: null, hasDate: true }])).toMatch(/^2 fotos com data não carregaram/);
+    expect(missingPhotosNote([{ uri: null, hasDate: true }])).toMatch(/^1 foto com data não carregou/);
+    expect(missingPhotosNote([{ uri: "data:x", hasDate: true }])).toBeNull();
+    expect(missingPhotosNote([{ uri: null, hasDate: false }])).toBeNull();
+  });
+});
+
+describe("avisos do problemas.csv", () => {
+  it("meta atingida sem sentido para o objetivo: composição corporal e ganho de massa viram 'conferir'; emagrecimento continua 'atingida'", () => {
+    const a = goalProgress({ objective: "Melhora de composição corporal", start: 90, current: 80, target: 85 });
+    expect(a.state).toBe("conferir");
+    expect(a.note).toBe('Confira se a meta de peso faz sentido para o objetivo "Melhora de composição corporal" antes de enviar ao paciente.');
+    expect(goalProgress({ objective: "Gaho de massa", start: 60, current: 70, target: 65 }).state).toBe("conferir");
+    expect(goalProgress({ objective: "Emagrecimento e massa", start: 117, current: 99, target: 100 }).state).toBe("atingida");
+    expect(goalProgress({ objective: "Emagrecimento", start: 117, current: 115, target: 100 })).toMatchObject({ state: "falta", remaining: 15, direction: "perda" });
+  });
+  it("meta de ganho que ainda não chegou não vira 'atingida' por engano (current menor que a meta)", () => {
+    const g = goalProgress({ objective: "Ganho de peso", start: 60, current: 62, target: 70 });
+    expect(g).toMatchObject({ state: "falta", remaining: 8, direction: "ganho" });
+    expect(goalProgress({ objective: "Ganho de peso", start: 60, current: 70, target: 70 }).state).toBe("atingida");
+    expect(goalProgress({ objective: "x", current: 70, target: null }).state).toBe("sem_meta");
+  });
+  it("método da avaliação ausente ou misto: aviso e % de gordura não comparável", () => {
+    expect(fatMethodCheck([{ body_fat_pct: 30, method: null }, { body_fat_pct: 28, method: "bioimpedancia" }])).toEqual({ comparable: false, note: expect.stringMatching(/Método da avaliação não informado/) });
+    expect(fatMethodCheck([{ body_fat_pct: 30, method: "dexa" }, { body_fat_pct: 28, method: "bioimpedancia" }]).comparable).toBe(false);
+    expect(fatMethodCheck([{ body_fat_pct: 30, method: "dexa" }, { body_fat_pct: 28, method: "DEXA" }])).toEqual({ comparable: true, note: null });
+    expect(fatMethodCheck([{ body_fat_pct: 30, method: "dexa" }]).comparable).toBe(false);
+  });
+  it("VRI 70 com adesão semanal 0% ou sem dia com registro: aviso de revisão; VRI baixo ou com adesão não avisa", () => {
+    expect(vriIncoherenceNote(70, 0, { daysWith: 4 })).toMatch(/VRI 70 com adesão semanal de 0%/);
+    expect(vriIncoherenceNote(70, 50, { daysWith: 0 })).toMatch(/nenhum dia com registro/);
+    expect(vriIncoherenceNote(70, 40, { daysWith: 10 })).toBeNull();
+    expect(vriIncoherenceNote(30, 0, { daysWith: 0 })).toBeNull();
+  });
+  it("execuções sem registro, mas recuperação muscular com treino no período: pede conferir a sincronização", () => {
+    expect(trainingSyncNote(0, ["2026-12-07", "2026-12-10", "2026-08-01"], "2026-09-16", "2026-12-15")).toMatch(/entre 07\/12\/2026 e 10\/12\/2026.*sincronização/);
+    expect(trainingSyncNote(3, ["2026-12-07"], "2026-09-16", "2026-12-15")).toBeNull();
+    expect(trainingSyncNote(0, [null, "2026-01-01"], "2026-09-16", "2026-12-15")).toBeNull();
+  });
+  it("plano importado com refeição repetida ou sem calorias: sem total diário e aviso de revisão", () => {
+    const bad = planImportIssues([{ time: "07:00", name: "Café da manhã", calories: 420 }, { time: "07:00", name: "Café da manhã", calories: 330 }, { time: "12:00", name: "Almoço", calories: null }]);
+    expect(bad.repeated).toEqual(["Café da manhã"]);
+    expect(bad.withoutCalories).toBe(1);
+    expect(bad.totalKcal).toBeNull();
+    expect(bad.message).toMatch(/aparece repetida.*1 refeição está sem calorias/);
+    const ok = planImportIssues([{ time: "07:00", name: "Café", calories: 400 }, { time: "12:00", name: "Almoço", calories: 600 }]);
+    expect(ok).toMatchObject({ totalKcal: 1000, message: null });
+  });
+  it("treino com mais de 3 h é sessão esquecida aberta: fica fora da média", () => {
+    expect(isForgottenSession(181)).toBe(true);
+    expect(isForgottenSession(180)).toBe(false);
+    expect(averageSessionMinutes([50, 70, 600])).toBe(60);
+    expect(averageSessionMinutes([600])).toBeNull();
   });
 });

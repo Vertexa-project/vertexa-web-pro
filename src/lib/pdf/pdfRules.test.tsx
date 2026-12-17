@@ -271,12 +271,13 @@ describe("peso inconsistente no Relatório de Evolução", () => {
     ];
     const d = { ...F.evolutionData(), weightPoints: pts, assessments: [], startWeight: 70.8, currentWeight: 68.9 };
     const text = flat(await render(<EvolutionReportDoc data={d} />));
-    expect(text).toContain("× pesagem inconsistente, fora do cálculo");
-    expect(text).toMatch(/× 08\/07\/2026 · 78,4 kg · \+7,6 kg em 40 d contra a última pesagem validada/);
-    expect(text).toMatch(/× 27\/08\/2026 · 68,9 kg · −9,5 kg em 10 d contra a última pesagem validada/);
-    expect(text).not.toMatch(/× 17\/08\/2026/); // 80 dias depois de 70,8: 0,095 kg/dia, abaixo de 0,15, vale
+    // Modelo do cliente: legenda "× Inconsistente" na curva e, na tabela de pesagens, linha com data, peso, status e motivo curto.
+    expect(text).toMatch(/× Inconsistente/i);
+    expect(text).toMatch(/08\/07\/2026\s+78,4 kg\s+App\s+INCONSISTENTE\s+\+7,6 kg · 40 d/);
+    expect(text).toMatch(/27\/08\/2026\s+68,9 kg\s+App\s+INCONSISTENTE\s+−9,5 kg · 10 d/);
+    expect(text).not.toMatch(/17\/08\/2026\s+78,4 kg\s+App\s+INCONSISTENTE/); // 80 dias depois de 70,8: 0,095 kg/dia, abaixo de 0,15, vale
     expect(text).not.toMatch(/volta à faixa/);
-    expect(text).toContain("2 pesagens inconsistentes fora do cálculo");
+    expect(text).toMatch(/2 inconsistentes/); // painel Qualidade dos dados
     expect(text).toMatch(/\+7,6 kg/); // variação 70,8 -> 78,4 (17/08) só com as validadas
   }, 60000);
 });
@@ -310,5 +311,114 @@ describe("segundo PDF da mesma sessão (cache de glifo do fontkit, Quadro #3180 
     const ok = new Set(words(T));
     const justif = words(text.slice(text.indexOf("Paciente em"), text.indexOf("70,3 kg")));
     expect(justif.filter((w) => !ok.has(w))).toEqual([]);
+  }, 120000);
+});
+
+// ============================================================================ partes 2 a 4 do Quadro #3180: o que o modelo do cliente pede
+import { EncounterReportDoc } from "./EncounterReport";
+import { HistoryPrintDoc } from "./HistoryPrint";
+import { PatientReportDoc } from "./PatientReport";
+import { ReturnReportPdf } from "./ReturnReportPdf";
+import { buildPatientReportModel } from "./patientReportModel";
+import { buildReturnReportDraft, DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
+
+describe("parte 2: relatórios do paciente no modelo do cliente", () => {
+  it("evolução: herói com a variação validada e o peso atual, mosaico VRI/gordura/qualidade, tabela de pesagens e fotos em página própria", async () => {
+    const pages = await render(<EvolutionReportDoc data={F.evolutionData()} />);
+    const t = flat(pages);
+    expect(pages.length).toBe(3);
+    expect(t).toMatch(/PESO ATUAL/i);
+    expect(t).toMatch(/−3,1/);
+    expect(t).toContain("Variação validada");
+    expect(t).toContain("Adesão · VRI");
+    expect(t).toContain("Gordura corporal");
+    expect(t).toContain("Qualidade dos dados");
+    expect(t).toContain("Curva de peso");
+    expect(flat([pages[1]!])).toContain("Peso e composição");
+    expect(flat([pages[1]!])).toContain("Composição corporal");
+    expect(flat([pages[2]!])).toContain("Fotos comparativas");
+    expect(allLines(pages).some((l) => l.trim() === "INCONSISTENTE")).toBe(true);
+  }, 120000);
+
+  it("evolução: meta de peso 'atingida' que não faz sentido para o objetivo vira 'conferir', sem a palavra 'atingida' (problemas.csv)", async () => {
+    const d = { ...F.evolutionData(), goal: "Melhora de composição corporal", targetWeight: 80 };
+    const t = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(t).toMatch(/conferir meta/i);
+    expect(t).toContain('Confira se a meta de peso faz sentido para o objetivo "Melhora de composição corporal" antes de enviar ao paciente.');
+    expect(t).not.toMatch(/atingida/i);
+    const loss = flat(await render(<EvolutionReportDoc data={{ ...F.evolutionData(), goal: "Emagrecimento", targetWeight: 80 }} />));
+    expect(loss).toMatch(/atingida/i);
+  }, 120000);
+
+  it("evolução: método da avaliação ausente avisa que o % de gordura não é comparável e não mostra a variação em p.p.", async () => {
+    const d = F.evolutionData();
+    d.assessments = d.assessments.map((a, i) => (i === 0 ? { ...a, method: null as never } : a));
+    const t = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(t).toContain("Método da avaliação não informado");
+    expect(t).not.toMatch(/p\.p\. desde/);
+    const ok = flat(await render(<EvolutionReportDoc data={F.evolutionData()} />));
+    expect(ok).toMatch(/−2,5 p\.p\. desde 21\/09/);
+  }, 120000);
+
+  it("evolução: foto com data que não carregou avisa no PDF", async () => {
+    const d = F.evolutionData();
+    d.photos = d.photos!.map((p) => (p.afterUri === null ? { ...p, afterCaption: "07/12/2026" } : p));
+    const t = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(t).toContain("Imagem indisponível");
+    expect(t).toMatch(/1 foto com data não carregou/);
+  }, 120000);
+
+  it("relatório completo: seções em página própria, índice na ordem e sem seção sem dado", async () => {
+    const model = buildPatientReportModel(F.patientRpc(), new Date("2026-12-16T12:00:00Z"));
+    const pages = await render(<PatientReportDoc model={model} brand={{ logoUri: null, color: F.BRAND_COLOR }} photos={[{ label: "Frente", before: { uri: F.syntheticPhoto(205), caption: "21/09/2026" }, after: { uri: F.syntheticPhoto(190), caption: "07/12/2026" } }]} />);
+    const t = flat(pages);
+    for (const s of ["02 · PESO", "03 · HÁBITOS", "04 · TREINO E ADESÃO", "05 · ALIMENTAÇÃO", "06 · LINHA DO TEMPO", "07 · FOTOS"]) expect(t, s).toContain(s);
+    expect(t).toContain("Hábitos e cobertura de dados");
+    expect(t).toContain("Dias com registro por semana");
+    expect(t).toContain("Origem dos dados deste relatório");
+    expect(t).toContain("Cobertura geral");
+    expect(pages.length).toBe(7);
+    expect(t).not.toMatch(/Sem registros de/);
+  }, 120000);
+
+  it("pontos: frase do herói pelo nível com a cobertura (abaixo de 30% o índice é só indicativo) e cartões de adesão, sequência e peso", async () => {
+    const t = flat(await render(<PointsReportDoc data={{ ...F.pointsData(), brand: { logoUri: null, color: F.BRAND_COLOR } }} />));
+    expect(t).toContain("Mariana, seu índice ainda é indicativo.");
+    expect(t).toMatch(/Adesão semanal/i);
+    expect(t).toMatch(/Sequência ativa/i);
+    expect(t).toMatch(/Seus pontos fortes/i);
+    expect(t).toMatch(/Onde evoluir juntos/i);
+    expect(t).toContain("Caminho até a meta");
+    expect(t).toContain("Recado da sua equipe");
+    const alta = F.pointsData();
+    alta.vri = { ...alta.vri!, coverage: { daysWith: 60, days: 87 } };
+    expect(flat(await render(<PointsReportDoc data={alta} />))).toContain("Mariana, sua adesão está alta.");
+  }, 120000);
+
+  it("pontos: VRI alto com adesão semanal 0% avisa para revisar (problemas.csv)", async () => {
+    const d = F.pointsData();
+    d.vri = { ...d.vri!, weeklyRate: 0, coverage: { daysWith: 40, days: 87 } };
+    expect(flat(await render(<PointsReportDoc data={d} />))).toMatch(/VRI 92 com adesão semanal de 0%/);
+  }, 120000);
+
+  it("retorno: herói com a frase e o próximo marco, ponto de partida e próximos passos em datas", async () => {
+    const el = <ReturnReportPdf ctx={F.planCtx()} content={buildReturnReportDraft(F.RETURN_SOURCE, F.NOW_ISO)} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />;
+    const t = flat(await render(el));
+    expect(t).toContain("Mariana, seu próximo passo.");
+    expect(t).toMatch(/PRÓXIMO MARCO/i);
+    expect(t).toContain("Perda no período");
+    expect(t).toContain("Seus próximos passos");
+    expect(t).toMatch(/HOJE/i);
+  }, 120000);
+
+  it("prontuário e histórico: papel branco com número do documento, duração e assinatura com o código", async () => {
+    const t = flat(await render(<EncounterReportDoc data={F.encounterData()} brand={{ logoUri: null, color: F.BRAND_COLOR }} />));
+    expect(t).toMatch(/PRONTUÁRIO DO ATENDIMENTO/i);
+    expect(t).toMatch(/45 min/);
+    expect(t).toContain("Queixa e história");
+    expect(t).toMatch(/VTX-[0-9A-Z]{8}/);
+    const h = flat(await render(<HistoryPrintDoc data={F.historyData()} brand={{ logoUri: null, color: F.BRAND_COLOR }} />));
+    expect(h).toMatch(/ATENDIMENTO 02/i);
+    expect(h).toMatch(/Do mais antigo ao mais recente/i);
   }, 120000);
 });

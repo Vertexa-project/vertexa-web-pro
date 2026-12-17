@@ -418,3 +418,188 @@ export async function compressImageForPdf(blob: Blob, opts: { maxSide?: number; 
     return blob;
   }
 }
+
+// ============================================================================ derivados da série de peso (Quadro #3180, partes 2 a 4)
+/** Motivo curto para a coluna "Motivo" da tabela de peso: "−9,0 kg · 29 d" ou "−9,0 kg · mesmo dia"; duplicada = "duplicado". */
+export function shortWeighingReason(r: Pick<WeighingResult, "status" | "reason">): string | null {
+  if (r.status === "duplicado") return "duplicado";
+  if (!r.reason) return null;
+  const m = /^([+\u2212-][\d.,]+ kg) (no mesmo dia|em (\d+) d)/.exec(r.reason);
+  if (!m) return r.reason;
+  return `${m[1]} · ${m[3] ? `${m[3]} d` : "mesmo dia"}`;
+}
+
+/** Ritmo médio em kg/semana entre o peso inicial e o atual validados. null com menos de 7 dias entre eles ou sem variação. */
+export function weeklyPace(v: Pick<WeighingValidation, "start" | "current" | "delta">): { perWeek: number; weeks: number; from: string; to: string } | null {
+  if (!v.start || !v.current || v.delta === null) return null;
+  const days = dayNum(v.current.date) - dayNum(v.start.date);
+  if (!(days >= 7)) return null;
+  return { perWeek: Math.round((v.delta / days) * 7 * 100) / 100, weeks: Math.round(days / 7), from: v.start.date, to: v.current.date };
+}
+
+/** Qualidade dos dados de peso: pesagens usadas no cálculo (validadas e avaliações) sobre o total registrado. null sem registro. */
+export function weighingQuality(v: Pick<WeighingValidation, "items" | "validated" | "clinical" | "inconsistent" | "duplicates">): { used: number; total: number; inconsistent: number; duplicates: number } | null {
+  const total = v.items.length;
+  if (total === 0) return null;
+  return { used: v.validated.length + v.clinical.length, total, inconsistent: v.inconsistent.length, duplicates: v.duplicates.length };
+}
+
+/** Massa gorda e massa livre de gordura a partir do peso e do % de gordura da avaliação (1 casa). null sem os dois ou fora de 0 a 100. */
+export function bodyComposition(weightKg: number | null | undefined, fatPct: number | null | undefined): { fatKg: number; leanKg: number; fatPct: number } | null {
+  if (weightKg == null || fatPct == null || !Number.isFinite(weightKg) || !Number.isFinite(fatPct) || weightKg <= 0 || fatPct < 0 || fatPct > 100) return null;
+  const fatKg = Math.round(((weightKg * fatPct) / 100) * 10) / 10;
+  return { fatKg, leanKg: Math.round((weightKg - fatKg) * 10) / 10, fatPct };
+}
+
+/** Dias entre as duas datas (AAAA-MM-DD ou ISO), sem sinal. */
+export function daysBetween(a: string, b: string): number {
+  return Math.abs(Math.round(dayNum(a) - dayNum(b)));
+}
+
+/**
+ * Nota do protocolo de foto. Antes e depois só comparam com o mesmo protocolo; quando as duas fotos estão a menos de 7 dias uma da outra,
+ * diz isso (o guia: "as fotos depois foram tiradas 2 dias após as antes e ainda não mostram evolução real").
+ */
+export function photoProtocolNote(beforeDate?: string | null, afterDate?: string | null): string {
+  const base = "Protocolo para a próxima foto: mesmo lugar e luz, celular na altura do umbigo a 2 m, corpo inteiro no quadro, sem zoom e sem print de tela.";
+  if (!beforeDate || !afterDate) return base;
+  const d = daysBetween(beforeDate, afterDate);
+  if (d >= 7) return base;
+  return `${base} As fotos "depois" foram tiradas ${d === 0 ? "no mesmo dia das" : `${d} ${d === 1 ? "dia" : "dias"} após as`} "antes" e ainda não mostram evolução real.`;
+}
+
+/** Dias corridos de um texto "dd/mm/aaaa – dd/mm/aaaa" (período dos relatórios); null se não houver as duas datas. */
+export function periodLabelDays(label: string | null | undefined): number | null {
+  const m = /(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2})\/(\d{2})\/(\d{4})/.exec(label ?? "");
+  if (!m) return null;
+  const n = periodDays(`${m[3]}-${m[2]}-${m[1]}`, `${m[6]}-${m[5]}-${m[4]}`);
+  return n > 0 ? n : null;
+}
+
+/** Número sem zeros à toa: 117 -> "117", 117,5 -> "117,5", 0,18 -> "0,18" (até `digits` casas). null sem número. */
+export function fmtCompact(n: number | null | undefined, digits = 1): string | null {
+  if (n === null || n === undefined || !Number.isFinite(n)) return null;
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: digits });
+}
+
+/** Até `k` itens espalhados por igual, sempre com o primeiro e o último (rótulos do degrau e da linha de sinal sem poluir). */
+export function sampleEven<T>(items: readonly T[], k: number): T[] {
+  if (k <= 0) return [];
+  if (items.length <= k) return [...items];
+  if (k === 1) return [items[items.length - 1]!];
+  return Array.from({ length: k }, (_, i) => items[Math.round((i * (items.length - 1)) / (k - 1))]!);
+}
+
+/** Aviso quando fotos com data não carregaram (link vencido, sem permissão, rede): o profissional precisa saber que o PDF saiu incompleto. null quando todas vieram. */
+export function missingPhotosNote(slots: ReadonlyArray<{ uri: string | null; hasDate: boolean }>): string | null {
+  const missing = slots.filter((s) => s.hasDate && !s.uri).length;
+  if (missing === 0) return null;
+  const que = missing === 1 ? "1 foto com data não carregou" : `${missing} fotos com data não carregaram`;
+  return `${que} neste PDF. Gere o relatório de novo; se continuar, reenvie a foto no app antes de entregar ao paciente.`;
+}
+
+// ============================================================================ avisos de dado do problemas.csv (Quadro #3180)
+/**
+ * Problema "Relatório diz sem execuções, mas a recuperação muscular registra treinos" (problemas.csv, P1 Treino): quando o período não tem
+ * nenhuma execução de treino e a recuperação muscular tem treinos dentro do período, o relatório avisa que pode ser falha de sincronização.
+ */
+export function trainingSyncNote(executions: number, recoveryDates: ReadonlyArray<string | null | undefined>, from: string, to: string): string | null {
+  if (executions > 0) return null;
+  const inside = recoveryDates.map((d) => (d ? brtDay(d) : "")).filter((d) => d && d >= from && d <= to).sort();
+  if (inside.length === 0) return null;
+  const a = fmtDateBR(inside[0]);
+  const b = fmtDateBR(inside[inside.length - 1]);
+  return `Execuções de treino não aparecem no período, mas o mapa de recuperação registra treinos ${a === b ? `em ${a}` : `entre ${a} e ${b}`}. Vale conferir a sincronização no app antes da próxima consulta.`;
+}
+
+export interface PlanMeal {
+  time: string;
+  name: string;
+  calories: number | null;
+}
+/**
+ * Problema "Plano importado com refeições repetidas ou sem calorias" (problemas.csv, P1 Dieta): as opções de uma mesma refeição foram lidas como
+ * refeições separadas. Aponta refeição repetida pelo nome e refeição sem calorias; o total diário só vale com todas as refeições calculadas.
+ */
+export function planImportIssues(meals: readonly PlanMeal[]): { repeated: string[]; withoutCalories: number; totalKcal: number | null; message: string | null } {
+  const seen = new Map<string, number>();
+  for (const m of meals) {
+    const k = m.name.trim().toLowerCase();
+    if (k) seen.set(k, (seen.get(k) ?? 0) + 1);
+  }
+  const repeated = [...seen.entries()].filter(([, n]) => n > 1).map(([k]) => meals.find((m) => m.name.trim().toLowerCase() === k)!.name);
+  const withoutCalories = meals.filter((m) => !(m.calories != null && m.calories > 0)).length;
+  const totalKcal = meals.length > 0 && withoutCalories === 0 && repeated.length === 0 ? Math.round(meals.reduce((a, m) => a + (m.calories ?? 0), 0)) : null;
+  const parts: string[] = [];
+  if (repeated.length) parts.push(`${repeated.length === 1 ? "a refeição" : "as refeições"} ${repeated.join(", ")} ${repeated.length === 1 ? "aparece repetida" : "aparecem repetidas"} (as opções de uma mesma refeição podem ter sido lidas como refeições separadas)`);
+  if (withoutCalories) parts.push(`${withoutCalories} ${withoutCalories === 1 ? "refeição está sem calorias" : "refeições estão sem calorias"}`);
+  return { repeated, withoutCalories, totalKcal, message: parts.length ? `Revise o plano alimentar importado: ${parts.join("; ")}. O total diário só aparece com todas as refeições calculadas.` : null };
+}
+
+
+export type GoalState = "sem_meta" | "falta" | "atingida" | "conferir";
+export interface GoalStatus {
+  state: GoalState;
+  /** kg que faltam (sempre positivo) quando state = "falta". */
+  remaining: number | null;
+  /** "perda" ou "ganho", pela posição da meta contra o peso inicial (senão pelo objetivo). */
+  direction: "perda" | "ganho";
+  /** Aviso para revisão interna quando a meta marcada como atingida não faz sentido para o objetivo. */
+  note: string | null;
+}
+const LOSS = /emagrec|perda de peso|perder|reduz|redu[cç][aã]o de (peso|gordura)|defini[cç][aã]o/i;
+const GAIN = /ganh|ga[a-z]ho|hipertrof|massa (magra|muscular)|\bmassa\b|\bbulking\b/i;
+/**
+ * Meta de peso contra o objetivo (problemas.csv: "Meta marcada como atingida", 3 casos: Melhora de composição corporal ×2 e Ganho de massa).
+ * A direção vem da meta contra o peso inicial (meta abaixo do inicial = perda); sem inicial, do objetivo. "atingida" só vale quando o objetivo é de
+ * peso na mesma direção (emagrecimento); para composição corporal ou ganho de massa o peso sozinho não prova a meta e o status vira "conferir",
+ * com o aviso de revisão e sem a palavra "atingida".
+ */
+export function goalProgress(input: { objective?: string | null; start?: number | null; current?: number | null; target?: number | null }): GoalStatus {
+  const { objective, start, current, target } = input;
+  const objText = (objective ?? "").trim();
+  const dirByStart = start != null && target != null && Math.abs(target - start) > 0.05 ? (target < start ? "perda" : "ganho") : null;
+  const dirByObjective = GAIN.test(objText) && !LOSS.test(objText) ? "ganho" : "perda";
+  const direction = dirByStart ?? dirByObjective;
+  if (target == null || current == null || !Number.isFinite(target) || !Number.isFinite(current)) return { state: "sem_meta", remaining: null, direction, note: null };
+  const reached = direction === "perda" ? current <= target + 0.05 : current >= target - 0.05;
+  if (!reached) return { state: "falta", remaining: Math.round(Math.abs(current - target) * 10) / 10, direction, note: null };
+  const weightObjective = objText === "" || (LOSS.test(objText) && direction === "perda") || (GAIN.test(objText) && direction === "ganho" && /peso/i.test(objText));
+  if (weightObjective) return { state: "atingida", remaining: null, direction, note: null };
+  return { state: "conferir", remaining: null, direction, note: `Confira se a meta de peso faz sentido para o objetivo "${objText}" antes de enviar ao paciente.` };
+}
+
+/**
+ * Problema "Método da avaliação não informado" (problemas.csv): o % de gordura sem o método (bioimpedância, DEXA, dobras) não pode ser comparado com
+ * a próxima medida. Devolve o aviso e se a variação em p.p. entre a primeira e a última avaliação é comparável (mesmo método, informado).
+ */
+export function fatMethodCheck(assessments: ReadonlyArray<{ body_fat_pct?: number | string | null; method?: string | null }>): { comparable: boolean; note: string | null } {
+  const withFat = assessments.filter((a) => a.body_fat_pct != null && a.body_fat_pct !== "");
+  const missing = withFat.some((a) => isBlank(a.method));
+  const methods = new Set(withFat.map((a) => String(a.method ?? "").trim().toLowerCase()).filter(Boolean));
+  const note = missing ? "Método da avaliação não informado: sem o método (bioimpedância, DEXA, dobras) o % de gordura não pode ser comparado com a próxima medida." : methods.size > 1 ? "As avaliações usam métodos diferentes: o % de gordura não é comparável entre elas." : null;
+  return { comparable: withFat.length >= 2 && !missing && methods.size === 1, note };
+}
+
+/**
+ * Problema "VRI 70 com adesão semanal 0% ou dias sem interação" (problemas.csv, 6 casos): índice alto sem comportamento registrado. A fórmula é do
+ * backend; no PDF o índice sai marcado e com o aviso de revisão. Vale quando o VRI é 60 ou mais e a adesão semanal é 0% (ou não há dia com registro).
+ */
+export function vriIncoherenceNote(score: number | null | undefined, weeklyRate: number | null | undefined, cov?: { daysWith: number } | null): string | null {
+  if (score == null || !Number.isFinite(score) || score < 60) return null;
+  const noWeekly = weeklyRate != null && Number.isFinite(weeklyRate) && weeklyRate <= 0;
+  const noDays = cov != null && cov.daysWith <= 0;
+  if (!noWeekly && !noDays) return null;
+  return `VRI ${Math.round(score)} com ${noDays ? "nenhum dia com registro" : "adesão semanal de 0%"}: o índice parece alto para o comportamento registrado. Revisar antes de enviar ao paciente.`;
+}
+
+/** Sessão de treino com mais de 3 horas: provável sessão esquecida aberta no app (problemas.csv). */
+export const LONG_SESSION_MIN = 180;
+export function isForgottenSession(durationMin: number | null | undefined): boolean {
+  return durationMin != null && Number.isFinite(durationMin) && durationMin > LONG_SESSION_MIN;
+}
+/** Média de duração sem as sessões esquecidas abertas; null sem sessões válidas. */
+export function averageSessionMinutes(durations: ReadonlyArray<number | null | undefined>): number | null {
+  const ok = durations.filter((d): d is number => d != null && Number.isFinite(d) && !isForgottenSession(d));
+  return ok.length ? Math.round(ok.reduce((a, b) => a + b, 0) / ok.length) : null;
+}

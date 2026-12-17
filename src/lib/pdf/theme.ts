@@ -26,6 +26,8 @@ export const TOKENS = {
   dotOff: "#C9C8C3", // ponto sem registro
   faint: "#A3A3A3", // texto desativado e eixos
   canvasLine: "#DADAD6", // linhas sobre o canvas
+  darkChip: "#262626", // etiqueta sobre painel preto
+  darkTrack: "#3A3A3A", // trilho do anel sobre painel preto
 } as const;
 
 export interface BrandTokens {
@@ -150,7 +152,7 @@ export const PAGE = {
   padX: 13 * MM, // margem lateral 13 mm
   padTop: 12 * MM, // topo 12 mm
   footerBottom: 8 * MM, // rodapé a 8 mm do fim
-  padBottom: 8 * MM + 36, // conteúdo termina acima do rodapé
+  padBottom: 8 * MM + 16, // conteúdo termina acima do rodapé
 } as const;
 
 /** Largura útil do conteúdo (dentro das margens laterais). */
