@@ -1,0 +1,380 @@
+/**
+ * Regras de dado dos PDFs (guia do redesign, seção 05, Quadro #3180). Módulo PURO: sem React, sem
+ * rede, sem relógio. Só compressImageForPdf toca o navegador (canvas) e cai para a imagem original
+ * quando o canvas não existe (testes, servidor).
+ *
+ *  - validateWeighings   pesagem validada / inconsistente / duplicada e a variação validada
+ *  - coverage            "média · N de M dias" e a marca "indicativo" abaixo de 50%
+ *  - vriDisplay          VRI nunca "Alta" com cobertura abaixo de 30%
+ *  - isBlank / present   campo vazio some (nada de "—", "undefined", "null", "1 × — — —")
+ *  - docCode             código estável VTX-xxxxxxxx por documento
+ *  - fmt*                formatadores pt-BR (unidade menor e separada do número)
+ *  - cleanGenerated      texto gerado: VertexAI, sem emoji e sem travessão
+ *  - compressImageForPdf fotos: 1600 px no maior lado, JPEG 80
+ */
+
+// ============================================================================ campo vazio
+const DASHES = /^[\s\u2014\u2013\u2012\u2212-]+$/;
+/** "1 × — — —", "3 x --", "× —": série sem dado nenhum. */
+const EMPTY_SERIES = /^[\d\s]*[×xX]\s*([\u2014\u2013-]\s*)+$/;
+const PLACEHOLDER_TEXTS = [/^calorias n[ãa]o calculadas\.?$/i, /^n\/?a$/i, /^undefined$/i, /^null$/i, /^nan$/i];
+
+/** true para null, undefined, texto vazio ou só espaços, traços soltos ("—", "-"), "undefined", "null", NaN e séries "1 × — — —". */
+export function isBlank(v: unknown): boolean {
+  if (v === null || v === undefined) return true;
+  if (typeof v === "number") return !Number.isFinite(v);
+  if (typeof v === "boolean") return false;
+  if (Array.isArray(v)) return v.every(isBlank);
+  if (typeof v !== "string") return false;
+  const t = v.trim();
+  if (t === "") return true;
+  if (DASHES.test(t) || EMPTY_SERIES.test(t)) return true;
+  return PLACEHOLDER_TEXTS.some((re) => re.test(t));
+}
+/** Inverso de isBlank, como type guard. */
+export function present<T>(v: T | null | undefined): v is T {
+  return !isBlank(v);
+}
+/** Texto aparado, ou null quando vazio. */
+export function clean(v: unknown): string | null {
+  return isBlank(v) ? null : String(v).trim();
+}
+/** Junta só as partes preenchidas ("CRM-SP 123 · RQE 45"). Devolve null se nenhuma sobrar. */
+export function joinPresent(parts: ReadonlyArray<unknown>, sep = " · "): string | null {
+  const ok = parts.filter(present).map((p) => String(p).trim());
+  return ok.length ? ok.join(sep) : null;
+}
+
+const EMOJI = /[\p{Extended_Pictographic}\u200d\ufe0f]/gu;
+/**
+ * Texto gerado para o PDF: "Vertexa IA" vira "VertexAI", sem emoji e sem travessão (— e – viram vírgula
+ * entre palavras e hífen em intervalos), sem "undefined"/"null" soltos.
+ */
+export function cleanGenerated(text: string): string {
+  return text
+    .replace(/Vertexa\s+IA\b/gi, "VertexAI")
+    .replace(EMOJI, "")
+    .replace(/(\d)\s*[\u2014\u2013]\s*(\d)/g, "$1-$2")
+    .replace(/\s+[\u2014\u2013]\s+/g, ", ")
+    .replace(/[\u2014\u2013]/g, "-")
+    .replace(/\b(undefined|null)\b/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+// ============================================================================ validação de pesagem
+export type WeighingStatus = "validado" | "inconsistente" | "duplicado" | "clinica";
+
+export interface WeighingInput {
+  /** Dia do registro (AAAA-MM-DD ou ISO; vale a parte da data). */
+  date: string;
+  weight: number;
+  /** "assessment" = avaliação clínica (ponto de referência, fora da sequência validada). */
+  source?: "app" | "assessment" | string | null;
+}
+export interface WeighingResult<T extends WeighingInput = WeighingInput> {
+  input: T;
+  date: string;
+  weight: number;
+  status: WeighingStatus;
+  /** Motivo curto para tag e tabela; null quando validado. */
+  reason: string | null;
+}
+export interface WeighingValidation<T extends WeighingInput = WeighingInput> {
+  /** Todas as pesagens em ordem de data, com status e motivo. */
+  items: WeighingResult<T>[];
+  validated: WeighingResult<T>[];
+  inconsistent: WeighingResult<T>[];
+  duplicates: WeighingResult<T>[];
+  clinical: WeighingResult<T>[];
+  /** Peso inicial: avaliação clínica do período; senão a 1ª validada. */
+  start: { weight: number; date: string; origin: "avaliacao" | "primeira_validada" } | null;
+  /** Último peso validado (ou avaliação clínica mais recente, se for posterior). */
+  current: { weight: number; date: string } | null;
+  /** current - start, só com validados. null quando há 1 ponto ou nenhum. */
+  delta: number | null;
+  deltaPct: number | null;
+}
+
+const SALTO_MAX = 0.05; // 5% contra a última validada
+const RITMO_MAX = 0.15; // kg por dia
+
+const dayKey = (s: string): string => s.slice(0, 10);
+const dayNum = (s: string): number => {
+  const [y, m, d] = dayKey(s).split("-").map(Number);
+  return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) / 86400000;
+};
+const kgText = (n: number): string => Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/**
+ * Regra do guia, antes de qualquer variação, ritmo ou meta. Para cada pesagem em ordem de data:
+ *   ult = última pesagem VALIDADA; dias = max(dif em dias, 1); salto = |peso - ult.peso| / ult.peso
+ *   salto > 5% e |dif| / dias > 0,15 kg/dia  => inconsistente (fora da curva)
+ *   mesma data e mesmo peso que a validada anterior => duplicado
+ *   senão => validado
+ * A 1ª pesagem é validada. Avaliação clínica (source "assessment") não entra na sequência: vira ponto
+ * de referência (status "clinica"). `period` limita as pesagens e a escolha da avaliação inicial.
+ */
+export function validateWeighings<T extends WeighingInput>(raw: readonly T[], period?: { from?: string | null; to?: string | null }): WeighingValidation<T> {
+  const from = period?.from ? dayKey(period.from) : null;
+  const to = period?.to ? dayKey(period.to) : null;
+  const inRange = raw.filter((w) => Number.isFinite(w.weight) && (!from || dayKey(w.date) >= from) && (!to || dayKey(w.date) <= to));
+  // Ordem de data; empate mantém a ordem recebida (sort estável).
+  const sorted = inRange.map((w, i) => ({ w, i })).sort((a, b) => dayKey(a.w.date).localeCompare(dayKey(b.w.date)) || a.i - b.i).map((x) => x.w);
+
+  const items: WeighingResult<T>[] = [];
+  let ult: WeighingResult<T> | null = null;
+  for (const w of sorted) {
+    const base = { input: w, date: dayKey(w.date), weight: w.weight };
+    if (w.source === "assessment") {
+      items.push({ ...base, status: "clinica", reason: null });
+      continue;
+    }
+    if (!ult) {
+      const r: WeighingResult<T> = { ...base, status: "validado", reason: null };
+      items.push(r);
+      ult = r;
+      continue;
+    }
+    const diff = w.weight - ult.weight;
+    const dias = Math.max(dayNum(w.date) - dayNum(ult.date), 1);
+    const salto = Math.abs(diff) / ult.weight;
+    if (salto > SALTO_MAX && Math.abs(diff) / dias > RITMO_MAX) {
+      const quando = dayNum(w.date) === dayNum(ult.date) ? "no mesmo dia" : `em ${dias} d`;
+      items.push({ ...base, status: "inconsistente", reason: `${diff > 0 ? "+" : "\u2212"}${kgText(diff)} kg ${quando} contra a última pesagem validada` });
+    } else if (dayKey(w.date) === ult.date && w.weight === ult.weight) {
+      items.push({ ...base, status: "duplicado", reason: "Mesmo peso já registrado no dia" });
+    } else {
+      const r: WeighingResult<T> = { ...base, status: "validado", reason: null };
+      items.push(r);
+      ult = r;
+    }
+  }
+
+  const validated = items.filter((r) => r.status === "validado");
+  const clinical = items.filter((r) => r.status === "clinica");
+  const first = clinical[0] ?? null;
+  const start: WeighingValidation<T>["start"] = first
+    ? { weight: first.weight, date: first.date, origin: "avaliacao" }
+    : validated[0]
+      ? { weight: validated[0].weight, date: validated[0].date, origin: "primeira_validada" }
+      : null;
+  const refs = [...validated, ...clinical].sort((a, b) => a.date.localeCompare(b.date));
+  const last = refs[refs.length - 1] ?? null;
+  const current = last ? { weight: last.weight, date: last.date } : null;
+  const comparable = start && current && refs.length >= 2;
+  const delta = comparable ? Math.round((current.weight - start.weight) * 100) / 100 : null;
+  const deltaPct = delta !== null && start ? Math.round((delta / start.weight) * 10000) / 100 : null;
+
+  return {
+    items,
+    validated,
+    inconsistent: items.filter((r) => r.status === "inconsistente"),
+    duplicates: items.filter((r) => r.status === "duplicado"),
+    clinical,
+    start,
+    current,
+    delta,
+    deltaPct,
+  };
+}
+
+// ============================================================================ cobertura
+export interface Coverage {
+  daysWith: number;
+  days: number;
+  /** 0 a 1. */
+  ratio: number;
+  /** "2,3 L · 11 de 91 dias" (com a média) ou "11 de 91 dias". */
+  text: string;
+  /** Cobertura abaixo de 50%: o número é só indicativo. */
+  indicative: boolean;
+}
+/** Dias corridos do período, inclusive nas duas pontas (AAAA-MM-DD). 0 se inválido. */
+export function periodDays(from: string, to: string): number {
+  const a = dayNum(from);
+  const b = dayNum(to);
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round(b - a) + 1 : 0;
+}
+/** cobertura = dias com registro / dias do período. `average` já formatado (com unidade) entra antes do denominador. */
+export function coverage(daysWith: number, days: number, average?: string | null): Coverage {
+  const total = Math.max(0, Math.round(days));
+  const withRec = Math.min(Math.max(0, Math.round(daysWith)), total || Math.max(0, Math.round(daysWith)));
+  const ratio = total > 0 ? withRec / total : 0;
+  const frac = `${withRec} de ${total} ${total === 1 ? "dia" : "dias"}`;
+  return { daysWith: withRec, days: total, ratio, text: present(average) ? `${String(average).trim()} · ${frac}` : frac, indicative: ratio < 0.5 };
+}
+
+// ============================================================================ VRI
+export interface VriDisplay {
+  /** Número do VRI como texto, ou null sem pontuação. */
+  scoreText: string | null;
+  /** "Alta", "Moderada"...; null quando o nível foi rebaixado a neutro ou não existe. */
+  levelLabel: string | null;
+  /** "indicativo" quando a cobertura não sustenta o número. */
+  tag: "indicativo" | null;
+  /** brand = destaque (nível alto confiável); neutral = cinza. */
+  tone: "brand" | "neutral";
+  downgraded: boolean;
+}
+const VRI_LABEL: Record<string, string> = { alta: "Alta", moderada: "Moderada", baixa: "Baixa", risco: "Risco", inativo: "Inativo" };
+/**
+ * O VRI não pode aparecer como "Alta" com cobertura abaixo de 30% (Ernani: 92 com 12%). Nesse caso o número
+ * continua, com a tag "indicativo", e o nível fica neutro (sem rótulo). Cobertura abaixo de 50% também
+ * leva a tag, mas mantém o nível. `coveragePct` em 0 a 100; null = cobertura desconhecida (sem ajuste).
+ */
+export function vriDisplay(score: number | null | undefined, level: string | null | undefined, coveragePct: number | null | undefined): VriDisplay {
+  const scoreText = score === null || score === undefined || !Number.isFinite(score) ? null : String(Math.round(score));
+  const key = (level ?? "").toLowerCase();
+  const label = VRI_LABEL[key] ?? null;
+  const known = coveragePct !== null && coveragePct !== undefined && Number.isFinite(coveragePct);
+  const low = known && (coveragePct as number) < 30;
+  const weak = known && (coveragePct as number) < 50;
+  const downgraded = low && (key === "alta" || key === "");
+  return {
+    scoreText,
+    levelLabel: downgraded ? null : label,
+    tag: weak && scoreText !== null ? "indicativo" : null,
+    tone: !downgraded && (key === "alta" || key === "moderada") ? "brand" : "neutral",
+    downgraded,
+  };
+}
+
+// ============================================================================ código do documento
+const ALPHABET = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // sem I e O
+function hash64(s: string): [number, number] {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return [h1 >>> 0, h2 >>> 0];
+}
+const stable = (v: unknown): string => (v && typeof v === "object" ? JSON.stringify(v, Object.keys(v as object).sort()) : String(v));
+/**
+ * Código VTX-xxxxxxxx (8 caracteres), estável por documento. Com um hash hexadecimal (ex.: content_hash) usa os
+ * 8 primeiros caracteres; com outro id ou objeto, deriva de um hash do conteúdo. Mesma entrada, mesmo código.
+ */
+export function docCode(seed: unknown): string {
+  const s = stable(seed ?? "");
+  if (/^[0-9a-f]{8,}$/i.test(s)) return `VTX-${s.slice(0, 8).toUpperCase()}`;
+  const [a, b] = hash64(s);
+  let out = "";
+  let n = a;
+  for (let i = 0; i < 8; i++) {
+    if (i === 4) n = b;
+    out += ALPHABET[n % ALPHABET.length];
+    n = Math.floor(n / ALPHABET.length);
+  }
+  return `VTX-${out}`;
+}
+
+// ============================================================================ formatadores pt-BR
+const MINUS = "\u2212";
+/** 78.9 -> "78,9"; null, NaN -> null. */
+export function fmtNumber(n: number | null | undefined, digits = 1): string | null {
+  if (n === null || n === undefined || !Number.isFinite(n)) return null;
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+/** Número e unidade separados: o PDF desenha a unidade menor e cinza ao lado. null sem número. */
+export function numUnit(n: number | null | undefined, unit: string, digits = 1): { value: string; unit: string } | null {
+  const v = fmtNumber(n, digits);
+  return v === null ? null : { value: v, unit };
+}
+/** Variação com sinal: +3,0 / −2,0 (sinal de menos verdadeiro). null sem número; 0 vira "0,0". */
+export function fmtDelta(n: number | null | undefined, digits = 1): string | null {
+  const v = fmtNumber(n === null || n === undefined ? n : Math.abs(n), digits);
+  if (v === null) return null;
+  const sign = (n as number) > 0 ? "+" : (n as number) < 0 ? MINUS : "";
+  return `${sign}${v}`;
+}
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const parts = (iso: string): { y: string; m: number; d: string } | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? { y: m[1]!, m: Number(m[2]), d: m[3]! } : null;
+};
+/** Data civil de um instante, em Brasília (AAAA-MM-DD). Texto só com data passa direto. */
+export function brtDay(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+/** "16/12/2026". Vazio devolve null. */
+export function fmtDateBR(iso: string | null | undefined): string | null {
+  const p = iso ? parts(brtDay(iso)) : null;
+  return p ? `${p.d}/${String(p.m).padStart(2, "0")}/${p.y}` : null;
+}
+/** "16/12". */
+export function fmtDayMonth(iso: string | null | undefined): string | null {
+  const p = iso ? parts(brtDay(iso)) : null;
+  return p ? `${p.d}/${String(p.m).padStart(2, "0")}` : null;
+}
+/** "15 dez 2026" (chip de data do topo). */
+export function fmtDateChip(iso: string | null | undefined): string | null {
+  const p = iso ? parts(brtDay(iso)) : null;
+  return p ? `${Number(p.d)} ${MESES[p.m - 1]} ${p.y}` : null;
+}
+/** "16/12/2026 às 09:15" em Brasília; só com data (sem hora) devolve a data. */
+export function fmtDateTimeBR(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return fmtDateBR(iso);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const hm = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return `${fmtDateBR(iso)} às ${hm}`;
+}
+/** "01 / 06" (paginação). */
+export function fmtPage(page: number, total: number): string {
+  const p = (n: number) => String(Math.max(0, Math.trunc(n))).padStart(2, "0");
+  return `${p(page)} / ${p(total)}`;
+}
+/** Iniciais para o quadrado do topo: "Dra. Juliana Santiago" -> "JS". */
+export function initialsOf(name: string | null | undefined): string {
+  const words = (name ?? "").replace(/\b(dra?|dr\(a\)|prof|profa)\.?\s/gi, "").split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  if (words.length === 0) return "";
+  const pick = words.length === 1 ? [words[0]!] : [words[0]!, words[words.length - 1]!];
+  return pick.map((w) => (w.match(/\p{L}/u)?.[0] ?? "").toUpperCase()).join("");
+}
+
+// ============================================================================ fotos
+export const PHOTO_MAX_SIDE = 1600;
+export const PHOTO_JPEG_QUALITY = 0.8;
+/** Tamanho final mantendo a proporção; nunca amplia. */
+export function fitWithin(w: number, h: number, max = PHOTO_MAX_SIDE): { width: number; height: number } {
+  const big = Math.max(w, h);
+  if (!(big > max)) return { width: Math.round(w), height: Math.round(h) };
+  const k = max / big;
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+}
+/**
+ * No navegador: redimensiona para 1600 px no maior lado e recodifica em JPEG 80 (canvas), com fundo branco.
+ * Um relatório com fotos de celular cai de dezenas de MB para menos de 1 MB. Sem canvas, ou se der erro, ou se o
+ * resultado ficar maior que o original, devolve a imagem original (nunca derruba o relatório).
+ */
+export async function compressImageForPdf(blob: Blob, opts: { maxSide?: number; quality?: number } = {}): Promise<Blob> {
+  const maxSide = opts.maxSide ?? PHOTO_MAX_SIDE;
+  const quality = opts.quality ?? PHOTO_JPEG_QUALITY;
+  try {
+    if (typeof document === "undefined" || typeof createImageBitmap !== "function" || !/^image\/(jpe?g|png|webp|heic|heif|gif|bmp)/i.test(blob.type || "image/jpeg")) return blob;
+    const bmp = await createImageBitmap(blob);
+    const { width, height } = fitWithin(bmp.width, bmp.height, maxSide);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return blob;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bmp, 0, 0, width, height);
+    bmp.close?.();
+    const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    return out && out.size > 0 && out.size < blob.size ? out : blob;
+  } catch {
+    return blob;
+  }
+}
