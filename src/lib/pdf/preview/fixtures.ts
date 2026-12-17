@@ -4,7 +4,6 @@
  * provar: pesagem inconsistente e duplicada, bioimpedância, hábitos com cobertura parcial,
  * treino com séries e um exercício sem séries, plano alimentar com opções e documentos clínicos.
  */
-import { deflateSync } from "node:zlib";
 
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { ReportExportResponse } from "@/lib/api/report";
@@ -41,23 +40,33 @@ const crcTable = (() => {
   }
   return t;
 })();
-const crc32 = (buf: Buffer): number => {
+const crc32 = (buf: Uint8Array): number => {
   let c = 0xffffffff;
   for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 };
-const chunk = (type: string, data: Buffer): Buffer => {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type, "latin1"), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
+const u32 = (n: number): number[] => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const ascii = (t: string): number[] => [...t].map((c) => c.charCodeAt(0));
+const chunk = (type: string, data: number[]): number[] => {
+  const td = [...ascii(type), ...data];
+  return [...u32(data.length), ...td, ...u32(crc32(Uint8Array.from(td)))];
+};
+/** zlib "stored" (sem compressão): roda igual no Node e no navegador, sem node:zlib. */
+const zlibStored = (raw: Uint8Array): number[] => {
+  const out: number[] = [0x78, 0x01];
+  for (let i = 0; i < raw.length; i += 65535) {
+    const part = raw.subarray(i, i + 65535);
+    const last = i + 65535 >= raw.length ? 1 : 0;
+    out.push(last, part.length & 255, part.length >> 8, ~part.length & 255, (~part.length >> 8) & 255, ...part);
+  }
+  let a = 1, b = 0;
+  for (const v of raw) { a = (a + v) % 65521; b = (b + a) % 65521; }
+  return [...out, ...u32(((b << 16) | a) >>> 0)];
 };
 
 /** PNG cinza com uma silhueta simples (sem foto real), como data URI. */
 export function syntheticPhoto(shade = 200, w = 240, h = 320): string {
-  const raw = Buffer.alloc((w * 3 + 1) * h);
+  const raw = new Uint8Array((w * 3 + 1) * h);
   for (let y = 0; y < h; y++) {
     const row = y * (w * 3 + 1);
     raw[row] = 0;
@@ -70,18 +79,15 @@ export function syntheticPhoto(shade = 200, w = 240, h = 320): string {
       raw[row + 3 + x * 3] = v;
     }
   }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0);
-  ihdr.writeUInt32BE(h, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 2;
-  const png = Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
+  const png = Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ...chunk("IHDR", [...u32(w), ...u32(h), 8, 2, 0, 0, 0]),
+    ...chunk("IDAT", zlibStored(raw)),
+    ...chunk("IEND", []),
   ]);
-  return `data:image/png;base64,${png.toString("base64")}`;
+  let bin = "";
+  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
 }
 
 // ----------------------------------------------------------------------------- pesagens

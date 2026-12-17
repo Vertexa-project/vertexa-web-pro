@@ -11,7 +11,8 @@
     "test": "vitest run",
     "pdf:preview": "node scripts/pdf-preview.mjs",
     "pdf:rules": "vitest run -c vitest.preview.config.ts src/lib/pdf/pdfRules.test.tsx",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "pdf:browser": "node scripts/pdf-browser/prove.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -117,6 +117,51 @@ describe("texto corrido", () => {
     expect(fontSafe("Ótimo 👍 resultado")).toBe("Ótimo resultado");
     expect(fontSafe("24–48 horas × 3")).toBe("24–48 horas × 3");
   });
+
+  it("fontSafe: NBSP e outros espaços viram espaço comum; invisíveis e controles saem; CR/LS viram \\n (causa da palavra partida na borda, D230)", () => {
+    expect(fontSafe("Exame\u00a0indicado para\u202favaliação\u2009inicial\u3000final")).toBe("Exame indicado para avaliação inicial final");
+    expect(fontSafe("ma\u200bgra\u00ad du\u2060rante\ufeff o\u200e treino")).toBe("magra durante o treino");
+    expect(fontSafe("linha 1\r\nlinha 2\u2028linha 3\tcol")).toBe("linha 1\nlinha 2\nlinha 3 col");
+    expect(fontSafe("fim\u2024 e\uff0e")).toBe("fim. e.");
+    expect(fontSafe("a   b \n c")).toBe("a b\nc");
+  });
+  it("todo caractere que o fontSafe deixa passar existe no Geist e no Geist Mono (cmap das fontes embutidas)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { inflateSync } = await import("node:zlib");
+    const cmapOf = (file: string): Set<number> => {
+      // WOFF 1.0: tabela de tabelas (44 bytes de cabeçalho + 20 por tabela), cada uma zlib ou crua. Lê o cmap formato 4 (3,1) e 12.
+      const b = readFileSync(`src/assets/fonts/${file}`);
+      const n = b.readUInt16BE(12);
+      for (let i = 0; i < n; i++) {
+        const o = 44 + 20 * i;
+        if (b.toString("latin1", o, o + 4) !== "cmap") continue;
+        const off = b.readUInt32BE(o + 4), cl = b.readUInt32BE(o + 8), ol = b.readUInt32BE(o + 12);
+        const raw = cl < ol ? inflateSync(b.subarray(off, off + cl)) : b.subarray(off, off + cl);
+        const set = new Set<number>();
+        const nt = raw.readUInt16BE(2);
+        for (let t = 0; t < nt; t++) {
+          const so = raw.readUInt32BE(4 + 8 * t + 4);
+          if (raw.readUInt16BE(so) !== 4) continue;
+          const segX2 = raw.readUInt16BE(so + 6), seg = segX2 / 2;
+          const endO = so + 14, startO = endO + segX2 + 2;
+          for (let k = 0; k < seg; k++) {
+            const e = raw.readUInt16BE(endO + 2 * k), st = raw.readUInt16BE(startO + 2 * k);
+            if (e !== 0xffff) for (let c = st; c <= e; c++) set.add(c);
+          }
+        }
+        return set;
+      }
+      return new Set();
+    };
+    const sets = ["geist-latin-400-normal.woff", "geist-latin-600-normal.woff", "geist-mono-latin-400-normal.woff"].map(cmapOf);
+    let probe = "";
+    for (let c = 0; c < 0x3000; c++) probe += String.fromCodePoint(c);
+    probe += "😀✓≈→—€™ﬁ½²Ａ";
+    for (const ch of fontSafe(probe)) {
+      if (ch === "\n") continue; // o \n existe no cmap (aponta ao espaço), mas não pelo formato 4 lido acima
+      for (const set of sets) expect(set.has(ch.codePointAt(0)!), `U+${ch.codePointAt(0)!.toString(16)} fora do cmap`).toBe(true);
+    }
+  });
 });
 
 describe("todos os PDFs: sem travessão, sem null, sem Helvetica", () => {
@@ -146,10 +191,21 @@ describe("receita e documentos clínicos", () => {
     expect(band!.y - title!.y).toBeGreaterThan(14);
   }, 60000);
 
-  it("item da receita sai como '1. Nome', sem ponto solto antes", async () => {
+  it("item da receita: o número fica numa coluna só dele e o nome nunca começa com ponto solto", async () => {
     const text = flat(await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} />));
-    expect(text).toContain("1. Medicamento fictício A");
+    expect(text).toMatch(/(^| )1 Medicamento fictício A/);
+    expect(text).toMatch(/(^| )2 Medicamento fictício B/);
+    expect(text).not.toMatch(/(^| )\. Medicamento/);
     expect(text).not.toMatch(/·\s+(1\.\s+)?Medicamento/);
+  }, 60000);
+
+  it("etiqueta do tipo no topo: chip claro no papel branco (receita e pedido) e data na cor da clínica", async () => {
+    const PANEL = TOKENS.panel.toUpperCase();
+    for (const el of [<ClinicalDocumentPdf key="r" doc={F.DOC_RECEITA} brand={{ logoUri: null, color: CLINIC }} />, <ExamRequestPdf key="e" doc={F.DOC_EXAMES} blocks={F.EXAM_BLOCKS} brand={{ logoUri: null, color: CLINIC }} />]) {
+      const fills = (await render(el))[0]!.fills;
+      expect(fills.has(PANEL), `chip claro (${String(el.key)})`).toBe(true);
+      expect(fills.has(CLINIC), `data na cor da clínica (${String(el.key)})`).toBe(true);
+    }
   }, 60000);
 });
 
