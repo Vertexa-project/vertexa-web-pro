@@ -1,7 +1,7 @@
 // Editor do plano alimentar compartilhável (Quadro #3181): edição à esquerda, prévia ao vivo à direita (no celular, abas Editar/Prévia).
 import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, MessageCircle, Plus, RotateCcw, Save } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +12,7 @@ import { runChecks } from "@/lib/domain/mealShare/checks";
 import { addMeal, moveMeal, removeMeal, updateFooter, updatePlanFields } from "@/lib/domain/mealShare/editPlan";
 import { buildInitialPlan, type InitialResult } from "@/lib/domain/mealShare/initialPlan";
 import type { Food, SharePlan } from "@/lib/domain/mealShare/types";
-import { buildView, fmt0 } from "@/lib/domain/mealShare/view";
+import { buildView } from "@/lib/domain/mealShare/view";
 import { downloadPdf, mealShareFileName, shareOnWhatsapp } from "@/lib/mealShare/shareFile";
 import { loadContext } from "@/lib/pdf/generatePlanPdf";
 import { cn } from "@/lib/utils";
@@ -37,16 +37,18 @@ function isSharePlan(x: unknown): x is SharePlan {
 }
 
 export function MealShareDialog({ open, onOpenChange, patient, plan }: MealShareDialogProps) {
+  // Fechar (X, Esc ou fora) com alterações não salvas pede confirmação.
+  const guard = useRef<() => boolean>(() => true);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => (o || guard.current()) && onOpenChange(o)}>
       <DialogContent className="left-0 top-0 h-[100dvh] max-h-none w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none border-0 sm:left-[2vw] sm:top-[2vh] sm:h-[96vh] sm:w-[96vw] sm:rounded-lg sm:border">
-        {open ? <MealShareEditor patient={patient} source={plan} onClose={() => onOpenChange(false)} /> : null}
+        {open ? <MealShareEditor patient={patient} source={plan} guard={guard} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function MealShareEditor({ patient, source, onClose }: { patient: PatientDetail; source: NutritionPlanFull; onClose: () => void }) {
+function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; source: NutritionPlanFull; guard: MutableRefObject<() => boolean> }) {
   const patientName = patient.profile?.full_name ?? "Paciente";
   const { data: professional } = useCurrentProfessional();
   const { data: myName } = useCurrentProfessionalName();
@@ -162,10 +164,7 @@ function MealShareEditor({ patient, source, onClose }: { patient: PatientDetail;
     setInitial(r.stats);
   };
 
-  const close = () => {
-    if (dirty && !window.confirm("Há alterações não salvas. Fechar mesmo assim?")) return;
-    onClose();
-  };
+  guard.current = () => !dirty || window.confirm("Há alterações não salvas. Fechar mesmo assim?");
 
   const loading = !plan;
   const failed = foodsQ.isError || draftQ.isError;
@@ -291,17 +290,25 @@ function MealShareEditor({ patient, source, onClose }: { patient: PatientDetail;
                   </Field>
                 </div>
               </section>
+
+              <section className="space-y-2" aria-label="Enviar">
+                <h3 className="text-base font-semibold">Enviar</h3>
+                <Field label="WhatsApp do paciente (opcional, só para abrir a conversa)" className="max-w-sm">
+                  <TextInput inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(98) 99999-0000" aria-label="WhatsApp do paciente" />
+                </Field>
+                <p className="text-xs text-muted-foreground">Se o aparelho aceitar, o PDF vai direto para o compartilhamento. Senão, o PDF é baixado e o WhatsApp abre com uma mensagem para você anexar o arquivo.</p>
+              </section>
             </div>
 
             <div className={cn("min-h-0 overflow-y-auto border-l bg-muted/40 px-3 py-4", tab === "previa" ? "block" : "hidden lg:block")} data-testid="share-preview-col">
-              <PlanPreview view={view} clinicName={clinicName} logoUri={logoUri} color={color} />
+              <PlanPreview view={view} clinicName={clinicName} logoUri={logoUri} color={color} active={tab} />
             </div>
           </div>
         )}
       </DialogBody>
 
-      <DialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-1 sm:flex-1">
+      <DialogFooter className="flex-col items-stretch gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="min-w-0 sm:flex-1" aria-live="polite">
           {message ? (
             <p role={message.kind === "error" ? "alert" : "status"} className={cn("text-sm", message.kind === "error" ? "text-destructive" : "text-success")}>
               {message.text}
@@ -309,14 +316,8 @@ function MealShareEditor({ patient, source, onClose }: { patient: PatientDetail;
           ) : dirty ? (
             <p className="text-xs text-muted-foreground">Alterações não salvas.</p>
           ) : null}
-          <Field label="WhatsApp do paciente (opcional, só para abrir a conversa)" className="max-w-sm">
-            <TextInput inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(98) 99999-0000" aria-label="WhatsApp do paciente" />
-          </Field>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:flex">
-          <Button type="button" variant="ghost" onClick={close}>
-            Fechar
-          </Button>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button type="button" variant="outline" onClick={onSaveDraft} disabled={!plan || busy !== null}>
             {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Salvar rascunho
@@ -325,7 +326,7 @@ function MealShareEditor({ patient, source, onClose }: { patient: PatientDetail;
             {busy === "download" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             Exportar PDF
           </Button>
-          <Button type="button" onClick={() => exportPdf("whatsapp")} disabled={!plan || busy !== null}>
+          <Button type="button" className="col-span-2 sm:col-span-1" onClick={() => exportPdf("whatsapp")} disabled={!plan || busy !== null}>
             {busy === "whatsapp" ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />}
             Compartilhar no WhatsApp
           </Button>
@@ -344,9 +345,6 @@ function MealShareEditor({ patient, source, onClose }: { patient: PatientDetail;
           }}
         />
       ) : null}
-      <span className="sr-only" aria-live="polite">
-        {view?.kcalDia ? `${fmt0(Number(view.kcalDia.replace(/\D/g, "")))} kcal` : ""}
-      </span>
     </>
   );
 }

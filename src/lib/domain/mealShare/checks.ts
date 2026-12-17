@@ -37,7 +37,8 @@ export function runChecks(plan: SharePlan, foods: FoodIndex): PlanCheck[] {
 
   eachItem(plan, (it, mealId, mealName, where) => {
     const label = `${mealName}, ${where}: ${it.nome}`;
-    if (!it.medida_caseira.trim()) out.push({ code: "sem_medida", mealId, itemId: it.id, texto: `${label} está sem medida caseira.` });
+    // em unidades a medida é a própria quantidade ("2 unidades"); só falta quando não há medida nem quantidade em unidades
+    if (!it.medida_caseira.trim() && !(it.unidade === "un" && it.quantidade != null)) out.push({ code: "sem_medida", mealId, itemId: it.id, texto: `${label} está sem medida caseira.` });
     const food = it.alimento_id ? foods.get(it.alimento_id) : undefined;
     if (food && food.source === "rotulo" && !hasAllValues(food)) out.push({ code: "rotulo_sem_valores", mealId, itemId: it.id, texto: `${label} é de rótulo sem valores nutricionais; não entra na soma.` });
     else if (!food) out.push({ code: "sem_cadastro", mealId, itemId: it.id, texto: `${label} não está na base; o PDF mostra só a porção e não soma.` });

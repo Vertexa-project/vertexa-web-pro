@@ -18,12 +18,24 @@ export function ChecksPanel({ checks }: { checks: PlanCheck[] }) {
         {checks.length === 1 ? "1 aviso" : `${checks.length} avisos`} antes de exportar
       </p>
       <ul className="mt-1 list-inside list-disc space-y-0.5">
-        {checks.map((c, i) => (
+        {checks.slice(0, 3).map((c, i) => (
           <li key={`${c.code}-${c.itemId ?? c.mealId ?? i}`} className="break-words">
             {c.texto}
           </li>
         ))}
       </ul>
+      {checks.length > 3 ? (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-xs font-medium">Ver os outros {checks.length - 3}</summary>
+          <ul className="mt-1 list-inside list-disc space-y-0.5">
+            {checks.slice(3).map((c, i) => (
+              <li key={`${c.code}-${c.itemId ?? c.mealId ?? i}`} className="break-words">
+                {c.texto}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       <p className="mt-1 text-xs text-muted-foreground">São avisos: você pode exportar mesmo assim.</p>
     </div>
   );

@@ -14,21 +14,31 @@ export interface PlanPreviewProps {
   clinicName: string;
   logoUri: string | null;
   color: string | null;
+  /** Muda quando a coluna da prévia aparece (aba Prévia no celular): refaz a medida. */
+  active?: unknown;
 }
 
-function useScale(): [React.RefObject<HTMLDivElement>, number] {
+function useScale(active: unknown): [React.RefObject<HTMLDivElement>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.8);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => setScale(Math.min(1, Math.max(0.5, (el.clientWidth || W) / W)));
+    const fit = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setScale(Math.min(1, Math.max(0.5, w / W)));
+    };
     fit();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    const raf = requestAnimationFrame(fit); // a coluna da prévia pode estar escondida no primeiro cálculo (aba Editar)
+    window.addEventListener("resize", fit);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    ro?.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", fit);
+      ro?.disconnect();
+    };
+  }, [active]);
   return [ref, scale];
 }
 
@@ -260,8 +270,8 @@ function RoutinePage({ v, color }: { v: ViewPlan; color: string }) {
   );
 }
 
-export function PlanPreview({ view, clinicName, logoUri, color }: PlanPreviewProps) {
-  const [ref, scale] = useScale();
+export function PlanPreview({ view, clinicName, logoUri, color, active }: PlanPreviewProps) {
+  const [ref, scale] = useScale(active);
   const c = color ?? C.orange;
   const total = view.refeicoes.length + 2;
   const common = { scale, view, clinicName, logoUri, total };
