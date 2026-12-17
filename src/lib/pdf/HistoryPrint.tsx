@@ -1,91 +1,80 @@
-/** PDF "Imprimir atendimentos": vários atendimentos seguidos, com a marca da clínica (mesma casca dos outros relatórios). */
-import { StyleSheet, View } from "@react-pdf/renderer";
-import { Text } from "./pdfText";
+/** PDF "Imprimir atendimentos": vários atendimentos seguidos, no mesmo padrão do prontuário do cliente (Quadro #3180): papel branco, título
+ *  com número do documento, painéis-resumo e, por atendimento, cabeçalho com data, profissional e modelo seguido das seções numeradas. */
+import { View } from "@react-pdf/renderer";
 
-import { joinPresent, present } from "./dataRules";
-import { Document, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
-import { FONT, NEUTRAL, SP, STATUS } from "./theme";
+import { Text } from "./pdfText";
+import { docCode, joinPresent, present } from "./dataRules";
+import { Document, Mosaic, Note, Panel, ReportShell, type ReportBrand } from "./primitives";
+import { MonoLabel } from "./blocks";
+import { DocTitle } from "./EncounterReport";
+import { RecordSections } from "./recordBlocks";
+import { FONT, RADIUS, SP, TOKENS } from "./theme";
+import { useBrand } from "./primitives";
 import type { HistoryPrintData } from "./historyPrintModel";
 
-const st = StyleSheet.create({
-  demo: { backgroundColor: STATUS.warningTint, borderLeftWidth: 3, borderLeftColor: STATUS.warning, padding: SP.md, marginBottom: SP.md },
-  demoText: { fontSize: 9, color: STATUS.warningText, fontFamily: FONT.display, fontWeight: 600 },
-  entry: { marginBottom: SP.xl },
-  entryHead: { backgroundColor: NEUTRAL.surfaceAlt, padding: SP.md, borderRadius: 4, marginBottom: SP.sm },
-  entryDate: { fontFamily: FONT.display, fontWeight: 600, fontSize: 11.5, color: NEUTRAL.ink },
-  entryMeta: { fontSize: 9, color: NEUTRAL.inkSoft, marginTop: 2 },
-  sectionTitle: { fontFamily: FONT.display, fontWeight: 600, fontSize: 10, color: NEUTRAL.ink, marginTop: SP.md, marginBottom: 2 },
-  row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: NEUTRAL.hair, paddingVertical: SP.sm },
-  label: { width: 150, paddingRight: SP.md, fontSize: 8.5, color: NEUTRAL.inkSoft, fontFamily: FONT.display, fontWeight: 600 },
-  value: { flex: 1, fontSize: 9.5, color: NEUTRAL.ink },
-  line: { marginBottom: 2 },
-  empty: { fontSize: 9, color: NEUTRAL.inkSoft, marginTop: SP.sm },
-  addendum: { backgroundColor: NEUTRAL.surfaceAlt, padding: SP.md, marginTop: SP.sm, borderRadius: 4 },
-  addMeta: { fontSize: 8, color: NEUTRAL.inkSoft, marginBottom: 2 },
-});
+const L = (x: object): never => ({ lineHeight: 1.3, ...x }) as never;
+
+function EntryHead({ n, e }: { n: number; e: HistoryPrintData["entries"][number] }) {
+  const brand = useBrand();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: TOKENS.panel, borderRadius: RADIUS.md, paddingVertical: 8, paddingHorizontal: 12 }} wrap={false} minPresenceAhead={90}>
+      <View>
+        <Text style={L({ fontFamily: FONT.mono, fontSize: 7, color: brand.brandInk })}>{`ATENDIMENTO ${String(n).padStart(2, "0")}`}</Text>
+        <Text style={L({ fontSize: 11.5, marginTop: 2 })}>{e.startedAt}</Text>
+        <Text style={L({ fontSize: 8.2, color: TOKENS.muted })}>{joinPresent([present(e.professional) ? `Profissional: ${e.professional}` : null, e.model, e.finalizedAt ? `Finalizado em ${e.finalizedAt}` : null, e.demo ? "DEMONSTRAÇÃO" : null])}</Text>
+      </View>
+    </View>
+  );
+}
 
 export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand?: ReportBrand | null }) {
   const n = data.entries.length;
+  const code = docCode(["Atendimentos", data.patientName, data.periodText, data.emittedAt, data.clinicName].join("|"));
   return (
     <Document title={`Atendimentos · ${data.patientName}`} author={data.clinicName} subject="Atendimentos do paciente" creator="VERTEXA">
       <ReportShell
         brand={brand}
+        paper="white"
+        hero={false}
         eyebrow="Atendimentos"
         patientName={data.patientName}
-        subtitle={`${n} ${n === 1 ? "atendimento" : "atendimentos"} · ${data.periodText}`}
-        identity={[
-          { label: "Clínica", value: data.clinicName },
-          { label: "Período", value: data.periodText },
-          { label: "Atendimentos", value: String(n) },
-          { label: "Emitido em", value: data.emittedAt },
-        ]}
+        identity={[]}
         clinicName={data.clinicName}
         emittedAt={data.emittedAt}
+        code={code}
         footerLabel="Atendimentos"
       >
+        <DocTitle tag="Histórico de atendimentos" title="Atendimentos" subtitle={data.patientName} code={code} />
+        <View style={{ marginTop: SP.lg }}>
+          <Mosaic cols={3}>
+            <Panel tone="hero" label="Atendimentos">
+              <View style={{ marginTop: SP.sm }}>
+                <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 24, color: TOKENS.white })}>{String(n)}</Text>
+              </View>
+            </Panel>
+            <Panel tone="gray" label="Período">
+              <Text style={L({ fontSize: 9, fontWeight: 500, marginTop: 4 })}>{data.periodText}</Text>
+            </Panel>
+            <Panel tone="gray" label="Emitido em">
+              <Text style={L({ fontFamily: FONT.mono, fontSize: 8.8, marginTop: 4 })}>{data.emittedAt}</Text>
+            </Panel>
+          </Mosaic>
+        </View>
         {data.demoCount > 0 ? (
-          <View style={st.demo}>
-            <Text style={st.demoText}>
-              DEMONSTRAÇÃO: {data.demoCount === 1 ? "1 atendimento é simulado" : `${data.demoCount} atendimentos são simulados`} (consulta fictícia), sem valor clínico.
-            </Text>
+          <View style={{ marginTop: SP.md }}>
+            <Note>{`DEMONSTRAÇÃO: ${data.demoCount === 1 ? "1 atendimento é simulado" : `${data.demoCount} atendimentos são simulados`} (consulta fictícia), sem valor clínico.`}</Note>
           </View>
         ) : null}
-        <SectionTitle title="Atendimentos" hint="do mais antigo ao mais recente" />
+        <View style={{ marginTop: SP.md }}>
+          <MonoLabel>Do mais antigo ao mais recente</MonoLabel>
+        </View>
         {data.entries.map((e, i) => (
-          <View key={i} style={st.entry}>
-            <View style={st.entryHead} wrap={false}>
-              <Text style={st.entryDate}>{e.startedAt}</Text>
-              <Text style={st.entryMeta}>
-                {present(e.professional) ? `Profissional: ${e.professional}` : ""}
-                {e.model ? ` · ${e.model}` : ""}
-                {e.finalizedAt ? ` · Finalizado em ${e.finalizedAt}` : ""}
-                {e.demo ? " · DEMONSTRAÇÃO" : ""}
-              </Text>
-            </View>
-            {e.sections.length === 0 ? <Text style={st.empty}>Nenhum campo do prontuário foi preenchido neste atendimento.</Text> : null}
-            {e.sections.map((s) => (
-              <View key={s.title}>
-                <Text style={st.sectionTitle}>{s.title}</Text>
-                {s.rows.map((r) => (
-                  <View key={r.label} style={st.row} wrap={false}>
-                    <Text style={st.label}>{r.label}</Text>
-                    <View style={st.value}>
-                      {r.lines.map((l, j) => (
-                        <Text key={j} style={st.line}>
-                          {r.lines.length > 1 ? `• ${l}` : l}
-                        </Text>
-                      ))}
-                    </View>
-                  </View>
-                ))}
-              </View>
-            ))}
+          <View key={i} style={{ marginTop: SP.lg }}>
+            <EntryHead n={i + 1} e={e} />
+            {e.sections.length === 0 ? <Text style={L({ fontSize: 9, color: TOKENS.muted, marginTop: SP.sm })}>Nenhum campo do prontuário foi preenchido neste atendimento.</Text> : <RecordSections sections={e.sections} />}
             {e.addenda.map((a, j) => (
-              <View key={j} style={st.addendum} wrap={false}>
-                <Text style={st.addMeta}>
-                  {joinPresent(["Adendo", a.author, a.date])}
-                </Text>
-                <Text>{a.text}</Text>
+              <View key={j} style={{ marginTop: 3 }} wrap={false}>
+                <Note>{`${joinPresent(["Adendo", a.author, a.date]) ?? ""}: ${a.text}`}</Note>
               </View>
             ))}
           </View>

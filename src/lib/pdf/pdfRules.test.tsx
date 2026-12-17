@@ -13,12 +13,13 @@ vi.hoisted(() => {
 
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { IssuedExamBlock } from "@/lib/domain/examRequest";
+import { PatientDocumentPdf } from "./PatientDocumentPdf";
 import { ClinicalDocumentPdf } from "./ClinicalDocumentPdf";
 import { ClosingPdf } from "./ClosingPdf";
 import { EvolutionReportDoc } from "./EvolutionReport";
 import { ExamRequestPdf } from "./ExamRequestPdf";
 import { PointsReportDoc } from "./PointsReport";
-import { WorkoutPlanPdf } from "./PlanPdfs";
+import { NutritionPlanPdf, WorkoutPlanPdf } from "./PlanPdfs";
 import { fontSafe, Text } from "./pdfText";
 import { brandTokens, contrastRatio, TOKENS } from "./theme";
 import { PREVIEW_DOCS } from "./preview/documents";
@@ -194,8 +195,8 @@ describe("receita e documentos clínicos", () => {
 
   it("item da receita: o número fica numa coluna só dele e o nome nunca começa com ponto solto", async () => {
     const text = flat(await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} />));
-    expect(text).toMatch(/(^| )1 Medicamento fictício A/);
-    expect(text).toMatch(/(^| )2 Medicamento fictício B/);
+    expect(text).toMatch(/(^| )01 Medicamento fictício A/);
+    expect(text).toMatch(/(^| )02 Medicamento fictício B/);
     expect(text).not.toMatch(/(^| )\. Medicamento/);
     expect(text).not.toMatch(/·\s+(1\.\s+)?Medicamento/);
   }, 60000);
@@ -271,12 +272,13 @@ describe("peso inconsistente no Relatório de Evolução", () => {
     ];
     const d = { ...F.evolutionData(), weightPoints: pts, assessments: [], startWeight: 70.8, currentWeight: 68.9 };
     const text = flat(await render(<EvolutionReportDoc data={d} />));
-    expect(text).toContain("× pesagem inconsistente, fora do cálculo");
-    expect(text).toMatch(/× 08\/07\/2026 · 78,4 kg · \+7,6 kg em 40 d contra a última pesagem validada/);
-    expect(text).toMatch(/× 27\/08\/2026 · 68,9 kg · −9,5 kg em 10 d contra a última pesagem validada/);
-    expect(text).not.toMatch(/× 17\/08\/2026/); // 80 dias depois de 70,8: 0,095 kg/dia, abaixo de 0,15, vale
+    // Modelo do cliente: legenda "× Inconsistente" na curva e, na tabela de pesagens, linha com data, peso, status e motivo curto.
+    expect(text).toMatch(/× Inconsistente/i);
+    expect(text).toMatch(/08\/07\/2026\s+78,4 kg\s+App\s+INCONSISTENTE\s+\+7,6 kg · 40 d/);
+    expect(text).toMatch(/27\/08\/2026\s+68,9 kg\s+App\s+INCONSISTENTE\s+−9,5 kg · 10 d/);
+    expect(text).not.toMatch(/17\/08\/2026\s+78,4 kg\s+App\s+INCONSISTENTE/); // 80 dias depois de 70,8: 0,095 kg/dia, abaixo de 0,15, vale
     expect(text).not.toMatch(/volta à faixa/);
-    expect(text).toContain("2 pesagens inconsistentes fora do cálculo");
+    expect(text).toMatch(/2 inconsistentes/); // painel Qualidade dos dados
     expect(text).toMatch(/\+7,6 kg/); // variação 70,8 -> 78,4 (17/08) só com as validadas
   }, 60000);
 });
@@ -311,4 +313,182 @@ describe("segundo PDF da mesma sessão (cache de glifo do fontkit, Quadro #3180 
     const justif = words(text.slice(text.indexOf("Paciente em"), text.indexOf("70,3 kg")));
     expect(justif.filter((w) => !ok.has(w))).toEqual([]);
   }, 120000);
+});
+
+// ============================================================================ partes 2 a 4 do Quadro #3180: o que o modelo do cliente pede
+import { EncounterReportDoc } from "./EncounterReport";
+import { HistoryPrintDoc } from "./HistoryPrint";
+import { PatientReportDoc } from "./PatientReport";
+import { ReturnReportPdf } from "./ReturnReportPdf";
+import { buildPatientReportModel } from "./patientReportModel";
+import { buildReturnReportDraft, DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
+
+describe("parte 2: relatórios do paciente no modelo do cliente", () => {
+  it("evolução: herói com a variação validada e o peso atual, mosaico VRI/gordura/qualidade, tabela de pesagens e fotos em página própria", async () => {
+    const pages = await render(<EvolutionReportDoc data={F.evolutionData()} />);
+    const t = flat(pages);
+    expect(pages.length).toBe(3);
+    expect(t).toMatch(/PESO ATUAL/i);
+    expect(t).toMatch(/−3,1/);
+    expect(t).toContain("Variação validada");
+    expect(t).toContain("Adesão · VRI");
+    expect(t).toContain("Gordura corporal");
+    expect(t).toContain("Qualidade dos dados");
+    expect(t).toContain("Curva de peso");
+    expect(flat([pages[1]!])).toContain("Peso e composição");
+    expect(flat([pages[1]!])).toContain("Composição corporal");
+    expect(flat([pages[2]!])).toContain("Fotos comparativas");
+    expect(allLines(pages).some((l) => l.trim() === "INCONSISTENTE")).toBe(true);
+  }, 120000);
+
+  it("evolução: meta de peso 'atingida' que não faz sentido para o objetivo vira 'conferir', sem a palavra 'atingida' (problemas.csv)", async () => {
+    const d = { ...F.evolutionData(), goal: "Melhora de composição corporal", targetWeight: 80 };
+    const t = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(t).toMatch(/conferir meta/i);
+    expect(t).toContain('Confira se a meta de peso faz sentido para o objetivo "Melhora de composição corporal" antes de enviar ao paciente.');
+    expect(t).not.toMatch(/atingida/i);
+    const loss = flat(await render(<EvolutionReportDoc data={{ ...F.evolutionData(), goal: "Emagrecimento", targetWeight: 80 }} />));
+    expect(loss).toMatch(/atingida/i);
+  }, 120000);
+
+  it("evolução: método da avaliação ausente avisa que o % de gordura não é comparável e não mostra a variação em p.p.", async () => {
+    const d = F.evolutionData();
+    d.assessments = d.assessments.map((a, i) => (i === 0 ? { ...a, method: null as never } : a));
+    const t = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(t).toContain("Método da avaliação não informado");
+    expect(t).not.toMatch(/p\.p\. desde/);
+    const ok = flat(await render(<EvolutionReportDoc data={F.evolutionData()} />));
+    expect(ok).toMatch(/−2,5 p\.p\. desde 21\/09/);
+  }, 120000);
+
+  it("evolução: foto com data que não carregou avisa no PDF", async () => {
+    const d = F.evolutionData();
+    d.photos = d.photos!.map((p) => (p.afterUri === null ? { ...p, afterCaption: "07/12/2026" } : p));
+    const t = flat(await render(<EvolutionReportDoc data={d} />));
+    expect(t).toContain("Imagem indisponível");
+    expect(t).toMatch(/1 foto com data não carregou/);
+  }, 120000);
+
+  it("relatório completo: seções em página própria, índice na ordem e sem seção sem dado", async () => {
+    const model = buildPatientReportModel(F.patientRpc(), new Date("2026-12-16T12:00:00Z"));
+    const pages = await render(<PatientReportDoc model={model} brand={{ logoUri: null, color: F.BRAND_COLOR }} photos={[{ label: "Frente", before: { uri: F.syntheticPhoto(205), caption: "21/09/2026" }, after: { uri: F.syntheticPhoto(190), caption: "07/12/2026" } }]} />);
+    const t = flat(pages);
+    for (const s of ["02 · PESO", "03 · HÁBITOS", "04 · TREINO E ADESÃO", "05 · ALIMENTAÇÃO", "06 · LINHA DO TEMPO", "07 · FOTOS"]) expect(t, s).toContain(s);
+    expect(t).toContain("Hábitos e cobertura de dados");
+    expect(t).toContain("Dias com registro por semana");
+    expect(t).toContain("Origem dos dados deste relatório");
+    expect(t).toContain("Cobertura geral");
+    expect(pages.length).toBe(7);
+    expect(t).not.toMatch(/Sem registros de/);
+  }, 120000);
+
+  it("pontos: frase do herói pelo nível com a cobertura (abaixo de 30% o índice é só indicativo) e cartões de adesão, sequência e peso", async () => {
+    const t = flat(await render(<PointsReportDoc data={{ ...F.pointsData(), brand: { logoUri: null, color: F.BRAND_COLOR } }} />));
+    expect(t).toContain("Mariana, seu índice ainda é indicativo.");
+    expect(t).toMatch(/Adesão semanal/i);
+    expect(t).toMatch(/Sequência ativa/i);
+    expect(t).toMatch(/Seus pontos fortes/i);
+    expect(t).toMatch(/Onde evoluir juntos/i);
+    expect(t).toContain("Caminho até a meta");
+    expect(t).toContain("Recado da sua equipe");
+    const alta = F.pointsData();
+    alta.vri = { ...alta.vri!, coverage: { daysWith: 60, days: 87 } };
+    expect(flat(await render(<PointsReportDoc data={alta} />))).toContain("Mariana, sua adesão está alta.");
+  }, 120000);
+
+  it("pontos: VRI alto com adesão semanal 0% avisa para revisar (problemas.csv)", async () => {
+    const d = F.pointsData();
+    d.vri = { ...d.vri!, weeklyRate: 0, coverage: { daysWith: 40, days: 87 } };
+    expect(flat(await render(<PointsReportDoc data={d} />))).toMatch(/VRI 92 com adesão semanal de 0%/);
+  }, 120000);
+
+  it("retorno: herói com a frase e o próximo marco, ponto de partida e próximos passos em datas", async () => {
+    const el = <ReturnReportPdf ctx={F.planCtx()} content={buildReturnReportDraft(F.RETURN_SOURCE, F.NOW_ISO)} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />;
+    const t = flat(await render(el));
+    expect(t).toContain("Mariana, seu próximo passo.");
+    expect(t).toMatch(/PRÓXIMO MARCO/i);
+    expect(t).toContain("Perda no período");
+    expect(t).toContain("Seus próximos passos");
+    expect(t).toMatch(/HOJE/i);
+  }, 120000);
+
+  it("prontuário e histórico: papel branco com número do documento, duração e assinatura com o código", async () => {
+    const t = flat(await render(<EncounterReportDoc data={F.encounterData()} brand={{ logoUri: null, color: F.BRAND_COLOR }} />));
+    expect(t).toMatch(/PRONTUÁRIO DO ATENDIMENTO/i);
+    expect(t).toMatch(/45 min/);
+    expect(t).toContain("Queixa e história");
+    expect(t).toMatch(/VTX-[0-9A-Z]{8}/);
+    const h = flat(await render(<HistoryPrintDoc data={F.historyData()} brand={{ logoUri: null, color: F.BRAND_COLOR }} />));
+    expect(h).toMatch(/ATENDIMENTO 02/i);
+    expect(h).toMatch(/Do mais antigo ao mais recente/i);
+  }, 120000);
+});
+
+describe("parte 3: planos no modelo do cliente", () => {
+  it("treino: herói claro com a semana, mosaico, divisão semanal, séries por grupo, sessões em tabela e carga em branco para anotar", async () => {
+    const pages = await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha ABC de teste" goal="Reduzir gordura" days={F.WORKOUT_DAYS} />);
+    const t = flat(pages);
+    expect(t).toMatch(/Plano de treino · 2 sessões/);
+    expect(t).toMatch(/Semana de treino/i);
+    expect(t).toMatch(/Sessões \/ semana/i);
+    expect(t).toContain("Divisão semanal");
+    expect(t).toMatch(/Séries semanais por grupo muscular/i);
+    expect(t).toContain("Treinos A e B");
+    expect(t).toContain("Animações no app");
+    expect(t).toMatch(/Tríceps na polia[\s\S]*_____/); // sem carga cadastrada: linha para o paciente anotar
+    expect(t).toMatch(/30 kg/);
+    expect(t).not.toMatch(/[—–]/);
+  }, 120000);
+
+  it("treino: pontos a revisar antes de enviar (séries vazias, letra cortada, pausa 12 s)", async () => {
+    const days = [{ letter: "A", name: "Pernas", minutes: 50, exercises: [
+      { name: "gachamento até banco alto, c…", sets: 3, reps: 10, load_kg: null, rest_seconds: 60, notes: null },
+      { name: "Cardio", sets: null, reps: null, load_kg: null, rest_seconds: null, notes: null },
+      { name: "Cadeira abdutora", sets: 3, reps: 12, load_kg: null, rest_seconds: 12, notes: null },
+    ] }];
+    const t = flat(await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha" goal={null} days={days} />));
+    expect(t).toContain("Para revisar antes de enviar ao paciente");
+    expect(t).toContain("primeira letra cortada na importação");
+    expect(t).toContain("Cardio: séries e repetições vazias");
+    expect(t).toContain("pausa de 12 s parece erro de digitação");
+  }, 120000);
+
+  it("alimentar: faixa diária pelas opções, rotina com códigos das opções, opções por refeição com kcal e total parcial quando falta caloria", async () => {
+    const t = flat(await render(<NutritionPlanPdf ctx={F.planCtx()} title="Plano de 1.800 kcal" meals={F.MEALS} />));
+    expect(t).toMatch(/Faixa diária/i);
+    expect(t).toContain("Seu dia alimentar");
+    expect(t).toMatch(/Opções C1, C2, C3/);
+    expect(t).toContain("Opções por refeição");
+    expect(t).toMatch(/Uma opção por refeição/);
+    expect(t).toMatch(/Total parcial: 1\.610 kcal \(3 de 4 refeições com calorias\)/);
+    expect(t).not.toMatch(/Calorias não calculadas/);
+  }, 120000);
+});
+
+describe("parte 4: documentos clínicos no modelo do cliente", () => {
+  it("receita: painéis do paciente com idade, cartões numerados com quantidade e orientações em nota; código em grupos de 4 na assinatura", async () => {
+    const t = flat(await render(<ClinicalDocumentPdf doc={F.DOC_RECEITA} />));
+    expect(t).toMatch(/PACIENTE Mariana Teste NASCIMENTO 17\/05\/1990 IDADE 36 anos EMISSÃO 16\/12\/2026/);
+    expect(t).toMatch(/01 Medicamento fictício A 500 mg[\s\S]*30 comprimidos/);
+    expect(t).toMatch(/Orientações\. Tomar em jejum/);
+    expect(t).toMatch(/CÓDIGO DO DOCUMENTO VTX-CCCCCCCC cccc cccc cccc cccc/);
+    expect(t).not.toMatch(/[—–]/);
+  }, 60000);
+  it("nascimento fora do esperado (1970-01-01) não vira idade: o documento avisa para conferir o cadastro", async () => {
+    const doc = { ...F.DOC_RECEITA, patient: { ...F.DOC_RECEITA.patient, birth_date: "1970-01-01" } };
+    const t = flat(await render(<ClinicalDocumentPdf doc={doc} />));
+    expect(t).toContain("Data de nascimento fora do esperado no cadastro");
+    expect(t).not.toMatch(/IDADE 56 anos/);
+    expect(t).not.toMatch(/NASCIMENTO 01\/01\/1970/);
+  }, 60000);
+  it("relatório clínico: 'Evolução:' e 'Conduta:' viram linhas rotuladas", async () => {
+    const doc = { ...F.DOC_RECEITA, doc_type: "relatorio" as const, items: [], title: "Relatório", content: "Paciente em acompanhamento.\n\nEvolução: redução de 3 kg.\n\nConduta: manter o plano." };
+    const t = flat(await render(<ClinicalDocumentPdf doc={doc} />));
+    expect(t).toMatch(/EVOLUÇÃO redução de 3 kg\. CONDUTA manter o plano\./i);
+  }, 60000);
+  it("declaração: data, horário e local em painéis e a assinatura com o código", async () => {
+    const t = flat(await render(<PatientDocumentPdf doc={F.DOC_RECEITA} header={{ professional_address: null, professional_phone: null, place: "Clínica Teste", event_start: "2026-12-16T12:15:00Z", event_end: "2026-12-16T13:00:00Z", template_title: null }} brand={null} />));
+    expect(t).toMatch(/DATA 16\/12\/2026 HORÁRIO 09:15 às 10:00 LOCAL Clínica Teste/i);
+    expect(t).toContain("CÓDIGO DO DOCUMENTO");
+  }, 60000);
 });

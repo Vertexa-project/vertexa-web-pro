@@ -178,18 +178,18 @@ export const WORKOUT_DAYS: WorkoutPdfDay[] = [
   {
     letter: "A", name: "Peito, ombro e tríceps", minutes: 55,
     exercises: [
-      { name: "Supino reto com barra", sets: 4, reps: 8, load_kg: 30, rest_seconds: 90, notes: "Desça devagar, 3 segundos" },
-      { name: "Desenvolvimento com halteres", sets: 3, reps: "10-12", load_kg: 10, rest_seconds: 60, notes: null },
-      { name: "Tríceps na polia", sets: 3, reps: 12, load_kg: null, rest_seconds: 60, notes: null },
+      { name: "Supino reto com barra", sets: 4, reps: 8, load_kg: 30, rest_seconds: 90, notes: "Desça devagar, 3 segundos", groups: ["Peito"] },
+      { name: "Desenvolvimento com halteres", sets: 3, reps: "10-12", load_kg: 10, rest_seconds: 60, notes: null, groups: ["Ombros"] },
+      { name: "Tríceps na polia", sets: 3, reps: 12, load_kg: null, rest_seconds: 60, notes: null, groups: ["Tríceps"] },
       { name: "Alongamento final", sets: null, reps: null, load_kg: null, rest_seconds: null, notes: "Exercício sem séries cadastradas" },
     ],
   },
   {
     letter: "B", name: "Costas e bíceps", minutes: 50,
     exercises: [
-      { name: "Puxada frontal", sets: 4, reps: 10, load_kg: 35, rest_seconds: 75, notes: null },
-      { name: "Remada curvada", sets: 3, reps: 10, load_kg: 25, rest_seconds: 75, notes: null },
-      { name: "Rosca direta", sets: 3, reps: 12, load_kg: 12, rest_seconds: 60, notes: null },
+      { name: "Puxada frontal", sets: 4, reps: 10, load_kg: 35, rest_seconds: 75, notes: null, groups: ["Dorsais"] },
+      { name: "Remada curvada", sets: 3, reps: 10, load_kg: 25, rest_seconds: 75, notes: null, groups: ["Dorsais"] },
+      { name: "Rosca direta", sets: 3, reps: 12, load_kg: 12, rest_seconds: 60, notes: null, groups: ["Bíceps"] },
     ],
   },
 ];

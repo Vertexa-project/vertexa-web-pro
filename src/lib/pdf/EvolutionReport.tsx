@@ -9,26 +9,22 @@
  */
 import type { ReactNode } from "react";
 import { View } from "@react-pdf/renderer";
-import { Text } from "./pdfText";
 
 import {
   Document,
   ReportShell,
-  SectionTitle,
-  KpiRow,
   DataTable,
   DeltaBadge,
-  VriBadge,
-  PhotoPair,
   EmptyState,
-  type Kpi,
+  Mosaic,
   type IdentityField,
 } from "./primitives";
-import { WeightChartPdf } from "./WeightChartPdf";
-import { NEUTRAL, SP } from "./theme";
-import { validateWeighings, vriDisplay } from "./dataRules";
-import { plural, streakLabel } from "@/lib/domain/plural";
-import { computeBmi, normalizeHeightCm } from "@/lib/domain/bodyMetrics";
+import { MonoLabel, ReviewNote, WhitePanel } from "./blocks";
+import { buildWeightFacts, CompositionSection, CurvePanel, FatPanel, PhotosSection, QualityPanel, StepsPanel, VriPanel, WeightHero, WeightTableSection, type PhotoRowData } from "./weightBlocks";
+import { SP } from "./theme";
+import { fatMethodCheck, periodLabelDays, validateWeighings } from "./dataRules";
+import { methodLabel } from "@/lib/domain/anthropometry";
+import { computeBmi } from "@/lib/domain/bodyMetrics";
 import { formatBmi, formatWeight, professionalTypeLabel } from "@/lib/domain/format";
 import type { BodyAssessment, ProfessionalType, WeightPoint } from "@/types/db";
 import type { ReportBrand } from "./primitives";
@@ -77,33 +73,6 @@ const MEAS_ROWS: Array<{ key: string; label: string }> = [
   { key: "coxa", label: "Coxa" },
   { key: "panturrilha", label: "Panturrilha" },
 ];
-
-function buildKpis(data: EvolutionReportData): Kpi[] {  const target = data.targetWeight;
-
-  // Peso atual = último peso VALIDADO (regra do guia); sem série, o valor recebido.
-  const wv = validateWeighings(data.weightPoints);
-  const current = wv.current?.weight ?? data.currentWeight;
-  const pesoValue = formatWeight(current);
-  let pesoSub: string;
-  if (target != null && current != null) {
-    const remaining = current - target;
-    pesoSub = remaining > 0.05 ? `Meta ${formatWeight(target)} · faltam ${num(remaining)} kg` : `Meta ${formatWeight(target)} · atingida`;
-  } else {
-    pesoSub = target != null ? `Meta ${formatWeight(target)}` : "Meta não definida";
-  }
-
-  const streak = data.adherence?.streak;
-  // VRI com a cobertura real (dias com registro): abaixo de 30% sem nível, de 30% a 50% com "indicativo"; sempre o texto dos dias.
-  const vri = vriDisplay(data.adherence?.score, data.adherence?.level, data.adherence?.coverage);
-
-  return [
-    // "Objetivo" é texto: fonte menor (valueSize) p/ caber/quebrar sem cortar.
-    { label: "Objetivo", value: data.goal ?? "", valueSize: 12 },
-    { label: "Peso atual · meta", value: pesoValue, sub: pesoSub },
-    { label: "Sequência", value: streakLabel(streak), sub: "dias ativos no app" },
-    { label: "Adesão (VRI)", value: vri.scoreText ?? "", sub: vri.scoreText ? <VriBadge level={data.adherence?.level} coverage={data.adherence?.coverage} /> : undefined },
-  ];
-}
 
 /**
  * Linhas da tabela de antropometria (Parâmetro | Início | Atual | Variação).
@@ -177,6 +146,16 @@ function anthropometryRows(data: EvolutionReportData) {
   return rows;
 }
 
+/** "21/09/2026" -> "2026-09-21"; outro formato devolve null. */
+export function isoFromBR(s: string | null | undefined): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((s ?? "").trim());
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+}
+/** "21/09/2026 – 16/12/2026" -> "21/09 – 16/12/2026" (ano só no fim, como no modelo). */
+export function shortPeriod(label: string): string {
+  return label.replace(/^(\d{2}\/\d{2})\/\d{4}(\D+)/, "$1$2");
+}
+
 export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
   const professionalLabel = data.professionalName
     ? data.professionalType
@@ -188,22 +167,22 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
     { label: "Profissional", value: professionalLabel },
     { label: "Clínica", value: data.clinicName },
     { label: "Período", value: data.periodLabel },
-    { label: "Altura", value: normalizeHeightCm(data.heightCm) != null ? `${num(normalizeHeightCm(data.heightCm) as number, 0)} cm` : "" },
+    { label: "Objetivo", value: data.goal ?? "" },
   ];
 
-  const rows = anthropometryRows(data);
-  const wpFirst = data.weightPoints[0]?.date ?? null;
-  const wpLast = data.weightPoints[data.weightPoints.length - 1]?.date ?? null;
-  const fora = validateWeighings(data.weightPoints);
-  const anthroCaption =
-    data.weightPoints.length > 0
-      ? `Peso: ${fmtShort(wpFirst)} a ${fmtShort(wpLast)} · ${plural(data.weightPoints.length, "registro")} · ${plural(data.assessments.length, "avaliação clínica", "avaliações clínicas")}${fora.inconsistent.length ? ` · ${plural(fora.inconsistent.length, "pesagem inconsistente", "pesagens inconsistentes")} fora do cálculo` : ""}`
-      : data.assessments.length > 0
-        ? `${plural(data.assessments.length, "avaliação clínica", "avaliações clínicas")} no período`
-        : null;
+  const facts = buildWeightFacts(data.weightPoints, data.targetWeight, data.goal);
+  const fatCheck = fatMethodCheck(data.assessments);
+  const days = periodLabelDays(data.periodLabel);
+  const fats = data.assessments.filter((x) => x.body_fat_pct != null);
+  const lastFat = fats[fats.length - 1] ?? null;
+  const compAssess = [...data.assessments].reverse().find((x) => x.body_fat_pct != null && x.weight != null) ?? null;
+  const circ = anthropometryRows(data);
+  const circRows = circ ? circ.filter((r) => r.param !== "Peso" && r.param !== "% Gordura" && r.param !== "IMC") : [];
+  const hasVri = data.adherence?.score != null;
 
-  const photoPairs = (data.photos ?? []).filter((p) => p.beforeUri || p.afterUri);
-  const hasPhotos = photoPairs.length > 0;
+  const photoRows: PhotoRowData[] = (data.photos ?? [])
+    .filter((p) => p.beforeUri || p.afterUri)
+    .map((p) => ({ label: p.label, beforeUri: p.beforeUri, beforeCaption: p.beforeCaption, afterUri: p.afterUri, afterCaption: p.afterCaption, beforeDate: isoFromBR(p.beforeCaption), afterDate: isoFromBR(p.afterCaption) }));
 
   return (
     <Document title={`Relatório de Evolução · ${data.patientName}`} author={data.clinicName} subject="Relatório de Evolução do paciente" creator="VERTEXA">
@@ -214,52 +193,69 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
         clinicName={data.clinicName}
         emittedAt={data.emittedAt}
         brand={data.brand ?? null}
+        heroNode={
+          <WeightHero
+            facts={facts}
+            label={`Relatório de evolução · ${shortPeriod(data.periodLabel)}${days ? ` · ${days} dias` : ""}`}
+            title={data.patientName}
+            subtitle="Evolução corporal no período: peso validado, composição e registro fotográfico."
+          />
+        }
       >
-        <SectionTitle title="Indicadores" />
-        <KpiRow items={buildKpis(data)} />
-
-        <SectionTitle title="Evolução de peso" hint="peso (kg) no período" />
-        <WeightChartPdf points={data.weightPoints} goal={data.targetWeight} />
-        {data.weightPoints.length === 0 ? <EmptyState text="Sem registros de peso no período." /> : null}
-
-        <SectionTitle title="Antropometria e composição" hint={rows ? "início · atual" : undefined} />
-        {rows ? (
-          <>
-            <DataTable
-              columns={[
-                { key: "param", label: "Parâmetro", flex: 2 },
-                { key: "inicio", label: "Início", flex: 1.4, align: "right" },
-                { key: "atual", label: "Atual", flex: 1.4, align: "right" },
-                { key: "variacao", label: "Variação", flex: 1.6, align: "right" },
-              ]}
-              rows={rows}
-            />
-            {anthroCaption ? <Text style={{ fontSize: 7.5, color: NEUTRAL.inkFaint, marginTop: SP.sm }}>{anthroCaption}</Text> : null}
-          </>
-        ) : (
-          <EmptyState text="Sem avaliações clínicas registradas no período." />
-        )}
-
-        <SectionTitle title="Fotos comparativas" />
-        {hasPhotos ? (
-          photoPairs.map((p, i) => (
-            <View key={p.label ?? `p${i}`} wrap={false} style={i > 0 ? { marginTop: SP.lg } : undefined}>
-              {p.label ? <Text style={{ fontSize: 9, fontWeight: 500, color: NEUTRAL.inkSoft, marginBottom: SP.sm }}>{p.label}</Text> : null}
-              <PhotoPair before={{ uri: p.beforeUri, caption: p.beforeCaption }} after={{ uri: p.afterUri, caption: p.afterCaption }} />
+        <View style={{ marginTop: SP.lg }}>
+          {(() => {
+            const cells = [
+              hasVri ? <VriPanel key="v" score={data.adherence?.score} level={data.adherence?.level} coverage={data.adherence?.coverage} /> : null,
+              lastFat ? <FatPanel key="f" pct={Number(lastFat.body_fat_pct)} method={lastFat.method ? methodLabel(lastFat.method) : null} date={lastFat.assessed_at} count={fats.length} delta={fatCheck.comparable ? { pp: Number(lastFat.body_fat_pct) - Number(fats[0]!.body_fat_pct), since: fats[0]!.assessed_at ?? "" } : null} /> : null,
+              facts.quality ? <QualityPanel key="q" facts={facts} /> : null,
+            ].filter((c) => c !== null);
+            return cells.length > 0 ? <Mosaic cols={cells.length}>{cells}</Mosaic> : null;
+          })()}
+          {facts.refs.length > 0 ? (
+            <View style={{ marginTop: 3 }}>
+              <StepsPanel facts={facts} />
             </View>
-          ))
-        ) : (
-          <EmptyState text="Sem fotos de progresso no período. As fotos enviadas pelo paciente no app aparecerão aqui." />
-        )}
+          ) : null}
+          {facts.v.items.length > 0 ? (
+            <View style={{ marginTop: 3 }}>
+              <CurvePanel facts={facts} periodLabel={data.periodLabel} />
+            </View>
+          ) : (
+            <EmptyState text="Sem registros de peso no período." />
+          )}
+        </View>
+
+        <View break>
+          <WeightTableSection facts={facts} />
+          <CompositionSection
+            comp={compAssess ? { weight: Number(compAssess.weight), fatPct: Number(compAssess.body_fat_pct), method: compAssess.method ? methodLabel(compAssess.method) : null, date: compAssess.assessed_at, count: fats.length } : null}
+            weightLoss={facts.delta}
+          />
+          {circRows.length > 0 ? (
+            <View style={{ marginTop: SP.lg }} wrap={false}>
+              <WhitePanel title="Medidas (cm)" right={<MonoLabel>início · atual</MonoLabel>}>
+                <DataTable
+                  columns={[
+                    { key: "param", label: "Medida", flex: 2 },
+                    { key: "inicio", label: "Início", flex: 1.4, align: "right" },
+                    { key: "atual", label: "Atual", flex: 1.4, align: "right" },
+                    { key: "variacao", label: "Variação", flex: 1.6, align: "right" },
+                  ]}
+                  rows={circRows}
+                />
+              </WhitePanel>
+            </View>
+          ) : null}
+          <View style={{ marginTop: SP.lg }}>
+            <ReviewNote items={[facts.goalStatus.note, fatCheck.note]} />
+          </View>
+          {facts.v.items.length === 0 && data.assessments.length === 0 ? <EmptyState text="Sem avaliações clínicas registradas no período." /> : null}
+        </View>
+
+        <View break>
+          <PhotosSection rows={photoRows} />
+        </View>
       </ReportShell>
     </Document>
   );
-}
-
-// Data curta pt-BR sem depender do fuso (assessed_at é DATE "yyyy-mm-dd").
-function fmtShort(iso: string | null): string {
-  if (!iso) return "";
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  if (!y || !m || !d) return iso;
-  return `${d}/${m}/${y}`;
 }

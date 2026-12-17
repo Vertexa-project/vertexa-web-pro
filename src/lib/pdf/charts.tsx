@@ -300,3 +300,22 @@ export function WeightCurve({ points, goal = null, width = 515, height = 200, co
     </Svg>
   );
 }
+
+// ============================================================ anel completo (VRI no herói do Relatório de Pontos)
+/** Anel de 0 a 100 (círculo inteiro, início no topo) com o ponto no valor. O número vai por cima, no componente que o usa. */
+export function Ring({ value, size = 110, stroke = 4, color = TOKENS.brand, track = TOKENS.darkTrack }: { value: number; size?: number; stroke?: number; color?: string; track?: string }) {
+  const v = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0)) / 100;
+  const r = size / 2 - stroke - 2;
+  const c = size / 2;
+  const pt = (a: number): [number, number] => [c + r * Math.sin(2 * Math.PI * a), c - r * Math.cos(2 * Math.PI * a)];
+  const [xv, yv] = pt(v);
+  const [x0, y0] = pt(0);
+  const large = v > 0.5 ? 1 : 0;
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <Circle cx={c} cy={c} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+      {v >= 0.999 ? <Circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={stroke} /> : v > 0 ? <Path d={`M${r1(x0)},${r1(y0)} A${r},${r} 0 ${large} 1 ${r1(xv)},${r1(yv)}`} fill="none" stroke={color} strokeWidth={stroke} /> : null}
+      <Circle cx={r1(xv)} cy={r1(yv)} r={stroke + 0.5} fill={color} />
+    </Svg>
+  );
+}

@@ -8,6 +8,7 @@ import { methodLabel } from "@/lib/domain/anthropometry";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
 import { lowCoverageNotice } from "@/lib/domain/reportCoverage";
 import { recordCoverage, validateWeighings, vriDisplay, type WeighingResult, type WeighingStatus } from "./dataRules";
+import { buildPatientReportView, type PatientReportView } from "./patientReportView";
 import {
   activityTypeLabel,
   appointmentStatusLabel,
@@ -52,6 +53,8 @@ export interface PatientReportModel {
   truncationNotice: string | null;
   sections: ReportSectionView[];
   photos: ReportPhotoMeta[];
+  /** Números prontos para o layout novo do relatório completo (painéis, matriz de hábitos, linha do tempo). */
+  view: PatientReportView;
 }
 
 function fmtD(s: unknown): string {
@@ -431,5 +434,6 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
       : null,
     sections,
     photos,
+    view: buildPatientReportView(rpc, activityDates),
   };
 }

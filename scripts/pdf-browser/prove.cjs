@@ -112,7 +112,7 @@ const normalize = (s) => s.replace(/\s+/g, " ").trim();
   {
     const file = await render("", "receita", { demo: true, items: [{ name: "Dipirona sódica 500 mg", dose: "500 mg", posology: "1 comprimido a cada 8 horas por 3 dias", quantity: "1 caixa" }, { name: "Omeprazol 20 mg", dose: "20 mg", posology: "1 cápsula em jejum", quantity: "30 cápsulas" }] }, "receita");
     const t = await textOf(file);
-    check(/(^| )1 Dipirona sódica 500 mg/.test(t) && /(^| )2 Omeprazol 20 mg/.test(t), "receita: número do item separado do nome");
+    check(/(^| )01 Dipirona sódica 500 mg/.test(t) && /(^| )02 Omeprazol 20 mg/.test(t), "receita: número do item separado do nome");
     check(!/(^| )\. Dipirona/.test(t), "receita: sem ponto solto antes do medicamento");
     check(onlyGeist(file), "receita: só fontes Geist");
   }

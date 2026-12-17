@@ -6,25 +6,36 @@ import { Text } from "./pdfText";
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { IssuedExamBlock } from "@/lib/domain/examRequest";
 import { dateTimeBR, isoDateBR } from "@/lib/domain/clinicalDocs";
-import { docCode, fmtDateBR, present } from "./dataRules";
-import { MetaStrip, PageShell, Section, Signature, type ReportBrand } from "./primitives";
-import { FONT, TOKENS } from "./theme";
+import { brtDay, docCode, fmtDateBR, hashGroups, present } from "./dataRules";
+import { PageShell, Signature, useBrand, type ReportBrand } from "./primitives";
+import { MonoLabel } from "./blocks";
+import { PatientPanels, TextBox } from "./clinicalBlocks";
+import { DocTitle } from "./EncounterReport";
+import { FONT, RADIUS, SP, TOKENS } from "./theme";
 
 export const EXAM_PDF_NOTICE = "Documento emitido pelo Vertexa, sem assinatura digital. Para valer como pedido assinado, emita pelo CFM/Memed.";
 
 // Espaçamento enxuto: um pedido de tamanho normal cabe com a assinatura na 1ª página.
 const s = StyleSheet.create({
-  h: { fontFamily: FONT.mono, fontSize: 7.2, letterSpacing: 0.6, textTransform: "uppercase", color: TOKENS.muted, marginTop: 8, marginBottom: 2 },
-  body: { fontSize: 9.4, lineHeight: 1.4 },
-  bullet: { flexDirection: "row", marginBottom: 1 },
-  dot: { width: 10, fontSize: 9.4 },
+  body: { fontSize: 9.4, lineHeight: 1.45 },
 });
 
 /** Últimas orientações que vão junto da assinatura quando o conteúdo não cabe: a assinatura nunca fica sozinha numa página. */
 const TAIL_WITH_SIGNATURE = 2;
 
+function Bullet({ text }: { text: string }) {
+  const brand = useBrand();
+  return (
+    <View style={{ flexDirection: "row", marginTop: 3 }} wrap={false}>
+      <View style={{ width: 4, height: 4, backgroundColor: brand.brand, marginRight: 7, marginTop: 4 }} />
+      <Text style={[s.body, { flex: 1 }]}>{text}</Text>
+    </View>
+  );
+}
+
 export function ExamRequestPdf({ doc, blocks, brand = null }: { doc: DocFull; blocks: IssuedExamBlock[]; brand?: ReportBrand | null }) {
   const code = docCode(doc.content_hash);
+  const day = brtDay(doc.signed_at);
   return (
     <Document title={`Pedido de exames · ${doc.patient.name}`} author={doc.clinic_name} creator="VERTEXA">
       {blocks.map((b, i) => (
@@ -35,29 +46,48 @@ export function ExamRequestPdf({ doc, blocks, brand = null }: { doc: DocFull; bl
           header={{ clinicName: doc.clinic_name, specialty: doc.professional.specialty, code, typeLabel: "Solicitação de exame", dateLabel: fmtDateBR(doc.signed_at) ?? isoDateBR(doc.signed_at) }}
           footer={{ professional: doc.professional.name, registry: doc.professional.registry_number, emittedAt: `${dateTimeBR(doc.signed_at)}${blocks.length > 1 ? ` · Parte ${i + 1} de ${blocks.length}` : ""}`, clinicName: doc.clinic_name }}
         >
-          <MetaStrip
-            paper="white"
-            items={[
-              { label: "Paciente", value: doc.patient.name },
-              { label: "Profissional", value: doc.professional.name },
-              { label: "Registro", value: doc.professional.registry_number ?? "" },
-              { label: "Emissão", value: isoDateBR(doc.signed_at) },
-            ]}
-          />
-          <Section title={b.title} />
-          {present(b.requests) ? <Text style={s.body}>{b.requests}</Text> : null}
-          {present(b.justification) ? (<><Text style={s.h}>Justificativa clínica</Text><Text style={s.body}>{b.justification}</Text></>) : null}
-          {b.cids.length ? (<><Text style={s.h}>CID-10</Text><Text style={s.body}>{b.cids.map((c) => (present(c.label) ? `${c.code} · ${c.label}` : c.code)).join("; ")}</Text></>) : null}
+          <DocTitle tag={`Solicitação de exame${blocks.length > 1 ? ` · Parte ${i + 1} de ${blocks.length}` : ""}`} title={b.title} subtitle={null} code={code} />
+          <PatientPanels name={doc.patient.name} birthIso={doc.patient.birth_date} refIso={day} emission={isoDateBR(doc.signed_at)} />
+          {present(b.requests) ? (
+            <TextBox label="Exame solicitado">
+              <Text style={[s.body, { fontSize: 10 }]}>{b.requests}</Text>
+            </TextBox>
+          ) : null}
+          {present(b.justification) || b.cids.length > 0 ? (
+            <View style={{ flexDirection: "row", marginTop: 3 }} wrap={false}>
+              {present(b.justification) ? (
+                <View style={{ flex: 1, backgroundColor: TOKENS.panel, borderRadius: RADIUS.md, padding: 13 }}>
+                  <MonoLabel>Justificativa clínica</MonoLabel>
+                  <Text style={[s.body, { marginTop: 5 }]}>{b.justification}</Text>
+                </View>
+              ) : null}
+              {b.cids.length > 0 ? (
+                <View style={{ width: 140, marginLeft: present(b.justification) ? 3 : 0, backgroundColor: TOKENS.inverse, borderRadius: RADIUS.md, padding: 13 }}>
+                  <MonoLabel color={TOKENS.white}>CID-10</MonoLabel>
+                  {b.cids.map((c, k) => (
+                    <View key={k} style={{ marginTop: k === 0 ? 5 : 6 }}>
+                      <Text style={{ fontFamily: FONT.mono, fontSize: 15, lineHeight: 1.1, color: TOKENS.white }}>{c.code}</Text>
+                      {present(c.label) ? <Text style={{ fontSize: 7.4, lineHeight: 1.3, color: TOKENS.white }}>{c.label}</Text> : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
           {b.orientations.length ? (
-            <View>
-              <Text style={s.h}>Orientações para realização</Text>
-              {b.orientations.slice(0, Math.max(0, b.orientations.length - TAIL_WITH_SIGNATURE)).map((o, k) => (<View key={k} style={s.bullet} wrap={false}><Text style={s.dot}>·</Text><Text style={[s.body, { flex: 1 }]}>{o}</Text></View>))}
+            <View style={{ marginTop: SP.lg }}>
+              <MonoLabel>Orientações para realização</MonoLabel>
+              {b.orientations.slice(0, Math.max(0, b.orientations.length - TAIL_WITH_SIGNATURE)).map((o, k) => (
+                <Bullet key={k} text={o} />
+              ))}
             </View>
           ) : null}
           {/* Fim do pedido: últimas orientações + assinatura num bloco só (não quebra; se não couber, vai tudo junto para a página seguinte). */}
           <View wrap={false}>
-            {b.orientations.slice(Math.max(0, b.orientations.length - TAIL_WITH_SIGNATURE)).map((o, k) => (<View key={k} style={s.bullet}><Text style={s.dot}>·</Text><Text style={[s.body, { flex: 1 }]}>{o}</Text></View>))}
-            <Signature compact name={doc.professional.name} registry={doc.professional.registry_number} specialty={doc.professional.specialty} code={code} signedAt={dateTimeBR(doc.signed_at)} notice={EXAM_PDF_NOTICE} />
+            {b.orientations.slice(Math.max(0, b.orientations.length - TAIL_WITH_SIGNATURE)).map((o, k) => (
+              <Bullet key={k} text={o} />
+            ))}
+            <Signature compact name={doc.professional.name} registry={doc.professional.registry_number} specialty={doc.professional.specialty} code={code} hash={hashGroups(doc.content_hash)} signedAt={dateTimeBR(doc.signed_at)} notice={EXAM_PDF_NOTICE} />
           </View>
         </PageShell>
       ))}
