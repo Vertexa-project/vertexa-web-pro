@@ -4,14 +4,14 @@ import { Text } from "./pdfText";
 
 import type { ReportColumn, Row } from "@/lib/domain/stockReports";
 import { docCode, fmtDateBR, present } from "./dataRules";
-import { HeroBlock, PageShell, Table } from "./primitives";
+import { HeroBlock, PageShell, Table, type ReportBrand } from "./primitives";
 import { FONT, TOKENS } from "./theme";
 
-export function StockReportPdf({ title, subtitle, columns, rows, totals }: { title: string; subtitle: string; columns: ReportColumn[]; rows: Row[]; totals: string[] }) {
+export function StockReportPdf({ title, subtitle, columns, rows, totals, brand = null }: { title: string; subtitle: string; columns: ReportColumn[]; rows: Row[]; totals: string[]; brand?: ReportBrand | null }) {
   const today = fmtDateBR(new Date().toISOString()) ?? "";
   return (
     <Document title={title} creator="VERTEXA">
-      <PageShell paper="white" orientation="landscape" header={{ clinicName: "Vertexa", code: docCode(`estoque|${title}|${subtitle}`), typeLabel: "Estoque", dateLabel: today }} footer={{ emittedAt: today, clinicName: "Vertexa" }}>
+      <PageShell paper="white" orientation="landscape" brand={brand} header={{ clinicName: "Vertexa", code: docCode(`estoque|${title}|${subtitle}`), typeLabel: "Estoque", dateLabel: today }} footer={{ emittedAt: today, clinicName: "Vertexa" }}>
         <HeroBlock label="Relatório de estoque" title={title} subtitle={subtitle} />
         <View style={{ marginTop: 12 }}>
           <Table

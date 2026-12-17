@@ -22,6 +22,7 @@ import {
   EmptyState,
   type Kpi,
   type IdentityField,
+  type ReportBrand,
 } from "./primitives";
 import { WeightChartPdf } from "./WeightChartPdf";
 import { NEUTRAL, SP, RADIUS, FONT, TOKENS } from "./theme";
@@ -45,7 +46,11 @@ export interface PointsReportData {
     status: string | null;
     streak: number | null;
     weeklyRate: number | null;
+    /** Dias com registro no período (a cobertura real do VRI). null = não apurada. */
+    coverage: { daysWith: number; days: number } | null;
   } | null;
+  /** Identidade da clínica (logo e cor); null = marca Vertexa. */
+  brand?: ReportBrand | null;
   positiveFactors: string[];
   riskFactors: string[];
   startWeight: number | null;
@@ -112,12 +117,29 @@ function SparkIcon({ color }: { color: string }) {
   );
 }
 
+/** Chip de ponto forte, na cor da clínica. */
+function BrandChip({ label }: { label: string }) {
+  const brand = useBrand();
+  return <Chip label={label} color={brand.brandInk} tint={brand.brandSoft} dotColor={brand.brand} />;
+}
+
+/** Recado da equipe, na cor da clínica. */
+function Callout({ text }: { text: string }) {
+  const brand = useBrand();
+  return (
+    <View style={[h.callout, { backgroundColor: brand.brandSoft }]}>
+      <SparkIcon color={brand.brand} />
+      <Text style={h.calloutText}>{text}</Text>
+    </View>
+  );
+}
+
 function VriHero({ vri }: { vri: PointsReportData["vri"] }) {
   const score = vri?.score ?? null;
   const level = vri?.level ?? null;
   const brand = useBrand();
-  // VRI nunca "Alta" com cobertura baixa: a adesão semanal serve de cobertura dos registros.
-  const d = vriDisplay(score, level, vri?.weeklyRate);
+  // Cobertura real (dias com registro no período): abaixo de 30% sem nível, de 30% a 50% com "indicativo"; sempre o texto dos dias.
+  const d = vriDisplay(score, level, vri?.coverage);
   const statusLabel = vri?.status ? (STATUS_LABEL[vri.status] ?? null) : null;
 
   return (
@@ -131,7 +153,7 @@ function VriHero({ vri }: { vri: PointsReportData["vri"] }) {
             {d.scoreText ? <Text style={h.heroScoreMax}>/100</Text> : null}
           </View>
           <View style={h.heroBadgeRow}>
-            <VriBadge level={level} coveragePct={vri?.weeklyRate} />
+            <VriBadge level={level} coverage={vri?.coverage} />
             {statusLabel ? <Text style={h.heroStatus}>{statusLabel}</Text> : null}
           </View>
         </View>
@@ -193,6 +215,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
         clinicName={data.clinicName}
         emittedAt={data.emittedAt}
         footerLabel="Relatório de Pontos"
+        brand={data.brand ?? null}
       >
         <SectionTitle title="Sua pontuação de engajamento" hint="quanto maior, melhor" />
         <VriHero vri={data.vri} />
@@ -202,7 +225,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
           <View style={h.factorsWrap}>
             {data.positiveFactors.map((f, i) => (
               <View key={i} style={h.factorChip}>
-                <Chip label={f} color={TOKENS.brandInk} tint={TOKENS.brandSoft} dotColor={TOKENS.brand} />
+                <BrandChip label={f} />
               </View>
             ))}
           </View>
@@ -237,10 +260,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
         </View>
 
         <SectionTitle title="Recado da sua equipe" />
-        <View style={h.callout}>
-          <SparkIcon color={TOKENS.brand} />
-          <Text style={h.calloutText}>{cleanGenerated(data.motivationalMessage)}</Text>
-        </View>
+        <Callout text={cleanGenerated(data.motivationalMessage)} />
       </ReportShell>
     </Document>
   );

@@ -23,13 +23,13 @@ const history = (sessions: HistorySession[]): WorkoutHistory => ({ days: 30, ses
 
 describe("textos do histórico", () => {
   it("prescrito e feito no formato da ficha", () => {
-    expect(prescribedText({ sets: 3, reps: 12, load_kg: 20 })).toBe("Prescrito 3×12 · 20 kg");
-    expect(prescribedText({ sets: 3, reps: "8-12", load_kg: null })).toBe("Prescrito 3×8-12");
-    expect(prescribedText({ sets: 3, reps: 12, load_kg: 22.5 })).toBe("Prescrito 3×12 · 22,5 kg");
+    expect(prescribedText({ sets: 3, reps: 12, load_kg: 20 })).toBe("Prescrito 3 × 12 · 20 kg");
+    expect(prescribedText({ sets: 3, reps: "8-12", load_kg: null })).toBe("Prescrito 3 × 8-12");
+    expect(prescribedText({ sets: 3, reps: 12, load_kg: 22.5 })).toBe("Prescrito 3 × 12 · 22,5 kg");
     expect(prescribedText(null)).toMatch(/saiu do plano/);
-    expect(doneText([{ set_index: 1, weight_kg: 20, reps_done: 12 }, { set_index: 2, weight_kg: 22.5, reps_done: 10 }, { set_index: 3, weight_kg: 22.5, reps_done: 8 }])).toBe("Feito 20×12, 22,5×10, 22,5×8");
+    expect(doneText([{ set_index: 1, weight_kg: 20, reps_done: 12 }, { set_index: 2, weight_kg: 22.5, reps_done: 10 }, { set_index: 3, weight_kg: 22.5, reps_done: 8 }])).toBe("Feito 20 × 12, 22,5 × 10, 22,5 × 8");
     expect(doneText([])).toBe("Nenhuma série marcada");
-    expect(setText({ set_index: 1, weight_kg: 0, reps_done: 15 })).toBe("corpo×15");
+    expect(setText({ set_index: 1, weight_kg: 0, reps_done: 15 })).toBe("corpo × 15");
   });
   it("diferença de séries em palavras", () => {
     const d = (n: number) => Array.from({ length: n }, (_, i) => ({ set_index: i + 1, weight_kg: 1, reps_done: 1 }));
@@ -61,9 +61,9 @@ describe("WorkoutHistoryCard (ficha, aba Treino)", () => {
     expect(within(s).getByRole("heading")).toHaveTextContent("15/12/2026 · Treino A · Costas");
     expect(screen.getByTestId("wh-summary")).toHaveTextContent("40 min");
     const [supino, flexao] = screen.getAllByTestId("wh-exercise");
-    expect(within(supino).getByTestId("wh-prescribed")).toHaveTextContent("Prescrito 3×12 · 20 kg");
-    expect(within(supino).getByTestId("wh-done")).toHaveTextContent("Feito 20×12, 22,5×10, 22,5×8");
-    expect(within(flexao).getByTestId("wh-done")).toHaveTextContent("Feito corpo×12, corpo×10, corpo×9, corpo×6 (1 série extra)");
+    expect(within(supino).getByTestId("wh-prescribed")).toHaveTextContent("Prescrito 3 × 12 · 20 kg");
+    expect(within(supino).getByTestId("wh-done")).toHaveTextContent("Feito 20 × 12, 22,5 × 10, 22,5 × 8");
+    expect(within(flexao).getByTestId("wh-done")).toHaveTextContent("Feito corpo × 12, corpo × 10, corpo × 9, corpo × 6 (1 série extra)");
   });
 
   it("a nota do paciente aparece em destaque, só no exercício que tem nota", () => {
@@ -78,7 +78,7 @@ describe("WorkoutHistoryCard (ficha, aba Treino)", () => {
     state.data = history([session({ exercises: [{ workout_exercise_id: null, exercise_name: "Remada", prescribed: null, done: [{ set_index: 1, weight_kg: 10, reps_done: 10 }], note: null }] })]);
     render(<WorkoutHistoryCard patientId="p" />);
     expect(screen.getByTestId("wh-prescribed")).toHaveTextContent("saiu do plano");
-    expect(screen.getByTestId("wh-done")).toHaveTextContent("Feito 10×10");
+    expect(screen.getByTestId("wh-done")).toHaveTextContent("Feito 10 × 10");
   });
 
   it("5 sessões à vista e 'Mostrar todos' abre o resto", () => {

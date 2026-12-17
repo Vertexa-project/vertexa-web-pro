@@ -114,7 +114,7 @@ export function evolutionData(): EvolutionReportData {
   return {
     patientName: PATIENT, goal: "Reduzir gordura e ganhar condicionamento", sex: "F", heightCm: 165, professionalName: PROFESSIONAL, professionalType: "doctor",
     clinicName: CLINIC, brand: { logoUri: null, color: BRAND_COLOR }, periodLabel: "21/09/2026 – 16/12/2026", emittedAt: "16 de dez. de 2026",
-    startWeight: 82.0, currentWeight: 78.9, targetWeight: 72, adherence: { score: 92, level: "alta", streak: 4, weeklyRate: 71 },
+    startWeight: 82.0, currentWeight: 78.9, targetWeight: 72, adherence: { score: 92, level: "alta", streak: 4, weeklyRate: 71, coverage: { daysWith: 31, days: 87 } },
     weightPoints: WEIGHT_POINTS, assessments: ASSESSMENTS,
     photos: [
       { label: "Frente", beforeUri: before, beforeCaption: "21/09/2026", afterUri: after, afterCaption: "07/12/2026" },
@@ -128,7 +128,7 @@ export function pointsData(): PointsReportData {
   return {
     patientName: PATIENT, goal: "Reduzir gordura e ganhar condicionamento", professionalName: PROFESSIONAL, professionalType: "doctor", clinicName: CLINIC,
     periodLabel: "21/09/2026 – 16/12/2026", emittedAt: "16 de dez. de 2026",
-    vri: { score: 92, level: "alta", status: "em_acompanhamento", streak: 4, weeklyRate: 71 },
+    vri: { score: 92, level: "alta", status: "em_acompanhamento", streak: 4, weeklyRate: 71, coverage: { daysWith: 11, days: 87 } },
     positiveFactors: ["Treinos concluídos toda semana", "Registro de peso semanal", "Hidratação acima de 2 litros em 6 de 7 dias"],
     riskFactors: ["Sono abaixo de 6 horas em 3 noites", "Suplementos marcados em 40% das doses"],
     startWeight: 82.0, currentWeight: 78.9, targetWeight: 72, weightPoints: WEIGHT_POINTS,
@@ -151,6 +151,7 @@ export function patientRpc(name = PATIENT): ReportExportResponse {
       weight: WEIGHT_POINTS.map((w) => ({ measured_at: w.date.slice(0, 10), weight_kg: w.weight, source: w.source })),
       anthropometry: ASSESSMENTS.map((a) => ({ assessed_at: a.assessed_at?.slice(0, 10), method: a.method, weight: a.weight, body_fat_pct: a.body_fat_pct })),
       adherence: { score: 92, level: "alta", streak: 4, weekly_completion_rate: 71 },
+      timeline: [{ created_at: "2026-12-01T12:00:00Z", type: "workout_completed" }, { created_at: "2026-12-02T12:00:00Z", type: "weight_logged" }],
       nutrition_plan: { title: "Plano de 1.800 kcal", meals: [{ time: "07:30", name: "Café da manhã", calories: 420 }, { time: "12:30", name: "Almoço", calories: 650 }, { time: "20:00", name: "Jantar", calories: 540 }] },
       supplements: [{ name: "Whey protein", kind: "supplement", dose: "30 g", time_label: "Pós-treino", brand: "Marca de teste", reminder_time: "18:30:00" }, { name: "Vitamina D", kind: "medication", dose: "2.000 UI", time_label: "Manhã", brand: null, reminder_time: null }],
       recovery: [{ muscle_group: "chest", status: "recovered", last_trained_at: "2026-12-10" }, { muscle_group: "quads", status: "recovering", last_trained_at: "2026-12-14" }],

@@ -12,23 +12,23 @@ import {
   PhotoPair,
   ReportShell,
   SectionTitle,
+  useBrand,
   type PhotoSlot,
   type ReportBrand,
 } from "./primitives";
 import type { PatientReportModel } from "./patientReportModel";
-import { BRAND, NEUTRAL, RADIUS, SP } from "./theme";
+import { WeightChartPdf } from "./WeightChartPdf";
+import { NEUTRAL, RADIUS, SP } from "./theme";
 
 const s = StyleSheet.create({
   notice: {
     borderWidth: 1,
-    borderColor: BRAND.orange,
-    backgroundColor: BRAND.orangeTint,
     borderRadius: RADIUS.md,
     paddingVertical: SP.md,
     paddingHorizontal: SP.lg,
     marginBottom: SP.md,
   },
-  noticeTitle: { fontSize: 9, fontWeight: 600, color: BRAND.orangeDeep, marginBottom: 2 },
+  noticeTitle: { fontSize: 9, fontWeight: 600, marginBottom: 2 },
   noticeText: { fontSize: 8.5, color: NEUTRAL.inkSoft },
   sectionBody: { marginTop: SP.xs },
   tableAfterKpis: { marginTop: SP.md },
@@ -43,6 +43,17 @@ export interface PatientReportPhotoPair {
 }
 export type PatientReportPhotos = PatientReportPhotoPair[];
 
+/** Aviso de relatório parcial, na cor da clínica. */
+function TruncationNotice({ text }: { text: string }) {
+  const brand = useBrand();
+  return (
+    <View style={[s.notice, { borderColor: brand.brand, backgroundColor: brand.brandSoft }]}>
+      <Text style={[s.noticeTitle, { color: brand.brandInk }]}>Atenção: relatório parcial</Text>
+      <Text style={s.noticeText}>{text}</Text>
+    </View>
+  );
+}
+
 /** Corpo do relatório de UM paciente (aviso de truncamento + seções + fotos). Reutilizado pelo
  *  relatório individual e por CADA paciente do relatório de LOTE (dentro do próprio ReportShell). */
 export function PatientReportSections({
@@ -56,10 +67,7 @@ export function PatientReportSections({
     <>
       {/* A4 — aviso de truncamento (omissão de registros) — POR PACIENTE. */}
       {model.truncated && model.truncationNotice ? (
-        <View style={s.notice}>
-          <Text style={s.noticeTitle}>Atenção: relatório parcial</Text>
-          <Text style={s.noticeText}>{model.truncationNotice}</Text>
-        </View>
+        <TruncationNotice text={model.truncationNotice} />
       ) : null}
 
       {model.sections.map((sec) => (
@@ -67,6 +75,11 @@ export function PatientReportSections({
           <SectionTitle title={sec.title} />
           <View style={s.sectionBody}>
             {sec.kpis ? <KpiRow items={sec.kpis.map((k) => ({ label: k.label, value: k.value, sub: k.sub }))} /> : null}
+            {sec.chart ? (
+              <View style={{ marginTop: SP.md, marginBottom: SP.sm }}>
+                <WeightChartPdf points={sec.chart} />
+              </View>
+            ) : null}
             {sec.table ? (
               <View style={sec.kpis ? s.tableAfterKpis : undefined}>
                 <DataTable columns={sec.table.columns} rows={sec.table.rows} />

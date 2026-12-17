@@ -57,12 +57,28 @@ describe("buildPatientReportModel — montagem do PDF a partir do JSON da RPC", 
   it("adesão vira KPIs (score/nível/sequência/conclusão)", () => {
     const m = buildPatientReportModel(rpc(), NOW);
     const adh = m.sections.find((s) => s.key === "adherence");
+    // 3 dias com registro em 91 (3%): sem nível, só o número com 'indicativo' e a cobertura em texto.
     expect(adh?.kpis).toEqual([
-      { label: "Score", value: "82" },
-      { label: "Nível", value: "Alta" },
+      { label: "Score", value: "82", sub: "indicativo · 3 de 91 dias com registro" },
       { label: "Sequência", value: "12 dias" },
       { label: "Conclusão semanal", value: "90%" },
     ]);
+  });
+
+  it("adesão com boa cobertura (60 dias com registro em 91) mostra o nível e só o texto da cobertura", () => {
+    const timeline = Array.from({ length: 60 }, (_, i) => ({ created_at: new Date(Date.UTC(2026, 3, 21 + i, 15)).toISOString(), type: "workout_checked" }));
+    const m = buildPatientReportModel(rpc({ sections: { adherence: { score: 82, level: "alta", streak: 12, weekly_completion_rate: 90 }, timeline } }), NOW);
+    const adh = m.sections.find((s) => s.key === "adherence");
+    expect(adh?.kpis?.[0]).toEqual({ label: "Score", value: "82", sub: "60 de 91 dias com registro" });
+    expect(adh?.kpis?.[1]).toEqual({ label: "Nível", value: "Alta" });
+  });
+
+  it("adesão com cobertura de 30% a 50% mostra nível e 'indicativo' (40 de 91 dias)", () => {
+    const timeline = Array.from({ length: 40 }, (_, i) => ({ created_at: new Date(Date.UTC(2026, 3, 21 + i, 15)).toISOString(), type: "workout_checked" }));
+    const m = buildPatientReportModel(rpc({ sections: { adherence: { score: 82, level: "alta", streak: 12, weekly_completion_rate: 90 }, timeline } }), NOW);
+    const adh = m.sections.find((s) => s.key === "adherence");
+    expect(adh?.kpis?.[0]).toEqual({ label: "Score", value: "82", sub: "indicativo · 40 de 91 dias com registro" });
+    expect(adh?.kpis?.[1]).toEqual({ label: "Nível", value: "Alta" });
   });
 
   it("seção pedida porém VAZIA → emptyText (não some sem avisar)", () => {
@@ -347,8 +363,8 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     expect(s?.title).toBe("Suplementos e medicamentos");
     expect(s?.table?.rows).toEqual([
       { name: "Creatina", kind: "Suplemento", dose: "5 g", time: "Pós-treino", brand: "Marca X", reminder: "18:30" },
-      { name: "Losartana", kind: "Medicamento", dose: "50 mg", time: "—", brand: "—", reminder: "—" },
-      { name: "Antigo", kind: "Suplemento", dose: "—", time: "—", brand: "—", reminder: "—" },
+      { name: "Losartana", kind: "Medicamento", dose: "50 mg", time: "", brand: "", reminder: "" },
+      { name: "Antigo", kind: "Suplemento", dose: "", time: "", brand: "", reminder: "" },
     ]);
   });
 
@@ -394,9 +410,9 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
       timeline: [{ created_at: "2026-06-01", type: "workout_checked" }, { created_at: "2026-06-01", type: "novo_tipo_qualquer" }],
     });
     const cell = (k: string) => m.sections.find((x) => x.key === k)?.table?.rows ?? [];
-    expect(cell("weight").map((r) => r.source)).toEqual(["Profissional", "—"]);
+    expect(cell("weight").map((r) => r.source)).toEqual(["Profissional", "—"]); // vazio do domínio; a tabela do PDF esconde o traço (isBlank)
     expect(cell("anthropometry").map((r) => r.method)).toEqual(["Bioimpedância", "Dobras cutâneas"]);
-    expect(m.sections.find((x) => x.key === "adherence")?.kpis?.[1].value).toBe("Moderada");
+    expect(m.sections.find((x) => x.key === "adherence")?.kpis?.map((k) => k.label)).not.toContain("Nível"); // cobertura de 1 dia: sem nível, nada cru
     expect(cell("recovery").map((r) => [r.muscle, r.status])).toEqual([
       ["Abdômen", "Enfraquecido"], ["Lombar", "Fadigado"], ["Bíceps", "Em recuperação"], ["Peito", "Recuperado"], ["Dorsais", "Neutro"],
     ]);
@@ -440,7 +456,7 @@ describe("buildPatientReportModel — regras de dado do guia (Quadro #3180)", ()
   it("VRI 92 com 12% de conclusão: número com 'indicativo' e sem o nível 'Alta'", () => {
     const m = withSections({ adherence: { score: 92, level: "alta", streak: 1, weekly_completion_rate: 12 } });
     const kpis = m.sections.find((x) => x.key === "adherence")?.kpis ?? [];
-    expect(kpis[0]).toEqual({ label: "Score", value: "92", sub: "indicativo" });
+    expect(kpis[0]).toEqual({ label: "Score", value: "92", sub: "indicativo · 0 de 107 dias com registro" });
     expect(kpis.map((k) => k.label)).not.toContain("Nível");
     expect(JSON.stringify(kpis)).not.toMatch(/Alta/);
   });

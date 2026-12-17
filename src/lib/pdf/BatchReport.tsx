@@ -4,7 +4,7 @@
 import { StyleSheet, View } from "@react-pdf/renderer";
 import { Text } from "./pdfText";
 
-import { Document, EmptyState, ReportShell, SectionTitle } from "./primitives";
+import { Document, EmptyState, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
 import { PatientReportSections } from "./PatientReport";
 import type { BatchReportModel } from "./batchReportModel";
 import { FONT, NEUTRAL, SP, STATUS } from "./theme";
@@ -18,11 +18,12 @@ const s = StyleSheet.create({
   failText: { fontSize: 9, color: STATUS.dangerText, marginBottom: 2 },
 });
 
-export function BatchReportDoc({ model }: { model: BatchReportModel }) {
+export function BatchReportDoc({ model, brand = null }: { model: BatchReportModel; brand?: ReportBrand | null }) {
   return (
     <Document>
       {/* Capa do lote */}
       <ReportShell
+        brand={brand}
         eyebrow="Relatório em lote"
         patientName={`${model.includedCount} de ${model.total} paciente(s)`}
         subtitle={`Período: ${model.periodLabel}`}
@@ -72,6 +73,7 @@ export function BatchReportDoc({ model }: { model: BatchReportModel }) {
       {model.patients.map((p, i) => (
         <ReportShell
           key={i}
+          brand={brand}
           eyebrow="Relatório do paciente"
           patientName={p.patientName}
           subtitle={`Período: ${p.periodLabel}`}

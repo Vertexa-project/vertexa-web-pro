@@ -65,12 +65,12 @@ export function setPlanFromLegacy(sets: number | null | undefined, reps: number 
   return [{ type: "working", count: sets && sets > 0 ? Math.min(20, sets) : 1, reps: reps != null && reps !== "" ? String(reps) : "", technique: null }];
 }
 
-/** "1 aquecimento · 3×8-12 · última drop-set" — também usado como resumo curto do card. */
+/** "1 aquecimento · 3 × 8-12 · última drop-set" — também usado como resumo curto do card. */
 export function setPlanText(plan: SetEntry[] | null | undefined): string {
   const parts: string[] = [];
   for (const s of plan ?? []) {
     if (s.type === "warmup") parts.push(`${s.count} ${s.count === 1 ? "aquecimento" : "aquecimentos"}`);
-    else if (s.type === "working") parts.push(`${s.count}×${s.reps || "?"}`);
+    else if (s.type === "working") parts.push(`${s.count} × ${s.reps || "?"}`);
     else parts.push(`última ${s.reps ? `${s.reps} ` : ""}${s.technique ? TECHNIQUE_LABEL[s.technique] : ""}`.trim());
   }
   return parts.join(" · ");

@@ -55,9 +55,9 @@ function fmtD(d: Date): string {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 function fmtDateStr(s: unknown): string {
-  if (!s || typeof s !== "string") return "—";
+  if (!s || typeof s !== "string") return "";
   const d = new Date(s.length <= 10 ? `${s}T00:00:00` : s);
-  return isNaN(d.getTime()) ? "—" : fmtD(d);
+  return isNaN(d.getTime()) ? "" : fmtD(d);
 }
 
 /**
@@ -76,8 +76,8 @@ export function buildBatchReportModel(
     .map((r) => ({ patientId: r.patientId, name: failedNameById[r.patientId] ?? null }));
 
   const firstMeta = (included[0]?.value as ReportExportResponse | undefined)?.meta;
-  const periodLabel = firstMeta ? `${fmtDateStr(firstMeta.from)} – ${fmtDateStr(firstMeta.to)}` : "—";
-  const exportedByName = firstMeta?.exported_by?.name ?? "—";
+  const periodLabel = firstMeta ? `${fmtDateStr(firstMeta.from)} – ${fmtDateStr(firstMeta.to)}` : "";
+  const exportedByName = firstMeta?.exported_by?.name ?? "";
   const clinicName = patients[0]?.clinicName ?? "Clínica";
 
   return {

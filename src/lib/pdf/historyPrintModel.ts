@@ -42,11 +42,11 @@ export function buildHistoryPrintData(input: {
     return {
       startedAt: formatDateTimeBr(e.started_at),
       finalizedAt: e.finalized_at ? formatDateTimeBr(e.finalized_at) : null,
-      professional: m?.professional ?? "—",
+      professional: m?.professional ?? "",
       model: [m?.kindLabel, m?.templateName].filter(Boolean).join(" · "),
       demo: e.is_demo,
       sections: buildPdfSections(e.template_snapshot.sections, e.fields),
-      addenda: e.addenda.map((a) => ({ author: a.author ?? "—", date: formatDateTimeBr(a.created_at), text: a.text })),
+      addenda: e.addenda.map((a) => ({ author: a.author ?? "", date: formatDateTimeBr(a.created_at), text: a.text })),
     };
   });
   return {

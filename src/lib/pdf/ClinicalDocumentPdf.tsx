@@ -6,16 +6,17 @@ import { Text } from "./pdfText";
 import { DEMO_BADGE, DOC_TYPE_LABEL, dateTimeBR, formatCpf, isoDateBR } from "@/lib/domain/clinicalDocs";
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import { cleanGenerated, docCode, fmtDateBR, joinPresent, present } from "./dataRules";
-import { MetaStrip, PageShell, Note, Section, Signature, Table } from "./primitives";
+import { MetaStrip, PageShell, Note, Section, Signature, Table, type ReportBrand } from "./primitives";
 import { FONT, TOKENS } from "./theme";
 
 const s = StyleSheet.create({
-  demo: { position: "absolute", top: 0, left: 0, right: 0, textAlign: "center", fontFamily: FONT.mono, fontSize: 7.4, letterSpacing: 0.6, color: TOKENS.white, backgroundColor: TOKENS.inverse, paddingVertical: 3 },
+  // Faixa em fluxo (logo abaixo do cabeçalho): não cobre título nem conteúdo, empurra o resto para baixo.
+  demo: { textAlign: "center", fontFamily: FONT.mono, fontSize: 7.4, letterSpacing: 0.6, color: TOKENS.white, backgroundColor: TOKENS.inverse, paddingVertical: 4, borderRadius: 3, marginBottom: 4 },
   mark: { position: "absolute", top: 330, left: 20, width: 555, textAlign: "center", fontFamily: FONT.body, fontWeight: 300, fontSize: 52, color: TOKENS.line, opacity: 0.6, transform: "rotate(-30deg)" },
   body: { fontSize: 10, lineHeight: 1.55, marginTop: 4 },
 });
 
-export function ClinicalDocumentPdf({ doc }: { doc: DocFull }) {
+export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand?: ReportBrand | null }) {
   const isReceita = doc.doc_type === "receita";
   const hasItems = doc.items.length > 0;
   const title = doc.title || DOC_TYPE_LABEL[doc.doc_type];
@@ -26,10 +27,11 @@ export function ClinicalDocumentPdf({ doc }: { doc: DocFull }) {
     <Document title={`${DOC_TYPE_LABEL[doc.doc_type]} · ${doc.patient.name}`} author={doc.clinic_name} creator="VERTEXA">
       <PageShell
         paper="white"
+        brand={brand}
         header={{ clinicName: doc.clinic_name, specialty: doc.professional.specialty, code, typeLabel: DOC_TYPE_LABEL[doc.doc_type], dateLabel: sign }}
-        footer={{ professional: doc.professional.name, registry: doc.professional.registry_number, emittedAt: dateTimeBR(doc.signed_at), clinicName: doc.clinic_name }}
+        footer={{ professional: doc.professional.name, registry: doc.professional.registry_number, emittedAt: `${dateTimeBR(doc.signed_at)}${doc.is_demo ? ` · ${demo}` : ""}`, clinicName: doc.clinic_name }}
       >
-        {doc.is_demo ? <Text style={s.demo} fixed>{demo}</Text> : null}
+        {doc.is_demo ? <Text style={s.demo}>{demo}</Text> : null}
         {doc.is_demo ? <Text style={s.mark} fixed>DEMONSTRAÇÃO</Text> : null}
         <Section title={title} />
         {doc.invalidated ? <Note>{`Documento invalidado em ${dateTimeBR(doc.invalidated_at)}.`}</Note> : null}

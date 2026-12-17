@@ -30,12 +30,14 @@ async function examBlocksOf(doc: DocFull) {
 
 export async function buildClinicalDocumentPdf(doc: DocFull): Promise<Blob> {
   registerReportFonts();
+  // Todos os documentos clínicos saem na cor (e no logo) da clínica; sem cadastro vale o laranja Vertexa.
+  const brand = await loadReportBrand();
   if (doc.doc_type === "declaracao") {
-    const [header, brand] = await Promise.all([getPdocHeader(doc.id).catch(() => null), loadReportBrand()]);
+    const header = await getPdocHeader(doc.id).catch(() => null);
     return pdf(<PatientDocumentPdf doc={doc} header={header} brand={brand} />).toBlob();
   }
   const blocks = await examBlocksOf(doc);
-  return pdf(blocks.length ? <ExamRequestPdf doc={doc} blocks={blocks} /> : <ClinicalDocumentPdf doc={doc} />).toBlob();
+  return pdf(blocks.length ? <ExamRequestPdf doc={doc} blocks={blocks} brand={brand} /> : <ClinicalDocumentPdf doc={doc} brand={brand} />).toBlob();
 }
 
 const fileNameOf = (doc: DocFull): string =>

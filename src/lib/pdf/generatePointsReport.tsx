@@ -9,7 +9,10 @@
 import { pdf } from "@react-pdf/renderer";
 
 import { PointsReportDoc, type PointsReportData } from "./PointsReport";
+import { getActivityDates } from "@/lib/api/activityDays";
+import { brtDay, recordCoverage } from "./dataRules";
 import { registerReportFonts } from "./fonts";
+import { loadReportBrand } from "./reportBrand";
 import { summarizeWeight } from "@/lib/domain/bodyMetrics";
 import { formatDate } from "@/lib/domain/format";
 import type { AdherenceSnapshot, PatientDetail, ProfessionalType, WeightPoint } from "@/types/db";
@@ -22,6 +25,8 @@ export interface PointsReportInput {
   clinicName: string | null;
   /** Janela em dias a partir de hoje (resumo de peso). null = todo o período. */
   periodDays: number | null;
+  /** Instantes de qualquer registro do paciente no app (atividade): base da cobertura do VRI (dias com registro). Sem eles, só os dias de peso contam. */
+  recordDates?: string[];
   /** "Agora" injetável (testes/determinismo). Default: new Date(). */
   now?: Date;
 }
@@ -51,15 +56,15 @@ export function pointsReportFilename(patientName: string, now: Date): string {
 function motivationalMessage(level: string | null | undefined): string {
   switch ((level ?? "").toLowerCase()) {
     case "alta":
-      return "Parabéns! Sua adesão está excelente e a consistência aparece nos seus números. Continue nesse ritmo até o retorno — você está no caminho certo.";
+      return "Parabéns! Sua adesão está excelente e a consistência aparece nos seus números. Continue nesse ritmo até o retorno, você está no caminho certo.";
     case "moderada":
       return "Bom progresso! Com mais alguns registros e treinos ao longo da semana você alcança o próximo nível. Conte com a sua equipe no retorno para ajustar o plano.";
     case "baixa":
-      return "Vamos retomar o ritmo juntos. Pequenos passos diários fazem diferença — use o retorno para reencaixar o plano na sua rotina.";
+      return "Vamos retomar o ritmo juntos. Pequenos passos diários fazem diferença. Use o retorno para reencaixar o plano na sua rotina.";
     case "risco":
       return "Que bom ter você por aqui! Bora recomeçar com metas simples e possíveis. No retorno, ajustamos tudo para caber no seu dia a dia.";
     default:
-      return "Cada registro conta. Traga suas dúvidas no retorno — juntos vamos montar o próximo passo da sua jornada.";
+      return "Cada registro conta. Traga suas dúvidas no retorno. Juntos vamos montar o próximo passo da sua jornada.";
   }
 }
 
@@ -79,6 +84,12 @@ export function buildPointsReportData(input: PointsReportInput): PointsReportDat
   const a = input.adherence;
   const periodLabel = from ? `${fmtShort(from)} – ${fmtShort(now)}` : "Todo o período";
 
+  // Cobertura real do VRI: dias distintos com registro (atividade no app e pesagens) dentro do período. "Todo o período" começa no 1º registro.
+  const allRecords = [...(input.recordDates ?? []), ...input.weightSeries.map((p) => p.date)];
+  const toDay = brtDay(now.toISOString());
+  const fromDay = from ? brtDay(from.toISOString()) : [...allRecords].map((d) => brtDay(d)).filter(Boolean).sort()[0] ?? toDay;
+  const cov = recordCoverage(allRecords, fromDay, toDay);
+
   return {
     patientName: input.patient.profile?.full_name ?? "Paciente",
     goal: input.patient.goal,
@@ -94,6 +105,7 @@ export function buildPointsReportData(input: PointsReportInput): PointsReportDat
           status: a.status,
           streak: a.streak,
           weeklyRate: a.weekly_completion_rate,
+          coverage: { daysWith: cov.daysWith, days: cov.days },
         }
       : null,
     positiveFactors: a?.positive_factors ?? [],
@@ -109,13 +121,16 @@ export function buildPointsReportData(input: PointsReportInput): PointsReportDat
 /** Gera o Blob do PDF a partir do modelo já montado. */
 export async function generatePointsReportBlob(data: PointsReportData): Promise<Blob> {
   registerReportFonts();
-  return pdf(<PointsReportDoc data={data} />).toBlob();
+  const brand = data.brand !== undefined ? data.brand : await loadReportBrand();
+  return pdf(<PointsReportDoc data={{ ...data, brand }} />).toBlob();
 }
 
 /** Fluxo completo: monta → gera → dispara download no navegador. */
 export async function downloadPointsReport(input: PointsReportInput): Promise<void> {
   const now = input.now ?? new Date();
-  const data = buildPointsReportData({ ...input, now });
+  const since = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000).toISOString() : null;
+  const recordDates = input.recordDates ?? (await getActivityDates(input.patient.id, since));
+  const data = buildPointsReportData({ ...input, recordDates, now });
   const blob = await generatePointsReportBlob(data);
   const url = URL.createObjectURL(blob);
   try {

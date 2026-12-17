@@ -8,6 +8,7 @@ import { pdf } from "@react-pdf/renderer";
 import { BatchReportDoc } from "./BatchReport";
 import { buildBatchReportModel, runPatientBatch } from "./batchReportModel";
 import { registerReportFonts } from "./fonts";
+import { loadReportBrand } from "./reportBrand";
 import { exportPatientReport, DEFAULT_REPORT_SECTIONS, MAX_BATCH_PATIENTS, type ReportSection } from "@/lib/api/report";
 import { blobToBytes, buildZip, zipEntryName } from "./batchZip";
 import { generatePatientReportBlob } from "./generatePatientReport";
@@ -54,7 +55,7 @@ export async function downloadBatchReport(
 
   const model = buildBatchReportModel(results, now, input.patientNames ?? {});
   registerReportFonts();
-  const blob = await pdf(<BatchReportDoc model={model} />).toBlob();
+  const blob = await pdf(<BatchReportDoc model={model} brand={await loadReportBrand()} />).toBlob();
 
   const url = URL.createObjectURL(blob);
   try {

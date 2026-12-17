@@ -7,7 +7,7 @@ import { streakLabel } from "@/lib/domain/plural";
 import { methodLabel } from "@/lib/domain/anthropometry";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
 import { lowCoverageNotice } from "@/lib/domain/reportCoverage";
-import { validateWeighings, vriDisplay, type WeighingResult, type WeighingStatus } from "./dataRules";
+import { recordCoverage, validateWeighings, vriDisplay, type WeighingResult, type WeighingStatus } from "./dataRules";
 import {
   activityTypeLabel,
   appointmentStatusLabel,
@@ -29,6 +29,8 @@ export interface ReportSectionView {
   title: string;
   table?: { columns: ReportColumn[]; rows: Array<Record<string, string>> };
   kpis?: Array<{ label: string; value: string; sub?: string }>;
+  /** Pesagens do período para o gráfico (validadas na traço, inconsistentes como ×, com legenda e nota). Só na seção de peso. */
+  chart?: Array<{ date: string; weight: number; source: string }>;
   emptyText?: string;
 }
 export interface ReportPhotoMeta {
@@ -53,13 +55,13 @@ export interface PatientReportModel {
 }
 
 function fmtD(s: unknown): string {
-  if (!s || typeof s !== "string") return "—";
+  if (!s || typeof s !== "string") return "";
   const d = new Date(s.length <= 10 ? `${s}T00:00:00` : s);
-  if (isNaN(d.getTime())) return "—";
+  if (isNaN(d.getTime())) return "";
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 function num(v: unknown, suffix = ""): string {
-  if (v == null || v === "") return "—";
+  if (v == null || v === "") return "";
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   return `${Number.isFinite(n) ? formatNumber(n, 2) : String(v)}${suffix}`;
 }
@@ -111,10 +113,10 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   const emittedAt = fmtD(now.toISOString());
 
   const identity: Array<{ label: string; value: string }> = [
-    { label: "Profissional", value: meta.exported_by?.name ?? "—" },
+    { label: "Profissional", value: meta.exported_by?.name ?? "" },
     { label: "Clínica", value: clinicName },
     { label: "Período", value: periodLabel },
-    { label: "Objetivo", value: (p.goal as string) || "—" },
+    { label: "Objetivo", value: (p.goal as string) || "" },
   ];
 
   const sections: ReportSectionView[] = [];
@@ -171,8 +173,11 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
     });
     const columns: ReportColumn[] = [{ key: "date", label: "Data" }, { key: "weight", label: "Peso", align: "right" }, { key: "source", label: "Origem" }];
     if (flagged) columns.push({ key: "status", label: "Situação", flex: 2 });
+    const chart = raw
+      .map((x) => ({ date: String(x.measured_at ?? "").slice(0, 10), weight: toNum(x.weight_kg), source: (x.source as string | null) ?? "app" }))
+      .filter((x): x is { date: string; weight: number; source: string } => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.weight != null);
     push(rows.length
-      ? { key: "weight", title: "Peso", table: { columns, rows } }
+      ? { key: "weight", title: "Peso", ...(chart.length ? { chart } : {}), table: { columns, rows } }
       : { key: "weight", title: "Peso", emptyText: "Sem registros de peso no período." });
   }
   if ("anthropometry" in sec) {
@@ -183,13 +188,23 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
   if ("adherence" in sec) {
     const a = obj(sec.adherence);
-    // VRI nunca "Alta" com cobertura baixa: o snapshot só traz a conclusão semanal, que serve de cobertura dos registros.
-    const vri = a ? vriDisplay(toNum(a.score), a.level as string, toNum(a.weekly_completion_rate)) : null;
+    // Cobertura real do VRI: dias distintos com qualquer registro no período (peso, avaliação, água, sono, suplemento, treino, atividade).
+    const recordDates: unknown[] = [
+      ...arr(sec.weight).map((x) => x.measured_at),
+      ...arr(sec.anthropometry).map((x) => x.assessed_at),
+      ...arr(sec.hydration).map((x) => x.day),
+      ...arr(sec.sleep).map((x) => x.day),
+      ...arr(sec.supplement_intakes).filter((x) => (toNum(x.taken) ?? 0) > 0).map((x) => x.day),
+      ...arr(sec.workout_execution).map((x) => x.performed_on),
+      ...arr(sec.timeline).map((x) => x.created_at),
+    ];
+    const cov = recordCoverage(recordDates.filter((d): d is string => typeof d === "string"), String(meta.from).slice(0, 10), String(meta.to).slice(0, 10));
+    const vri = a ? vriDisplay(toNum(a.score), a.level as string, cov) : null;
     push(a
       ? { key: "adherence", title: "Adesão (VRI)", kpis: [
-          { label: "Score", value: num(a.score), sub: vri?.tag ?? undefined },
+          { label: "Score", value: num(a.score), sub: [vri?.tag, vri?.coverageText].filter(Boolean).join(" · ") || undefined },
           ...(vri?.downgraded ? [] : [{ label: "Nível", value: vriLevelShortLabel(a.level as string) }]),
-          { label: "Sequência", value: a.streak == null ? "—" : streakLabel(Number(a.streak)) },
+          { label: "Sequência", value: a.streak == null ? "" : streakLabel(Number(a.streak)) },
           { label: "Conclusão semanal", value: num(a.weekly_completion_rate, "%") },
         ] }
       : { key: "adherence", title: "Adesão (VRI)", emptyText: "Sem snapshot de adesão." });
@@ -199,20 +214,20 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
     const np = obj(sec.nutrition_plan);
     const meals = arr(np?.meals);
     push(np
-      ? { key: "nutrition_plan", title: `Plano alimentar${np.title ? ` — ${np.title}` : ""}`, table: {
+      ? { key: "nutrition_plan", title: `Plano alimentar${np.title ? `: ${np.title}` : ""}`, table: {
           columns: [{ key: "time", label: "Horário" }, { key: "name", label: "Refeição" }, { key: "cal", label: "Calorias", align: "right" }],
-          rows: meals.map((m) => ({ time: (m.time as string) || "—", name: (m.name as string) || "—", cal: num(m.calories, " kcal") })),
+          rows: meals.map((m) => ({ time: (m.time as string) || "", name: (m.name as string) || "", cal: num(m.calories, " kcal") })),
         } }
       : { key: "nutrition_plan", title: "Plano alimentar", emptyText: "Sem plano alimentar ativo." });
   }
   if ("supplements" in sec) {
     const rows = arr(sec.supplements).map((x) => ({
-      name: (x.name as string) || "—",
+      name: (x.name as string) || "",
       kind: x.kind === "medication" ? "Medicamento" : "Suplemento",
-      dose: (x.dose as string) || "—",
-      time: (x.time_label as string) || "—",
-      brand: (x.brand as string) || "—",
-      reminder: typeof x.reminder_time === "string" && x.reminder_time ? x.reminder_time.slice(0, 5) : "—",
+      dose: (x.dose as string) || "",
+      time: (x.time_label as string) || "",
+      brand: (x.brand as string) || "",
+      reminder: typeof x.reminder_time === "string" && x.reminder_time ? x.reminder_time.slice(0, 5) : "",
     }));
     push(rows.length
       ? { key: "supplements", title: "Suplementos e medicamentos", table: { columns: [{ key: "name", label: "Nome" }, { key: "kind", label: "Tipo" }, { key: "dose", label: "Dose" }, { key: "brand", label: "Marca" }, { key: "time", label: "Momento" }, { key: "reminder", label: "Lembrete", align: "right" }], rows } }
@@ -241,7 +256,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
         kpis,
         table: {
           columns: [{ key: "date", label: "Data" }, { key: "name", label: "Treino" }, { key: "dur", label: "Duração", align: "right" }],
-          rows: recent.map((e) => ({ date: fmtD(e.performed_on), name: (e.workout_name as string) || "—", dur: num(e.total_duration_min, " min") })),
+          rows: recent.map((e) => ({ date: fmtD(e.performed_on), name: (e.workout_name as string) || "", dur: num(e.total_duration_min, " min") })),
         },
       });
     } else {
@@ -361,19 +376,19 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
 
   if ("documents" in sec) {
-    const rows = arr(sec.documents).map((d) => ({ date: fmtD(d.uploaded_at), kind: documentKindLabel(d.kind as string), title: (d.title as string) || "—" }));
+    const rows = arr(sec.documents).map((d) => ({ date: fmtD(d.uploaded_at), kind: documentKindLabel(d.kind as string), title: (d.title as string) || "" }));
     push(rows.length
       ? { key: "documents", title: "Documentos", table: { columns: [{ key: "date", label: "Data" }, { key: "kind", label: "Tipo" }, { key: "title", label: "Título" }], rows } }
       : { key: "documents", title: "Documentos", emptyText: "Sem documentos no período." });
   }
   if ("appointments" in sec) {
-    const rows = arr(sec.appointments).map((a) => ({ date: fmtD(a.starts_at), title: (a.title as string) || "—", type: appointmentTypeLabel(a.type as string), status: appointmentStatusLabel(a.status as string) }));
+    const rows = arr(sec.appointments).map((a) => ({ date: fmtD(a.starts_at), title: (a.title as string) || "", type: appointmentTypeLabel(a.type as string), status: appointmentStatusLabel(a.status as string) }));
     push(rows.length
       ? { key: "appointments", title: "Consultas", table: { columns: [{ key: "date", label: "Data" }, { key: "title", label: "Título" }, { key: "type", label: "Tipo" }, { key: "status", label: "Status" }], rows } }
       : { key: "appointments", title: "Consultas", emptyText: "Sem consultas no período." });
   }
   if ("achievements" in sec) {
-    const rows = arr(sec.achievements).map((a) => ({ date: fmtD(a.unlocked_at), title: (a.title as string) || (a.code as string) || "—" }));
+    const rows = arr(sec.achievements).map((a) => ({ date: fmtD(a.unlocked_at), title: (a.title as string) || (a.code as string) || "" }));
     push(rows.length
       ? { key: "achievements", title: "Conquistas", table: { columns: [{ key: "date", label: "Data" }, { key: "title", label: "Conquista" }], rows } }
       : { key: "achievements", title: "Conquistas", emptyText: "Sem conquistas no período." });
@@ -406,7 +421,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
     recordCount: meta.record_count ?? 0,
     truncated: Boolean(meta.truncated),
     truncationNotice: meta.truncated
-      ? `Alguns registros foram omitidos por limite de volume — período: ${periodLabel}. Refine o período para um relatório completo.`
+      ? `Alguns registros foram omitidos por limite de volume. Período: ${periodLabel}. Refine o período para um relatório completo.`
       : null,
     sections,
     photos,

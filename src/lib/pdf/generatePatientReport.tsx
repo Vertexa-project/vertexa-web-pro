@@ -62,7 +62,7 @@ async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>
       ]);
       return {
         label: labelled ? POSE_LABEL[pair.pose] : null,
-        before: { uri: beforeUri, caption: pair.before ? formatDate(pair.before.takenAt as string) : "—" },
+        before: { uri: beforeUri, caption: pair.before ? formatDate(pair.before.takenAt as string) : "" },
         after: { uri: afterUri, caption: formatDate(pair.after.takenAt as string) },
       };
     }),

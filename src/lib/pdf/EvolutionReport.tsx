@@ -18,7 +18,6 @@ import {
   KpiRow,
   DataTable,
   DeltaBadge,
-  Chip,
   VriBadge,
   PhotoPair,
   EmptyState,
@@ -26,7 +25,7 @@ import {
   type IdentityField,
 } from "./primitives";
 import { WeightChartPdf } from "./WeightChartPdf";
-import { NEUTRAL, SP, TOKENS } from "./theme";
+import { NEUTRAL, SP } from "./theme";
 import { validateWeighings, vriDisplay } from "./dataRules";
 import { plural, streakLabel } from "@/lib/domain/plural";
 import { computeBmi, normalizeHeightCm } from "@/lib/domain/bodyMetrics";
@@ -49,7 +48,7 @@ export interface EvolutionReportData {
   startWeight: number | null;
   currentWeight: number | null;
   targetWeight: number | null;
-  adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null } | null;
+  adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null; coverage: { daysWith: number; days: number } | null } | null;
   weightPoints: WeightPoint[]; // já filtrados ao período
   assessments: BodyAssessment[]; // já filtrados ao período (asc)
   /** Um par antes/depois por posição (frente/lado/costas); `label` null quando as fotos não têm posição. */
@@ -94,15 +93,15 @@ function buildKpis(data: EvolutionReportData): Kpi[] {  const target = data.targ
   }
 
   const streak = data.adherence?.streak;
-  // VRI nunca "Alta" com cobertura baixa: a conclusão semanal serve de cobertura dos registros.
-  const vri = vriDisplay(data.adherence?.score, data.adherence?.level, data.adherence?.weeklyRate);
+  // VRI com a cobertura real (dias com registro): abaixo de 30% sem nível, de 30% a 50% com "indicativo"; sempre o texto dos dias.
+  const vri = vriDisplay(data.adherence?.score, data.adherence?.level, data.adherence?.coverage);
 
   return [
     // "Objetivo" é texto: fonte menor (valueSize) p/ caber/quebrar sem cortar.
     { label: "Objetivo", value: data.goal ?? "", valueSize: 12 },
     { label: "Peso atual · meta", value: pesoValue, sub: pesoSub },
     { label: "Sequência", value: streakLabel(streak), sub: "dias ativos no app" },
-    { label: "Adesão (VRI)", value: vri.scoreText ?? "", sub: vri.scoreText ? <VriBadge level={data.adherence?.level} coveragePct={data.adherence?.weeklyRate} /> : undefined },
+    { label: "Adesão (VRI)", value: vri.scoreText ?? "", sub: vri.scoreText ? <VriBadge level={data.adherence?.level} coverage={data.adherence?.coverage} /> : undefined },
   ];
 }
 
@@ -221,19 +220,7 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
 
         <SectionTitle title="Evolução de peso" hint="peso (kg) no período" />
         <WeightChartPdf points={data.weightPoints} goal={data.targetWeight} />
-        {data.weightPoints.length > 0 ? (
-          <View style={{ flexDirection: "row", marginTop: SP.md }}>
-            <View style={{ marginRight: SP.lg }}>
-              <Chip label="Registro validado" color={TOKENS.brandInk} tint={TOKENS.brandSoft} dotColor={TOKENS.brand} />
-            </View>
-            <View style={{ marginRight: SP.lg }}>
-              <Chip label="Avaliação clínica" color={TOKENS.inverse} tint={TOKENS.panel} dotColor={TOKENS.inverse} />
-            </View>
-            {fora.inconsistent.length > 0 ? <Chip label="Inconsistente, fora do traço" color={TOKENS.muted} tint={TOKENS.panel} dotColor={TOKENS.muted} /> : null}
-          </View>
-        ) : (
-          <EmptyState text="Sem registros de peso no período." />
-        )}
+        {data.weightPoints.length === 0 ? <EmptyState text="Sem registros de peso no período." /> : null}
 
         <SectionTitle title="Antropometria e composição" hint={rows ? "início · atual" : undefined} />
         {rows ? (

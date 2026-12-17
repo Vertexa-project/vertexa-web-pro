@@ -55,7 +55,7 @@ describe("adicionar, remover, duplicar, reordenar", () => {
   it("clicar adiciona no fim com os padrões do exercício; sem padrão, 1 aquecimento 12-15 + 3 válidas 8-12, RIR 1-2, 90 s", () => {
     const w = build("Supino reto com barra");
     expect(w.exercises[0]).toMatchObject({ libraryId: "peito_supino-barra", group: "Peito", equipment: "Barra", rir: "1-2", rest: "90", setPlan: DEFAULTS.sets });
-    expect(setPlanText(w.exercises[0].setPlan)).toBe("1 aquecimento · 3×8-12");
+    expect(setPlanText(w.exercises[0].setPlan)).toBe("1 aquecimento · 3 × 8-12");
     const rosca = exerciseFromItem(byName("Rosca direta com barra"));
     expect(rosca).toMatchObject({ rir: "0-1", rest: "60", setPlan: [{ type: "working", count: 3, reps: "10-15" }] });
   });
@@ -130,7 +130,7 @@ describe("set_plan → sets/reps", () => {
       name: "Supino reto com barra", sets: 4, reps: 8, load_kg: 42.5, rest_seconds: 90, rir: "1-2", library_id: "peito_supino-barra", muscle_groups: ["chest", "triceps"],
       set_plan: [{ type: "warmup", count: 1, reps: "12-15" }, { type: "working", count: 3, reps: "8-12" }, { type: "last", count: 1, reps: "6-8", technique: "dropset" }],
     });
-    expect(setPlanText(e.setPlan)).toBe("1 aquecimento · 3×8-12 · última 6-8 drop-set");
+    expect(setPlanText(e.setPlan)).toBe("1 aquecimento · 3 × 8-12 · última 6-8 drop-set");
   });
 });
 

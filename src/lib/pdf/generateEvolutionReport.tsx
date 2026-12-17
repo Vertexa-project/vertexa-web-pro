@@ -6,6 +6,8 @@
 import { pdf } from "@react-pdf/renderer";
 
 import { EvolutionReportDoc, type EvolutionReportData } from "./EvolutionReport";
+import { getActivityDates } from "@/lib/api/activityDays";
+import { brtDay, recordCoverage } from "./dataRules";
 import { registerReportFonts } from "./fonts";
 import { urlToDataUri } from "./images";
 import { loadReportBrand } from "./reportBrand";
@@ -25,6 +27,8 @@ export interface EvolutionReportInput {
   clinicName: string | null;
   /** Janela em dias a partir de hoje. null = todo o período. Default de chamada: 90. */
   periodDays: number | null;
+  /** Instantes de atividade do paciente no app: base da cobertura do VRI (dias com registro). Sem eles, só os dias de peso contam. */
+  recordDates?: string[];
   /** "Agora" injetável (testes/determinismo). Default: new Date(). */
   now?: Date;
 }
@@ -81,7 +85,7 @@ export async function buildEvolutionReportData(input: EvolutionReportInput): Pro
             return {
               label: labelled ? POSE_LABEL[pair.pose] : null,
               beforeUri,
-              beforeCaption: pair.before ? formatDate(pair.before.taken_at) : "—",
+              beforeCaption: pair.before ? formatDate(pair.before.taken_at) : "",
               afterUri,
               afterCaption: formatDate(pair.after.taken_at),
             };
@@ -89,6 +93,12 @@ export async function buildEvolutionReportData(input: EvolutionReportInput): Pro
         );
 
   const periodLabel = from ? `${fmtShort(from)} – ${fmtShort(now)}` : "Todo o período";
+
+  // Cobertura real do VRI: dias distintos com registro (atividade no app, pesagens e avaliações) no período. "Todo o período" começa no 1º registro.
+  const allRecords = [...(input.recordDates ?? []), ...input.weightSeries.map((p) => p.date), ...input.assessments.map((a) => a.assessed_at).filter((d): d is string => Boolean(d))];
+  const toDay = brtDay(now.toISOString());
+  const fromDay = from ? brtDay(from.toISOString()) : [...allRecords].map((d) => brtDay(d)).filter(Boolean).sort()[0] ?? toDay;
+  const cov = recordCoverage(allRecords, fromDay, toDay);
 
   return {
     patientName: input.patient.profile?.full_name ?? "Paciente",
@@ -110,6 +120,7 @@ export async function buildEvolutionReportData(input: EvolutionReportInput): Pro
           level: input.adherence.level,
           streak: input.adherence.streak,
           weeklyRate: input.adherence.weekly_completion_rate,
+          coverage: { daysWith: cov.daysWith, days: cov.days },
         }
       : null,
     weightPoints,
@@ -127,7 +138,9 @@ export async function generateEvolutionReportBlob(data: EvolutionReportData): Pr
 /** Fluxo completo: monta → gera → dispara download no navegador. */
 export async function downloadEvolutionReport(input: EvolutionReportInput): Promise<void> {
   const now = input.now ?? new Date();
-  const data = await buildEvolutionReportData({ ...input, now });
+  const since = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000).toISOString() : null;
+  const recordDates = input.recordDates ?? (await getActivityDates(input.patient.id, since));
+  const data = await buildEvolutionReportData({ ...input, recordDates, now });
   const blob = await generateEvolutionReportBlob(data);
   const url = URL.createObjectURL(blob);
   try {

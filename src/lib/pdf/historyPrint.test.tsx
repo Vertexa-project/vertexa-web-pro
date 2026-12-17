@@ -27,7 +27,7 @@ const data = buildHistoryPrintData({
 
 describe("PDF 'Imprimir atendimentos'", () => {
   it("um atendimento após o outro, do mais antigo ao mais novo, só com campos preenchidos", () => {
-    expect(data.entries.map((e) => e.professional)).toEqual(["Profissional Fictício", "—"]);
+    expect(data.entries.map((e) => e.professional)).toEqual(["Profissional Fictício", ""]);
     expect(data.entries[0].model).toBe("Consulta inicial · Prontuário padrão");
     expect(data.entries[0].sections[0].rows[0]).toEqual({ label: expect.stringContaining("Queixa principal"), lines: ["Cansaço", "Inchaço"] });
     expect(data.entries[1].sections).toEqual([]);

@@ -55,7 +55,7 @@ import { Text } from "./pdfText";
 
 import { VERTEXA_WORDMARK_PNG as wordmarkPng } from "@/assets/vertexaWordmark";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
-import { docCode, fmtDelta, fmtPage, initialsOf, isBlank, joinPresent, present, vriDisplay } from "./dataRules";
+import { docCode, fmtDelta, fmtPage, initialsOf, isBlank, joinPresent, present, vriDisplay, type Coverage } from "./dataRules";
 import { brandTokens, FONT, GAP, PAGE, RADIUS, SP, TOKENS, TYPE, vriColor, type BrandTokens } from "./theme";
 
 export * from "./charts";
@@ -488,6 +488,8 @@ export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record
 
 // ============================================================ ASSINATURA (documentos clínicos)
 export interface SignatureProps {
+  /** Margem de cima menor (pedidos longos que precisam caber a assinatura na mesma página). */
+  compact?: boolean;
   name: string;
   /** "CRM-SP 272043 · RQE 6211" */
   registry?: string | null;
@@ -496,10 +498,10 @@ export interface SignatureProps {
   signedAt?: string | null;
   notice?: string | null;
 }
-export function Signature({ name, registry, specialty, code, signedAt, notice }: SignatureProps) {
+export function Signature({ name, registry, specialty, code, signedAt, notice, compact }: SignatureProps) {
   const reg = joinPresent([registry, specialty]);
   return (
-    <View style={s.sign} wrap={false}>
+    <View style={[s.sign, compact ? { marginTop: 16 } : {}]} wrap={false}>
       <View style={s.signLeft}>
         <View style={s.signLine} />
         <Text style={s.signName}>{name}</Text>
@@ -611,22 +613,31 @@ export function DeltaBadge({ value, unit = "", digits = 1, goodDirection = "neut
   );
 }
 
-/** Badge de adesão (VRI), pela regra de vriDisplay: nunca "Alta" com cobertura abaixo de 30% (vira "Indicativo" neutro);
- *  abaixo de 50% mantém o nível e leva a tag "indicativo". */
-export function VriBadge({ level, coveragePct }: { level: string | null | undefined; coveragePct?: number | null }) {
+/**
+ * Badge de adesão (VRI) pela regra de vriDisplay, sempre com a cobertura em texto ("N de M dias com registro"):
+ * cobertura abaixo de 30% = sem nível, só a tag "indicativo"; de 30% a 50% = nível + "indicativo"; acima = só o nível.
+ * `coverage`: cobertura real do período (dias com registro); sem ela (null) o texto não aparece e a regra não ajusta nada.
+ */
+export function VriBadge({ level, coverage }: { level: string | null | undefined; coverage?: Pick<Coverage, "daysWith" | "days"> | null }) {
   const brand = useBrand();
-  const d = vriDisplay(0, level, coveragePct);
-  if (d.downgraded) return <Chip label="Indicativo" tint={TOKENS.panel} color={TOKENS.muted} />;
-  if (isBlank(level)) return null;
-  const c = vriColor(level);
-  const accent = c.fg === TOKENS.brand;
-  const chip = <Chip label={vriLevelShortLabel(level)} tint={accent ? brand.brandSoft : c.tint} color={accent ? brand.brandInk : c.text} />;
-  if (!d.tag) return chip;
+  const d = vriDisplay(0, level, coverage);
+  let chip: ReactNode = null;
+  if (d.levelLabel && !isBlank(level)) {
+    const c = vriColor(level);
+    const accent = c.fg === TOKENS.brand;
+    chip = <Chip label={vriLevelShortLabel(level)} tint={accent ? brand.brandSoft : c.tint} color={accent ? brand.brandInk : c.text} />;
+  }
+  if (!chip && !d.tag && !d.coverageText) return null;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center" }}>
-      {chip}
-      <View style={{ width: 4 }} />
-      <Tag label="indicativo" />
+    <View>
+      {chip || d.tag ? (
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          {chip}
+          {chip && d.tag ? <View style={{ width: 4 }} /> : null}
+          {d.tag ? <Tag label={d.tag} /> : null}
+        </View>
+      ) : null}
+      {d.coverageText ? <Text style={{ fontSize: 7.8, color: TOKENS.muted, marginTop: chip || d.tag ? 4 : 0 }}>{d.coverageText}</Text> : null}
     </View>
   );
 }

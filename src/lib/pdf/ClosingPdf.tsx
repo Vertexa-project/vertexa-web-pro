@@ -6,7 +6,7 @@ import { ACCEPTANCE_LABEL, negCents, NF_LABEL, STATEMENT_STATUS_LABEL, brDate, p
 import { formatBRL } from "@/lib/domain/finance";
 import type { ClosingTotals, StatementView } from "@/lib/api/finClosing";
 import { docCode, fmtDateBR } from "./dataRules";
-import { HeroBlock, MetaStrip, PageShell, Table } from "./primitives";
+import { HeroBlock, MetaStrip, PageShell, Table, type ReportBrand } from "./primitives";
 import { FONT, TOKENS } from "./theme";
 
 const today = () => fmtDateBR(new Date().toISOString()) ?? "";
@@ -17,7 +17,7 @@ const s = StyleSheet.create({
   foot: { marginTop: 8, color: TOKENS.muted, fontSize: 8 },
 });
 
-export function ClosingPdf({ period, rows, totals }: { period: string; rows: ClosingRow[]; totals: ClosingTotals }) {
+export function ClosingPdf({ period, rows, totals, brand = null }: { period: string; rows: ClosingRow[]; totals: ClosingTotals; brand?: ReportBrand | null }) {
   const label = periodLabel(period);
   const money = (c: number) => formatBRL(c);
   const body = rows.map((r) => ({
@@ -29,7 +29,7 @@ export function ClosingPdf({ period, rows, totals }: { period: string; rows: Clo
     fee: money(totals.usage_fee_cents + totals.adjustment_cents), gross: money(totals.gross_cents), ret: money(negCents(totals.withholding_cents)), net: money(totals.net_cents), acc: "", nf: "", pay: "" };
   return (
     <Document title={`Fechamento ${period}`} creator="VERTEXA">
-      <PageShell paper="white" orientation="landscape" header={{ clinicName: "Vertexa", code: docCode(`fechamento|${period}`), typeLabel: "Fechamento do repasse", dateLabel: today() }} footer={{ emittedAt: today(), clinicName: "Vertexa" }}>
+      <PageShell paper="white" orientation="landscape" brand={brand} header={{ clinicName: "Vertexa", code: docCode(`fechamento|${period}`), typeLabel: "Fechamento do repasse", dateLabel: today() }} footer={{ emittedAt: today(), clinicName: "Vertexa" }}>
         <HeroBlock label="Fechamento do repasse" title={label} subtitle={`${rows.length} ${rows.length === 1 ? "profissional" : "profissionais"}`} />
         <View style={{ marginTop: 12 }}>
           <Table
@@ -46,12 +46,12 @@ export function ClosingPdf({ period, rows, totals }: { period: string; rows: Clo
   );
 }
 
-export function StatementPdf({ v, items }: { v: StatementView; items: StatementItem[] }) {
+export function StatementPdf({ v, items, brand = null }: { v: StatementView; items: StatementItem[]; brand?: ReportBrand | null }) {
   const r = v.row;
   const pay = `${paymentText(r)}${r.requires_invoice ? ` · NF: ${NF_LABEL[r.nf_status]}${r.invoice_number ? ` nº ${r.invoice_number}` : ""}` : ""}`;
   return (
     <Document title={`Extrato ${v.professional.name} ${v.closing.period}`} creator="VERTEXA">
-      <PageShell paper="white" header={{ clinicName: "Vertexa", code: docCode(`extrato|${v.professional.name}|${v.closing.period}`), typeLabel: "Extrato de repasse", dateLabel: today() }} footer={{ professional: v.professional.name, emittedAt: today(), clinicName: "Vertexa" }}>
+      <PageShell paper="white" brand={brand} header={{ clinicName: "Vertexa", code: docCode(`extrato|${v.professional.name}|${v.closing.period}`), typeLabel: "Extrato de repasse", dateLabel: today() }} footer={{ professional: v.professional.name, emittedAt: today(), clinicName: "Vertexa" }}>
         <HeroBlock label="Extrato de repasse" title={v.professional.name} subtitle={`${periodLabel(v.closing.period)} · ${STATEMENT_STATUS_LABEL[r.status]}`} />
         <MetaStrip paper="white" items={[{ label: "Período", value: periodLabel(v.closing.period) }, { label: "Situação", value: STATEMENT_STATUS_LABEL[r.status] }, { label: "Aceite", value: ACCEPTANCE_LABEL[r.acceptance] }, { label: "Pagamento", value: pay }]} />
         <View style={{ marginTop: 12 }}>

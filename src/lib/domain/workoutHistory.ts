@@ -32,16 +32,16 @@ export const HISTORY_PREVIEW = 5;
 const nf = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 export const kgText = (n: number): string => nf.format(n);
 
-/** "Prescrito 3×12 · 20 kg" (sem carga prescrita: só "3×12"). */
+/** "Prescrito 3 × 12 · 20 kg" (sem carga prescrita: só "3 × 12"). */
 export function prescribedText(p: PrescribedSets | null): string {
   if (!p) return "Sem prescrição atual (exercício saiu do plano)";
-  const body = [p.sets && p.reps != null && p.reps !== "" ? `${p.sets}×${p.reps}` : p.sets ? `${p.sets} séries` : null, p.load_kg ? `${kgText(p.load_kg)} kg` : null].filter(Boolean).join(" · ");
+  const body = [p.sets && p.reps != null && p.reps !== "" ? `${p.sets} × ${p.reps}` : p.sets ? `${p.sets} séries` : null, p.load_kg ? `${kgText(p.load_kg)} kg` : null].filter(Boolean).join(" · ");
   return body ? `Prescrito ${body}` : "Prescrito: sem detalhe";
 }
 
-/** "20×12" (carga × repetições); peso do corpo (0) aparece como "corpo×12". */
+/** "20 × 12" (carga × repetições); peso do corpo (0) aparece como "corpo × 12". */
 export function setText(s: DoneSet): string {
-  return `${s.weight_kg > 0 ? kgText(s.weight_kg) : "corpo"}×${s.reps_done}`;
+  return `${s.weight_kg > 0 ? kgText(s.weight_kg) : "corpo"} × ${s.reps_done}`;
 }
 
 /** "Feito 20×12, 22,5×10, 22,5×8"; nada marcado = "Nenhuma série marcada". */
