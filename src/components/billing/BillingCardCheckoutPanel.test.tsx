@@ -6,14 +6,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ClinicBillingPayment } from "@/lib/domain/billingHub";
 
 const state = vi.hoisted(() => ({
-  payments: [] as ClinicBillingPayment[],
+  payments: [] as ClinicBillingPayment[] | undefined,
+  loading: false,
   refetch: vi.fn(),
   mutateAsync: vi.fn(),
   isPending: false,
 }));
 
 vi.mock("@/hooks/useBillingHub", () => ({
-  useClinicBillingPayments: () => ({ data: state.payments, refetch: state.refetch }),
+  useClinicBillingPayments: () => ({ data: state.payments, isLoading: state.loading, refetch: state.refetch }),
 }));
 vi.mock("@/hooks/useBillingCardCheckout", () => ({
   useCreateHostedCardCheckout: () => ({ mutateAsync: state.mutateAsync, isPending: state.isPending }),
@@ -43,6 +44,15 @@ describe("BillingCardCheckoutPanel (Quadro #1568)", () => {
     state.refetch.mockReset();
     state.mutateAsync.mockReset();
     state.isPending = false;
+    state.loading = false;
+  });
+
+  it("não mostra Assinar com cartão enquanto os pagamentos carregam (D237: piscava numa assinatura já paga)", () => {
+    state.payments = undefined;
+    state.loading = true;
+    renderPanel();
+    expect(screen.getByTestId("billing-card-loading")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Assinar com cartão" })).not.toBeInTheDocument();
   });
 
   it("mostra o botão Assinar com cartão e abre o link do Asaas devolvido pelo servidor", async () => {

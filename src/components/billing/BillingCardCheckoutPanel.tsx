@@ -45,7 +45,9 @@ export function BillingCardCheckoutPanel({
   const [error, setError] = useState<CardCheckoutErrorView | null>(null);
   const [opening, setOpening] = useState(false);
 
-  const surface = resolveCardCheckoutSurface({ returned, payments: payments.data ?? [] });
+  // Enquanto os pagamentos não chegam, não mostra "Assinar com cartão": numa assinatura já paga ele piscava antes de virar "ativa" (D237).
+  const loadingPayments = payments.data === undefined && payments.isLoading;
+  const surface = loadingPayments ? "loading" : resolveCardCheckoutSurface({ returned, payments: payments.data ?? [] });
   const refetchPayments = payments.refetch;
 
   // Voltou do Asaas: relê o estado até o webhook confirmar (sem estado novo, só o que o servidor já mostra).
@@ -93,6 +95,13 @@ export function BillingCardCheckoutPanel({
         <CreditCard className="h-4 w-4 shrink-0" aria-hidden />
         {CARD_CHECKOUT_COPY.title}
       </p>
+
+      {surface === "loading" ? (
+        <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" role="status" data-testid="billing-card-loading">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+          Carregando a situação do cartão…
+        </p>
+      ) : null}
 
       {surface === "active" ? (
         <div className="mt-3 space-y-1" role="status">
