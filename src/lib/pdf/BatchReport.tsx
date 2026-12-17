@@ -1,7 +1,8 @@
 // Documento @react-pdf do Relatório em LOTE (WP-REPORT B): capa (quantos incluídos / quais falharam)
 // + um bloco por paciente incluído. Reusa a casca (ReportShell) e o corpo por paciente
 // (PatientReportSections). Sem embutir fotos no lote (limita o tamanho do arquivo — decisão documentada).
-import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { Document, EmptyState, ReportShell, SectionTitle } from "./primitives";
 import { PatientReportSections } from "./PatientReport";
@@ -12,7 +13,7 @@ const s = StyleSheet.create({
   summaryRow: { flexDirection: "row", marginBottom: SP.md },
   summaryCard: { flex: 1, borderWidth: 1, borderColor: NEUTRAL.hair, borderRadius: 8, backgroundColor: NEUTRAL.surface, padding: SP.lg },
   summaryLabel: { fontSize: 7.5, letterSpacing: 0.7, textTransform: "uppercase", color: NEUTRAL.inkSoft, marginBottom: SP.sm },
-  summaryValue: { fontFamily: FONT.display, fontWeight: 700, fontSize: 18, color: NEUTRAL.ink },
+  summaryValue: { fontFamily: FONT.display, fontWeight: 600, fontSize: 18, color: NEUTRAL.ink },
   sectionBody: { marginTop: SP.xs },
   failText: { fontSize: 9, color: STATUS.dangerText, marginBottom: 2 },
 });

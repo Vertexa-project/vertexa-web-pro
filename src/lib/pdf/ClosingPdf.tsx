@@ -1,5 +1,6 @@
 /** PDF do extrato do profissional e do fechamento do mês (Entrega 6) na casca nova: papel branco, tabelas finas, sem dado clínico. */
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { ACCEPTANCE_LABEL, negCents, NF_LABEL, STATEMENT_STATUS_LABEL, brDate, paymentText, periodLabel, withholdingName, type ClosingRow, type StatementItem } from "@/lib/domain/finClosing";
 import { formatBRL } from "@/lib/domain/finance";

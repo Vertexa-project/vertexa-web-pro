@@ -1,6 +1,7 @@
 /** PDF do pedido de exames (#2660 E3) na casca nova: «Solicitação de exame», clínica, data de emissão, profissional com registro, paciente e,
  *  por exame, o que solicita, a justificativa clínica, CID-10 e orientações. Um exame por página. Sem assinatura digital. */
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import { cidLine, type IssuedExamBlock } from "@/lib/domain/examRequest";

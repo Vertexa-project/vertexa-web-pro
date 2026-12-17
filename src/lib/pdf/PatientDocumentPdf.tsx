@@ -1,7 +1,8 @@
 /** PDF dos documentos ao paciente (#2570 E7) na casca nova: cabeçalho com a marca da clínica (logo, nome, endereço e telefone da profissional),
  *  título, texto revisado, local e data, assinatura com o código do documento. Sem faixa de demonstração: o documento é emitido pela própria clínica,
  *  sem assinatura digital. */
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { PdocHeader } from "@/lib/api/patientDocs";

@@ -1,5 +1,6 @@
 /** PDF "Imprimir atendimentos": vários atendimentos seguidos, com a marca da clínica (mesma casca dos outros relatórios). */
-import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { joinPresent, present } from "./dataRules";
 import { Document, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
@@ -8,14 +9,14 @@ import type { HistoryPrintData } from "./historyPrintModel";
 
 const st = StyleSheet.create({
   demo: { backgroundColor: STATUS.warningTint, borderLeftWidth: 3, borderLeftColor: STATUS.warning, padding: SP.md, marginBottom: SP.md },
-  demoText: { fontSize: 9, color: STATUS.warningText, fontFamily: FONT.display, fontWeight: 700 },
+  demoText: { fontSize: 9, color: STATUS.warningText, fontFamily: FONT.display, fontWeight: 600 },
   entry: { marginBottom: SP.xl },
   entryHead: { backgroundColor: NEUTRAL.surfaceAlt, padding: SP.md, borderRadius: 4, marginBottom: SP.sm },
-  entryDate: { fontFamily: FONT.display, fontWeight: 700, fontSize: 11.5, color: NEUTRAL.ink },
+  entryDate: { fontFamily: FONT.display, fontWeight: 600, fontSize: 11.5, color: NEUTRAL.ink },
   entryMeta: { fontSize: 9, color: NEUTRAL.inkSoft, marginTop: 2 },
-  sectionTitle: { fontFamily: FONT.display, fontWeight: 700, fontSize: 10, color: NEUTRAL.ink, marginTop: SP.md, marginBottom: 2 },
+  sectionTitle: { fontFamily: FONT.display, fontWeight: 600, fontSize: 10, color: NEUTRAL.ink, marginTop: SP.md, marginBottom: 2 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: NEUTRAL.hair, paddingVertical: SP.sm },
-  label: { width: 150, paddingRight: SP.md, fontSize: 8.5, color: NEUTRAL.inkSoft, fontFamily: FONT.display, fontWeight: 700 },
+  label: { width: 150, paddingRight: SP.md, fontSize: 8.5, color: NEUTRAL.inkSoft, fontFamily: FONT.display, fontWeight: 600 },
   value: { flex: 1, fontSize: 9.5, color: NEUTRAL.ink },
   line: { marginBottom: 2 },
   empty: { fontSize: 9, color: NEUTRAL.inkSoft, marginTop: SP.sm },

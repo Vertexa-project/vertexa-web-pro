@@ -1,6 +1,7 @@
 /** PDF do relatório de retorno (Quadro #2660 · E5), no molde do "Plano Clínico Guiado": ponto de partida, exames, condutas, treino,
  *  alimentação, suplementação e próximos passos, com a marca da clínica e o cronograma "daqui a X semanas" com as datas já calculadas. */
-import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { DataTable, Document, ReportShell, SectionTitle } from "./primitives";
 import type { PlanPdfContext } from "./PlanPdfs";
@@ -14,7 +15,7 @@ const st = StyleSheet.create({
   bullet: { flexDirection: "row", marginBottom: 3 },
   dot: { width: 10, fontSize: 10, color: NEUTRAL.inkSoft },
   item: { flex: 1, fontSize: 10, color: NEUTRAL.ink, lineHeight: 1.4 },
-  when: { fontSize: 9.5, color: NEUTRAL.ink, fontFamily: FONT.display, fontWeight: 700 },
+  when: { fontSize: 9.5, color: NEUTRAL.ink, fontFamily: FONT.display, fontWeight: 600 },
   note: { fontSize: 8.5, color: NEUTRAL.inkSoft, marginTop: SP.md },
 });
 

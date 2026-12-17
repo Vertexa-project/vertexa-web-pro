@@ -1,5 +1,6 @@
 /** PDF dos relatórios de estoque (Entrega 8) na casca nova: tabela fina em papel branco, paisagem, sem dado clínico. */
-import { Document, Text, View } from "@react-pdf/renderer";
+import { Document, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import type { ReportColumn, Row } from "@/lib/domain/stockReports";
 import { docCode, fmtDateBR, present } from "./dataRules";

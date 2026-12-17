@@ -1,6 +1,7 @@
 /** PDF do documento clínico (Entrega 9) na casca nova: papel branco, cabeçalho com a clínica, assinatura com o código do documento.
  *  Documento de demonstração leva a faixa «DEMONSTRAÇÃO · sem validade legal» em todas as páginas e marca d'água. */
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { DEMO_BADGE, DOC_TYPE_LABEL, dateTimeBR, formatCpf, isoDateBR } from "@/lib/domain/clinicalDocs";
 import type { DocFull } from "@/lib/api/clinicalDocs";

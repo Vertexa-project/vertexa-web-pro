@@ -1,5 +1,6 @@
 /** PDF do atendimento finalizado (prontuário). Casca e identidade reaproveitam os primitivos dos relatórios. */
-import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { Document, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
 import { BRAND, FONT, NEUTRAL, SP, STATUS } from "./theme";
@@ -13,15 +14,15 @@ const st = StyleSheet.create({
     padding: SP.md,
     marginBottom: SP.md,
   },
-  demoText: { fontSize: 9, color: STATUS.warningText, fontFamily: FONT.display, fontWeight: 700 },
+  demoText: { fontSize: 9, color: STATUS.warningText, fontFamily: FONT.display, fontWeight: 600 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: NEUTRAL.hair, paddingVertical: SP.sm },
-  label: { width: 150, paddingRight: SP.md, fontSize: 8.5, color: NEUTRAL.inkSoft, fontFamily: FONT.display, fontWeight: 700 },
+  label: { width: 150, paddingRight: SP.md, fontSize: 8.5, color: NEUTRAL.inkSoft, fontFamily: FONT.display, fontWeight: 600 },
   value: { flex: 1, fontSize: 9.5, color: NEUTRAL.ink },
   line: { marginBottom: 2 },
   addendum: { backgroundColor: NEUTRAL.surfaceAlt, padding: SP.md, marginBottom: SP.md, borderRadius: 4 },
   addMeta: { fontSize: 8, color: NEUTRAL.inkSoft, marginBottom: 2 },
   sign: { marginTop: SP.xxl, paddingTop: SP.md, borderTopWidth: 1, borderTopColor: NEUTRAL.hairStrong },
-  signName: { fontFamily: FONT.display, fontWeight: 700, fontSize: 11, color: NEUTRAL.ink },
+  signName: { fontFamily: FONT.display, fontWeight: 600, fontSize: 11, color: NEUTRAL.ink },
   signMeta: { fontSize: 9, color: NEUTRAL.inkSoft, marginTop: 2 },
   accent: { color: BRAND.orangeDeep },
 });

@@ -1,7 +1,8 @@
 // Documento @react-pdf do Relatório do Paciente (WP-REPORT A). Consome o MODELO derivado do JSON
 // da RPC (patientReportModel). Reusa a casca (ReportShell) e os primitivos. A4: exibe um AVISO
 // legível quando o relatório foi truncado por limite de volume.
-import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import {
   DataTable,
@@ -27,11 +28,11 @@ const s = StyleSheet.create({
     paddingHorizontal: SP.lg,
     marginBottom: SP.md,
   },
-  noticeTitle: { fontSize: 9, fontWeight: 700, color: BRAND.orangeDeep, marginBottom: 2 },
+  noticeTitle: { fontSize: 9, fontWeight: 600, color: BRAND.orangeDeep, marginBottom: 2 },
   noticeText: { fontSize: 8.5, color: NEUTRAL.inkSoft },
   sectionBody: { marginTop: SP.xs },
   tableAfterKpis: { marginTop: SP.md },
-  photoPoseLabel: { fontSize: 9, fontWeight: 700, color: NEUTRAL.inkSoft, marginBottom: SP.sm },
+  photoPoseLabel: { fontSize: 9, fontWeight: 600, color: NEUTRAL.inkSoft, marginBottom: SP.sm },
 });
 
 /** Um par antes/depois de UMA posição. `label` = "Frente" etc.; null quando não há distinção por posição. */

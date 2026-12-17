@@ -30,6 +30,8 @@ export const TOKENS = {
 
 export interface BrandTokens {
   brand: string;
+  /** Fundo dos blocos de marca (herói, chip de data, quadrado do topo): a cor da clínica, escurecida só o bastante para o texto branco passar 4,5:1. */
+  brandBg: string;
   brandInk: string;
   brandSoft: string;
 }
@@ -57,13 +59,23 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** brand, brand-ink (escurece até 4,5:1 no branco) e brand-soft (92% de branco) a partir da cor da clínica. */
+/** Escurece a cor (x0,93 por passo) até o contraste com branco chegar a 4,5:1. */
+function darkenForWhite(rgb: readonly number[]): number[] {
+  let c: number[] = [...rgb];
+  for (let i = 0; i < 40 && contrastRatio(toHex(c), TOKENS.white) < 4.5; i++) c = c.map((v) => v * 0.93);
+  return c;
+}
+
+/**
+ * brand (a cor da clínica, para linhas, pontos e gráficos), brandBg (fundo dos blocos com texto branco: a mesma cor, escurecida só se
+ * precisar para 4,5:1), brand-ink (texto de destaque em fundo claro, 4,5:1 no branco) e brand-soft (92% de branco).
+ * Sem cor cadastrada vale o laranja Vertexa do guia (#FF4D1F), no fundo e no texto, como definido.
+ */
 export function brandTokens(color?: string | null): BrandTokens {
   const rgb = color ? parseHex(color) : null;
-  if (!rgb) return { brand: TOKENS.brand, brandInk: TOKENS.brandInk, brandSoft: TOKENS.brandSoft };
-  let ink: number[] = [...rgb];
-  for (let i = 0; i < 40 && contrastRatio(toHex(ink), TOKENS.white) < 4.5; i++) ink = ink.map((v) => v * 0.93);
-  return { brand: toHex(rgb), brandInk: toHex(ink), brandSoft: toHex(rgb.map((v) => v + (255 - v) * 0.92)) };
+  if (!rgb) return { brand: TOKENS.brand, brandBg: TOKENS.brand, brandInk: TOKENS.brandInk, brandSoft: TOKENS.brandSoft };
+  const dark = toHex(darkenForWhite(rgb));
+  return { brand: toHex(rgb), brandBg: dark, brandInk: dark, brandSoft: toHex(rgb.map((v) => v + (255 - v) * 0.92)) };
 }
 
 // ---- Nomes antigos (compatibilidade): tudo dentro da paleta nova ----

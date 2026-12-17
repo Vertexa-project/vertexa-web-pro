@@ -49,7 +49,9 @@
  * texto pequeno sobre laranja com no mínimo 9,5pt e peso 500; só as cores de ./theme.
  */
 import { Children, createContext, isValidElement, useContext, type ReactElement, type ReactNode } from "react";
-import { Document, Page, View, Text, Image, StyleSheet } from "@react-pdf/renderer";
+import { Document, Page, View, Image, StyleSheet } from "@react-pdf/renderer";
+
+import { Text } from "./pdfText";
 
 import { VERTEXA_WORDMARK_PNG as wordmarkPng } from "@/assets/vertexaWordmark";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
@@ -182,7 +184,7 @@ export function Chip(props: { label: string; tone?: "light" | "black" | "brand" 
   const brand = useBrand();
   if (isBlank(props.label)) return null;
   // forma antiga: color (texto) e tint (fundo)
-  const bg = props.tint ?? (props.tone === "black" ? TOKENS.inverse : props.tone === "brand" ? brand.brand : props.tone === "white" ? TOKENS.white : TOKENS.panel);
+  const bg = props.tint ?? (props.tone === "black" ? TOKENS.inverse : props.tone === "brand" ? brand.brandBg : props.tone === "white" ? TOKENS.white : TOKENS.panel);
   const fg = props.color ?? (props.tone === "black" || props.tone === "brand" ? TOKENS.white : TOKENS.inverse);
   return (
     <View style={[s.chip, { backgroundColor: bg }]}>
@@ -200,7 +202,7 @@ export function Header({ clinicName, specialty, logoUri, code, typeLabel, dateLa
         {logoUri ? (
           <Image src={logoUri} style={{ width: 19.5, height: 19.5, objectFit: "contain", marginRight: SP.md }} />
         ) : (
-          <View style={[s.square, { backgroundColor: brand.brand }]}>
+          <View style={[s.square, { backgroundColor: brand.brandBg }]}>
             <Text style={s.squareText}>{initialsOf(clinicName)}</Text>
           </View>
         )}
@@ -264,7 +266,7 @@ export function PageShell({ paper = "canvas", orientation = "portrait", brand, h
 export function HeroBlock({ label, title, subtitle, right, children }: { label?: string; title: string; subtitle?: string | null; right?: ReactNode; children?: ReactNode }) {
   const brand = useBrand();
   return (
-    <View style={[s.hero, { backgroundColor: brand.brand }]}>
+    <View style={[s.hero, { backgroundColor: brand.brandBg }]}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
         <View style={{ flex: 1, paddingRight: SP.lg }}>
           {present(label) ? <Text style={s.heroLabel}>{label}</Text> : null}
@@ -347,7 +349,7 @@ export function Panel({ tone = "gray", title, label, children }: PanelProps) {
   const brand = useBrand();
   const dark = tone === "hero" || tone === "black";
   const onBrand = tone === "hero";
-  const bg = tone === "hero" ? brand.brand : tone === "black" ? TOKENS.inverse : tone === "white" ? TOKENS.white : TOKENS.panel;
+  const bg = tone === "hero" ? brand.brandBg : tone === "black" ? TOKENS.inverse : tone === "white" ? TOKENS.white : TOKENS.panel;
   return (
     <View style={[s.panel, { backgroundColor: bg }, tone === "white" ? { borderWidth: 1, borderColor: TOKENS.line } : {}]}>
       {present(title) ? <Text style={[s.panelTitle, { color: dark ? TOKENS.white : TOKENS.inverse, fontWeight: onBrand ? 600 : 400 }]}>{title}</Text> : null}
@@ -403,7 +405,7 @@ export function BigNumber({ value, unit, size, onDark }: { value: string; unit?:
 export function Pill({ label, tone = "white" }: { label: string; tone?: "white" | "brand" | "black" | "gray" }) {
   const brand = useBrand();
   if (isBlank(label)) return null;
-  const bg = tone === "brand" ? brand.brand : tone === "black" ? TOKENS.inverse : tone === "gray" ? TOKENS.panel : TOKENS.white;
+  const bg = tone === "brand" ? brand.brandBg : tone === "black" ? TOKENS.inverse : tone === "gray" ? TOKENS.panel : TOKENS.white;
   const fg = tone === "brand" || tone === "black" ? TOKENS.white : TOKENS.inverse;
   return (
     <View style={[s.pill, { backgroundColor: bg, borderColor: tone === "white" ? TOKENS.line : bg }]}>

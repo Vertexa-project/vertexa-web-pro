@@ -1,5 +1,6 @@
 /** PDFs de plano enviados ao app do paciente (redesign P6): treino e plano alimentar com a marca da clínica (logo, nome e cor). */
-import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { StyleSheet, View } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { DataTable, Document, EmptyState, ReportShell, SectionTitle, type ReportBrand } from "./primitives";
 import { FONT, NEUTRAL, SP } from "./theme";
@@ -11,8 +12,8 @@ import { isoDateBRText } from "@/lib/domain/patientReminders";
 const st = StyleSheet.create({
   note: { fontSize: 8.5, color: NEUTRAL.inkSoft, marginTop: SP.sm },
   instr: { fontSize: 8.5, color: NEUTRAL.inkSoft, marginTop: 2 },
-  name: { fontSize: 9.5, color: NEUTRAL.ink, fontFamily: FONT.display, fontWeight: 700 },
-  total: { fontSize: 10, color: NEUTRAL.ink, fontFamily: FONT.display, fontWeight: 700, marginTop: SP.md, textAlign: "right" },
+  name: { fontSize: 9.5, color: NEUTRAL.ink, fontFamily: FONT.display, fontWeight: 600 },
+  total: { fontSize: 10, color: NEUTRAL.ink, fontFamily: FONT.display, fontWeight: 600, marginTop: SP.md, textAlign: "right" },
   optTitle: { fontSize: 8, color: NEUTRAL.inkFaint, marginTop: 3 },
 });
 

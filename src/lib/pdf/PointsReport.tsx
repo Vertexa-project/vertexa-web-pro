@@ -7,7 +7,8 @@
  * adherence_snapshots (a web NUNCA recalcula — PENDÊNCIA #3). NÃO há métrica de EXECUÇÃO de
  * treino (S-EXEC não existe): só dados REAIS. Cada bloco degrada com elegância se vazio.
  */
-import { Text, View, StyleSheet, Svg, Path } from "@react-pdf/renderer";
+import { View, StyleSheet, Svg, Path } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import {
   Document,

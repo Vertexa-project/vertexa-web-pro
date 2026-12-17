@@ -1,6 +1,7 @@
 /** PDF do resumo dos relatórios da agenda (Quadro #2570 · E6): totais, taxas, ganhos (quando a pessoa vê valores) e quebras por local, serviço e dia.
  *  Marca da clínica pelo mesmo ReportShell dos demais relatórios. Traz também a lista de consultas do período (data, horário, paciente ou solicitante, local, serviço, situação; valor só com permissão). Sem dado clínico. */
-import { StyleSheet, Text } from "@react-pdf/renderer";
+import { StyleSheet } from "@react-pdf/renderer";
+import { Text } from "./pdfText";
 
 import { DataTable, Document, KpiRow, ReportShell, SectionTitle, type Column } from "./primitives";
 import type { PlanPdfContext } from "./PlanPdfs";
