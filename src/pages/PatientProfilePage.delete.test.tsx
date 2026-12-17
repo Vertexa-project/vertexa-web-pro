@@ -32,6 +32,7 @@ vi.mock("@/components/patient/PatientEditDialog", () => ({
 vi.mock("@/components/patient/ProfileHeader", () => ({ ProfileHeader: stub("header") }));
 vi.mock("@/components/patient/ExportPatientReportButton", () => ({ ExportPatientReportButton: stub("export") }));
 vi.mock("@/components/fin/NewSaleButton", () => ({ NewSaleButton: () => null }));
+vi.mock("@/components/patient/guiaIc/GuiaIcDialog", () => ({ GuiaIcButton: () => null }));
 vi.mock("@/components/documents/NewDocumentButton", () => ({ NewDocumentButton: () => null }));
 vi.mock("@/components/exams/ExamRequestButton", () => ({ ExamRequestButton: () => null }));
 vi.mock("@/components/fin/NewAppointmentButton", () => ({ NewAppointmentButton: () => null }));
