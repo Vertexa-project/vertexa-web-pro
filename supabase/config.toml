@@ -109,3 +109,8 @@ verify_jwt = true
 # Quadro #3183: guia educativo de IC (Coração em Equilíbrio) gerado pela VertexAI. Demo sem OPENAI_API_KEY (conta OpenAI da Dra.); só rascunho, aprovar e exportar é do profissional na tela (RPCs guide_doc_*).
 [functions.vertexa-guia-documento]
 verify_jwt = true
+
+# Quadro #2569: Memed (prescrição digital) dentro do Vertexa. Chamada pelo SPA autenticado; as chaves da Memed ficam só nos secrets da função.
+# Ainda não publicada: só entra no ar com MEMED_API_KEY/MEMED_SECRET_KEY configurados e a clínica em doc_provider='memed'.
+[functions.memed-prescriber]
+verify_jwt = true

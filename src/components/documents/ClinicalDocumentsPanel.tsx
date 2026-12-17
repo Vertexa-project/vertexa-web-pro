@@ -1,5 +1,6 @@
 import { ExamRequestButton } from "@/components/exams/ExamRequestButton";
 import { PatientDocumentButton } from "@/components/patientDocs/PatientDocumentButton";
+import { MemedPrescribeButton } from "@/components/documents/MemedPrescribeButton";
 import { NewDocumentButton } from "@/components/documents/NewDocumentButton";
 import { DocumentsList } from "@/components/documents/DocumentsList";
 import { PrescribedItemsCard } from "@/components/documents/PrescribedItemsCard";
@@ -18,7 +19,9 @@ export function ClinicalDocumentsPanel({ patientId, patientName, encounterId, ap
         <div className="flex flex-wrap items-center gap-2">
           <ExamRequestButton patientId={patientId} patientName={patientName} encounterId={encounterId} />
           <PatientDocumentButton patientId={patientId} patientName={patientName} encounterId={encounterId} />
-          <NewDocumentButton patientId={patientId} patientName={patientName} encounterId={encounterId} appointmentId={appointmentId} />
+          {access.provider === "memed"
+            ? <MemedPrescribeButton patientId={patientId} patientName={patientName} />
+            : <NewDocumentButton patientId={patientId} patientName={patientName} encounterId={encounterId} appointmentId={appointmentId} />}
         </div>
       </div>
       <DocumentsList filter={{ patientId, encounterId, appointmentId }} />

@@ -410,7 +410,7 @@ declare c uuid := pg_temp.f('c'); p text;
 begin
   perform pg_temp.as_user('owner');
   perform public.doc_set_provider(c, 'demo', 'confirmando o padrão');
-  perform pg_temp.expect('L1 provedor real ainda não disponível é recusado', '22023', format($q$select public.doc_set_provider(%L, 'memed')$q$, c), 'PROVIDER_NOT_AVAILABLE');
+  perform pg_temp.expect('L1 provedor sem adaptador (nexodata) ainda não disponível é recusado', '22023', format($q$select public.doc_set_provider(%L, 'nexodata')$q$, c), 'PROVIDER_NOT_AVAILABLE');
   perform pg_temp.expect('L2 provedor desconhecido é recusado', '22023', format($q$select public.doc_set_provider(%L, 'xpto')$q$, c), 'PROVIDER_INVALID');
   perform pg_temp.as_user('gestor'); perform public.doc_set_provider(c, 'demo');
   perform pg_temp.as_user('pro');
@@ -421,7 +421,7 @@ begin
   select doc_provider into p from public.fin_settings where clinic_id = c;
   perform pg_temp.chk('L5 padrão da clínica é demo', p = 'demo', p);
   -- simula a troca para um provedor real (migration futura) e confere que o diálogo demo deixa de abrir
-  update public.fin_settings set doc_provider = 'memed' where clinic_id = c;
+  update public.fin_settings set doc_provider = 'nexodata' where clinic_id = c;
   perform pg_temp.as_user('pro');
   perform pg_temp.expect('L6 com o provedor trocado e sem adaptador, a sessão não abre (PROVIDER_NOT_AVAILABLE)', '22023', format($q$select public.doc_open_session(%L, %L, 'atestado')$q$, c, pg_temp.f('pat')), 'PROVIDER_NOT_AVAILABLE');
   perform pg_temp.chk('L7 o acesso informa que o provedor não está pronto e bloqueia o botão', not (public.doc_my_access(c)->>'can_emit')::boolean and not (public.doc_my_access(c)->>'provider_ready')::boolean, null);
