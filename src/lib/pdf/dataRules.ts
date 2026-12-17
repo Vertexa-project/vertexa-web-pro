@@ -98,6 +98,7 @@ export interface WeighingValidation<T extends WeighingInput = WeighingInput> {
 
 const SALTO_MAX = 0.05; // 5% contra a última validada
 const RITMO_MAX = 0.15; // kg por dia
+const SPIKE_WINDOW_DAYS = 60; // janela da "volta à linha"
 
 const dayKey = (s: string): string => s.slice(0, 10);
 const dayNum = (s: string): number => {
@@ -110,10 +111,13 @@ const kgText = (n: number): string => Math.abs(n).toLocaleString("pt-BR", { mini
  * Regra do guia, antes de qualquer variação, ritmo ou meta. Para cada pesagem em ordem de data:
  *   ult = última pesagem VALIDADA; dias = max(dif em dias, 1); salto = |peso - ult.peso| / ult.peso
  *   salto > 5% e |dif| / dias > 0,15 kg/dia  => inconsistente (fora da curva)
+ *   salto > 5% e uma das próximas 2 pesagens (até 60 dias depois) volta a até 5% da `ult` => inconsistente (pico que volta à
+ *     linha, mesmo devagar: 70,8 → 78,4 → 78,4 → 68,9 com 40 dias entre as duas de 78,4 passaria pelo ritmo, mas não pela volta)
  *   mesma data e mesmo peso que a validada anterior => duplicado
  *   senão => validado
- * A 1ª pesagem é validada. Avaliação clínica (source "assessment") não entra na sequência: vira ponto
- * de referência (status "clinica"). `period` limita as pesagens e a escolha da avaliação inicial.
+ * A 1ª pesagem é validada. Avaliação clínica (source "assessment") é ponto de referência (status "clinica", não entra na sequência
+ * validada), mas passa pelas mesmas duas regras contra a última pesagem validada: se destoa, vira inconsistente e sai da curva
+ * e da variação. Sem pesagem validada antes dela, fica como referência. `period` limita as pesagens e a escolha da avaliação inicial.
  */
 export function validateWeighings<T extends WeighingInput>(raw: readonly T[], period?: { from?: string | null; to?: string | null }): WeighingValidation<T> {
   const from = period?.from ? dayKey(period.from) : null;
@@ -122,15 +126,28 @@ export function validateWeighings<T extends WeighingInput>(raw: readonly T[], pe
   // Ordem de data; empate mantém a ordem recebida (sort estável).
   const sorted = inRange.map((w, i) => ({ w, i })).sort((a, b) => dayKey(a.w.date).localeCompare(dayKey(b.w.date)) || a.i - b.i).map((x) => x.w);
 
+  /** A pesagem `idx` volta à faixa da última validada logo depois (2 pesagens seguintes, até 60 dias)? */
+  const returnsToLine = (idx: number, ult: { weight: number }): boolean => {
+    const here = dayNum(sorted[idx]!.date);
+    for (let k = idx + 1; k <= idx + 2 && k < sorted.length; k++) {
+      const n = sorted[k]!;
+      if (dayNum(n.date) - here > SPIKE_WINDOW_DAYS) break;
+      if (Math.abs(n.weight - ult.weight) / ult.weight <= SALTO_MAX) return true;
+    }
+    return false;
+  };
+
   const items: WeighingResult<T>[] = [];
   let ult: WeighingResult<T> | null = null;
-  for (const w of sorted) {
+  for (let idx = 0; idx < sorted.length; idx++) {
+    const w = sorted[idx]!;
     const base = { input: w, date: dayKey(w.date), weight: w.weight };
-    if (w.source === "assessment") {
-      items.push({ ...base, status: "clinica", reason: null });
-      continue;
-    }
+    const clinical = w.source === "assessment";
     if (!ult) {
+      if (clinical) {
+        items.push({ ...base, status: "clinica", reason: null });
+        continue;
+      }
       const r: WeighingResult<T> = { ...base, status: "validado", reason: null };
       items.push(r);
       ult = r;
@@ -139,9 +156,14 @@ export function validateWeighings<T extends WeighingInput>(raw: readonly T[], pe
     const diff = w.weight - ult.weight;
     const dias = Math.max(dayNum(w.date) - dayNum(ult.date), 1);
     const salto = Math.abs(diff) / ult.weight;
-    if (salto > SALTO_MAX && Math.abs(diff) / dias > RITMO_MAX) {
+    const fastJump = salto > SALTO_MAX && Math.abs(diff) / dias > RITMO_MAX;
+    const spike = salto > SALTO_MAX && !fastJump && returnsToLine(idx, ult);
+    if (fastJump || spike) {
       const quando = dayNum(w.date) === dayNum(ult.date) ? "no mesmo dia" : `em ${dias} d`;
-      items.push({ ...base, status: "inconsistente", reason: `${diff > 0 ? "+" : "\u2212"}${kgText(diff)} kg ${quando} contra a última pesagem validada` });
+      const volta = spike ? ", e a pesagem seguinte volta à faixa anterior" : "";
+      items.push({ ...base, status: "inconsistente", reason: `${diff > 0 ? "+" : "\u2212"}${kgText(diff)} kg ${quando} contra a última pesagem validada${volta}` });
+    } else if (clinical) {
+      items.push({ ...base, status: "clinica", reason: null });
     } else if (dayKey(w.date) === ult.date && w.weight === ult.weight) {
       items.push({ ...base, status: "duplicado", reason: "Mesmo peso já registrado no dia" });
     } else {
@@ -209,35 +231,63 @@ export function coverage(daysWith: number, days: number, average?: string | null
 export interface VriDisplay {
   /** Número do VRI como texto, ou null sem pontuação. */
   scoreText: string | null;
-  /** "Alta", "Moderada"...; null quando o nível foi rebaixado a neutro ou não existe. */
+  /** "Alta", "Moderada"...; null quando a cobertura não sustenta o nível (abaixo de 30%) ou ele não existe. */
   levelLabel: string | null;
-  /** "indicativo" quando a cobertura não sustenta o número. */
+  /** "indicativo" quando a cobertura (dias com registro) está abaixo de 50%. */
   tag: "indicativo" | null;
   /** brand = destaque (nível alto confiável); neutral = cinza. */
   tone: "brand" | "neutral";
+  /** Nível escondido por cobertura abaixo de 30%. */
   downgraded: boolean;
+  /** "11 de 91 dias com registro", sempre que a cobertura for conhecida; null sem ela. */
+  coverageText: string | null;
 }
 const VRI_LABEL: Record<string, string> = { alta: "Alta", moderada: "Moderada", baixa: "Baixa", risco: "Risco", inativo: "Inativo" };
+/** "11 de 91 dias com registro" (singular com 1 dia). */
+export function coverageLabel(c: Pick<Coverage, "daysWith" | "days">): string {
+  return `${c.daysWith} de ${c.days} ${c.days === 1 ? "dia" : "dias"} com registro`;
+}
 /**
- * O VRI não pode aparecer como "Alta" com cobertura abaixo de 30% (Ernani: 92 com 12%). Nesse caso o número
- * continua, com a tag "indicativo", e o nível fica neutro (sem rótulo). Cobertura abaixo de 50% também
- * leva a tag, mas mantém o nível. `coveragePct` em 0 a 100; null = cobertura desconhecida (sem ajuste).
+ * Regra do guia para o VRI (Ernani: 92 com 12% de cobertura): o número nunca aparece sozinho.
+ *  - sempre mostra a cobertura em texto ("N de M dias com registro", `coverageText`);
+ *  - cobertura abaixo de 30%: sem nível (nem Alta, Média ou Baixa), só o número e a tag "indicativo";
+ *  - de 30% a menos de 50%: nível e tag "indicativo";
+ *  - 50% ou mais: nível, sem tag.
+ * `coverage` é a cobertura real (dias com registro no período; ver `coverage()`). Aceita também a porcentagem de 0 a 100
+ * (sem texto de dias); null/undefined = cobertura desconhecida, sem ajuste.
  */
-export function vriDisplay(score: number | null | undefined, level: string | null | undefined, coveragePct: number | null | undefined): VriDisplay {
+export function vriDisplay(score: number | null | undefined, level: string | null | undefined, cov: Pick<Coverage, "daysWith" | "days"> | number | null | undefined): VriDisplay {
   const scoreText = score === null || score === undefined || !Number.isFinite(score) ? null : String(Math.round(score));
   const key = (level ?? "").toLowerCase();
   const label = VRI_LABEL[key] ?? null;
-  const known = coveragePct !== null && coveragePct !== undefined && Number.isFinite(coveragePct);
-  const low = known && (coveragePct as number) < 30;
-  const weak = known && (coveragePct as number) < 50;
-  const downgraded = low && (key === "alta" || key === "");
+  const obj = cov !== null && cov !== undefined && typeof cov === "object" ? cov : null;
+  const pct = obj ? (obj.days > 0 ? (obj.daysWith / obj.days) * 100 : 0) : typeof cov === "number" && Number.isFinite(cov) ? cov : null;
+  const low = pct !== null && pct < 30;
+  const weak = pct !== null && pct < 50;
+  const downgraded = low && scoreText !== null;
   return {
     scoreText,
     levelLabel: downgraded ? null : label,
     tag: weak && scoreText !== null ? "indicativo" : null,
     tone: !downgraded && (key === "alta" || key === "moderada") ? "brand" : "neutral",
     downgraded,
+    coverageText: obj ? coverageLabel(obj) : null,
   };
+}
+
+/**
+ * Cobertura real do período para o VRI: dias DISTINTOS com qualquer registro (peso, hidratação, sono, treino, suplemento, atividade no app)
+ * entre `from` e `to` (inclusive), contra os dias corridos do período. Datas fora do período e repetidas no mesmo dia não contam.
+ */
+export function recordCoverage(dates: ReadonlyArray<string | null | undefined>, from: string, to: string): Coverage {
+  const a = brtDay(from);
+  const b = brtDay(to);
+  const days = new Set<string>();
+  for (const d of dates) {
+    const k = d ? brtDay(d) : "";
+    if (k && k >= a && k <= b) days.add(k);
+  }
+  return coverage(days.size, periodDays(a, b));
 }
 
 // ============================================================================ código do documento

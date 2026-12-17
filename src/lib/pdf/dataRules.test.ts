@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clean, coverage, docCode, fitWithin, fmtDateBR, fmtDateChip, fmtDateTimeBR, fmtDelta, fmtNumber, fmtPage, initialsOf, isBlank,
-  joinPresent, numUnit, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf,
+  joinPresent, numUnit, periodDays, present, cleanGenerated, validateWeighings, vriDisplay, compressImageForPdf, coverageLabel, recordCoverage,
 } from "./dataRules";
 
 const w = (date: string, weight: number, source?: string) => ({ date, weight, source });
@@ -76,6 +76,40 @@ describe("coverage", () => {
   });
 });
 
+describe("validateWeighings: pico que volta à linha (série do revisor, Quadro #3180 D228)", () => {
+  // 70,8 -> 78,4 -> 78,4 -> 68,9 com datas espaçadas: o 2º 78,4 vem 40 dias depois (0,19 kg/dia contra o 1º, mas contra a última VALIDADA
+  // a distância é maior e o ritmo cai abaixo de 0,15). Sem a regra da volta à linha ele passaria.
+  const serie = [w("2026-05-29", 70.8), w("2026-07-08", 78.4), w("2026-08-17", 78.4), w("2026-08-27", 68.9)];
+  it("marca os dois 78,4 como inconsistentes e mantém 70,8 e 68,9", () => {
+    const r = validateWeighings(serie);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "inconsistente", "inconsistente", "validado"]);
+    expect(r.inconsistent.map((i) => i.date)).toEqual(["2026-07-08", "2026-08-17"]);
+    expect(r.inconsistent[0]!.reason).toMatch(/\+7,6 kg em 40 d contra a última pesagem validada/);
+    expect(r.inconsistent[1]!.reason).toMatch(/volta à faixa anterior/);
+    expect(r.start).toEqual({ weight: 70.8, date: "2026-05-29", origin: "primeira_validada" });
+    expect(r.current).toEqual({ weight: 68.9, date: "2026-08-27" });
+    expect(r.delta).toBe(-1.9);
+  });
+  it("o mesmo 78,4 vindo de avaliação clínica também sai da curva e da variação (não fica como ponto preto)", () => {
+    const r = validateWeighings([w("2026-05-29", 70.8), w("2026-07-08", 78.4, "assessment"), w("2026-08-17", 78.4, "assessment"), w("2026-08-27", 68.9)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "inconsistente", "inconsistente", "validado"]);
+    expect(r.clinical).toHaveLength(0);
+    expect(r.delta).toBe(-1.9);
+  });
+  it("avaliação clínica coerente com a série continua ponto de referência", () => {
+    const r = validateWeighings([w("2026-05-29", 70.8), w("2026-07-08", 70.1, "assessment"), w("2026-08-27", 68.9)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "clinica", "validado"]);
+  });
+  it("mudança de patamar sem volta (perda real e contínua) não é marcada: 90 -> 85 -> 80 a cada 2 meses", () => {
+    const r = validateWeighings([w("2026-05-01", 90), w("2026-07-01", 85), w("2026-08-31", 80)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "validado", "validado"]);
+  });
+  it("salto de 7,6 kg em 40 dias sem volta (0,19 kg/dia e 10,7%) continua sendo marcado pela regra do ritmo", () => {
+    const r = validateWeighings([w("2026-05-29", 70.8), w("2026-07-08", 78.4)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "inconsistente"]);
+  });
+});
+
 describe("vriDisplay", () => {
   it("não mostra 'Alta' com cobertura abaixo de 30%: número com 'indicativo' e nível neutro (Ernani 92 com 12%)", () => {
     const v = vriDisplay(92, "alta", 12);
@@ -98,8 +132,36 @@ describe("vriDisplay", () => {
   it("sem pontuação, sem tag", () => {
     expect(vriDisplay(null, null, 10)).toMatchObject({ scoreText: null, tag: null, levelLabel: null });
   });
-  it("nível baixo com cobertura baixa continua baixo", () => {
-    expect(vriDisplay(30, "baixa", 10)).toMatchObject({ levelLabel: "Baixa", downgraded: false });
+  it("cobertura abaixo de 30% não mostra nível nenhum, nem Baixa: só o número e 'indicativo'", () => {
+    expect(vriDisplay(30, "baixa", 10)).toMatchObject({ scoreText: "30", levelLabel: null, tag: "indicativo", downgraded: true });
+    expect(vriDisplay(55, "moderada", 29.9)).toMatchObject({ levelLabel: null, tag: "indicativo" });
+  });
+  it("fronteiras: 30% mostra nível com tag; 50% mostra nível sem tag", () => {
+    expect(vriDisplay(87, "alta", 30)).toMatchObject({ levelLabel: "Alta", tag: "indicativo", downgraded: false });
+    expect(vriDisplay(87, "alta", 49.9)).toMatchObject({ levelLabel: "Alta", tag: "indicativo" });
+    expect(vriDisplay(87, "alta", 50)).toMatchObject({ levelLabel: "Alta", tag: null });
+  });
+  it("com a cobertura real (dias com registro) sempre traz o texto 'N de M dias com registro'", () => {
+    const low = vriDisplay(87, "alta", coverage(4, 30));
+    expect(low).toMatchObject({ scoreText: "87", levelLabel: null, tag: "indicativo", coverageText: "4 de 30 dias com registro" });
+    const mid = vriDisplay(87, "alta", coverage(12, 30));
+    expect(mid).toMatchObject({ levelLabel: "Alta", tag: "indicativo", coverageText: "12 de 30 dias com registro" });
+    const ok = vriDisplay(87, "alta", coverage(20, 30));
+    expect(ok).toMatchObject({ levelLabel: "Alta", tag: null, coverageText: "20 de 30 dias com registro" });
+    expect(coverageLabel({ daysWith: 1, days: 1 })).toBe("1 de 1 dia com registro");
+  });
+});
+
+describe("recordCoverage", () => {
+  it("conta dias distintos com registro dentro do período; repetidos e fora do período não contam", () => {
+    const c = recordCoverage(["2026-12-01T10:00:00Z", "2026-12-01T20:00:00Z", "2026-12-03", "2026-11-20", "2027-01-05", null, undefined, ""], "2026-12-01", "2026-12-10");
+    expect(c.daysWith).toBe(2);
+    expect(c.days).toBe(10);
+    expect(coverageLabel(c)).toBe("2 de 10 dias com registro");
+    expect(vriDisplay(87, "alta", c)).toMatchObject({ levelLabel: null, tag: "indicativo" });
+  });
+  it("usa o dia de Brasília: 23h de 02/12 em Brasília (02h UTC de 03/12) conta como 02/12", () => {
+    expect(recordCoverage(["2026-12-03T02:00:00Z"], "2026-12-02", "2026-12-02").daysWith).toBe(1);
   });
 });
 
