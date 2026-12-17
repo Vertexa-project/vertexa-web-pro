@@ -11,7 +11,7 @@ import { FONT, TOKENS } from "./theme";
 
 const s = StyleSheet.create({
   // Faixa em fluxo (logo abaixo do cabeçalho): não cobre título nem conteúdo, empurra o resto para baixo.
-  demo: { textAlign: "center", fontFamily: FONT.mono, fontSize: 7.4, letterSpacing: 0.6, color: TOKENS.white, backgroundColor: TOKENS.inverse, paddingVertical: 4, borderRadius: 3, marginBottom: 4 },
+  demo: { textAlign: "center", fontFamily: FONT.mono, fontSize: 7.4, letterSpacing: 0.6, lineHeight: 1.3, color: TOKENS.white, backgroundColor: TOKENS.inverse, paddingVertical: 5, borderRadius: 3, marginBottom: 4 },
   mark: { position: "absolute", top: 330, left: 20, width: 555, textAlign: "center", fontFamily: FONT.body, fontWeight: 300, fontSize: 52, color: TOKENS.line, opacity: 0.6, transform: "rotate(-30deg)" },
   body: { fontSize: 10, lineHeight: 1.55 },
 });
@@ -48,7 +48,7 @@ export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand
           <View style={{ marginTop: 14 }}>
             <Table
               // O número do item numa coluna só dele (sem "1." colado ao nome: o ponto ficava solto quando o dígito não saía).
-              columns={isReceita ? [{ key: "i", label: "", flex: 0.35 }, { key: "n", label: "Prescrição", flex: 3 }, { key: "d", label: "Dose e posologia", flex: 3 }, { key: "q", label: "Qtd.", align: "right" }] : [{ key: "i", label: "", flex: 0.35 }, { key: "n", label: "Itens solicitados", flex: 5 }]}
+              columns={isReceita ? [{ key: "i", label: "", flex: 0.25 }, { key: "n", label: "Prescrição", flex: 3 }, { key: "d", label: "Dose e posologia", flex: 3 }, { key: "q", label: "Qtd.", align: "right" }] : [{ key: "i", label: "", flex: 0.25 }, { key: "n", label: "Itens solicitados", flex: 5 }]}
               rows={doc.items.map((it, i) => ({ i: String(i + 1), n: it.name, d: isReceita ? joinPresent([it.dose, it.posology]) ?? "" : "", q: isReceita ? it.quantity : "" }))}
             />
           </View>
