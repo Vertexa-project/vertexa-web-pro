@@ -1,0 +1,112 @@
+{
+ "observacao": "Modelos iniciais de orientação para o profissional reaproveitar. Texto entre colchetes é preenchido por ele. Todo conteúdo clínico precisa ser revisado e aprovado pela equipe antes de entrar no app.",
+ "modelos": {
+  "Geral": [
+   {
+    "emoji": "💧",
+    "titulo": "Água",
+    "texto": "Beba [X] L por dia, em pequenos goles ao longo do dia."
+   },
+   {
+    "emoji": "🥄",
+    "titulo": "Medidas caseiras",
+    "texto": "Use sempre os mesmos utensílios. Colher de sopa = 15 ml, xícara = 240 ml."
+   },
+   {
+    "emoji": "🔁",
+    "titulo": "Trocas",
+    "texto": "Troque só entre as opções da mesma refeição."
+   },
+   {
+    "emoji": "📞",
+    "titulo": "Quando falar com a equipe",
+    "texto": "Fome persistente, mal-estar ou dificuldade de seguir o plano. Retorno em [data]."
+   }
+  ],
+  "Hipertrofia": [
+   {
+    "emoji": "🏋️",
+    "titulo": "Pré-treino",
+    "texto": "Faça uma refeição com carboidrato e proteína de 1 a 2 h antes do treino."
+   },
+   {
+    "emoji": "💪",
+    "titulo": "Pós-treino",
+    "texto": "Proteína distribuída ao longo do dia; o pós-treino é uma das refeições."
+   },
+   {
+    "emoji": "😴",
+    "titulo": "Sono",
+    "texto": "Durma de 7 a 9 h. Recuperação também é treino."
+   }
+  ],
+  "Emagrecimento": [
+   {
+    "emoji": "🍽️",
+    "titulo": "Prato",
+    "texto": "Metade do prato com vegetais, um quarto proteína, um quarto carboidrato."
+   },
+   {
+    "emoji": "🐢",
+    "titulo": "Ritmo",
+    "texto": "Coma devagar e pare quando estiver satisfeito."
+   },
+   {
+    "emoji": "🛒",
+    "titulo": "Compras",
+    "texto": "Tenha em casa as opções do plano para não depender de improviso."
+   }
+  ],
+  "Gestação": [
+   {
+    "emoji": "🤢",
+    "titulo": "Enjoo",
+    "texto": "Porções menores, preparações frias ou mornas, pouco cheiro."
+   },
+   {
+    "emoji": "🧼",
+    "titulo": "Segurança alimentar",
+    "texto": "Leite e queijos pasteurizados, carnes e ovos bem cozidos, vegetais higienizados."
+   },
+   {
+    "emoji": "☕️",
+    "titulo": "Cafeína",
+    "texto": "Até 200 mg por dia. Evite álcool."
+   }
+  ],
+  "Hipertensão": [
+   {
+    "emoji": "🧂",
+    "titulo": "Sal",
+    "texto": "Até [X] g de sal por dia. Prefira temperos naturais."
+   },
+   {
+    "emoji": "🏷️",
+    "titulo": "Rótulos",
+    "texto": "Evite embutidos, caldos prontos e ultraprocessados com muito sódio."
+   },
+   {
+    "emoji": "🩺",
+    "titulo": "Pressão",
+    "texto": "Meça nos horários combinados e anote."
+   }
+  ],
+  "Diabetes": [
+   {
+    "emoji": "🍞",
+    "titulo": "Carboidratos",
+    "texto": "Mantenha as quantidades e os horários do plano."
+   },
+   {
+    "emoji": "🩸",
+    "titulo": "Glicemia",
+    "texto": "Meça nos horários combinados e anote."
+   },
+   {
+    "emoji": "🍬",
+    "titulo": "Hipoglicemia",
+    "texto": "Se sentir tremor, suor frio ou tontura, siga a orientação da equipe."
+   }
+  ]
+ }
+}

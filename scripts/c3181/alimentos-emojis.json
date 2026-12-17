@@ -1,0 +1,912 @@
+{
+ "observacao": "Emojis padrão por alimento e por refeição. O profissional pode trocar. Nutrientes vêm da base TACO e dos rótulos; os campos vazios são preenchidos na importação, nunca pela IA.",
+ "refeicoes": [
+  {
+   "refeicao": "Café da manhã",
+   "emoji": "☕️"
+  },
+  {
+   "refeicao": "Lanche da manhã",
+   "emoji": "🍎"
+  },
+  {
+   "refeicao": "Almoço",
+   "emoji": "🍽️"
+  },
+  {
+   "refeicao": "Lanche da tarde",
+   "emoji": "🍌"
+  },
+  {
+   "refeicao": "Pré-treino",
+   "emoji": "⚡️"
+  },
+  {
+   "refeicao": "Pós-treino",
+   "emoji": "💪"
+  },
+  {
+   "refeicao": "Jantar",
+   "emoji": "🌙"
+  },
+  {
+   "refeicao": "Ceia",
+   "emoji": "🫖"
+  },
+  {
+   "refeicao": "Extra",
+   "emoji": "🥛"
+  }
+ ],
+ "alimentos": [
+  {
+   "nome": "Pão francês",
+   "emoji": "🥖",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 unidade pequena (50 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Pão integral",
+   "emoji": "🍞",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 fatia (25 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Pão de hambúrguer",
+   "emoji": "🍔",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 unidade (50 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Tapioca",
+   "emoji": "🫓",
+   "categoria": "pães e cereais",
+   "medida_padrao": "2 col. de sopa de goma (40 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Rap10 / wrap",
+   "emoji": "🌯",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 disco (rótulo)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Aveia em flocos",
+   "emoji": "🌾",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 col. de sopa rasa (10 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Cereal sem açúcar",
+   "emoji": "🥣",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 xícara (30 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Granola",
+   "emoji": "🥣",
+   "categoria": "pães e cereais",
+   "medida_padrao": "2 col. de sopa (20 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Cuscuz de milho",
+   "emoji": "🌽",
+   "categoria": "pães e cereais",
+   "medida_padrao": "1 fatia (100 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Arroz branco cozido",
+   "emoji": "🍚",
+   "categoria": "arroz, massas e tubérculos",
+   "medida_padrao": "1 col. de sopa (25 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Arroz integral cozido",
+   "emoji": "🍚",
+   "categoria": "arroz, massas e tubérculos",
+   "medida_padrao": "1 col. de sopa (25 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Macarrão cozido",
+   "emoji": "🍝",
+   "categoria": "arroz, massas e tubérculos",
+   "medida_padrao": "1 xícara (150 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Batata inglesa cozida",
+   "emoji": "🥔",
+   "categoria": "arroz, massas e tubérculos",
+   "medida_padrao": "1 col. cheia (30 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Batata-doce cozida",
+   "emoji": "🍠",
+   "categoria": "arroz, massas e tubérculos",
+   "medida_padrao": "1 col. cheia (40 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Mandioca cozida",
+   "emoji": "🥔",
+   "categoria": "arroz, massas e tubérculos",
+   "medida_padrao": "1 pedaço (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Feijão cozido",
+   "emoji": "🫘",
+   "categoria": "leguminosas",
+   "medida_padrao": "1 concha pequena (80 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Grão-de-bico",
+   "emoji": "🫘",
+   "categoria": "leguminosas",
+   "medida_padrao": "2 col. de sopa (40 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Lentilha",
+   "emoji": "🫘",
+   "categoria": "leguminosas",
+   "medida_padrao": "2 col. de sopa (40 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Frango grelhado",
+   "emoji": "🍗",
+   "categoria": "proteínas",
+   "medida_padrao": "1 filé pequeno (70 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Frango desfiado",
+   "emoji": "🍗",
+   "categoria": "proteínas",
+   "medida_padrao": "1 col. cheia (25 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Carne bovina magra",
+   "emoji": "🥩",
+   "categoria": "proteínas",
+   "medida_padrao": "1 bife pequeno (80 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Carne moída magra",
+   "emoji": "🥩",
+   "categoria": "proteínas",
+   "medida_padrao": "1 col. cheia (25 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Hambúrguer caseiro",
+   "emoji": "🥩",
+   "categoria": "proteínas",
+   "medida_padrao": "1 unidade (90 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Peixe branco",
+   "emoji": "🐟",
+   "categoria": "proteínas",
+   "medida_padrao": "1 filé (100 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Salmão",
+   "emoji": "🐟",
+   "categoria": "proteínas",
+   "medida_padrao": "1 posta (100 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Atum em água",
+   "emoji": "🐟",
+   "categoria": "proteínas",
+   "medida_padrao": "1 lata drenada (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Ovo inteiro",
+   "emoji": "🥚",
+   "categoria": "proteínas",
+   "medida_padrao": "1 unidade (50 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Clara de ovo",
+   "emoji": "🥚",
+   "categoria": "proteínas",
+   "medida_padrao": "1 clara (33 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Peito de peru",
+   "emoji": "🦃",
+   "categoria": "proteínas",
+   "medida_padrao": "2 fatias (30 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Tofu",
+   "emoji": "🧈",
+   "categoria": "proteínas",
+   "medida_padrao": "1 fatia (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Leite integral",
+   "emoji": "🥛",
+   "categoria": "laticínios",
+   "medida_padrao": "1 copo (200 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Leite desnatado",
+   "emoji": "🥛",
+   "categoria": "laticínios",
+   "medida_padrao": "1 copo (200 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Iogurte natural",
+   "emoji": "🥛",
+   "categoria": "laticínios",
+   "medida_padrao": "1 pote (170 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Iogurte proteico",
+   "emoji": "🥤",
+   "categoria": "laticínios",
+   "medida_padrao": "1 unidade (rótulo)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Queijo minas frescal",
+   "emoji": "🧀",
+   "categoria": "laticínios",
+   "medida_padrao": "1 fatia (30 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Queijo muçarela",
+   "emoji": "🧀",
+   "categoria": "laticínios",
+   "medida_padrao": "1 fatia (20 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Requeijão light",
+   "emoji": "🧀",
+   "categoria": "laticínios",
+   "medida_padrao": "1 col. de sopa (15 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Whey protein",
+   "emoji": "💪",
+   "categoria": "suplementos",
+   "medida_padrao": "1 medidor (rótulo)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Creatina",
+   "emoji": "💪",
+   "categoria": "suplementos",
+   "medida_padrao": "1 dose (rótulo)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Banana",
+   "emoji": "🍌",
+   "categoria": "frutas",
+   "medida_padrao": "1 unidade pequena (80 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Maçã",
+   "emoji": "🍎",
+   "categoria": "frutas",
+   "medida_padrao": "1 unidade (130 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Mamão",
+   "emoji": "🍈",
+   "categoria": "frutas",
+   "medida_padrao": "1 xícara picada (150 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Laranja",
+   "emoji": "🍊",
+   "categoria": "frutas",
+   "medida_padrao": "1 unidade média (130 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Morango",
+   "emoji": "🍓",
+   "categoria": "frutas",
+   "medida_padrao": "10 unidades (120 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Uva",
+   "emoji": "🍇",
+   "categoria": "frutas",
+   "medida_padrao": "1 cacho pequeno (100 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Abacaxi",
+   "emoji": "🍍",
+   "categoria": "frutas",
+   "medida_padrao": "1 fatia (100 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Manga",
+   "emoji": "🥭",
+   "categoria": "frutas",
+   "medida_padrao": "½ unidade (100 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Melancia",
+   "emoji": "🍉",
+   "categoria": "frutas",
+   "medida_padrao": "1 fatia (200 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Kiwi",
+   "emoji": "🥝",
+   "categoria": "frutas",
+   "medida_padrao": "1 unidade (75 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Pera",
+   "emoji": "🍐",
+   "categoria": "frutas",
+   "medida_padrao": "1 unidade (130 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Abacate",
+   "emoji": "🥑",
+   "categoria": "frutas",
+   "medida_padrao": "2 col. de sopa (45 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Açaí sem açúcar",
+   "emoji": "🫐",
+   "categoria": "frutas",
+   "medida_padrao": "1 tigela pequena (rótulo)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Legumes cozidos",
+   "emoji": "🥦",
+   "categoria": "vegetais",
+   "medida_padrao": "3 col. de sopa (90 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Brócolis",
+   "emoji": "🥦",
+   "categoria": "vegetais",
+   "medida_padrao": "3 ramos (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Cenoura",
+   "emoji": "🥕",
+   "categoria": "vegetais",
+   "medida_padrao": "3 col. de sopa (40 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Tomate",
+   "emoji": "🍅",
+   "categoria": "vegetais",
+   "medida_padrao": "4 rodelas (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Pepino",
+   "emoji": "🥒",
+   "categoria": "vegetais",
+   "medida_padrao": "½ unidade (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Folhas verdes",
+   "emoji": "🥬",
+   "categoria": "vegetais",
+   "medida_padrao": "1 prato de sobremesa",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Abobrinha",
+   "emoji": "🥒",
+   "categoria": "vegetais",
+   "medida_padrao": "3 col. de sopa (60 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Milho",
+   "emoji": "🌽",
+   "categoria": "vegetais",
+   "medida_padrao": "2 col. de sopa (40 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Azeite de oliva",
+   "emoji": "🫒",
+   "categoria": "gorduras",
+   "medida_padrao": "1 col. de chá (5 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Castanha-do-pará",
+   "emoji": "🌰",
+   "categoria": "oleaginosas",
+   "medida_padrao": "2 unidades (8 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Castanha de caju",
+   "emoji": "🥜",
+   "categoria": "oleaginosas",
+   "medida_padrao": "10 unidades (15 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Amendoim",
+   "emoji": "🥜",
+   "categoria": "oleaginosas",
+   "medida_padrao": "1 col. de sopa (15 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Pasta de amendoim",
+   "emoji": "🥜",
+   "categoria": "oleaginosas",
+   "medida_padrao": "1 col. de sopa (15 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Chia",
+   "emoji": "🌱",
+   "categoria": "sementes",
+   "medida_padrao": "1 col. de sopa (10 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Mel",
+   "emoji": "🍯",
+   "categoria": "açúcares",
+   "medida_padrao": "1 col. de chá (7 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Chocolate 70%",
+   "emoji": "🍫",
+   "categoria": "açúcares",
+   "medida_padrao": "2 quadradinhos (10 g)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Café sem açúcar",
+   "emoji": "☕️",
+   "categoria": "bebidas",
+   "medida_padrao": "1 xícara (50 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Chá sem açúcar",
+   "emoji": "🍵",
+   "categoria": "bebidas",
+   "medida_padrao": "1 xícara (200 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Água",
+   "emoji": "💧",
+   "categoria": "bebidas",
+   "medida_padrao": "1 copo (250 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Água de coco",
+   "emoji": "🥥",
+   "categoria": "bebidas",
+   "medida_padrao": "1 copo (200 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Suco natural",
+   "emoji": "🧃",
+   "categoria": "bebidas",
+   "medida_padrao": "1 copo (200 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Barra de proteína",
+   "emoji": "🍫",
+   "categoria": "suplementos",
+   "medida_padrao": "1 unidade (rótulo)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Sopa caseira",
+   "emoji": "🍲",
+   "categoria": "preparações",
+   "medida_padrao": "1 prato fundo (300 ml)",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Omelete",
+   "emoji": "🍳",
+   "categoria": "preparações",
+   "medida_padrao": "2 ovos",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Salada completa",
+   "emoji": "🥗",
+   "categoria": "preparações",
+   "medida_padrao": "1 prato",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Sanduíche natural",
+   "emoji": "🥪",
+   "categoria": "preparações",
+   "medida_padrao": "1 unidade",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  },
+  {
+   "nome": "Panqueca de aveia",
+   "emoji": "🥞",
+   "categoria": "preparações",
+   "medida_padrao": "1 unidade",
+   "kcal_100": null,
+   "proteina_100": null,
+   "carbo_100": null,
+   "gordura_100": null,
+   "fonte": "TACO ou rótulo: preencher na importação"
+  }
+ ]
+}

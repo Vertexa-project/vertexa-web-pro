@@ -1,0 +1,4 @@
+Twemoji graphics (72x72 PNG), Copyright Twitter, Inc and other contributors, fork jdecked/twemoji.
+Licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Source: https://github.com/jdecked/twemoji
+Usados no plano alimentar compartilhavel (Quadro #3181); sem CDN, servidos do proprio dominio.

@@ -1,0 +1,146 @@
+// Separa o plano alimentar ATIVO (refeição com itens em texto + alternativas) em refeições, horários, opções A/B/C e itens ligados à base (Quadro #3181).
+// Cada "Opção 2" vira uma opção de verdade; itens iguais em todas as opções viram "Em todas"; nome ambíguo na base vira SUGESTÃO a confirmar.
+import { matchFood } from "./foodMatch";
+import { mealEmojiFor } from "./library";
+import { normalizeName } from "./normalize";
+import { parseItemLine } from "./parseText";
+import { MAX_OPTIONS, OPTION_LETTERS } from "./types";
+import type { Food, ShareItem, ShareMeal, ShareOption } from "./types";
+
+/** Refeição do plano ativo, como a aba Plano alimentar lê do banco (types/db Meal). */
+export interface SourceMeal {
+  id?: string;
+  time: string | null;
+  name: string | null;
+  items: string[] | null;
+  calories: number | null;
+  order_index?: number | null;
+  options?: Array<{ items: string[]; calories: number | null }> | null;
+}
+
+/** Item que o profissional precisa confirmar: o nome bate com mais de um alimento (ou só parece com algum). */
+export interface PendingLink {
+  mealId: string;
+  itemId: string;
+  texto: string;
+  suggestions: Food[];
+}
+
+export interface SplitResult {
+  refeicoes: ShareMeal[];
+  pending: PendingLink[];
+  stats: { items: number; linked: number; suggested: number; free: number };
+}
+
+export type IdFactory = () => string;
+
+export function defaultIdFactory(): IdFactory {
+  let n = 0;
+  return () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `id-${Date.now().toString(36)}-${(n++).toString(36)}`);
+}
+
+/** "Opção 2", "Opção 2:", "Opção 2 - Whey - 30 g", "Opcao 3)". */
+const OPTION_MARK = /^\s*(?:[-–•*·▪]\s*)?op[cç][aã]o\s*(\d{1,2})\b\s*[:.)\-–—]?\s*(.*)$/i;
+const OR_LINE = /^\s*(?:[-–•*·▪]\s*)?ou\s*$/i;
+const EXTRA_NAME = /\b(extra|livre|a vontade|à vontade)\b/i;
+
+function cleanLines(items: string[] | null | undefined): string[] {
+  return (items ?? []).filter((x): x is string => typeof x === "string" && x.trim() !== "");
+}
+
+/** Divide as linhas de uma refeição em grupos de opções: marcas "Opção N" e linhas "ou" abrem nova opção. */
+export function groupOptionLines(lines: string[]): string[][] {
+  const groups: string[][] = [[]];
+  for (const raw of lines) {
+    const m = OPTION_MARK.exec(raw);
+    if (m) {
+      if (groups[groups.length - 1].length > 0) groups.push([]);
+      if (m[2].trim()) groups[groups.length - 1].push(m[2].trim());
+      continue;
+    }
+    if (OR_LINE.test(raw)) {
+      if (groups[groups.length - 1].length > 0) groups.push([]);
+      continue;
+    }
+    groups[groups.length - 1].push(raw);
+  }
+  return groups.filter((g) => g.length > 0);
+}
+
+function itemKey(it: ShareItem): string {
+  return [normalizeName(it.nome), it.quantidade ?? "", it.unidade, normalizeName(it.medida_caseira)].join("|");
+}
+
+function optionName(items: ShareItem[]): string {
+  const names = items.slice(0, 2).map((i) => i.nome.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return names.join(" e ").slice(0, 60);
+}
+
+export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory = defaultIdFactory()): SplitResult {
+  const pending: PendingLink[] = [];
+  const stats = { items: 0, linked: 0, suggested: 0, free: 0 };
+  const ordered = [...meals].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+
+  const refeicoes: ShareMeal[] = ordered.map((src, idx) => {
+    const mealId = newId();
+    const groups = groupOptionLines(cleanLines(src.items));
+    // alternativas já estruturadas (meal.options): cada uma é uma opção a mais
+    for (const alt of src.options ?? []) {
+      const lines = cleanLines(alt.items);
+      if (lines.length) groups.push(lines);
+    }
+    const limited = groups.slice(0, MAX_OPTIONS);
+
+    const toItem = (text: string): ShareItem => {
+      const p = parseItemLine(text);
+      const id = newId();
+      stats.items += 1;
+      const base: ShareItem = { id, nome: p?.nome ?? text.trim(), alimento_id: null, quantidade: p?.quantidade ?? null, unidade: p?.unidade ?? "g", medida_caseira: p?.medida_caseira ?? "" };
+      const m = matchFood(base.nome, foods);
+      if (m.status === "linked" && m.food) {
+        stats.linked += 1;
+        return { ...base, alimento_id: m.food.id, nome: m.food.name };
+      }
+      if (m.status === "suggest") {
+        stats.suggested += 1;
+        pending.push({ mealId, itemId: id, texto: base.nome, suggestions: m.suggestions });
+      } else stats.free += 1;
+      return base;
+    };
+
+    const parsed = limited.map((lines) => lines.map(toItem));
+    let opcoes: ShareOption[] = parsed.map((itens, i) => ({ letra: OPTION_LETTERS[i], nome: optionName(itens), incluida: true, ordem: i, itens }));
+
+    // itens iguais em TODAS as opções (com pelo menos 2) vão para "Em todas"; se alguma opção ficaria vazia, nada é separado
+    let comuns: ShareItem[] = [];
+    if (opcoes.length >= 2) {
+      const keysEach = opcoes.map((o) => new Set(o.itens.map(itemKey)));
+      const common = new Set([...keysEach[0]].filter((k) => keysEach.every((s) => s.has(k))));
+      const rest = opcoes.map((o) => o.itens.filter((it) => !common.has(itemKey(it))));
+      if (common.size > 0 && rest.every((r) => r.length > 0)) {
+        const seen = new Set<string>();
+        comuns = opcoes[0].itens.filter((it) => {
+          const k = itemKey(it);
+          if (!common.has(k) || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        opcoes = opcoes.map((o, i) => ({ ...o, nome: optionName(rest[i]), itens: rest[i] }));
+      }
+    }
+
+    const nome = src.name?.trim() || `Refeição ${idx + 1}`;
+    return {
+      id: mealId,
+      nome,
+      horario: (src.time ?? "").trim().slice(0, 5),
+      emoji: mealEmojiFor(nome),
+      ordem: idx,
+      itens_comuns: comuns,
+      opcoes,
+      ...(EXTRA_NAME.test(nome) ? { extra: true } : {}),
+    };
+  });
+
+  return { refeicoes, pending, stats };
+}
