@@ -5,6 +5,7 @@
  * do pedido de exames, VRI com cobertura, pesagem inconsistente e série vazia do treino.
  */
 import { describe, expect, it, vi } from "vitest";
+import { Document, Page } from "@react-pdf/renderer";
 
 vi.hoisted(() => {
   process.env.PDF_PREVIEW_BRAND = "#0E7490"; // cor da clínica de teste (azul-petróleo); lida pelas fixtures
@@ -261,7 +262,7 @@ describe("VRI com cobertura nos PDFs", () => {
 });
 
 describe("peso inconsistente no Relatório de Evolução", () => {
-  it("78,4 kg entre 70,8 e 68,9: × fora do traço, legenda, nota com data, peso e motivo; variação só com as validadas", async () => {
+  it("regra do guia: 78,4 (08/07) e 68,9 (27/08) com × fora do traço, legenda, nota com data, peso e motivo; variação só com as validadas", async () => {
     const pts = [
       { date: "2026-05-29T10:00:00Z", weight: 70.8, source: "app" as const, method: null },
       { date: "2026-07-08T10:00:00Z", weight: 78.4, source: "app" as const, method: null },
@@ -272,9 +273,11 @@ describe("peso inconsistente no Relatório de Evolução", () => {
     const text = flat(await render(<EvolutionReportDoc data={d} />));
     expect(text).toContain("× pesagem inconsistente, fora do cálculo");
     expect(text).toMatch(/× 08\/07\/2026 · 78,4 kg · \+7,6 kg em 40 d contra a última pesagem validada/);
-    expect(text).toMatch(/× 17\/08\/2026 · 78,4 kg/);
+    expect(text).toMatch(/× 27\/08\/2026 · 68,9 kg · −9,5 kg em 10 d contra a última pesagem validada/);
+    expect(text).not.toMatch(/× 17\/08\/2026/); // 80 dias depois de 70,8: 0,095 kg/dia, abaixo de 0,15, vale
+    expect(text).not.toMatch(/volta à faixa/);
     expect(text).toContain("2 pesagens inconsistentes fora do cálculo");
-    expect(text).toMatch(/−1,9/); // variação 70,8 -> 68,9 só com as validadas
+    expect(text).toMatch(/\+7,6 kg/); // variação 70,8 -> 78,4 (17/08) só com as validadas
   }, 60000);
 });
 
@@ -288,4 +291,24 @@ describe("treino", () => {
     const flat = lines.join("\n");
     expect(flat).toContain("Alongamento final");
   }, 60000);
+});
+
+describe("segundo PDF da mesma sessão (cache de glifo do fontkit, Quadro #3180 D232)", () => {
+  it("o ponto final continua no texto e a quebra não parte palavra depois de outro PDF já gerado", async () => {
+    const T =
+      "Paciente em acompanhamento para tratamento de redução de gordura corporal, com objetivo de emagrecimento. Exame indicado para avaliação inicial e acompanhamento da composição corporal, monitorização da preservação de massa magra durante o emagrecimento e orientação dos ajustes nutricionais e do treinamento físico. Medida recente de peso registrada em 16/10/2026 foi 70,3 kg.";
+    // 1º PDF da sessão, sem ponto e com reticências: o "…" (composto de 3 pontos) é embutido e o subset pede o glifo do ponto sem caractere.
+    for (const w of [300, 400, 500, 600]) {
+      await render(<Document><Page size="A4" style={{ fontFamily: "Geist", fontWeight: w }}><Text>Primeiro documento inicial…</Text></Page></Document>);
+    }
+    await render(<Document><Page size="A4" style={{ fontFamily: "GeistMono" }}><Text>Primeiro inicial…</Text></Page></Document>);
+    const blocks = [{ ...F.EXAM_BLOCKS[0], justification: T }];
+    const text = flat(await render(<ExamRequestPdf doc={F.DOC_EXAMES} blocks={blocks} />));
+    expect(text).toContain("emagrecimento. Exame indicado");
+    expect(text).toContain("físico. Medida recente");
+    expect(text).toContain("E78.5");
+    const ok = new Set(words(T));
+    const justif = words(text.slice(text.indexOf("Paciente em"), text.indexOf("70,3 kg")));
+    expect(justif.filter((w) => !ok.has(w))).toEqual([]);
+  }, 120000);
 });

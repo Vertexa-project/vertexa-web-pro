@@ -98,7 +98,6 @@ export interface WeighingValidation<T extends WeighingInput = WeighingInput> {
 
 const SALTO_MAX = 0.05; // 5% contra a última validada
 const RITMO_MAX = 0.15; // kg por dia
-const SPIKE_WINDOW_DAYS = 60; // janela da "volta à linha"
 
 const dayKey = (s: string): string => s.slice(0, 10);
 const dayNum = (s: string): number => {
@@ -111,12 +110,11 @@ const kgText = (n: number): string => Math.abs(n).toLocaleString("pt-BR", { mini
  * Regra do guia, antes de qualquer variação, ritmo ou meta. Para cada pesagem em ordem de data:
  *   ult = última pesagem VALIDADA; dias = max(dif em dias, 1); salto = |peso - ult.peso| / ult.peso
  *   salto > 5% e |dif| / dias > 0,15 kg/dia  => inconsistente (fora da curva)
- *   salto > 5% e uma das próximas 2 pesagens (até 60 dias depois) volta a até 5% da `ult` => inconsistente (pico que volta à
- *     linha, mesmo devagar: 70,8 → 78,4 → 78,4 → 68,9 com 40 dias entre as duas de 78,4 passaria pelo ritmo, mas não pela volta)
+ *   (só essa regra, como no guia: sem critério extra de "volta à linha"; Quadro #3180 D232)
  *   mesma data e mesmo peso que a validada anterior, ou pesagem do app no dia de uma avaliação coerente => duplicado (vale a avaliação)
  *   senão => validado
  * A 1ª pesagem é validada. Avaliação clínica (source "assessment") passa pelas MESMAS regras, na mesma série e na ordem da data,
- * contra a última pesagem aceita: se destoa (salto > 5% e > 0,15 kg/dia, ou pico que volta), vira inconsistente e sai da curva e da
+ * contra a última pesagem aceita: se destoa (salto > 5% e > 0,15 kg/dia), vira inconsistente e sai da curva e da
  * variação, mesmo sendo avaliação, e não vira a referência da próxima (que então volta à tendência sem ser marcada). Se é coerente, fica
  * como ponto de referência (status "clinica") e a próxima pesagem compara com ela. A 1ª avaliação ou pesagem do período é a base da série. `period` limita as pesagens e a escolha da avaliação inicial.
  */
@@ -130,16 +128,6 @@ export function validateWeighings<T extends WeighingInput>(raw: readonly T[], pe
     .sort((a, b) => dayKey(a.w.date).localeCompare(dayKey(b.w.date)) || Number(b.w.source === "assessment") - Number(a.w.source === "assessment") || a.i - b.i)
     .map((x) => x.w);
 
-  /** A pesagem `idx` volta à faixa da última validada logo depois (2 pesagens seguintes, até 60 dias)? */
-  const returnsToLine = (idx: number, ult: { weight: number }): boolean => {
-    const here = dayNum(sorted[idx]!.date);
-    for (let k = idx + 1; k <= idx + 2 && k < sorted.length; k++) {
-      const n = sorted[k]!;
-      if (dayNum(n.date) - here > SPIKE_WINDOW_DAYS) break;
-      if (Math.abs(n.weight - ult.weight) / ult.weight <= SALTO_MAX) return true;
-    }
-    return false;
-  };
 
   const items: WeighingResult<T>[] = [];
   let ult: WeighingResult<T> | null = null;
@@ -158,11 +146,9 @@ export function validateWeighings<T extends WeighingInput>(raw: readonly T[], pe
     const dias = Math.max(dayNum(w.date) - dayNum(ult.date), 1);
     const salto = Math.abs(diff) / ult.weight;
     const fastJump = salto > SALTO_MAX && Math.abs(diff) / dias > RITMO_MAX;
-    const spike = salto > SALTO_MAX && !fastJump && returnsToLine(idx, ult);
-    if (fastJump || spike) {
+    if (fastJump) {
       const quando = dayNum(w.date) === dayNum(ult.date) ? "no mesmo dia" : `em ${dias} d`;
-      const volta = spike ? ", e a pesagem seguinte volta à faixa anterior" : "";
-      items.push({ ...base, status: "inconsistente", reason: `${diff > 0 ? "+" : "\u2212"}${kgText(diff)} kg ${quando} contra a última pesagem validada${volta}` });
+      items.push({ ...base, status: "inconsistente", reason: `${diff > 0 ? "+" : "\u2212"}${kgText(diff)} kg ${quando} contra a última pesagem validada` });
     } else if (clinical) {
       // Avaliação coerente: entra na MESMA série (a próxima pesagem compara com ela). O status segue "clinica" (ponto de referência).
       const r: WeighingResult<T> = { ...base, status: "clinica", reason: null };

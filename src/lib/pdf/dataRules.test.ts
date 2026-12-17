@@ -76,25 +76,18 @@ describe("coverage", () => {
   });
 });
 
-describe("validateWeighings: pico que volta à linha (série do revisor, Quadro #3180 D228)", () => {
-  // 70,8 -> 78,4 -> 78,4 -> 68,9 com datas espaçadas: o 2º 78,4 vem 40 dias depois (0,19 kg/dia contra o 1º, mas contra a última VALIDADA
-  // a distância é maior e o ritmo cai abaixo de 0,15). Sem a regra da volta à linha ele passaria.
-  const serie = [w("2026-05-29", 70.8), w("2026-07-08", 78.4), w("2026-08-17", 78.4), w("2026-08-27", 68.9)];
-  it("marca os dois 78,4 como inconsistentes e mantém 70,8 e 68,9", () => {
-    const r = validateWeighings(serie);
-    expect(r.items.map((i) => i.status)).toEqual(["validado", "inconsistente", "inconsistente", "validado"]);
-    expect(r.inconsistent.map((i) => i.date)).toEqual(["2026-07-08", "2026-08-17"]);
-    expect(r.inconsistent[0]!.reason).toMatch(/\+7,6 kg em 40 d contra a última pesagem validada/);
-    expect(r.inconsistent[1]!.reason).toMatch(/volta à faixa anterior/);
-    expect(r.start).toEqual({ weight: 70.8, date: "2026-05-29", origin: "primeira_validada" });
-    expect(r.current).toEqual({ weight: 68.9, date: "2026-08-27" });
-    expect(r.delta).toBe(-1.9);
+describe("validateWeighings: regra do guia, sem critério extra (Quadro #3180 D232)", () => {
+  // Guia: compara com a última VALIDADA; inconsistente só se salto > 5% E > 0,15 kg/dia. Não existe "volta à linha".
+  it("78,4 depois de 70,8 em 40 dias (0,19 kg/dia e 10,7%) é inconsistente; o 78,4 de 80 dias depois (0,095 kg/dia) vale; 68,9 em 10 dias não", () => {
+    const r = validateWeighings([w("2026-05-29", 70.8), w("2026-07-08", 78.4), w("2026-08-17", 78.4), w("2026-08-27", 68.9)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "inconsistente", "validado", "inconsistente"]);
+    expect(r.inconsistent[0]!.reason).toMatch(/\+7,6 kg em 40 d contra a última pesagem validada$/);
+    expect(r.delta).toBe(7.6);
   });
-  it("o mesmo 78,4 vindo de avaliação clínica também sai da curva e da variação (não fica como ponto preto)", () => {
-    const r = validateWeighings([w("2026-05-29", 70.8), w("2026-07-08", 78.4, "assessment"), w("2026-08-17", 78.4, "assessment"), w("2026-08-27", 68.9)]);
-    expect(r.items.map((i) => i.status)).toEqual(["validado", "inconsistente", "inconsistente", "validado"]);
-    expect(r.clinical).toHaveLength(0);
-    expect(r.delta).toBe(-1.9);
+  it("salto acima de 5% mas devagar (abaixo de 0,15 kg/dia) não é marcado, mesmo que a pesagem seguinte volte", () => {
+    const r = validateWeighings([w("2026-05-23", 72.5), w("2026-07-08", 78.4), w("2026-07-12", 72.6)]);
+    expect(r.items.map((i) => i.status)).toEqual(["validado", "validado", "inconsistente"]);
+    expect(r.items.every((i) => !/volta/.test(i.reason ?? ""))).toBe(true);
   });
   it("avaliação clínica coerente com a série continua ponto de referência", () => {
     const r = validateWeighings([w("2026-05-29", 70.8), w("2026-07-08", 70.1, "assessment"), w("2026-08-27", 68.9)]);
@@ -121,9 +114,15 @@ describe("validateWeighings: avaliação clínica na mesma série (Quadro #3180,
       expect(r.current).toEqual({ weight: 70.3, date: "2026-09-15" });
     }
   });
-  it("a avaliação que abre a série é a base: o 78,4 que vem depois e volta à linha é inconsistente, e a pesagem seguinte não", () => {
-    const r = validateWeighings([w("2026-05-23", 72.5, "assessment"), w("2026-07-08", 78.4, "assessment"), w("2026-07-25", 70.8, "assessment"), w("2026-08-17", 78.4, "assessment"), w("2026-09-10", 68.9)]);
-    expect(r.items.map((i) => `${i.weight}:${i.status}`)).toEqual(["72.5:clinica", "78.4:inconsistente", "70.8:clinica", "78.4:inconsistente", "68.9:validado"]);
+  it("série real da paciente de teste (Mariana): só 70,8 (17/07) e 68,9 (10/09) são inconsistentes", () => {
+    const A = "assessment" as const;
+    const r = validateWeighings([
+      w("2026-05-23", 72.5, A), w("2026-07-08", 78.4, A), w("2026-07-17", 70.8, A), w("2026-08-14", 78.3), w("2026-08-17", 78.4, A),
+      w("2026-08-21", 77.4), w("2026-08-28", 76.7), w("2026-09-04", 75.5), w("2026-09-10", 68.9, A), w("2026-09-11", 74.8),
+      w("2026-09-18", 73.8), w("2026-09-25", 72.8), w("2026-10-02", 72.1), w("2026-10-09", 71.0), w("2026-10-11", 70.1, A), w("2026-10-16", 70.3),
+    ]);
+    expect(r.inconsistent.map((i) => `${i.date}:${i.weight}`)).toEqual(["2026-07-17:70.8", "2026-09-10:68.9"]);
+    expect(r.current).toEqual({ weight: 70.3, date: "2026-10-16" });
   });
   it("mesma data: vale a avaliação coerente e a pesagem do app no dia fica de fora; avaliação incoerente deixa valer a do app", () => {
     const a = validateWeighings([w("2026-06-20", 70.8), w("2026-07-01", 70.2), w("2026-07-01", 70.6, "assessment")]);

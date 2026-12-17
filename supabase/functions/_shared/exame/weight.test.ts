@@ -20,9 +20,9 @@ describe("pesagem validada do pedido de exames", () => {
       expect(edge(s).items.map((i) => [i.date, i.weight, i.status])).toEqual(web(s).items.map((i) => [i.date, i.weight, i.status]));
     }
   });
-  it("série do revisor: a última validada é 68,9 kg de 27/08, não 78,4", () => {
-    expect(lastValidatedWeight(SERIES[0]!)).toEqual({ kg: 68.9, date: "2026-08-27" });
-    expect(lastValidatedWeight(SERIES[1]!)).toEqual({ kg: 68.9, date: "2026-08-27" });
+  it("regra do guia (salto > 5% e > 0,15 kg/dia contra a última validada): 78,4 de 17/08 vale (80 dias depois de 70,8) e 68,9 de 27/08 não", () => {
+    expect(lastValidatedWeight(SERIES[0]!)).toEqual({ kg: 78.4, date: "2026-08-17" });
+    expect(lastValidatedWeight(SERIES[1]!)).toEqual({ kg: 78.4, date: "2026-08-17" });
   });
   it("série com avaliações de 78,4: a última validada é 70,3 kg de 15/09", () => {
     expect(lastValidatedWeight(SERIES[3]!)).toEqual({ kg: 70.3, date: "2026-09-15" });
