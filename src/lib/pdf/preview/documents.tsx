@@ -22,6 +22,8 @@ import { NutritionPlanPdf, WorkoutPlanPdf } from "../PlanPdfs";
 import { PointsReportDoc } from "../PointsReport";
 import { ReturnReportPdf } from "../ReturnReportPdf";
 import { StockReportPdf } from "../StockReportPdf";
+import { GuiaIcPdf } from "../guiaIc/GuiaIcPdf";
+import { diskIllustration, guiaDocFicticio, LIB as GUIA_LIB } from "../guiaIc/preview";
 import { buildReturnReportDraft, DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
 import * as F from "./fixtures";
 
@@ -85,5 +87,9 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
   },
   { name: "16-estoque", guide: null, element: () => <StockReportPdf title="Posição de estoque" subtitle="Dezembro de 2026" columns={F.STOCK_COLUMNS} rows={F.STOCK_ROWS} totals={["3 itens"]} brand={brand()} /> },
   { name: "17-fechamento", guide: null, element: () => <ClosingPdf period="2026-11" rows={F.CLOSING_ROWS} totals={F.CLOSING_TOTALS} brand={brand()} /> },
+  {
+    name: "19-guia-insuficiencia-cardiaca", guide: null,
+    element: () => <GuiaIcPdf doc={guiaDocFicticio()} lib={GUIA_LIB} clinicName={F.planCtx().clinicName} logoUri={null} color={F.BRAND_COLOR} illustrationSrc={diskIllustration} emittedAt="16/12/2026" codeSeed="guia-ic|preview|1" />,
+  },
   { name: "18-extrato", guide: null, element: () => <StatementPdf v={F.STATEMENT_VIEW} items={F.STATEMENT_ITEMS} brand={brand()} /> },
 ];
