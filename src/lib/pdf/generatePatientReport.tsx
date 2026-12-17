@@ -37,7 +37,7 @@ export function patientReportFilename(patientName: string, now: Date): string {
 }
 
 /** Resolve a URL assinada de uma foto do bucket privado (fallback ao photo_url legado). */
-async function resolvePhotoUri(storagePath: string | null, photoUrl: string | null): Promise<string | null> {
+async function resolvePhotoUriUncached(storagePath: string | null, photoUrl: string | null): Promise<string | null> {
   if (storagePath) {
     try {
       const { data } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
@@ -48,6 +48,46 @@ async function resolvePhotoUri(storagePath: string | null, photoUrl: string | nu
     }
   }
   return urlToDataUri(photoUrl);
+}
+
+// Foto já reduzida para o PDF, por caminho (D236: baixar e reduzir as fotos levava ~1 s depois do clique). O pré-carregamento
+// da ficha (prefetchReportPhotos) e a geração usam o mesmo cache; falha (null) sai do cache para a próxima tentativa buscar de novo.
+const photoCache = new Map<string, { at: number; p: Promise<string | null> }>();
+const PHOTO_CACHE_MS = 10 * 60_000;
+
+function resolvePhotoUri(storagePath: string | null, photoUrl: string | null): Promise<string | null> {
+  const key = storagePath ?? photoUrl ?? "";
+  if (!key) return Promise.resolve(null);
+  const hit = photoCache.get(key);
+  if (hit && Date.now() - hit.at < PHOTO_CACHE_MS) return hit.p;
+  const p = resolvePhotoUriUncached(storagePath, photoUrl).then((uri) => {
+    if (!uri) photoCache.delete(key);
+    return uri;
+  });
+  photoCache.set(key, { at: Date.now(), p });
+  return p;
+}
+
+/**
+ * Pré-carrega as fotos que o relatório completo dos últimos `days` dias vai usar (1º e último de cada posição), para o clique
+ * não esperar o download. Só leitura das fotos do paciente (RLS); não chama o RPC auditado do relatório. Nunca lança.
+ */
+export async function prefetchReportPhotos(patientId: string, days = 90, now: Date = new Date()): Promise<void> {
+  try {
+    const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const { data } = await supabase
+      .from("progress_photos")
+      .select("taken_at, pose, storage_path, photo_url")
+      .eq("patient_id", patientId)
+      .gte("taken_at", since)
+      .order("taken_at", { ascending: true })
+      .limit(200);
+    const rows = ((data ?? []) as Array<{ taken_at: string | null; pose: string | null; storage_path: string | null; photo_url: string | null }>).filter((r) => r.taken_at);
+    const pairs = buildPairs(rows);
+    await Promise.all(pairs.flatMap((pair) => [pair.before, pair.after].filter(Boolean).map((r) => resolvePhotoUri(r!.storage_path, r!.photo_url))));
+  } catch {
+    /* pré-carga é só ganho de tempo */
+  }
 }
 
 /**

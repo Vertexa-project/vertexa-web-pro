@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,14 @@ import { usePdfWarmup } from "@/hooks/usePdfWarmup";
  */
 export function ExportPatientReportButton({ patientId }: { patientId: string }) {
   usePdfWarmup();
+  // Fotos do período padrão (90 dias) já reduzidas antes do clique (D236).
+  useEffect(() => {
+    if (!patientId || import.meta.env.MODE === "test") return;
+    const t = window.setTimeout(() => {
+      void import("@/lib/pdf/generatePatientReport").then((m) => m.prefetchReportPhotos(patientId)).catch(() => undefined);
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [patientId]);
   const [periodValue, setPeriodValue] = useState<string>("90");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");

@@ -4,6 +4,7 @@ import { uploadPatientDocument } from "@/lib/api/documents";
 import { getNutritionPlan, getWorkoutPlan } from "@/lib/api/plans";
 import { listPatientSupplements } from "@/lib/api/supplements";
 import { getWeightSeries } from "@/lib/api/weight";
+import { latestWeightKg } from "@/lib/domain/returnReport";
 import {
   normalizeContent, normalizeSavedMilestones, type ReportMilestone, type ReturnReportContent, type ReturnReportSource,
 } from "@/lib/domain/returnReport";
@@ -93,6 +94,8 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   }));
   const orderRows = (orders.data ?? []) as Row[];
   const orderInputs: OrderInput[] = orderRows.map((o) => ({ id: String(o.id), title: o.title ?? null, createdAt: String(o.created_at), items: ((o.items ?? []) as Row[]).map((i) => ({ name: String(i.name), status: String(i.status) })) }));
+  // Peso atual = pesagem mais recente da série inteira (app + avaliações), mesmo antes do período do relatório; o peso do cadastro só sem série (D236).
+  const latestKg = latestWeightKg(weights);
   const inPeriod = weights.filter((w) => !from || w.date.slice(0, 10) >= from).map((w) => ({ kg: Number(w.weight), at: w.date }));
   const wInputs: WeightInput[] = inPeriod.map((w) => ({ kg: w.kg, at: w.at }));
   const set = retornoFacts({ goal: p.goal ?? null, currentWeight: p.current_weight ?? null, targetWeight: p.target_weight ?? null, heightCm: p.height_cm ?? null }, encounters, docInputs, orderInputs, wInputs);
@@ -107,7 +110,7 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   const examDocs = ((docs.data ?? []) as Row[]).filter((d) => !from || String(d.uploaded_at).slice(0, 10) >= from).map((d) => ({ title: String(d.title ?? ""), date: asDate(d.uploaded_at) }));
 
   return {
-    patientName: args.patientName, goal: p.goal ?? null, weightKg: p.current_weight != null ? Number(p.current_weight) : null,
+    patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg ?? (p.current_weight != null ? Number(p.current_weight) : null),
     targetKg: p.target_weight != null ? Number(p.target_weight) : null, heightCm: p.height_cm != null ? Number(p.height_cm) : null,
     weights: inPeriod, exams, examDocs, facts, periodFrom,
     workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,

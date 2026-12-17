@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildReturnReportDraft, DEFAULT_MILESTONES, MARCO_TITLE, milestoneDueIso, milestoneRows, normalizeContent, normalizeMilestones, normalizeSavedMilestones,
+  buildReturnReportDraft, latestWeightKg, DEFAULT_MILESTONES, MARCO_TITLE, milestoneDueIso, milestoneRows, normalizeContent, normalizeMilestones, normalizeSavedMilestones,
   returnReportFileName, sectionIsEmpty, supplementInUse, validateForIssue, type ReturnReportSource,
 } from "./returnReport";
 
@@ -129,5 +129,15 @@ describe("conteúdo salvo", () => {
   });
   it("nome do arquivo sem acento e com a data da emissão", () => {
     expect(returnReportFileName("Mariana Teste Açaí", TODAY)).toBe("relatorio-retorno-mariana-teste-acai-2026-12-09.pdf");
+  });
+});
+
+describe("latestWeightKg (D236)", () => {
+  it("pega a pesagem mais recente da série, mesmo fora do período do relatório", () => {
+    expect(latestWeightKg([{ weight: 73.8 }, { weight: 70.1 }, { weight: "70.3" }])).toBe(70.3);
+  });
+  it("ignora peso vazio no fim e devolve null sem série", () => {
+    expect(latestWeightKg([{ weight: 71 }, { weight: null }])).toBe(71);
+    expect(latestWeightKg([])).toBeNull();
   });
 });

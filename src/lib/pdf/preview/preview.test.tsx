@@ -23,12 +23,13 @@ describe.skipIf(!OUT)("pré-visualização dos PDFs", () => {
     for (const d of PREVIEW_DOCS) {
       if (only.length && !only.some((o) => d.name.includes(o))) continue;
       try {
+        const t0 = performance.now();
         const stream = await pdf(d.element() as never).toBuffer();
         const chunks: Buffer[] = [];
         for await (const c of stream as unknown as AsyncIterable<Buffer>) chunks.push(Buffer.from(c));
         const buf = Buffer.concat(chunks);
         writeFileSync(path.join(out, `${d.name}.pdf`), buf);
-        lines.push(`ok   ${d.name}.pdf (${Math.round(buf.length / 1024)} KB)`);
+        lines.push(`ok   ${d.name}.pdf (${Math.round(buf.length / 1024)} KB, ${Math.round(performance.now() - t0)} ms)`);
       } catch (e) {
         failures.push(d.name);
         lines.push(`FALHA ${d.name}: ${(e as Error).message}`);

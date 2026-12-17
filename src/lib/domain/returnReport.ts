@@ -247,3 +247,12 @@ export function returnReportErrorMessage(err: unknown): string {
   if (/already issued/i.test(m.message ?? "")) return "Este relatório já foi emitido com outro arquivo. Abra o relatório de novo para começar outro.";
   return "Não foi possível concluir. Tente novamente.";
 }
+
+/** Pesagem mais recente de uma série em ordem de data (asc); null sem peso válido. O "Peso atual" do retorno usa a série inteira (D236). */
+export function latestWeightKg(series: ReadonlyArray<{ weight: number | string | null }>): number | null {
+  for (let i = series.length - 1; i >= 0; i--) {
+    const kg = Number(series[i]!.weight);
+    if (Number.isFinite(kg) && kg > 0) return kg;
+  }
+  return null;
+}
