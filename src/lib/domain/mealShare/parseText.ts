@@ -23,6 +23,11 @@ const LEAD_HOUSE = new RegExp(String.raw`^${NUM}\s+${HOUSEW}\b\.?\s*(?:de\s+)?(.
 const LEAD_COUNT = new RegExp(String.raw`^${NUM}\s+([a-z].+)$`);
 const TRAIL_MASS = new RegExp(String.raw`^(.*[a-z].*?)${SEP}${NUM}\s*${MASSU}\.?$`);
 const TRAIL_HOUSE = new RegExp(String.raw`^(.*[a-z].*?)${SEP}(${NUM}\s+${HOUSEW}(?: (?:pequen[oa]s?|medi[oa]s?|grandes?))?)\.?$`);
+// número solto no fim ("Ovos 2", "Ovo x2"): quantidade em unidades. Só dígitos, e nunca depois de "ômega"/"vitamina" (nome de produto).
+const TRAIL_COUNT = new RegExp(String.raw`^(.*?[a-z].*?)(?:\s+|\s*[-–—:,]\s*)(?:x\s*)?(\d+(?:[.,]\d+)?)$`);
+const NAME_WITH_NUMBER = /\b(omega|vitamina|vit|b|d|k|q)\s*$/;
+/** Medidas que contam peças: viram quantidade em "un" (a medida caseira fica escrita). Colher, xícara, copo e concha só viram gramas se a base souber. */
+const COUNT_HOUSE = /^(fatias?|pedacos?)$/;
 const PAREN_MASS = new RegExp(String.raw`^(?:~|≈|aprox\.?\s*)?\s*${NUM}\s*${MASSU}\.?$`);
 const UNIT_WORD = /^(unidades?|un)$/;
 
@@ -77,7 +82,8 @@ function parseCore(text: string, f: string): Core {
     if (n != null && rest) {
       const unitWord = text.slice(m[1].length, text.length - m[3].length).replace(/\s+de\s*$/i, "").trim();
       const label = `${text.slice(0, m[1].length)} ${unitWord}`.trim();
-      return UNIT_WORD.test(m[2]) ? core(rest, { quantidade: n, unidade: "un", unitText: label }) : core(rest, { house: label });
+      if (UNIT_WORD.test(m[2])) return core(rest, { quantidade: n, unidade: "un", unitText: label });
+      return COUNT_HOUSE.test(m[2]) ? core(rest, { quantidade: n, unidade: "un", house: label }) : core(rest, { house: label });
     }
   }
   m = TRAIL_MASS.exec(f);
@@ -91,7 +97,16 @@ function parseCore(text: string, f: string): Core {
     const name = cap(text.slice(0, m[1].length));
     const label = text.slice(text.length - m[2].length).trim();
     const n = toNumber(m[3]);
-    if (name && n != null) return UNIT_WORD.test(m[4]) ? core(name, { quantidade: n, unidade: "un", unitText: label }) : core(name, { house: label });
+    if (name && n != null) {
+      if (UNIT_WORD.test(m[4])) return core(name, { quantidade: n, unidade: "un", unitText: label });
+      return COUNT_HOUSE.test(m[4]) ? core(name, { quantidade: n, unidade: "un", house: label }) : core(name, { house: label });
+    }
+  }
+  m = TRAIL_COUNT.exec(f);
+  if (m && !NAME_WITH_NUMBER.test(m[1])) {
+    const n = toNumber(m[2]);
+    const name = cap(text.slice(0, m[1].length));
+    if (name && n != null && n > 0 && n <= 20) return core(name, { quantidade: n, unidade: "un" });
   }
   m = LEAD_COUNT.exec(f);
   if (m) {
@@ -125,7 +140,7 @@ export function parseItemLine(raw: string): ParsedLine | null {
   const pq = pmass ? massOf(pmass[1], pmass[2]) : null;
 
   // o peso entre parênteses vale quando a linha não trouxe peso: só medida caseira, ou "N unidade" por extenso
-  if (pq && (c.quantidade == null || c.unitText)) {
+  if (pq && (c.quantidade == null || c.unitText || (c.house && c.unidade === "un"))) {
     return { nome: c.nome, quantidade: pq.quantidade, unidade: pq.unidade, medida_caseira: join(c.house, c.unitText, swap) };
   }
   // parênteses que não são peso ("cozidos") ou concorrem com outra quantidade: ficam como medida caseira

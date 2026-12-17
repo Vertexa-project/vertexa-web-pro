@@ -99,8 +99,48 @@ describe("editor do plano compartilhável", () => {
     fireEvent.change(screen.getByLabelText("Faixa de kcal: até"), { target: { value: "1600" } });
     const panel = screen.getByTestId("share-checks");
     expect(panel).toHaveTextContent("abaixo da faixa");
-    expect(panel).toHaveTextContent("sem medida caseira");
+    // alimentos em g/ml com quantidade clara: só uma dica agrupada, não aviso grave
+    expect(panel).not.toHaveTextContent("sem medida caseira");
+    expect(screen.getByTestId("share-tips")).toHaveTextContent(/\d+ alimentos sem medida caseira/);
     expect(screen.getByRole("button", { name: /Exportar PDF/ })).toBeEnabled();
+  });
+
+  it("placeholder da medida caseira é neutro e de dica (cinza claro), nunca um valor", async () => {
+    renderIt();
+    const meals = await screen.findAllByTestId("share-meal");
+    const field = within(meals[1]).getAllByLabelText("Medida caseira")[0] as HTMLInputElement;
+    expect(field.placeholder).toBe("ex.: 1 unidade média");
+    expect(field.placeholder).not.toMatch(/colher/);
+    expect(field.className).toMatch(/placeholder:text-muted-foreground\/50/);
+  });
+
+  it("card de orientação vazio não impede salvar nem exportar: é descartado", async () => {
+    renderIt();
+    await screen.findAllByTestId("share-meal");
+    fireEvent.click(screen.getByText("Adicionar orientação"));
+    expect(screen.getAllByTestId("share-guidance")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
+    await waitFor(() => expect(h.saveDraft).toHaveBeenCalled());
+    expect(h.saveDraft.mock.calls[0][0].orientacoes).toEqual([]);
+    expect(await screen.findByText("Rascunho salvo.")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Adicionar orientação"));
+    fireEvent.click(screen.getByRole("button", { name: /Exportar PDF/ }));
+    await waitFor(() => expect(h.download).toHaveBeenCalled());
+    expect(h.build.mock.calls[0][0].plan.orientacoes).toEqual([]);
+  });
+
+  it("orientação com texto e sem título: não salva e diz o motivo legível", async () => {
+    renderIt();
+    await screen.findAllByTestId("share-meal");
+    fireEvent.click(screen.getByText("Adicionar orientação"));
+    fireEvent.change(screen.getByLabelText("Texto da orientação"), { target: { value: "Beba água" } });
+    h.saveDraft.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
+    expect(await screen.findByText("Preencha o título da orientação 1.")).toBeInTheDocument();
+    expect(h.saveDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Exportar PDF/ }));
+    await screen.findAllByText("Preencha o título da orientação 1.");
+    expect(h.build).not.toHaveBeenCalled();
   });
 
   it("orientações: adicionar, reordenar, ligar a uma refeição, aplicar modelo e salvar como modelo", async () => {

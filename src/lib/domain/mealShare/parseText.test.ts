@@ -38,7 +38,21 @@ describe("quantidade e unidade no texto do item (Quadro #3181, D227)", () => {
     expect(p(txt)).toEqual(want);
   });
 
+  it.each([
+    ["2 ovos", { nome: "Ovos", quantidade: 2, unidade: "un", medida_caseira: "" }],
+    ["Ovos 2", { nome: "Ovos", quantidade: 2, unidade: "un", medida_caseira: "" }],
+    ["Ovo x2", { nome: "Ovo", quantidade: 2, unidade: "un", medida_caseira: "" }],
+    ["Ovo X 3", { nome: "Ovo", quantidade: 3, unidade: "un", medida_caseira: "" }],
+    ["2 fatias de pão", { nome: "Pão", quantidade: 2, unidade: "un", medida_caseira: "2 fatias" }],
+    ["Pão integral 2 fatias", { nome: "Pão integral", quantidade: 2, unidade: "un", medida_caseira: "2 fatias" }],
+    ["1 xícara de leite", { nome: "Leite", quantidade: null, unidade: "g", medida_caseira: "1 xícara" }],
+    ["Leite 1 copo (200 ml)", { nome: "Leite", quantidade: 200, unidade: "ml", medida_caseira: "1 copo" }],
+    ["Ômega 3", { nome: "Ômega 3", quantidade: null, unidade: "g", medida_caseira: "" }],
+  ])("número solto e medida de peças (D229): %s", (txt, want) => {
+    expect(p(txt)).toEqual(want);
+  });
+
   it("nome nunca fica com a quantidade colada", () => {
-    for (const t of ["Leite 200 mL", "Aveia 30 g", "Banana 65 g", "Pão 2 fatias", "Whey 1 scoop"]) expect(p(t)?.nome).not.toMatch(/\d/);
+    for (const t of ["Ovos 2", "Ovo x2", "Leite 200 mL", "Aveia 30 g", "Banana 65 g", "Pão 2 fatias", "Whey 1 scoop"]) expect(p(t)?.nome).not.toMatch(/\d/);
   });
 });
