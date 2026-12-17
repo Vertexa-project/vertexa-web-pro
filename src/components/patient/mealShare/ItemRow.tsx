@@ -95,7 +95,7 @@ export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegi
           </Select>
         </Field>
         <Field label="Medida caseira">
-          <TextInput value={item.medida_caseira} maxLength={120} placeholder="4 colheres de sopa" onChange={(e) => onChange({ medida_caseira: e.target.value })} aria-label="Medida caseira" />
+          <TextInput value={item.medida_caseira} maxLength={120} placeholder="ex.: 1 unidade média" className="placeholder:text-muted-foreground/50 placeholder:italic" onChange={(e) => onChange({ medida_caseira: e.target.value })} aria-label="Medida caseira" />
         </Field>
       </div>
       <p className="text-xs text-muted-foreground" data-testid="share-item-calc">
