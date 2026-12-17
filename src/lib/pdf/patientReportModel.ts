@@ -102,8 +102,12 @@ function periodDays(from: string, to: string): number {
   return Math.round((b - a) / DAY_MS) + 1;
 }
 
-/** Monta o modelo do relatório a partir do retorno da RPC. `now` injetável para determinismo/testes. */
-export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = new Date()): PatientReportModel {
+/**
+ * Monta o modelo do relatório a partir do retorno da RPC. `now` injetável para determinismo/testes.
+ * `activityDates` (instantes de activity_events do período) faz a cobertura do VRI sair da MESMA fonte do Relatório de Pontos:
+ * atividade no app + pesagens + avaliações. Sem ele (lote, prévia), vale a união das seções do relatório.
+ */
+export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = new Date(), activityDates?: readonly string[]): PatientReportModel {
   const meta = rpc.meta;
   const p = obj(rpc.patient) ?? {};
   const sec = rpc.sections ?? {};
@@ -189,15 +193,17 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   if ("adherence" in sec) {
     const a = obj(sec.adherence);
     // Cobertura real do VRI: dias distintos com qualquer registro no período (peso, avaliação, água, sono, suplemento, treino, atividade).
-    const recordDates: unknown[] = [
-      ...arr(sec.weight).map((x) => x.measured_at),
-      ...arr(sec.anthropometry).map((x) => x.assessed_at),
-      ...arr(sec.hydration).map((x) => x.day),
-      ...arr(sec.sleep).map((x) => x.day),
-      ...arr(sec.supplement_intakes).filter((x) => (toNum(x.taken) ?? 0) > 0).map((x) => x.day),
-      ...arr(sec.workout_execution).map((x) => x.performed_on),
-      ...arr(sec.timeline).map((x) => x.created_at),
-    ];
+    const recordDates: unknown[] = activityDates
+      ? [...activityDates, ...arr(sec.weight).map((x) => x.measured_at), ...arr(sec.anthropometry).map((x) => x.assessed_at)]
+      : [
+          ...arr(sec.weight).map((x) => x.measured_at),
+          ...arr(sec.anthropometry).map((x) => x.assessed_at),
+          ...arr(sec.hydration).map((x) => x.day),
+          ...arr(sec.sleep).map((x) => x.day),
+          ...arr(sec.supplement_intakes).filter((x) => (toNum(x.taken) ?? 0) > 0).map((x) => x.day),
+          ...arr(sec.workout_execution).map((x) => x.performed_on),
+          ...arr(sec.timeline).map((x) => x.created_at),
+        ];
     const cov = recordCoverage(recordDates.filter((d): d is string => typeof d === "string"), String(meta.from).slice(0, 10), String(meta.to).slice(0, 10));
     const vri = a ? vriDisplay(toNum(a.score), a.level as string, cov) : null;
     push(a

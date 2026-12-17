@@ -47,8 +47,9 @@ export function ClinicalDocumentPdf({ doc, brand = null }: { doc: DocFull; brand
         {hasItems ? (
           <View style={{ marginTop: 14 }}>
             <Table
-              columns={isReceita ? [{ key: "n", label: isReceita ? "Prescrição" : "Itens", flex: 3 }, { key: "d", label: "Dose e posologia", flex: 3 }, { key: "q", label: "Qtd.", align: "right" }] : [{ key: "n", label: "Itens solicitados", flex: 1 }]}
-              rows={doc.items.map((it, i) => ({ n: `${i + 1}. ${it.name}`, d: isReceita ? joinPresent([it.dose, it.posology]) ?? "" : "", q: isReceita ? it.quantity : "" }))}
+              // O número do item numa coluna só dele (sem "1." colado ao nome: o ponto ficava solto quando o dígito não saía).
+              columns={isReceita ? [{ key: "i", label: "", flex: 0.35 }, { key: "n", label: "Prescrição", flex: 3 }, { key: "d", label: "Dose e posologia", flex: 3 }, { key: "q", label: "Qtd.", align: "right" }] : [{ key: "i", label: "", flex: 0.35 }, { key: "n", label: "Itens solicitados", flex: 5 }]}
+              rows={doc.items.map((it, i) => ({ i: String(i + 1), n: it.name, d: isReceita ? joinPresent([it.dose, it.posology]) ?? "" : "", q: isReceita ? it.quantity : "" }))}
             />
           </View>
         ) : null}

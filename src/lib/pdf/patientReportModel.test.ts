@@ -461,3 +461,32 @@ describe("buildPatientReportModel — regras de dado do guia (Quadro #3180)", ()
     expect(JSON.stringify(kpis)).not.toMatch(/Alta/);
   });
 });
+
+describe("cobertura do VRI: Relatório completo e Relatório de Pontos contam igual (Quadro #3180, D230)", () => {
+  it("mesma atividade, mesmas pesagens e avaliações, mesma janela => o mesmo \"N de M dias com registro\"", async () => {
+    const { buildPointsReportData } = await import("./generatePointsReport");
+    const now = new Date("2026-07-20T12:00:00Z");
+    const activity = ["2026-05-02T13:00:00Z", "2026-05-02T20:00:00Z", "2026-05-05T13:00:00Z", "2026-06-10T13:00:00Z", "2026-03-01T13:00:00Z"]; // o último é antes da janela
+    const model = buildPatientReportModel(rpc(), now, activity);
+    const adherence = model.sections.find((s) => s.key === "adherence")!;
+    const text = adherence.kpis![0]!.sub!;
+    const points = buildPointsReportData({
+      patient: { id: "p1", profile: { full_name: "João Silva" }, goal: "Emagrecer", target_weight: null } as never,
+      weightSeries: [
+        { date: "2026-05-01", weight: 80, source: "app", method: null },
+        { date: "2026-06-01", weight: 78, source: "app", method: null },
+        { date: "2026-05-10", weight: 79, source: "assessment", method: "bioimpedancia" },
+      ],
+      adherence: { score: 82, level: "alta", status: "em_acompanhamento", streak: 12, weekly_completion_rate: 90, positive_factors: [], risk_factors: [] } as never,
+      professional: null,
+      clinicName: "Clínica Vértice",
+      periodDays: 90,
+      recordDates: activity,
+      now,
+    });
+    const cov = points.vri!.coverage!;
+    // 02/05, 05/05, 10/06 (atividade) + 01/05, 01/06, 10/05 (pesagens e avaliação) = 6 dias; janela 21/04 a 20/07 = 91 dias.
+    expect(cov).toEqual({ daysWith: 6, days: 91 });
+    expect(text).toContain("6 de 91 dias com registro");
+  });
+});

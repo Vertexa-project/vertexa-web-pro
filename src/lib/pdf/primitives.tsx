@@ -167,7 +167,7 @@ export interface DocHeaderMeta {
   logoUri?: string | null;
   /** VTX-xxxxxxxx */
   code: string;
-  /** Tipo do documento (chip branco). */
+  /** Tipo do documento (chip claro: branco no canvas, cinza do painel no papel branco). */
   typeLabel: string;
   /** Data (chip na cor da clínica). */
   dateLabel: string;
@@ -194,7 +194,7 @@ export function Chip(props: { label: string; tone?: "light" | "black" | "brand" 
   );
 }
 
-export function Header({ clinicName, specialty, logoUri, code, typeLabel, dateLabel }: DocHeaderMeta) {
+export function Header({ clinicName, specialty, logoUri, code, typeLabel, dateLabel, paper = "canvas" }: DocHeaderMeta & { paper?: "canvas" | "white" }) {
   const brand = useBrand();
   return (
     <View fixed style={s.hd}>
@@ -213,7 +213,8 @@ export function Header({ clinicName, specialty, logoUri, code, typeLabel, dateLa
       </View>
       <View style={s.hdRight}>
         <Text style={[s.mono, { marginRight: 8 }]}>{code}</Text>
-        <Chip label={typeLabel} tone="white" />
+        {/* Papel branco: chip claro (cinza do painel); no canvas o chip branco aparece sobre o fundo. Em ambos a data vai na cor da clínica. */}
+        <Chip label={typeLabel} tone={paper === "white" ? "light" : "white"} />
         <View style={{ width: 4 }} />
         <Chip label={dateLabel} tone="brand" />
       </View>
@@ -253,7 +254,7 @@ export function PageShell({ paper = "canvas", orientation = "portrait", brand, h
   return (
     <Page size="A4" orientation={orientation} style={[s.page, paper === "canvas" ? s.pageCanvas : s.pageWhite]}>
       <BrandCtx.Provider value={brandTokens(brand?.color)}>
-        <Header {...header} logoUri={header.logoUri ?? brand?.logoUri ?? null} />
+        <Header {...header} paper={paper} logoUri={header.logoUri ?? brand?.logoUri ?? null} />
         <View style={s.body}>{children}</View>
         <Footer {...footer} paper={paper} />
         <PageNumber />
@@ -587,6 +588,8 @@ export interface Kpi {
   /** Sobrescreve o tamanho do valor (ex.: texto longo como "Objetivo"); limitado a 18pt. */
   valueSize?: number;
 }
+/** Acima deste tamanho (caracteres) o valor do KPI usa corpo menor. */
+const KPI_LONG_VALUE = 10;
 export function KpiRow({ items }: { items: Kpi[] }) {
   const shown = items.filter((k) => present(k.value));
   if (shown.length === 0) return null;
@@ -595,9 +598,10 @@ export function KpiRow({ items }: { items: Kpi[] }) {
       {shown.map((k, i) => (
         <Panel key={i} label={k.label}>
           <View style={{ marginTop: 6 }}>
-            <BigNumber value={k.value} size={k.valueSize ? Math.min(k.valueSize, 18) : undefined} />
+            {/* Valor em texto ("Sem sequência", "5 pesagens") com o corpo grande do número não cabe e encosta na borda do cartão: acima de 10 caracteres usa o corpo de 18 pt. */}
+            <BigNumber value={k.value} size={k.valueSize ? Math.min(k.valueSize, 18) : String(k.value).length > KPI_LONG_VALUE ? 18 : undefined} />
           </View>
-          {typeof k.sub === "string" ? (present(k.sub) ? <Text style={{ fontSize: 7.8, color: TOKENS.muted, marginTop: 4 }}>{k.sub}</Text> : null) : k.sub ? <View style={{ marginTop: 4 }}>{k.sub}</View> : null}
+          {typeof k.sub === "string" ? (present(k.sub) ? <Text style={{ fontSize: 7.8, lineHeight: 1.35, color: TOKENS.muted, marginTop: 4 }}>{k.sub}</Text> : null) : k.sub ? <View style={{ marginTop: 4 }}>{k.sub}</View> : null}
         </Panel>
       ))}
     </Mosaic>

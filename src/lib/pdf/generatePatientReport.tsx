@@ -7,6 +7,7 @@
 import { pdf } from "@react-pdf/renderer";
 
 import { PatientReportDoc, type PatientReportPhotos } from "./PatientReport";
+import { getActivityDates } from "@/lib/api/activityDays";
 import { buildPatientReportModel } from "./patientReportModel";
 import { registerReportFonts } from "./fonts";
 import { urlToDataUri } from "./images";
@@ -38,8 +39,13 @@ export function patientReportFilename(patientName: string, now: Date): string {
 /** Resolve a URL assinada de uma foto do bucket privado (fallback ao photo_url legado). */
 async function resolvePhotoUri(storagePath: string | null, photoUrl: string | null): Promise<string | null> {
   if (storagePath) {
-    const { data } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
-    if (data?.signedUrl) return urlToDataUri(data.signedUrl);
+    try {
+      const { data } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+      const signed = data?.signedUrl ? await urlToDataUri(data.signedUrl) : null;
+      if (signed) return signed;
+    } catch {
+      /* cai para a URL legada */
+    }
   }
   return urlToDataUri(photoUrl);
 }
@@ -71,7 +77,10 @@ async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>
 }
 
 export async function generatePatientReportBlob(rpc: ReportExportResponse, now: Date): Promise<{ blob: Blob; patientName: string }> {
-  const model = buildPatientReportModel(rpc, now);
+  // Cobertura do VRI da mesma fonte e da mesma janela do Relatório de Pontos: atividade no app desde o início do período.
+  const since = /^\d{4}-\d{2}-\d{2}/.test(String(rpc.meta.from)) ? new Date(`${String(rpc.meta.from).slice(0, 10)}T00:00:00-03:00`).toISOString() : null;
+  const activity = rpc.meta.patient_id ? await getActivityDates(rpc.meta.patient_id, since) : undefined;
+  const model = buildPatientReportModel(rpc, now, activity);
   const [photos, brand] = await Promise.all([buildPhotoPairs(model), loadReportBrand()]);
   registerReportFonts();
   const blob = await pdf(<PatientReportDoc model={model} photos={photos} brand={brand} />).toBlob();
