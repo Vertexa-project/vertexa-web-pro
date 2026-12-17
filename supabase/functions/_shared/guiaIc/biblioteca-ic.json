@@ -1,0 +1,305 @@
+{
+  "versao": "ic-coracao-em-equilibrio-v1",
+  "modelo": {
+    "id": "ic_coracao_em_equilibrio",
+    "condicao": "insuficiencia_cardiaca",
+    "nome": "Guia de insuficiência cardíaca",
+    "titulo": "Coração em Equilíbrio",
+    "subtitulo": "Guia prático para quem vive com insuficiência cardíaca",
+    "fonte": "Coração em Equilíbrio, Dra. Juliana Santiago (conteúdo autoral, novembro de 2026)"
+  },
+  "ilustracoes": {
+    "ic_capa_coracao": { "arquivo": "ic_capa_coracao.jpg", "descricao": "Coração em aquarela" },
+    "ic_coracao_normal_vs_ic": { "arquivo": "ic_coracao_normal_vs_ic.jpg", "descricao": "Coração normal e coração com IC" },
+    "ic_ecocardiograma": { "arquivo": "ic_ecocardiograma.jpg", "descricao": "Médica mostrando o ecocardiograma à paciente" },
+    "ic_causas_mapa": { "arquivo": "ic_causas_mapa.jpg", "descricao": "Mapa das causas da IC" },
+    "ic_causa_infarto": { "arquivo": "ic_causa_infarto.jpg", "descricao": "Infarto e circulação do coração" },
+    "ic_causa_pressao": { "arquivo": "ic_causa_pressao.jpg", "descricao": "Pressão alta" },
+    "ic_causa_valvulas": { "arquivo": "ic_causa_valvulas.jpg", "descricao": "Válvulas do coração" },
+    "ic_causa_musculo": { "arquivo": "ic_causa_musculo.jpg", "descricao": "Músculo do coração e genética" },
+    "ic_causa_inflamacoes": { "arquivo": "ic_causa_inflamacoes.jpg", "descricao": "Inflamações e infecções" },
+    "ic_causa_arritmias": { "arquivo": "ic_causa_arritmias.jpg", "descricao": "Arritmias" },
+    "ic_medicamentos_consulta": { "arquivo": "ic_medicamentos_consulta.jpg", "descricao": "Conversa sobre medicamentos na consulta" },
+    "ic_peso_balanca": { "arquivo": "ic_peso_balanca.jpg", "descricao": "Pesagem diária na balança" },
+    "ic_alimentos_frescos": { "arquivo": "ic_alimentos_frescos.jpg", "descricao": "Alimentos frescos" },
+    "ic_alimentos_industrializados": { "arquivo": "ic_alimentos_industrializados.jpg", "descricao": "Alimentos industrializados" },
+    "ic_exercicio": { "arquivo": "ic_exercicio.jpg", "descricao": "Caminhada" },
+    "ic_qr_instagram": { "arquivo": "ic_qr_instagram.png", "descricao": "QR code do Instagram da Dra. Juliana" }
+  },
+  "secoes": [
+    {
+      "id": "capa", "titulo": "Capa", "obrigatoria": true, "ilustracoes_permitidas": ["ic_capa_coracao"], "ilustracao_padrao": "ic_capa_coracao",
+      "dados": { "titulo": "Coração em Equilíbrio", "subtitulo": "Guia prático para quem vive com insuficiência cardíaca" }
+    },
+    {
+      "id": "o_que_e_ic", "titulo": "O que é insuficiência cardíaca?", "obrigatoria": false, "ilustracoes_permitidas": ["ic_coracao_normal_vs_ic"], "ilustracao_padrao": "ic_coracao_normal_vs_ic",
+      "dados": {
+        "titulo": "O que é insuficiência cardíaca?",
+        "intro": "O coração é uma bomba que trabalha em duas etapas.",
+        "etapas": [
+          { "n": 1, "titulo": "Contrair", "texto": "O coração aperta e empurra o sangue para o corpo" },
+          { "n": 2, "titulo": "Relaxar", "texto": "O coração abre e se enche de sangue de novo" }
+        ],
+        "legendas": ["Coração normal", "Coração com IC"],
+        "destaque": "**Quando algo falha nessas etapas, o sangue circula com menos eficiência.**",
+        "texto": "Isso é a insuficiência cardíaca, ou IC: o coração tem dificuldade para bombear o sangue ou para relaxar e se encher adequadamente. Isso pode causar:",
+        "sintomas": [
+          { "icone": "user", "texto": "Cansaço" },
+          { "icone": "wind", "texto": "Falta de ar" },
+          { "icone": "droplet", "texto": "Inchaço, líquido no corpo" }
+        ]
+      }
+    },
+    {
+      "id": "formas_de_ic", "titulo": "Existem diferentes formas de IC", "obrigatoria": false, "ilustracoes_permitidas": ["ic_ecocardiograma"], "ilustracao_padrao": "ic_ecocardiograma",
+      "dados": {
+        "titulo": "Existem diferentes formas de IC",
+        "cartoes": [
+          { "icone": "heart", "titulo": "Contrai com menos força", "texto": "Algumas pessoas têm redução da força de contração: o coração tem menos força para empurrar o sangue." },
+          { "icone": "heart-pulse", "titulo": "Relaxa com dificuldade", "texto": "Em outras, a força está preservada, mas o coração fica rígido e se enche menos." }
+        ],
+        "texto": "O ecocardiograma ajuda a avaliar o funcionamento do coração: é um exame que mostra como ele se move, como uma ultrassonografia.",
+        "destaque": "**Insuficiência cardíaca não significa que o coração parou.** Significa que ele precisa de tratamento e acompanhamento."
+      }
+    },
+    {
+      "id": "causas", "titulo": "Por que a IC acontece?", "obrigatoria": false, "ilustracoes_permitidas": ["ic_causas_mapa"], "ilustracao_padrao": "ic_causas_mapa",
+      "dados": {
+        "titulo": "Por que a IC acontece?",
+        "itens": [
+          { "ilustracao": "ic_causa_infarto", "texto": "Infarto e problemas na circulação do coração" },
+          { "ilustracao": "ic_causa_pressao", "texto": "Pressão alta ao longo do tempo" },
+          { "ilustracao": "ic_causa_valvulas", "texto": "Doenças das válvulas" },
+          { "ilustracao": "ic_causa_musculo", "texto": "Alterações do músculo do coração, inclusive hereditárias" },
+          { "ilustracao": "ic_causa_inflamacoes", "texto": "Inflamações do coração e algumas infecções, como a doença de Chagas" },
+          { "ilustracao": "ic_causa_arritmias", "texto": "Certas arritmias e efeitos de álcool, drogas ou alguns tratamentos" }
+        ],
+        "texto": "Nem todas as pessoas têm a mesma causa. Investigar o motivo ajuda a escolher o tratamento.",
+        "campo": { "rotulo": "A causa da minha IC é:", "campo_plano": "causa" }
+      }
+    },
+    {
+      "id": "por_que_tratar", "titulo": "Por que tratar mesmo quando estou bem?", "obrigatoria": false, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Por que tratar mesmo quando estou bem?",
+        "texto": "A IC costuma exigir cuidado contínuo. O tratamento pode melhorar os sintomas e a capacidade de realizar atividades, além de reduzir internações e outros riscos, conforme o tipo de doença e o tratamento indicado.",
+        "beneficios": [
+          { "icone": "wind", "texto": "Respirar melhor" },
+          { "icone": "footprints", "texto": "Realizar atividades" },
+          { "icone": "shield-check", "texto": "Evitar descompensações" }
+        ],
+        "texto2": "Os medicamentos têm funções diferentes: alguns ajudam a retirar líquido; outros protegem o coração ao longo do tempo. Nem todo benefício é percebido na hora.",
+        "destaque": { "titulo": "Sentir-se melhor é motivo para manter o cuidado.", "texto": "Mesmo que um novo exame mostre melhora do coração, não suspenda o tratamento por conta própria." }
+      }
+    },
+    {
+      "id": "medicamentos", "titulo": "Como usar os medicamentos com segurança", "obrigatoria": false, "ilustracoes_permitidas": ["ic_medicamentos_consulta"], "ilustracao_padrao": "ic_medicamentos_consulta",
+      "dados": {
+        "titulo": "Como usar os medicamentos com segurança",
+        "itens": [
+          "Siga nomes, doses e horários da receita. Use alarmes ou um organizador e mantenha uma lista atualizada.",
+          "Relate tontura, efeitos adversos, esquecimento ou dificuldade para conseguir os remédios.",
+          "Alguns medicamentos da IC também tratam pressão ou diabetes e podem proteger o coração mesmo sem essas condições.",
+          "Não tome anti-inflamatórios, como ibuprofeno e diclofenaco, por conta própria: podem reter líquido e prejudicar os rins."
+        ],
+        "destaque": "**Diurético ajuda a eliminar o excesso de líquido. Não aumente a dose sozinho.** Se recebeu um plano escrito de ajuste, siga exatamente os critérios combinados.",
+        "rodape": "Nenhuma dose é indicada nesta cartilha; a sua receita é a referência."
+      }
+    },
+    {
+      "id": "peso_inchaco", "titulo": "Peso e inchaço: observe as mudanças", "obrigatoria": false, "ilustracoes_permitidas": ["ic_peso_balanca"], "ilustracao_padrao": "ic_peso_balanca",
+      "dados": {
+        "titulo": "Peso e inchaço: observe as mudanças",
+        "intro": "Aumento rápido do peso pode indicar acúmulo de líquido, mesmo antes de o inchaço ficar evidente.",
+        "passos": [
+          "Pese-se todos os dias, de preferência pela manhã.",
+          "Depois de urinar e antes do café da manhã.",
+          "Na mesma balança e com roupas semelhantes.",
+          "Anote o resultado."
+        ],
+        "observe": { "icones": ["footprints", "wind", "bed"], "texto": "Observe sapatos mais apertados, aumento das pernas ou da barriga, falta de ar e necessidade de mais travesseiros para dormir." },
+        "alerta": { "icone": "triangle-alert", "texto": "Ganho rápido de **cerca de 2 kg em 3 dias** merece contato com a equipe, salvo outro limite combinado. Não espere esse valor se houver piora dos sintomas." },
+        "rodape": "Não mude o diurético por conta própria. Comunique também perda de peso sem intenção."
+      }
+    },
+    {
+      "id": "agua", "titulo": "Água: qual é a quantidade certa para mim?", "obrigatoria": false, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Água: qual é a quantidade certa para mim?",
+        "intro": "A quantidade de líquidos precisa ser individualizada. **Nem toda pessoa com IC precisa restringir a água.** Em alguns casos, a equipe orienta um limite por congestão, alterações do sódio ou outras condições.",
+        "campo": { "rotulo": "Minha orientação de líquidos:", "campo_plano": "limite_liquidos_ml" },
+        "painel": { "antes": "Quando há inchaço (edema) ou congestão, a equipe pode orientar restrição, geralmente em torno de", "destaque": "1000–1200 ml", "depois": "por dia, ou conforme a restrição prescrita para você." },
+        "subtitulo": "Tudo que é líquido conta, não só a água",
+        "texto": "Se houver limite prescrito, conte também café, chá, leite, sucos, sopas, gelatina e gelo, conforme a orientação recebida.",
+        "liquidos": [
+          { "icone": "soup", "texto": "Sopa" }, { "icone": "citrus", "texto": "Suco" }, { "icone": "coffee", "texto": "Café" }, { "icone": "cup-soda", "texto": "Chá" },
+          { "icone": "milk", "texto": "Leite" }, { "icone": "glass-water", "texto": "Vitaminas" }, { "icone": "cake-slice", "texto": "Gelatina" }, { "icone": "snowflake", "texto": "Gelo" }
+        ],
+        "nota": "Use copos com volume conhecido e distribua a quantidade ao longo do dia."
+      }
+    },
+    {
+      "id": "sinais_aumentam", "titulo": "Fique de olho: sinais que aumentam", "obrigatoria": false, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Fique de olho: sinais que aumentam",
+        "sinais": [
+          { "icone": "wind", "texto": "Piora da falta de ar" },
+          { "icone": "scale", "texto": "Ganho rápido de peso" },
+          { "icone": "footprints", "texto": "Inchaço nos pés, pernas ou barriga" },
+          { "icone": "bed", "texto": "Mais travesseiros para dormir" }
+        ],
+        "aviso": "**Se aumentarem: avise a equipe médica; a restrição de líquidos pode precisar ser ajustada**",
+        "notas": [
+          { "tipo": "neutra", "icone": "scale", "texto": "**Pese-se todos os dias em jejum:** ajuda a ajustar o plano. Pese-se depois de urinar, sempre na mesma balança." },
+          { "tipo": "atencao", "icone": "thermometer", "texto": "**Calor intenso, febre, vômitos, diarreia ou dificuldade para beber** exigem orientação: o plano pode precisar de ajuste." },
+          { "tipo": "suave", "icone": "glass-water", "texto": "**Não beba em excesso para “limpar os rins”** nem reduza drasticamente por conta própria." }
+        ]
+      }
+    },
+    {
+      "id": "alimentacao_sal", "titulo": "Alimentação: menos excesso de sal, mais qualidade", "obrigatoria": false, "ilustracoes_permitidas": ["ic_alimentos_frescos"], "ilustracao_padrao": "ic_alimentos_frescos",
+      "dados": {
+        "titulo": "Alimentação: menos excesso de sal, mais qualidade",
+        "prefira": { "titulo": "Prefira", "texto": "Comida preparada com alimentos frescos: verduras, legumes, frutas, feijão, cereais e fontes de proteína adequadas ao seu plano." },
+        "reduza": { "titulo": "Reduza", "ilustracao": "ic_alimentos_industrializados", "texto": "Embutidos, caldos em cubo, temperos prontos, macarrão instantâneo, salgadinhos e molhos industrializados." },
+        "texto": "Use alho, cebola, ervas e limão. Compare o sódio nos rótulos para a mesma quantidade de produto. Sal rosa e marinho também contêm sódio.",
+        "texto2": "A orientação sobre sal é individualizada. Não é preciso eliminar toda a comida saborosa nem fazer restrição extrema: comer pouco ou perder músculos também prejudica a saúde.",
+        "destaque": "Sal light e suplementos de potássio só com orientação, especialmente com doença renal ou medicamentos que aumentem o potássio."
+      }
+    },
+    {
+      "id": "exercicio", "titulo": "Posso fazer exercício?", "obrigatoria": false, "ilustracoes_permitidas": ["ic_exercicio"], "ilustracao_padrao": "ic_exercicio",
+      "dados": {
+        "titulo": "Posso fazer exercício?",
+        "intro": "Sim, quando a IC está estável e a atividade foi orientada. O movimento pode melhorar o condicionamento, os sintomas e a qualidade de vida.",
+        "itens": [
+          "Comece com períodos curtos e aumente conforme sua capacidade e o plano da equipe.",
+          "Caminhadas e fortalecimento podem fazer parte do programa.",
+          "Pergunte sobre reabilitação cardiovascular: exercícios com acompanhamento.",
+          "Faça pausas e evite prender a respiração no esforço."
+        ],
+        "texto": "Com piora da falta de ar, inchaço crescente ou ganho rápido de líquido, adie o exercício e fale com a equipe.",
+        "destaque": "Pare e procure atendimento se houver dor no peito, desmaio ou falta de ar importante.",
+        "campo": { "rotulo": "Minha atividade e duração combinadas:", "campo_plano": "atividade" }
+      }
+    },
+    {
+      "id": "cuidar_do_coracao", "titulo": "Cuide do coração como um todo", "obrigatoria": false, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Cuide do coração como um todo",
+        "itens": [
+          { "icone": "heart-pulse", "titulo": "Pressão, diabetes e colesterol", "texto": "Siga suas metas individuais. Na IC, números e medicamentos são interpretados junto dos sintomas." },
+          { "icone": "cigarette-off", "titulo": "Tabaco e vape", "texto": "Procure apoio para parar e evite a fumaça de outras pessoas." },
+          { "icone": "wine-off", "titulo": "Álcool", "texto": "Pode agravar a doença e deve ser evitado, especialmente quando relacionado à causa da IC." },
+          { "icone": "moon", "titulo": "Sono", "texto": "Relate ronco forte, pausas respiratórias e sonolência." },
+          { "icone": "scale", "titulo": "Peso e alimentação", "texto": "Preserve os músculos. Não confunda emagrecimento com perda de líquido nem faça dietas radicais." },
+          { "icone": "smile", "titulo": "Saúde emocional", "texto": "Peça ajuda para ansiedade, tristeza ou dificuldade com a rotina. Familiares podem apoiar o cuidado." }
+        ]
+      }
+    },
+    {
+      "id": "vacinas", "titulo": "Vacinar também é cuidar do coração", "obrigatoria": false, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Vacinar também é cuidar do coração",
+        "intro": "Infecções podem descompensar a IC. A vacinação ajuda a reduzir formas graves e faz parte do acompanhamento.",
+        "essenciais_titulo": "Essenciais na insuficiência cardíaca",
+        "essenciais": [
+          { "icone": "wind", "titulo": "Gripe (influenza)", "texto": "Uma dose a cada temporada. A equipe pode orientar formulação específica conforme a idade." },
+          { "icone": "wind", "titulo": "Pneumococo", "texto": "Protege contra doenças como pneumonia e doença invasiva. Escolha e próxima dose dependem das vacinas já recebidas." },
+          { "icone": "syringe", "titulo": "Covid-19", "texto": "Reforços conforme idade, risco e histórico. Em geral, a partir de 60 anos: semestral; adultos com comorbidades: anual, se nenhuma outra condição mudar o esquema." },
+          { "icone": "wind", "titulo": "VSR", "texto": "Pode causar infecção respiratória grave. Converse sobre indicação conforme idade, risco e produto disponível." }
+        ],
+        "conforme_titulo": "Conforme idade e orientação",
+        "conforme": [
+          { "titulo": "Herpes-zóster", "texto": "Previne o cobreiro. Rotina a partir de 50 anos; antes, conforme indicação específica. Duas doses da vacina recombinante." },
+          { "titulo": "dT/dTpa (tétano, difteria e coqueluche)", "texto": "Reforço a cada 10 anos; confira a caderneta." },
+          { "titulo": "Hepatite B", "texto": "Se não foi vacinada, completar o esquema de 3 doses." },
+          { "titulo": "Febre amarela", "texto": "Conforme a região onde mora ou viaja e orientação da equipe." }
+        ],
+        "calendario": { "titulo": "Calendário completo", "texto": "Confira as demais vacinas indicadas para sua idade e saúde." },
+        "campo": { "rotulo": "Minha próxima vacina e data:", "campo_plano": "vacinas" },
+        "rodape": "Traga sua caderneta ou o registro do Meu SUS Digital. Indicação clínica e acesso pelo SUS podem diferir. Na imunossupressão, o calendário deve ser adaptado."
+      }
+    },
+    {
+      "id": "sinais_de_alerta", "titulo": "Quando pedir ajuda?", "obrigatoria": true, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Quando pedir ajuda?",
+        "faixas": [
+          { "tipo": "normal", "icone": "circle-check", "titulo": "ESTOU COMO DE COSTUME", "texto": "Respiração habitual, peso sem aumento rápido e inchaço sem piora. Continue o plano de cuidado.", "itens": [], "rodape": null },
+          {
+            "tipo": "mesmo_dia", "icone": "phone", "titulo": "FALE COM A EQUIPE NO MESMO DIA", "texto": null,
+            "itens": [
+              "Aumento rápido do peso, como cerca de 2 kg em 3 dias, ou o limite combinado.",
+              "Mais inchaço nas pernas ou na barriga.",
+              "Mais falta de ar nas atividades, mais travesseiros ou acordar com falta de ar.",
+              "Tontura persistente, redução importante da urina ou dificuldade para tomar remédios."
+            ],
+            "rodape": "Se não conseguir contato ou estiver piorando, procure atendimento."
+          },
+          {
+            "tipo": "emergencia", "icone": "siren", "titulo": "EMERGÊNCIA: LIGUE SAMU 192", "texto": null,
+            "itens": [
+              "Falta de ar intensa em repouso ou piora súbita importante; dor forte no peito.",
+              "Desmaio, confusão importante ou lábios arroxeados.",
+              "Fraqueza súbita de um lado do corpo ou dificuldade para falar."
+            ],
+            "rodape": "**Não espere a próxima consulta nem tente resolver apenas com doses extras.**"
+          }
+        ]
+      }
+    },
+    {
+      "id": "um_minuto_de_cuidado", "titulo": "Um minuto de cuidado todos os dias", "obrigatoria": false, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Um minuto de cuidado todos os dias",
+        "checklist": [
+          "Pesei-me e anotei o resultado",
+          "Observei respiração, inchaço e como dormi",
+          "Tomei os remédios conforme a receita",
+          "Segui a orientação de alimentação e líquidos",
+          "Fiz a atividade combinada, se estou estável",
+          "Sei quando e por qual contato pedir ajuda"
+        ],
+        "diario": { "titulo": "Diário de 7 dias", "colunas": ["Data", "Peso (kg)", "Falta de ar/inchaço", "Observações"], "linhas": 7 }
+      }
+    },
+    {
+      "id": "meu_plano_individual", "titulo": "Meu plano individual", "obrigatoria": true, "ilustracoes_permitidas": [], "ilustracao_padrao": null,
+      "dados": {
+        "titulo": "Meu plano individual",
+        "subtitulo": "Para a equipe preencher com o paciente.",
+        "campos": [
+          { "rotulo": "Minha causa de IC", "campo_plano": "causa" },
+          { "rotulo": "Meu peso de referência, sem excesso de líquido (kg)", "campo_plano": "peso_referencia_kg" },
+          { "rotulo": "Meu limite de alerta para ganho de peso", "campo_plano": "limite_alerta_peso" },
+          { "rotulo": "Minha orientação de líquidos", "campo_plano": "limite_liquidos_ml" },
+          { "rotulo": "Minha orientação de sal e alimentação", "campo_plano": "sal" },
+          { "rotulo": "Minha atividade física combinada", "campo_plano": "atividade" },
+          { "rotulo": "Meus medicamentos, doses e horários", "campo_plano": "medicamentos" },
+          { "rotulo": "Minha próxima vacina", "campo_plano": "vacinas" },
+          { "rotulo": "Meu próximo retorno", "campo_plano": "retorno" },
+          { "rotulo": "Contato da equipe e horário de atendimento", "campo_plano": "contato_equipe" }
+        ],
+        "rodape": "A receita permanece como referência para os medicamentos. Nada é preenchido por conta própria."
+      }
+    },
+    {
+      "id": "informacao_acompanhamento", "titulo": "Informação e acompanhamento", "obrigatoria": true, "ilustracoes_permitidas": ["ic_qr_instagram"], "ilustracao_padrao": "ic_qr_instagram",
+      "dados": {
+        "titulo": "Informação e acompanhamento",
+        "faixa": "Cuidar do coração acontece todos os dias.",
+        "legenda_qr": "Acompanhe mais orientações de saúde.",
+        "instagram": "@drajuliana.santiago · instagram.com/drajuliana.santiago",
+        "assinatura": [
+          "Instituto Juliana Santiago · Dra. Juliana Santiago",
+          "Dra. Juliana Marialva Santiago · CRM-SP 272.043 · CRM-AM 10.664 · RQE 6.211"
+        ],
+        "site": "www.medjulianasantiago.com.br",
+        "especialidades": "Cardiologia · Clínica Médica · Medicina do Esporte",
+        "atualizado": "Conteúdo atualizado em novembro de 2026.",
+        "referencias": "Referências: SBC, Diretriz Brasileira de Insuficiência Cardíaca 2026 (doi.org/10.36660/abc.20260830); ESC/HFA, Heart Failure Matters (heartfailurematters.org), incluindo ganho rápido de peso e medicamentos; AHA, Lifestyle Changes for Heart Failure; SBIm, Calendários de vacinação 2026/2027; Ministério da Saúde, Calendário de vacinação e SAMU 192."
+      }
+    }
+  ]
+}

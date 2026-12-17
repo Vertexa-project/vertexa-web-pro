@@ -13,5 +13,5 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@": path.resolve(projectRoot, "src") } },
-  test: { environment: "node", include: ["src/lib/pdf/preview/preview.test.tsx", "src/lib/pdf/pdfRules.test.tsx"] },
+  test: { environment: "node", include: ["src/lib/pdf/preview/preview.test.tsx", "src/lib/pdf/pdfRules.test.tsx", "src/lib/pdf/guiaIc/GuiaIcPdf.test.tsx"] },
 });

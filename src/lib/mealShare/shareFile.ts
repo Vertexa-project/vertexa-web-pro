@@ -58,12 +58,12 @@ export function downloadPdf(blob: Blob, fileName: string, env: ShareEnv = browse
 }
 
 /** Compartilhar no WhatsApp: folha de compartilhar do aparelho com o arquivo; senão baixa e abre o wa.me. */
-export async function shareOnWhatsapp(blob: Blob, fileName: string, o: { patientName: string; phone?: string | null }, env: ShareEnv = browserShareEnv()): Promise<ShareResult> {
+export async function shareOnWhatsapp(blob: Blob, fileName: string, o: { patientName: string; phone?: string | null; message?: string; title?: string }, env: ShareEnv = browserShareEnv()): Promise<ShareResult> {
   const file = new File([blob], fileName, { type: "application/pdf" });
-  const text = whatsappMessage(o.patientName);
+  const text = o.message ?? whatsappMessage(o.patientName);
   if (env.nav?.canShare?.({ files: [file] })) {
     try {
-      await env.nav.share({ files: [file], title: "Plano alimentar", text });
+      await env.nav.share({ files: [file], title: o.title ?? "Plano alimentar", text });
       return { channel: "share", via: "share" };
     } catch (e) {
       if ((e as { name?: string } | null)?.name === "AbortError") return { cancelled: true };

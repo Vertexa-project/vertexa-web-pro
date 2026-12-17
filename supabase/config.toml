@@ -105,3 +105,7 @@ verify_jwt = false
 # A tela do WhatsApp (SPA autenticado). Papel e plano são checados no banco com o JWT da pessoa.
 [functions.whatsapp-admin]
 verify_jwt = true
+
+# Quadro #3183: guia educativo de IC (Coração em Equilíbrio) gerado pela VertexAI. Demo sem OPENAI_API_KEY (conta OpenAI da Dra.); só rascunho, aprovar e exportar é do profissional na tela (RPCs guide_doc_*).
+[functions.vertexa-guia-documento]
+verify_jwt = true
