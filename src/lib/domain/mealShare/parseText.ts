@@ -1,5 +1,7 @@
-// Lê uma linha de alimento do plano atual ("2 ovos", "150 g de arroz", "4 colheres de sopa de feijão") em nome + quantidade + unidade + medida caseira.
-// Nunca inventa quantidade: sem número em g/ml/unidade, a quantidade fica vazia e a medida (se houver) vai para a medida caseira.
+// Lê uma linha de alimento do plano atual em nome limpo + quantidade + unidade + medida caseira (Quadro #3181).
+// A quantidade pode vir antes ("150 g de arroz", "2 ovos"), depois ("Leite 200 mL", "Banana 65g", "banana - 65 g"),
+// entre parênteses ("Banana (65 g)", "1 colher de sopa (15 g)") ou como medida caseira ("1/2 xícara", "4 colheres de sopa").
+// Nunca inventa quantidade: sem número em g/ml/unidade a quantidade fica vazia e a medida (se houver) vai para a medida caseira.
 import { foldChars } from "./normalize";
 import type { ShareUnit } from "./types";
 
@@ -12,12 +14,17 @@ export interface ParsedLine {
 
 const WORD_NUM: Record<string, number> = { um: 1, uma: 1, meia: 0.5, meio: 0.5, dois: 2, duas: 2, tres: 3 };
 const NUM = String.raw`(\d+(?:[.,]\d+)?|\d+\/\d+|½|um|uma|meia|meio|dois|duas|tres)`;
-const MASS = new RegExp(String.raw`^${NUM}\s*(kg|g|gr|gramas?|ml|l|litros?)\b\s*(?:de\s+)?(.+)$`);
-const HOUSE = new RegExp(
-  String.raw`^${NUM}\s+(unidades?|un|fatias?|colher(?:es)?(?: de (?:sopa|cha|sobremesa))?(?: (?:cheia|rasa|cheias|rasas))?|col\.?(?: de (?:sopa|cha|sobremesa))?|xicaras?|copos?|conchas?|porcoes?|porcao|scoops?|potes?|latas?|pedacos?|ramos?|dose|doses|pratos?)\b\s*(?:de\s+)?(.+)$`,
-);
-const COUNT = new RegExp(String.raw`^${NUM}\s+([a-z].+)$`);
-const TAIL = new RegExp(String.raw`^(.+?)\s*[-–—:]\s*${NUM}\s*(kg|g|gr|gramas?|ml|l)\b\s*(.*)$`);
+const MASSU = String.raw`(kg|g|gr|gramas?|ml|l|litros?)`;
+const HOUSEW = String.raw`(unidades?|un|fatias?|colher(?:es)?(?: de (?:sopa|cha|sobremesa|cafe))?(?: (?:cheia|rasa|cheias|rasas))?|col\.?(?: de (?:sopa|cha|sobremesa))?|xicaras?|copos?|conchas?|porcoes?|porcao|scoops?|potes?|latas?|pedacos?|ramos?|doses?|pratos?)`;
+const SEP = String.raw`(?:\s+|\s*[-–—:,]\s*)`;
+
+const LEAD_MASS = new RegExp(String.raw`^${NUM}\s*${MASSU}\b\.?\s*(?:de\s+)?(.+)$`);
+const LEAD_HOUSE = new RegExp(String.raw`^${NUM}\s+${HOUSEW}\b\.?\s*(?:de\s+)?(.+)$`);
+const LEAD_COUNT = new RegExp(String.raw`^${NUM}\s+([a-z].+)$`);
+const TRAIL_MASS = new RegExp(String.raw`^(.*[a-z].*?)${SEP}${NUM}\s*${MASSU}\.?$`);
+const TRAIL_HOUSE = new RegExp(String.raw`^(.*[a-z].*?)${SEP}(${NUM}\s+${HOUSEW}(?: (?:pequen[oa]s?|medi[oa]s?|grandes?))?)\.?$`);
+const PAREN_MASS = new RegExp(String.raw`^(?:~|≈|aprox\.?\s*)?\s*${NUM}\s*${MASSU}\.?$`);
+const UNIT_WORD = /^(unidades?|un)$/;
 
 function toNumber(s: string): number | null {
   if (s === "½") return 0.5;
@@ -31,8 +38,68 @@ function toNumber(s: string): number | null {
 }
 
 function cap(s: string): string {
-  const t = s.trim().replace(/\s+/g, " ");
+  const t = s.trim().replace(/\s+/g, " ").replace(/[-–—:,]\s*$/, "").trim();
   return t ? t[0].toUpperCase() + t.slice(1) : t;
+}
+
+/** Quantidade + unidade de massa/volume ("kg" e "l" viram g e ml). */
+function massOf(numTxt: string, u: string): { quantidade: number; unidade: ShareUnit } | null {
+  const n = toNumber(numTxt);
+  if (n == null || n <= 0) return null;
+  const ml = u === "ml" || u === "l" || u.startsWith("litro");
+  const big = u === "kg" || u === "l" || u.startsWith("litro");
+  return { quantidade: Math.round(n * (big ? 1000 : 1) * 1000) / 1000, unidade: ml ? "ml" : "g" };
+}
+
+interface Core {
+  nome: string;
+  quantidade: number | null;
+  unidade: ShareUnit;
+  /** Medida caseira lida do texto ("4 colheres de sopa", "1/2 xícara"). */
+  house: string;
+  /** Quantidade escrita com "unidade/un" ("1 unidade"): se houver peso entre parênteses, o peso vira a quantidade e isto vira medida caseira. */
+  unitText: string;
+}
+
+const core = (nome: string, over: Partial<Core> = {}): Core => ({ nome, quantidade: null, unidade: "g", house: "", unitText: "", ...over });
+
+function parseCore(text: string, f: string): Core {
+  let m = LEAD_MASS.exec(f);
+  if (m) {
+    const q = massOf(m[1], m[2]);
+    const rest = cap(text.slice(text.length - m[3].length));
+    if (q && rest) return core(rest, q);
+  }
+  m = LEAD_HOUSE.exec(f);
+  if (m) {
+    const n = toNumber(m[1]);
+    const rest = cap(text.slice(text.length - m[3].length));
+    if (n != null && rest) {
+      const unitWord = text.slice(m[1].length, text.length - m[3].length).replace(/\s+de\s*$/i, "").trim();
+      const label = `${text.slice(0, m[1].length)} ${unitWord}`.trim();
+      return UNIT_WORD.test(m[2]) ? core(rest, { quantidade: n, unidade: "un", unitText: label }) : core(rest, { house: label });
+    }
+  }
+  m = TRAIL_MASS.exec(f);
+  if (m) {
+    const q = massOf(m[2], m[3]);
+    const name = cap(text.slice(0, m[1].length));
+    if (q && name) return core(name, q);
+  }
+  m = TRAIL_HOUSE.exec(f);
+  if (m) {
+    const name = cap(text.slice(0, m[1].length));
+    const label = text.slice(text.length - m[2].length).trim();
+    const n = toNumber(m[3]);
+    if (name && n != null) return UNIT_WORD.test(m[4]) ? core(name, { quantidade: n, unidade: "un", unitText: label }) : core(name, { house: label });
+  }
+  m = LEAD_COUNT.exec(f);
+  if (m) {
+    const n = toNumber(m[1]);
+    const rest = cap(text.slice(text.length - m[2].length));
+    if (n != null && rest) return core(rest, { quantidade: n, unidade: "un" });
+  }
+  return core(cap(text));
 }
 
 export function parseItemLine(raw: string): ParsedLine | null {
@@ -45,55 +112,22 @@ export function parseItemLine(raw: string): ParsedLine | null {
     text = sw[1].trim();
     swap = `ou ${sw[2].trim()}`;
   }
-  // parênteses viram medida: "Arroz (4 colheres de sopa)"
+  // parênteses no fim: peso/volume ("Banana (65 g)") vira quantidade; o resto ("cozidos") vira medida
   let paren = "";
   const pm = /\(([^)]*)\)\s*$/.exec(text);
   if (pm) {
     paren = pm[1].trim();
     text = text.slice(0, pm.index).trim();
   }
-  const f = foldChars(text);
+  const c = parseCore(text, foldChars(text));
   const join = (...p: string[]) => p.filter(Boolean).join(", ");
+  const pmass = paren ? PAREN_MASS.exec(foldChars(paren)) : null;
+  const pq = pmass ? massOf(pmass[1], pmass[2]) : null;
 
-  let m = MASS.exec(f);
-  if (m) {
-    const n = toNumber(m[1]);
-    const u = m[2];
-    const rest = cap(text.slice(text.length - m[3].length));
-    if (n != null && rest) {
-      const ml = u === "ml" || u === "l" || u.startsWith("litro");
-      const mult = u === "kg" || u === "l" || u.startsWith("litro") ? 1000 : 1;
-      return { nome: rest, quantidade: n * mult, unidade: ml ? "ml" : "g", medida_caseira: join(paren, swap) };
-    }
+  // o peso entre parênteses vale quando a linha não trouxe peso: só medida caseira, ou "N unidade" por extenso
+  if (pq && (c.quantidade == null || c.unitText)) {
+    return { nome: c.nome, quantidade: pq.quantidade, unidade: pq.unidade, medida_caseira: join(c.house, c.unitText, swap) };
   }
-  m = HOUSE.exec(f);
-  if (m) {
-    const n = toNumber(m[1]);
-    const rest = cap(text.slice(text.length - m[3].length));
-    if (n != null && rest) {
-      const unitWord = text.slice(m[1].length, text.length - m[3].length).replace(/\s+de\s*$/i, "").trim();
-      const isUnit = /^(unidades?|un)$/.test(m[2]);
-      const qty = `${m[1]} ${unitWord}`.trim();
-      return isUnit
-        ? { nome: rest, quantidade: n, unidade: "un", medida_caseira: join(paren, swap) }
-        : { nome: rest, quantidade: null, unidade: "g", medida_caseira: join(paren || qty, swap) };
-    }
-  }
-  m = TAIL.exec(f);
-  if (m) {
-    const n = toNumber(m[2]);
-    const name = cap(text.slice(0, m[1].length));
-    if (n != null && name) {
-      const u = m[3];
-      const ml = u === "ml" || u === "l";
-      return { nome: name, quantidade: n * (u === "kg" || u === "l" ? 1000 : 1), unidade: ml ? "ml" : "g", medida_caseira: join(paren, swap) };
-    }
-  }
-  m = COUNT.exec(f);
-  if (m) {
-    const n = toNumber(m[1]);
-    const rest = cap(text.slice(text.length - m[2].length));
-    if (n != null && rest) return { nome: rest, quantidade: n, unidade: "un", medida_caseira: join(paren, swap) };
-  }
-  return { nome: cap(text), quantidade: null, unidade: "g", medida_caseira: join(paren, swap) };
+  // parênteses que não são peso ("cozidos") ou concorrem com outra quantidade: ficam como medida caseira
+  return { nome: c.nome, quantidade: c.quantidade, unidade: c.unidade, medida_caseira: join(c.house, paren, swap) };
 }
