@@ -13,7 +13,7 @@ const STOP = new Set(["de", "da", "do", "das", "dos", "com", "sem", "e", "ou", "
 
 /** Singular tosco o bastante para "ovos" = "ovo", "pães" = "pao" (plural em -oes/-aes/-s). */
 function stem(t: string): string {
-  if (t.length > 4 && (t.endsWith("oes") || t.endsWith("aes"))) return t.slice(0, -3) + (t.endsWith("oes") ? "ao" : "ao");
+  if (t.length > 3 && (t.endsWith("oes") || t.endsWith("aes"))) return t.slice(0, -3) + (t.endsWith("oes") ? "ao" : "ao");
   if (t.length > 3 && t.endsWith("s")) return t.slice(0, -1);
   return t;
 }
