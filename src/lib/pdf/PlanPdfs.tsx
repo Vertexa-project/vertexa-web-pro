@@ -135,7 +135,6 @@ export function WorkoutPlanPdf({ ctx, title, goal, days }: { ctx: PlanPdfContext
   const sets = days.reduce((a, d) => a + d.exercises.reduce((s, e) => s + setsOf(e), 0), 0);
   const groups = weeklySetsByGroup(days);
   const issues = workoutReviewIssues(days);
-  const letters = days.map(letterOf);
   const emitted = isoDateBRText(ctx.emittedIso);
   const pairs: Array<Array<{ d: WorkoutPdfDay; i: number }>> = [];
   days.forEach((d, i) => {
@@ -160,22 +159,23 @@ export function WorkoutPlanPdf({ ctx, title, goal, days }: { ctx: PlanPdfContext
         footerLabel="Plano de treino"
         heroNode={
           <Hero
-            variant="plain"
-            chip={`Plano de treino · ${n} ${n === 1 ? "sessão" : "sessões"}`}
+            variant="brand"
+            label={`Plano de treino · emitido em ${emitted}`}
             title={ctx.patientName}
-            subtitle={`${[title, goal].filter(present).join(" · ")}. ${n > 0 ? `Divisão em ${n} ${n === 1 ? "sessão" : "sessões"} (${letters.join(" ")}). ` : ""}Animação de cada exercício disponível no app.`}
-            side={
+            subtitle={[title, goal].filter(present).join(" · ") || null}
+            extras={
               n > 0 ? (
-                <View style={{ backgroundColor: TOKENS.white, borderRadius: RADIUS.md, borderWidth: 1, borderColor: TOKENS.line, padding: 11, width: 170 }}>
-                  <MonoLabel>Semana de treino</MonoLabel>
-                  <View style={{ flexDirection: "row", marginTop: SP.sm }}>
-                    {letters.slice(0, 7).map((l, i) => (
-                      <View key={i} style={{ marginRight: 4 }}>
-                        <LetterChip letter={l} />
-                      </View>
-                    ))}
-                  </View>
-                  <Text style={L({ fontSize: 7.4, color: TOKENS.muted, marginTop: SP.sm })}>Qualquer dia da semana pode ser usado.</Text>
+                <View style={{ flexDirection: "row" }}>
+                  {[
+                    { v: String(n), l: n === 1 ? "sessão" : "sessões" },
+                    { v: String(exercises), l: "exercícios" },
+                    ...(sets > 0 ? [{ v: String(sets), l: "séries por semana" }] : []),
+                  ].map((k, i) => (
+                    <View key={i} style={{ marginRight: 22 }}>
+                      <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, color: TOKENS.white })}>{k.v}</Text>
+                      <Text style={L({ fontFamily: FONT.body, fontWeight: 500, fontSize: 7.6, color: TOKENS.white, marginTop: 2 })}>{k.l}</Text>
+                    </View>
+                  ))}
                 </View>
               ) : null
             }
@@ -185,24 +185,6 @@ export function WorkoutPlanPdf({ ctx, title, goal, days }: { ctx: PlanPdfContext
         {n === 0 ? <EmptyState text="Plano sem treinos." /> : null}
         {n > 0 ? (
           <View style={{ marginTop: SP.lg }}>
-            <Mosaic cols={4}>
-              <Panel tone="hero" title="Sessões / semana">
-                <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, color: TOKENS.white, marginTop: 4 })}>{String(n)}</Text>
-              </Panel>
-              <Panel tone="gray" label="Exercícios">
-                <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, marginTop: 4 })}>{String(exercises)}</Text>
-              </Panel>
-              {sets > 0 ? (
-                <Panel tone="gray" label="Séries / semana">
-                  <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, marginTop: 4 })}>{String(sets)}</Text>
-                </Panel>
-              ) : null}
-              {groups.length > 0 ? (
-                <Panel tone="gray" label="Grupos musculares">
-                  <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, marginTop: 4 })}>{String(groups.length)}</Text>
-                </Panel>
-              ) : null}
-            </Mosaic>
             <Section index="01 · Estrutura" title="Divisão semanal" desc="Cada letra é uma sessão. A ordem importa mais que o dia exato." />
             <Mosaic cols={2}>
               {days.map((d, i) => {

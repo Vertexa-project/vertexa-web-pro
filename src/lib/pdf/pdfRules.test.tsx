@@ -425,12 +425,12 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
 });
 
 describe("parte 3: planos no modelo do cliente", () => {
-  it("treino: herói claro com a semana, mosaico, divisão semanal, séries por grupo, sessões em tabela e carga em branco para anotar", async () => {
+  it("treino: herói na cor da marca com sessões, exercícios e séries por semana (como o modelo), divisão semanal, séries por grupo, sessões em tabela e carga em branco para anotar", async () => {
     const pages = await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha ABC de teste" goal="Reduzir gordura" days={F.WORKOUT_DAYS} />);
     const t = flat(pages);
-    expect(t).toMatch(/Plano de treino · 2 sessões/);
-    expect(t).toMatch(/Semana de treino/i);
-    expect(t).toMatch(/Sessões \/ semana/i);
+    expect(t).toMatch(/Plano de treino · emitido em/);
+    expect(t).toMatch(/2\s*sessões/);
+    expect(t).toMatch(/séries por semana/i);
     expect(t).toContain("Divisão semanal");
     expect(t).toMatch(/Séries semanais por grupo muscular/i);
     expect(t).toContain("Treinos A e B");
