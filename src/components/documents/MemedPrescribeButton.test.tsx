@@ -104,7 +104,7 @@ describe("MemedPrescribeButton", () => {
     await waitFor(() => expect(h.loader.setMemedHandlers).toHaveBeenCalled());
     const handlers = h.loader.setMemedHandlers.mock.calls[0][0];
     handlers.onPrinted({ prescricao: { id: 9 } });
-    expect(await screen.findByText(/Receita registrado no prontuário \(PDF guardado\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Receita registrada no prontuário \(PDF guardado\)/)).toBeInTheDocument();
     expect(h.api.registerMemedPrescription).toHaveBeenCalledWith("p1", { prescricao: { id: 9 } });
     handlers.onDeleted(9);
     expect(await screen.findByText(/marcado como invalidado/)).toBeInTheDocument();

@@ -5,7 +5,7 @@
 //   delete   { prescription_id }                 → { found, already? }                               (evento prescricaoExcluida)
 //   pdf      { document_id }                     → { url }                                           (link curto do PDF guardado)
 // As chaves da Memed (MEMED_API_KEY/MEMED_SECRET_KEY) só existem aqui; o navegador recebe apenas o token do prescritor.
-import { confirmAndDownloadPdf, ensurePrescriber, MemedError } from "./client.ts";
+import { confirmAndDownloadPdf, confirmAndDownloadPdfRetry, ensurePrescriber, MemedError } from "./client.ts";
 import { boardAllowed, buildPrescriber, MEMED_URLS, type MemedConfig, type ProfessionalCtx } from "./prescriber.ts";
 import { extractPrescriptionId, mapPrescription } from "./prescription.ts";
 
@@ -18,6 +18,9 @@ export interface MemedDeps {
   ingest: (row: IngestRow) => Promise<{ ok: true; documentId: string; duplicate: boolean } | { ok: false }>;
   storage: { upload: (path: string, bytes: Uint8Array) => Promise<boolean>; signedUrl: (path: string) => Promise<string | null> };
   documentPdfPath: (documentId: string) => Promise<string | null>;
+  /** Linha do documento da Memed (para buscar o PDF depois, quando ele não veio na emissão). */
+  documentRow?: (documentId: string) => Promise<{ clinicId: string; patientId: string; externalId: string } | null>;
+  pdfRetryWaitMs?: number;
   now?: () => Date;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,6 +77,22 @@ async function prescriberToken(deps: MemedDeps, professional: ProfessionalCtx): 
   }
 }
 
+/** PDF que não veio na emissão (a Memed ainda gerava): busca agora com o token de quem abre e guarda no caminho fixo do documento. */
+async function fetchPdfLater(deps: MemedDeps, documentId: string): Promise<string | null> {
+  const row = deps.documentRow ? await deps.documentRow(documentId) : null;
+  if (!row || !/^[A-Za-z0-9_-]{1,60}$/.test(row.externalId)) return null;
+  const path = `${row.clinicId}/${row.patientId}/${row.externalId}.pdf`;
+  const stored = await deps.storage.signedUrl(path);
+  if (stored) return stored;
+  const c = await loadContext(deps, row.patientId);
+  if (c instanceof Response) return null;
+  const t = await prescriberToken(deps, c.professional);
+  if (t instanceof Response) return null;
+  const pdf = await confirmAndDownloadPdf(deps.config, deps.fetch, row.externalId, t.token);
+  if (pdf.state !== "confirmed" || !pdf.pdf || !(await deps.storage.upload(path, pdf.pdf))) return null;
+  return await deps.storage.signedUrl(path);
+}
+
 export async function handleMemed(req: Request, deps: MemedDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -103,7 +122,7 @@ export async function handleMemed(req: Request, deps: MemedDeps): Promise<Respon
     const t = await prescriberToken(deps, c.professional);
     if (t instanceof Response) return t;
     // 1) a prescrição tem que existir para ESSE prescritor (id forjado ou de outro prescritor não entra); 2) o PDF é baixado agora e guardado
-    const pdf = await confirmAndDownloadPdf(deps.config, deps.fetch, mapped.externalId, t.token);
+    const pdf = await confirmAndDownloadPdfRetry(deps.config, deps.fetch, mapped.externalId, t.token, 3, deps.pdfRetryWaitMs ?? 2000);
     if (pdf.state === "denied") return json(422, { error: "prescricao_nao_confirmada" });
     const opened = await deps.rpc("doc_open_session", { p_clinic: String(asObj(c.ctx.clinic).id), p_patient: body.patient_id, p_type: mapped.docType, p_encounter: null, p_appointment: null });
     if (opened.error) return rpcFail(opened.error);
@@ -132,7 +151,8 @@ export async function handleMemed(req: Request, deps: MemedDeps): Promise<Respon
     if (error) return rpcFail(error);
     if (asObj(data).provider !== "memed") return json(404, { error: "sem_pdf" });
     const path = await deps.documentPdfPath(body.document_id);
-    const url = path ? await deps.storage.signedUrl(path) : null;
+    let url = path ? await deps.storage.signedUrl(path) : null;
+    if (!url) url = await fetchPdfLater(deps, body.document_id);
     return url ? json(200, { url }) : json(404, { error: "sem_pdf" });
   }
 

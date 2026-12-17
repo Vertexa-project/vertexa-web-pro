@@ -37,6 +37,8 @@ function setup(over: Partial<MemedDeps> & { ctx?: unknown; fetchImpl?: (u: strin
     ingest: over.ingest ?? (async (row) => { ingested.push(row); return { ok: true, documentId: "doc-1", duplicate: false }; }),
     storage: over.storage ?? { upload: async (p) => { uploads.push(p); return true; }, signedUrl: async (p) => `https://signed.test/${p}` },
     documentPdfPath: over.documentPdfPath ?? (async () => "c/p/1.pdf"),
+    documentRow: over.documentRow,
+    pdfRetryWaitMs: 0,
     now: () => new Date("2026-12-17T18:00:00Z"),
     ...(over.config ? { config: over.config } : {}),
   };
@@ -181,7 +183,7 @@ const PRINTED = { prescricao: { id: 4455, created_at: "17/12/2026 12:00:00", med
 describe("memed-prescriber · register / delete / pdf", () => {
   const pdfFetch = (status = 200) => async (u: string) =>
     u.includes("/url-document/full") ? jres(status, { data: { attributes: { link: "https://api.memed.com.br/v1/prescricoes/abc/pdf?ticket=t1" } } })
-      : u.includes("/pdf?ticket") ? new Response(new Uint8Array([37, 80, 68, 70]), { status: 200, headers: { "content-type": "application/pdf" } })
+      : u.includes("/pdf?ticket") ? new Response(new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52]), { status: 200, headers: { "content-type": "application/pdf" } })
       : jres(200, USER_OK);
   it("prescricaoImpressa: confirma na Memed, baixa e guarda o PDF, abre a sessão e grava o documento da Memed", async () => {
     const t = setup({ fetchImpl: pdfFetch() });
@@ -206,10 +208,30 @@ describe("memed-prescriber · register / delete / pdf", () => {
     expect(await res.json()).toMatchObject({ document_id: "doc-1", pdf: false });
     expect(t.ingested[0].pdfPath).toBeNull();
   });
-  it("link de PDF fora do domínio da Memed não é baixado", async () => {
-    const t = setup({ fetchImpl: async (u) => (u.includes("/url-document/full") ? jres(200, { data: { attributes: { link: "https://evil.test/x.pdf" } } }) : jres(200, USER_OK)) });
-    await t.call({ action: "register", patient_id: PAT, prescription: PRINTED });
-    expect(t.calls.some((c) => c.url.includes("evil.test"))).toBe(false);
+  it("link do PDF em outro endereço (armazenamento da Memed): só guarda se o conteúdo for PDF de verdade", async () => {
+    const pdf = new Uint8Array([37, 80, 68, 70, 45, 49]);
+    const ok = setup({ fetchImpl: async (u) => (u.includes("/url-document/full") ? jres(200, { data: { attributes: { link: "https://s3.test/x.pdf" } } }) : u.includes("s3.test") ? new Response(pdf, { status: 200, headers: { "content-type": "binary/octet-stream" } }) : jres(200, USER_OK)) });
+    expect(await (await ok.call({ action: "register", patient_id: PAT, prescription: PRINTED })).json()).toMatchObject({ pdf: true });
+    const html = setup({ fetchImpl: async (u) => (u.includes("/url-document/full") ? jres(200, { data: { attributes: { link: "https://s3.test/x.pdf" } } }) : u.includes("s3.test") ? new Response("<html>", { status: 200 }) : jres(200, USER_OK)) });
+    expect(await (await html.call({ action: "register", patient_id: PAT, prescription: PRINTED })).json()).toMatchObject({ pdf: false });
+    const http = setup({ fetchImpl: async (u) => (u.includes("/url-document/full") ? jres(200, { data: { attributes: { link: "http://s3.test/x.pdf" } } }) : jres(200, USER_OK)) });
+    await http.call({ action: "register", patient_id: PAT, prescription: PRINTED });
+    expect(http.calls.some((c) => c.url.startsWith("http://"))).toBe(false);
+  });
+  it("PDF ainda sendo gerado na emissão: tenta de novo e guarda quando fica pronto", async () => {
+    let n = 0;
+    const t = setup({ fetchImpl: async (u) => (u.includes("/url-document/full") ? (++n < 2 ? jres(200, { data: { attributes: {} } }) : jres(200, { data: { attributes: { link: "https://api.memed.com.br/v1/prescricoes/abc/pdf?ticket=t1" } } })) : pdfFetch()(u)) });
+    expect(await (await t.call({ action: "register", patient_id: PAT, prescription: PRINTED })).json()).toMatchObject({ pdf: true });
+    expect(n).toBe(2);
+  });
+  it("pdf sem arquivo guardado: busca na Memed na hora, guarda no caminho do documento e devolve o link", async () => {
+    const id = "44444444-4444-4444-8444-444444444444";
+    const saved = new Set<string>();
+    const t = setup({ fetchImpl: pdfFetch(), documentPdfPath: async () => null, documentRow: async () => ({ clinicId: CLINIC, patientId: PAT, externalId: "4455" }),
+      storage: { upload: async (p) => { saved.add(p); return true; }, signedUrl: async (p) => (saved.has(p) ? `https://signed.test/${p}` : null) } });
+    expect(await (await t.call({ action: "pdf", document_id: id })).json()).toEqual({ url: `https://signed.test/${CLINIC}/${PAT}/4455.pdf` });
+    const gone = setup({ fetchImpl: pdfFetch(404), documentPdfPath: async () => null, documentRow: async () => ({ clinicId: CLINIC, patientId: PAT, externalId: "4455" }), storage: { upload: async () => true, signedUrl: async () => null } });
+    expect((await gone.call({ action: "pdf", document_id: id })).status).toBe(404);
   });
   it("impressa duas vezes (mesmo id): o banco devolve duplicate=true", async () => {
     const t = setup({ fetchImpl: pdfFetch(), ingest: async () => ({ ok: true, documentId: "doc-1", duplicate: true }) });

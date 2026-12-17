@@ -32,6 +32,11 @@ Deno.serve((req: Request) => {
       upload: async (path, bytes) => !(await admin.storage.from(BUCKET).upload(path, bytes, { contentType: "application/pdf", upsert: true })).error,
       signedUrl: async (path) => (await admin.storage.from(BUCKET).createSignedUrl(path, 120)).data?.signedUrl ?? null,
     },
+    documentRow: async (id) => {
+      const { data } = await admin.from("clinical_documents").select("clinic_id, patient_id, external_id").eq("id", id).eq("provider", "memed").maybeSingle();
+      const d = data as { clinic_id: string; patient_id: string; external_id: string | null } | null;
+      return d && d.external_id ? { clinicId: d.clinic_id, patientId: d.patient_id, externalId: d.external_id } : null;
+    },
     documentPdfPath: async (id) => {
       const { data } = await admin.from("clinical_documents").select("provider_pdf_path").eq("id", id).eq("provider", "memed").maybeSingle();
       return (data as { provider_pdf_path?: string | null } | null)?.provider_pdf_path ?? null;

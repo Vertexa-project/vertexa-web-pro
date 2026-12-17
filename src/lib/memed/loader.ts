@@ -5,6 +5,7 @@ import { MemedApiError } from "@/lib/domain/memed";
 export const MEMED_SCRIPT_ID = "memed-prescricao-script";
 export const MEMED_MODULE = "plataforma.prescricao";
 const INIT_TIMEOUT_MS = 20_000;
+export const WORKPLACE_WAIT_MS = 3_000;
 
 interface MdHubApi {
   command: { send: (module: string, command: string, payload?: unknown) => Promise<unknown> };
@@ -69,6 +70,10 @@ export async function openMemed(i: MemedOpenInput): Promise<void> {
   const hub = window.MdHub;
   if (!hub) throw new MemedApiError("script_init");
   await hub.command.send(MEMED_MODULE, "setPaciente", i.patient);
-  await hub.command.send(MEMED_MODULE, "setWorkplace", i.workplace);
+  // setWorkplace só imprime o local na receita: a Memed não responde sem CNES (timeout de ~20 s). Não pode segurar a abertura do módulo.
+  await Promise.race([
+    hub.command.send(MEMED_MODULE, "setWorkplace", i.workplace).catch(() => undefined),
+    new Promise((r) => window.setTimeout(r, WORKPLACE_WAIT_MS)),
+  ]);
   await hub.module.show(MEMED_MODULE);
 }

@@ -60,6 +60,18 @@ export async function ensurePrescriber(cfg: MemedConfig, f: F, attrs: Prescriber
 
 export type PdfResult = { state: "denied" } | { state: "unknown" } | { state: "confirmed"; pdf: Uint8Array | null };
 const MAX_PDF = 10 * 1024 * 1024;
+/** Começa com %PDF- */
+export const isPdf = (b: Uint8Array): boolean => b.length > 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d;
+/** A Memed gera o PDF logo depois da impressão: tenta algumas vezes antes de registrar sem ele. */
+export async function confirmAndDownloadPdfRetry(cfg: MemedConfig, f: F, prescriptionId: string, token: string, tries = 3, waitMs = 2000): Promise<PdfResult> {
+  let last: PdfResult = { state: "unknown" };
+  for (let i = 0; i < tries; i++) {
+    last = await confirmAndDownloadPdf(cfg, f, prescriptionId, token);
+    if (last.state === "denied" || (last.state === "confirmed" && last.pdf)) return last;
+    if (i < tries - 1 && waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+  }
+  return last;
+}
 /** Confirma que a prescrição existe para ESSE prescritor (token dele) e baixa o PDF agora: o link da Memed expira em ~10 min e não é guardado. */
 export async function confirmAndDownloadPdf(cfg: MemedConfig, f: F, prescriptionId: string, token: string): Promise<PdfResult> {
   let res: Response;
@@ -73,11 +85,12 @@ export async function confirmAndDownloadPdf(cfg: MemedConfig, f: F, prescription
   if (!link) return { state: "confirmed", pdf: null };
   let host = "";
   try { const u = new URL(link); if (u.protocol !== "https:") return { state: "confirmed", pdf: null }; host = u.hostname; } catch { return { state: "confirmed", pdf: null }; }
-  if (!/(^|\.)memed\.com\.br$/.test(host)) return { state: "confirmed", pdf: null };
+  if (!host) return { state: "confirmed", pdf: null };
   try {
+    // o link vem da API autenticada da Memed e pode apontar para o armazenamento dela (fora de memed.com.br): vale o conteúdo ser PDF de verdade
     const r = await f(link, { method: "GET" });
-    if (r.status !== 200 || !(r.headers.get("content-type") ?? "").toLowerCase().includes("application/pdf")) return { state: "confirmed", pdf: null };
+    if (r.status !== 200) return { state: "confirmed", pdf: null };
     const buf = new Uint8Array(await r.arrayBuffer());
-    return { state: "confirmed", pdf: buf.length > 0 && buf.length <= MAX_PDF ? buf : null };
+    return { state: "confirmed", pdf: isPdf(buf) && buf.length <= MAX_PDF ? buf : null };
   } catch { return { state: "confirmed", pdf: null }; }
 }

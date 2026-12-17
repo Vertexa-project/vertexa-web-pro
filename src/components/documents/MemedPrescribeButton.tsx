@@ -11,7 +11,7 @@ import { deleteMemedPrescription, registerMemedPrescription, getMemedSession, sa
 import { MemedApiError, memedErrorMessage, memedProfileErrorMessage, missingInForm } from "@/lib/domain/memed";
 import { loadMemed, openMemed, setMemedHandlers } from "@/lib/memed/loader";
 
-const TYPE_LABEL: Record<string, string> = { receita: "Receita", exames: "Pedido de exames", atestado: "Atestado", relatorio: "Documento" };
+const TYPE_LABEL: Record<string, string> = { receita: "Receita registrada", exames: "Pedido de exames registrado", atestado: "Atestado registrado", relatorio: "Documento registrado" };
 
 export function MemedPrescribeButton({ patientId }: { patientId: string; patientName?: string }) {
   const { clinicId, access } = useDocContext();
@@ -31,7 +31,7 @@ export function MemedPrescribeButton({ patientId }: { patientId: string; patient
       setMemedHandlers({
         onPrinted: (p) => {
           registerMemedPrescription(patientId, p)
-            .then((r) => { setNotice({ tone: "ok", text: `${TYPE_LABEL[r.doc_type] ?? "Documento"} registrado no prontuário${r.pdf ? " (PDF guardado)" : ""}.` }); void refresh(); })
+            .then((r) => { setNotice({ tone: "ok", text: `${TYPE_LABEL[r.doc_type] ?? "Documento registrado"} no prontuário${r.pdf ? " (PDF guardado)" : ""}.` }); void refresh(); })
             .catch((e) => setNotice({ tone: "error", text: `A Memed emitiu, mas ${memedErrorMessage(e).replace(/^./, (c) => c.toLowerCase())}` }));
         },
         onDeleted: (id) => {

@@ -71,6 +71,24 @@ describe("loader da Memed", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("setWorkplace sem resposta da Memed (sem CNES) não segura a abertura: o módulo abre mesmo assim", async () => {
+    vi.useFakeTimers();
+    try {
+      const { openMemed, WORKPLACE_WAIT_MS } = await import("./loader");
+      const sdk = fakeSdk();
+      sdk.send.mockImplementation(async (...a: unknown[]) => (a[1] === "setWorkplace" ? new Promise(() => undefined) : undefined));
+      const p = openMemed({ patient: { idExterno: "vertexa-pac-1", nome: "P" }, workplace: { local_name: "Clínica" } });
+      await vi.advanceTimersByTimeAsync(WORKPLACE_WAIT_MS + 10);
+      await p;
+      expect(sdk.show).toHaveBeenCalledWith("plataforma.prescricao");
+      const p2 = openMemed({ patient: { idExterno: "vertexa-pac-1", nome: "P" }, workplace: { local_name: "Clínica" } });
+      sdk.send.mockImplementation(async (...a: unknown[]) => { if (a[1] === "setWorkplace") throw new Error("command timeout"); });
+      await vi.advanceTimersByTimeAsync(WORKPLACE_WAIT_MS + 10);
+      await p2;
+      expect(sdk.show).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("outro usuário (token diferente) na mesma página: pede para recarregar, sem reinjetar", async () => {
     const { loadMemed } = await import("./loader");
     const sdk = fakeSdk();
