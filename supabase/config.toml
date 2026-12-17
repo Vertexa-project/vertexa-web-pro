@@ -105,3 +105,8 @@ verify_jwt = false
 # A tela do WhatsApp (SPA autenticado). Papel e plano são checados no banco com o JWT da pessoa.
 [functions.whatsapp-admin]
 verify_jwt = true
+
+# Quadro #2569: Memed (prescrição digital) dentro do Vertexa. Chamada pelo SPA autenticado; as chaves da Memed ficam só nos secrets da função.
+# Ainda não publicada: só entra no ar com MEMED_API_KEY/MEMED_SECRET_KEY configurados e a clínica em doc_provider='memed'.
+[functions.memed-prescriber]
+verify_jwt = true
