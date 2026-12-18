@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { PageHeader } from "@/components/PageHeader";
 import { OnboardingTutorialsCard } from "@/components/platform/OnboardingTutorialsCard";
+import { InstallTutorialConfigCard } from "@/components/platform/InstallTutorialConfigCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -112,6 +113,7 @@ export function PlatformSettingsPage() {
       ) : null}
 
       {access.isPlatformAdmin === true ? <OnboardingTutorialsCard enabled /> : null}
+      {access.isPlatformAdmin === true ? <InstallTutorialConfigCard enabled /> : null}
     </div>
   );
 }

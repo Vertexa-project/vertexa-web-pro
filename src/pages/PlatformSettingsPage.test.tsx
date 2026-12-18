@@ -36,6 +36,9 @@ vi.mock("@/hooks/usePlatformOnboarding", () => ({
 vi.mock("@/components/platform/OnboardingTutorialsCard", () => ({
   OnboardingTutorialsCard: () => null,
 }));
+vi.mock("@/components/platform/InstallTutorialConfigCard", () => ({
+  InstallTutorialConfigCard: () => null,
+}));
 
 const { PlatformSettingsPage } = await import("./PlatformSettingsPage");
 
