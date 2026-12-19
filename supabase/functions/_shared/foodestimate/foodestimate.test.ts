@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { estimateDemo } from "./demo";
 import { parseInput, sniffImageMime } from "./input";
-import { normalizeModelOutput } from "./model";
 import { capItems, clampNum, macrosDisagree, sumItems } from "./totals";
-import { NOTICE_AI, NOTICE_DEMO, NOTICE_DEMO_PHOTO, type FoodItem } from "./types";
+import { NOTICE_DEMO, NOTICE_DEMO_PHOTO, type FoodItem } from "./types";
 
 const PAT = "00000000-0000-0000-0000-0000000000e1";
 
@@ -66,52 +65,6 @@ describe("modo demonstração (sem chave)", () => {
   });
 });
 
-describe("validação do JSON do modelo", () => {
-  const ok = { items: [{ name: "Arroz", quantity_text: "150 g", kcal: 192, protein_g: 3.8, carb_g: 42, fat_g: 0.3, confidence: "alta" }] };
-
-  it("aceita resposta boa, recalcula o total e marca como IA", () => {
-    const r = normalizeModelOutput(ok)!;
-    expect(r.mode).toBe("openai");
-    expect(r.notice).toBe(NOTICE_AI);
-    expect(r.total.kcal).toBe(192);
-    expect(r.items[0].uncertain).toBe(false);
-  });
-
-  it("recusa o que não é lista de itens", () => {
-    expect(normalizeModelOutput(null)).toBeNull();
-    expect(normalizeModelOutput({})).toBeNull();
-    expect(normalizeModelOutput({ items: [] })).toBeNull();
-    expect(normalizeModelOutput({ items: [{ kcal: 10 }] })).toBeNull();
-    expect(normalizeModelOutput("texto")).toBeNull();
-  });
-
-  it("número inválido ou negativo vira 0 e o item fica para conferir", () => {
-    const r = normalizeModelOutput({ items: [{ name: "Bolo", quantity_text: "1", kcal: "muito", protein_g: -3, carb_g: 20, fat_g: 5, confidence: "alta" }] })!;
-    expect(r.items[0]).toMatchObject({ kcal: 0, protein_g: 0, carb_g: 20, uncertain: true });
-  });
-
-  it("limita valores absurdos (kcal ≤ 5000 por item) e marca para conferir", () => {
-    const r = normalizeModelOutput({ items: [{ name: "X", quantity_text: "1", kcal: 99999, protein_g: 1, carb_g: 1, fat_g: 1, confidence: "alta" }] })!;
-    expect(r.items[0].kcal).toBe(5000);
-    expect(r.items[0].uncertain).toBe(true);
-  });
-
-  it("confiança baixa e macros que não fecham com as calorias pedem conferência", () => {
-    const low = normalizeModelOutput({ items: [{ ...ok.items[0], confidence: "baixa" }] })!;
-    expect(low.items[0].uncertain).toBe(true);
-    const off = normalizeModelOutput({ items: [{ ...ok.items[0], kcal: 900 }] })!;
-    expect(off.items[0].uncertain).toBe(true);
-  });
-
-  it("corta nome e texto longos e mais de 30 itens", () => {
-    const item = { name: "a".repeat(200), quantity_text: "b".repeat(200), kcal: 10, protein_g: 0, carb_g: 2, fat_g: 0, confidence: "alta" };
-    const r = normalizeModelOutput({ items: Array.from({ length: 40 }, () => item) })!;
-    expect(r.items).toHaveLength(30);
-    expect(r.items[0].name).toHaveLength(80);
-    expect(r.items[0].quantity_text).toHaveLength(60);
-  });
-});
-
 describe("entrada da função", () => {
   it("exige a ação, texto ou foto, e a foto na pasta do próprio paciente", () => {
     expect(parseInput({ action: "x", text: "a" }, PAT)).toEqual({ ok: false, error: "invalid_request" });
@@ -119,7 +72,7 @@ describe("entrada da função", () => {
     expect(parseInput({ action: "estimate", text: "x".repeat(601) }, PAT)).toEqual({ ok: false, error: "text_too_long" });
     expect(parseInput({ action: "estimate", photo_path: "outro/a.jpg" }, PAT)).toEqual({ ok: false, error: "invalid_path" });
     expect(parseInput({ action: "estimate", photo_path: `${PAT}/../x.jpg` }, PAT)).toEqual({ ok: false, error: "invalid_path" });
-    expect(parseInput({ action: "estimate", text: " pizza ", photo_path: `${PAT}/p1.jpg` }, PAT)).toEqual({ ok: true, text: "pizza", photoPath: `${PAT}/p1.jpg` });
+    expect(parseInput({ action: "estimate", text: " pizza ", photo_path: `${PAT}/p1.jpg` }, PAT)).toEqual({ ok: true, text: "pizza", photoPath: `${PAT}/p1.jpg`, mealId: null });
   });
 
   it("reconhece JPEG, PNG e WebP pelos primeiros bytes (não pelo nome)", () => {

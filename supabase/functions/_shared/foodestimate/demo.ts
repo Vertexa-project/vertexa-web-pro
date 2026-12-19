@@ -83,7 +83,7 @@ export function estimateDemo(text: string | null, hasPhoto: boolean): FoodEstima
     if (!food) return { name: seg.slice(0, 80), quantity_text: "", kcal: 0, protein_g: 0, carb_g: 0, fat_g: 0, uncertain: true };
     const q = quantity(seg, food);
     const k = q.grams / 100;
-    return { name: food.label, quantity_text: q.text, kcal: r1(food.per100[0] * k), protein_g: r1(food.per100[1] * k), carb_g: r1(food.per100[2] * k), fat_g: r1(food.per100[3] * k), uncertain: false };
+    return { name: food.label, quantity_text: q.text, kcal: r1(food.per100[0] * k), protein_g: r1(food.per100[1] * k), carb_g: r1(food.per100[2] * k), fat_g: r1(food.per100[3] * k), uncertain: false, grams: q.grams, per100: food.per100 };
   });
   const capped = capItems(items);
   const unknown = capped.some((i) => i.uncertain);
