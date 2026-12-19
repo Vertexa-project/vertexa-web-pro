@@ -13,6 +13,8 @@ export function collectCalcItems(meals: MealInput[]): CalcRequestItem[] {
 }
 
 export const NUTRITION_SOURCE = "calculadora";
+/** Itens por chamada à calculadora (o servidor recusa acima de 60). */
+export const CALC_CHUNK = 50;
 
 /** Devolve as refeições com os valores por 100 g (e gramas por unidade) em cada item; `results` na mesma ordem de collectCalcItems. */
 export function applyCalc(meals: MealInput[], results: CalcItemOut[]): MealInput[] {
@@ -39,7 +41,10 @@ export async function enrichMeals(meals: MealInput[], calcFn: CalcFn | undefined
   const wanted = collectCalcItems(meals);
   if (!calcFn || wanted.length === 0) return meals;
   try {
-    const out = await calcFn(wanted);
+    // A calculadora aceita até 60 itens por chamada (um plano de 4 refeições × 4 opções passa disso): lotes em paralelo, na mesma ordem.
+    const chunks: CalcRequestItem[][] = [];
+    for (let i = 0; i < wanted.length; i += CALC_CHUNK) chunks.push(wanted.slice(i, i + CALC_CHUNK));
+    const out = (await Promise.all(chunks.map((c) => calcFn(c)))).flat();
     return out.length === wanted.length ? applyCalc(meals, out) : meals;
   } catch {
     return meals;

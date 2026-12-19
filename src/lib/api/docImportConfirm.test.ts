@@ -69,7 +69,9 @@ describe("confirmar importação", () => {
   it("dieta conferida grava pelo save do plano alimentar (não pelo de treino)", async () => {
     const d = mkDeps();
     await confirmImport(settle(base("dieta", "dieta-mariana-teste")), freshProgress(), d);
-    expect(d.calls).toEqual(["nutrition", "document", "resolve"]);
+    // plano e documento correm juntos (Quadro #3429); o rastro vem por último
+    expect([...d.calls].sort()).toEqual(["document", "nutrition", "resolve"]);
+    expect(d.calls[2]).toBe("resolve");
     const input = vi.mocked(d.saveNutrition).mock.calls[0][0];
     expect(input.patientId).toBe("pat-1");
     expect(input.title).toBe("Plano alimentar importado");

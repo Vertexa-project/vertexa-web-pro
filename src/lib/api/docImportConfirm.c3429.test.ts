@@ -51,7 +51,7 @@ describe("salvar o plano real importado", () => {
     const total = meals.flatMap((m) => m.optionItems!).flatMap((o) => o.items);
     expect(total).toHaveLength(68);
     expect(total.every((i) => i.kcal_100g != null)).toBe(true); // todos os itens do plano real têm par
-    expect(real).toHaveBeenCalledTimes(1); // uma chamada só
+    expect(real).toHaveBeenCalledTimes(2); // 68 itens: dois lotes (a calculadora recusa acima de 60)
   });
 
   it("item sem par ou sem número fica com valores nulos (nunca zero) e o plano é salvo mesmo assim", async () => {

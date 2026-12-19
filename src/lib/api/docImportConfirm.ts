@@ -82,25 +82,30 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
   // Portão: nenhum incerto sem conferir e nenhum valor recusado pelas regras.
   if (!conferenceStatus(a.kind, a.result, a.state, a.today).canConfirm) throw new ConferenceBlockedError();
 
+  // Validação antes de qualquer gravação: valor recusado não grava nada (nem o documento).
+  let job: (() => Promise<unknown>) | null = null;
   if (!progress.wrote) {
     if (a.kind === "bioimpedancia") {
       const v = buildAssessment(a.state, a.today);
       if (!v.ok) throw new ImportValidationError(v.error);
-      await deps.createAssessment({ ...v.value, patientId: a.patientId, professionalId: a.professionalId });
+      job = () => deps.createAssessment({ ...v.value, patientId: a.patientId, professionalId: a.professionalId });
     } else if (a.kind === "dieta") {
       const built = buildMeals(a.result, a.state).filter((m) => m.items.length > 0);
       if (built.length === 0) throw new ImportValidationError("Nenhuma refeição para salvar.");
-      const meals = await enrichMeals(built, deps.calc);
-      await deps.saveNutrition({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.dieta, meals });
+      job = async () => deps.saveNutrition({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.dieta, meals: await enrichMeals(built, deps.calc) });
     } else {
       const workouts = buildWorkouts(a.result, a.state).filter((w) => w.exercises.length > 0);
       if (workouts.length === 0) throw new ImportValidationError("Nenhum exercício para salvar.");
-      await deps.saveWorkout({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.treino, goal: null, workouts, weekBlocks: buildWeekBlocks(a.result, a.state) });
+      job = () => deps.saveWorkout({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.treino, goal: null, workouts, weekBlocks: buildWeekBlocks(a.result, a.state) });
     }
-    progress.wrote = true;
   }
-
-  if (!progress.documentId) {
+  const write = async () => {
+    if (!job) return;
+    await job();
+    progress.wrote = true;
+  };
+  const doc = async () => {
+    if (progress.documentId) return;
     const doc = await deps.registerDocument({
       patientId: a.patientId,
       path: a.path,
@@ -111,7 +116,12 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
       uploadedByProfessionalId: a.professionalId,
     });
     progress.documentId = doc.id;
-  }
+  };
+  // Plano (com a calculadora) e documento ao mesmo tempo: um não depende do outro, e o progresso deixa repetir só o que falhou.
+  const [w, d] = await Promise.allSettled([write(), doc()]);
+  if (w.status === "rejected") throw w.reason;
+  if (d.status === "rejected") throw d.reason;
+  if (!progress.documentId) throw new Error("documento não registrado");
 
   const blocks = blocksLog(a.kind, a.result, a.state, a.today);
   const traced = deps.resolve(a.readId, "confirmado", { fieldsCorrected: correctedCount(a.result, a.state), documentId: progress.documentId, ...(blocks.length ? { blocks } : {}) })

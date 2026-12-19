@@ -1,4 +1,4 @@
-import { parseOptions } from "@/lib/domain/mealOptions";
+import { parseOptions, optionLabel } from "@/lib/domain/mealOptions";
 import { lazy, Suspense, useState } from "react";
 import { FileText, Pencil, Plus, Send, Utensils } from "lucide-react";
 
@@ -147,7 +147,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                       <h3 className="font-medium text-foreground">{meal.name ?? "Refeição"}</h3>
                     </div>
                     {meal.items && meal.items.length > 0 && parseOptions(meal.options).length > 0 ? (
-                      <p className="mt-2 text-xs font-medium text-foreground">Opção 1</p>
+                      <p className="mt-2 text-xs font-medium text-foreground">{optionLabel(1, (meal as { code?: string | null }).code, (meal as { dish?: string | null }).dish)}</p>
                     ) : null}
                     {meal.items && meal.items.length > 0 ? (
                       <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">
@@ -164,7 +164,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                         <div className="mt-1 space-y-1" data-testid="meal-options-list">
                           {parseOptions(meal.options).map((o, k) => (
                             <p key={k} className="break-words text-xs text-muted-foreground">
-                              <span className="font-medium text-foreground">Opção {k + 2}{o.calories != null ? ` · ${formatNumber(o.calories, 0)} kcal` : ""}:</span> {o.items.join("; ")}
+                              <span className="font-medium text-foreground">{optionLabel(k + 2, o.code, o.name)}{o.calories != null ? ` · ${formatNumber(o.calories, 0)} kcal` : ""}:</span> {o.items.join("; ")}
                             </p>
                           ))}
                         </div>
