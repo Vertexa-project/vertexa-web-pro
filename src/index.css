@@ -27,6 +27,11 @@
 }
 
 @layer base {
+  /* Quadro #3445: cabeçalho de tabela sem o negrito 700 do navegador. */
+  th { font-weight: 600; }
+  /* barras de rolagem e controles nativos seguem o tema */
+  [data-theme="dark"] { color-scheme: dark; }
+  [data-theme="light"] { color-scheme: light; }
   * {
     @apply border-border;
   }
@@ -96,11 +101,12 @@
     outline-offset: 2px;
     box-shadow: none;
   }
+  /* Quadro #3445: visão ativa (Mês/Semana/Dia) não é botão de ação: fundo suave, sem laranja cheio. */
   .vtx-cal .fc .fc-button-primary:not(:disabled).fc-button-active,
   .vtx-cal .fc .fc-button-primary:not(:disabled):active {
-    background-color: hsl(var(--primary));
-    border-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    background-color: var(--training-bg);
+    border-color: rgb(var(--brand-rgb) / 0.4);
+    color: var(--action-text);
   }
   .vtx-cal .fc .fc-button-primary:disabled {
     opacity: 0.5;

@@ -93,8 +93,8 @@ export function DashboardPage() {
         description={hojeSubtitle(weekdayDateBR(now), agendaCount, !clinical || isLoading || isError ? null : stats.emRisco + stats.atencao)}
         actions={
           ai ? (
-            <Button variant="outline" onClick={() => ai.openWith("Quem precisa de mim hoje?")}>
-              <Sparkles className="h-4 w-4 text-brand" aria-hidden />
+            <Button onClick={() => ai.openWith("Quem precisa de mim hoje?")}>
+              <Sparkles className="h-4 w-4" aria-hidden />
               Preparar meu dia
             </Button>
           ) : null

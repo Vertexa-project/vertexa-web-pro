@@ -14,8 +14,6 @@ export function PageHeader({ title, description, actions, className }: PageHeade
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between", className)}>
       <div className="flex items-start gap-3">
-        {/* Spine laranja — assinatura estrutural (ecoa a barra do item de menu ativo). */}
-        <span className="mt-1 h-8 w-1 shrink-0 rounded-full bg-brand" aria-hidden />
         <div>
           <h1 className="t-pagina text-foreground">{title}</h1>
           {description ? (

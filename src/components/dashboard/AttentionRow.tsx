@@ -26,13 +26,15 @@ export function AttentionRow({
       <Avatar className="shrink-0">
         <AvatarFallback>{initials(name)}</AvatarFallback>
       </Avatar>
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="break-words font-medium text-foreground">{name}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-2">
+        <p className="t-item break-words text-foreground">{name}</p>
         <div className="flex flex-wrap gap-1">{badges}</div>
+        </div>
         <Button
           variant="outline"
           size="sm"
-          className="h-auto min-h-8 max-w-full shrink-0 whitespace-normal text-left"
+          className="h-auto min-h-9 max-w-full shrink-0 self-start whitespace-normal rounded-full text-left sm:self-center"
           aria-label={`${action.label}: ${name}`}
           onClick={() => onAction(action.to)}
         >

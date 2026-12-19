@@ -80,8 +80,8 @@ export function FinancePage() {
             <StatCard icon={Wallet} label="Previsto no mês" value={formatBRL(o.expected_cents)} tone="primary" />
             <StatCard icon={CheckCircle2} label="Recebido" value={formatBRL(o.received_cents)} tone="success" />
             <StatCard icon={Clock} label="A receber no prazo" value={formatBRL(o.pending_cents)} tone="warning" />
-            <StatCard icon={AlertTriangle} label={`Em atraso (${o.overdue_count})`} value={formatBRL(o.overdue_cents)} tone={o.overdue_count > 0 ? "destructive" : "success"} />
-            <StatCard icon={AlertTriangle} label={`Receita em risco (${o.at_risk_patients})`} value={formatBRL(o.at_risk_cents)} tone={o.at_risk_patients > 0 ? "warning" : "success"} />
+            <StatCard icon={o.overdue_count > 0 ? AlertTriangle : CheckCircle2} label={`Em atraso (${o.overdue_count})`} value={formatBRL(o.overdue_cents)} tone={o.overdue_count > 0 ? "destructive" : "success"} />
+            <StatCard icon={o.at_risk_patients > 0 ? AlertTriangle : CheckCircle2} label={`Receita em risco (${o.at_risk_patients})`} value={formatBRL(o.at_risk_cents)} tone={o.at_risk_patients > 0 ? "warning" : "success"} />
           </div>
           <p className="-mt-4 text-xs text-muted-foreground">Receita em risco: mensalidade dos pacientes com cobrança ativa que estão há 14 dias ou mais sem registrar nada no app.</p>
 
