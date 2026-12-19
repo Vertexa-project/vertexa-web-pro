@@ -249,7 +249,8 @@ function readEpisodeStarts(hr: string): Map<string, string> {
         const r = e.resource;
         if (r?.resourceType !== "Encounter" || !r.period?.start) continue;
         const id = r.identifier?.find((i) => i.system === "urn:docplanner:episode")?.value;
-        if (id) out.set(id, r.period.start);
+        // O FHIR da Doctoralia marca "Z", mas o horário é o do relógio da consulta (bate com o CSV de consultas, em Brasília).
+        if (id) out.set(id, r.period.start.replace(/(\.\d+)?Z$/, "-03:00"));
       }
     }
   }
