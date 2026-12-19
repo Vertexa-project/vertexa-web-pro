@@ -12,7 +12,7 @@ import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
-import { readDemo } from "../_shared/docread/demo.ts";
+import { readDemo, readDietTable } from "../_shared/docread/demo.ts";
 import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
@@ -241,6 +241,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const key = aiKey();
+  const tableRead = kind === "dieta" ? readDietTable({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today }) : null;
   let result: DocReadResult | SuppReadResult;
   if (isSupplementsKind(kind)) {
     // Suplementos e manipulados (texto colado, PDF com texto ou foto): mesmo formato nos dois caminhos (regras ou IA).
@@ -264,6 +265,9 @@ Deno.serve(async (req: Request) => {
         result = { ...d, notice: d.notice ?? "A Vertexa IA não respondeu agora; li o texto pelas regras básicas. Confira tudo com atenção." };
       }
     }
+  } else if (tableRead) {
+    // Quadro #3429: plano em tabela com código — as regras leem exato; a IA não é chamada (e não pode estragar nem colar o kcal no item)
+    result = { ...tableRead, mode: key ? "openai" : "demo" };
   } else if (!key) {
     result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
   } else {

@@ -4,6 +4,7 @@
 // "Café, se tolerado" guarda a condição sem inventar quantidade. Opção 1 = a própria refeição; opções 2+ = alternativas (group com parent).
 import { foldKeepLength, parseNumberBR } from "./numbers.ts";
 import { applyRules } from "./validate.ts";
+import { extractCodeTable } from "./dietCodes.ts";
 import { DISH_ROW_RE, isTableHeader, parseDishRow, splitIngredients, splitTrailingKcal } from "./dietTable.ts";
 import type { ReadField, ReadGroup } from "./types.ts";
 
@@ -141,6 +142,9 @@ function applyDeclaredTimes(lines: Line[], meals: ReadGroup[], fields: ReadField
 interface Cur { meal: number; gid: string; option: number; items: number }
 
 export function extractDiet(pages: string[]): { groups: ReadGroup[]; fields: ReadField[]; unrecognized: string[] } {
+  // Tabela com código ("B1 · Prato  Nome, qtd; …  kcal"): leitura exata por regras (Quadro #3429); se não é esse formato, segue o leitor geral.
+  const table = extractCodeTable(pages);
+  if (table) return table;
   const lines = toLines(pages);
   const groups: ReadGroup[] = [];
   const fields: ReadField[] = [];

@@ -14,6 +14,9 @@ export interface ReadGroup {
   parent?: string | null;
   /** Dieta: número da opção (1 = a própria refeição). Ausente = refeição sem opções. */
   option?: number | null;
+  /** Dieta em tabela (Quadro #3429): código do prato ("B1") e nome do prato ("Vitamina banana + whey"). */
+  code?: string | null;
+  dish?: string | null;
 }
 
 export interface ReadField {

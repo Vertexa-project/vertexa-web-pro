@@ -1,6 +1,7 @@
 // Modo demonstração (sem OPENAI_API_KEY): texto REAL do PDF + regras determinísticas. Foto/PDF sem texto = tudo vazio e incerto.
 import { emptyBioFields, extractBio } from "./bio.ts";
 import { extractDiet } from "./diet.ts";
+import { extractCodeTable } from "./dietCodes.ts";
 import { extractWorkout } from "./workout.ts";
 import { checkPatientName } from "./validate.ts";
 import { NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, type DocKind, type DocReadResult } from "./types.ts";
@@ -37,4 +38,14 @@ export function readDemo(i: ReadInput): DocReadResult {
   const r = i.kind === "dieta" ? extractDiet(i.pages) : extractWorkout(i.pages);
   if (r.fields.length === 0) return { ...empty(i.kind, NONE_FOUND[i.kind]), warnings };
   return { kind: i.kind, mode: "demo", groups: r.groups, fields: r.fields, notice: null, warnings, unrecognized: r.unrecognized, legible: true };
+}
+
+/** Plano em tabela com código ("B1 · Prato  Nome, qtd; …  kcal"): leitura EXATA por regras (Quadro #3429). null = o documento não é desse formato.
+ *  Com a chave da IA a função usa este resultado no lugar da resposta do modelo — a tabela é exata e o modelo só poderia piorá-la. */
+export function readDietTable(i: ReadInput): DocReadResult | null {
+  if (i.kind !== "dieta" || i.isImage || !i.pages) return null;
+  const t = extractCodeTable(i.pages);
+  if (!t || t.fields.length === 0) return null;
+  const warn = checkPatientName(i.plainPages ?? i.pages, i.patientName);
+  return { kind: "dieta", mode: "demo", groups: t.groups, fields: t.fields, notice: null, warnings: warn ? [warn] : [], unrecognized: t.unrecognized, legible: true };
 }
