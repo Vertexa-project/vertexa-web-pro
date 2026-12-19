@@ -26,6 +26,7 @@ export function decorateAgendaEvent(el: HTMLElement, title: string, p: AgendaEve
   if (p.origin === "paciente") tags.push("Pelo paciente");
   if (p.origin === "pedido") tags.push("A pedido");
   if (p.origin === "pagina_publica") tags.push("Agendado pela página");
+  if (p.origin === "importacao") tags.push("Importada da Doctoralia");
   if (p.patientConfirmed) tags.push("✓ Paciente confirmou");
   const target = el.querySelector(".fc-event-title, .fc-list-event-title");
   if (tele && month && target) {

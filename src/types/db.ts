@@ -373,7 +373,7 @@ export interface Appointment {
   status: AppointmentStatus; // NOT NULL no banco (default 'confirmado')
   created_at: string;
   // Agenda online (Quadro #2055 · E7): quem marcou, serviço/unidade, confirmação do paciente e cancelamento. Opcionais para não quebrar quem monta compromisso à mão.
-  origin?: "painel" | "paciente" | "pedido" | "pagina_publica";
+  origin?: "painel" | "paciente" | "pedido" | "pagina_publica" | "importacao";
   service_id?: string | null;
   unit_id?: string | null;
   timezone?: string;
