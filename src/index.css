@@ -28,7 +28,7 @@
 
 @layer base {
   /* Quadro #3445: cabeçalho de tabela sem o negrito 700 do navegador. */
-  th { font-weight: 600; }
+  th, b, strong { font-weight: 600; }
   /* barras de rolagem e controles nativos seguem o tema */
   [data-theme="dark"] { color-scheme: dark; }
   [data-theme="light"] { color-scheme: light; }
