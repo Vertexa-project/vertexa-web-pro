@@ -15,9 +15,9 @@ export function WeightReviewCard({ patientId }: { patientId: string }) {
   if (list.length === 0) return null;
 
   return (
-    <Card className="border-amber-500/40" data-testid="weight-review">
+    <Card className="border-diet/40" data-testid="weight-review">
       <CardHeader className="flex-row items-center gap-2 space-y-0">
-        <AlertTriangle className="h-4 w-4 text-amber-500" aria-hidden />
+        <AlertTriangle className="h-4 w-4 text-diet" aria-hidden />
         <CardTitle className="text-base">Peso para revisar ({list.length})</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

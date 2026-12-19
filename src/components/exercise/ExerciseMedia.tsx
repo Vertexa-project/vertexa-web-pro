@@ -25,19 +25,19 @@ export function ExerciseMedia({
   const [stage, setStage] = useState<0 | 1 | 2>(item.mediaUrl ? 0 : item.gifUrl ? 1 : 2);
   const [loaded, setLoaded] = useState(false);
   const placeholder = (
-    <span className="absolute inset-0 flex items-center justify-center text-neutral-500" data-testid="exercise-media-icon">
+    <span className="absolute inset-0 flex items-center justify-center text-ink-muted" data-testid="exercise-media-icon">
       <Dumbbell className="h-1/3 w-1/3" aria-hidden />
     </span>
   );
   if (stage === 2) {
     return (
-      <div className={cn("relative flex items-center justify-center overflow-hidden bg-neutral-900 text-neutral-500", className)} aria-label={item.name}>
+      <div className={cn("relative flex items-center justify-center overflow-hidden bg-surface text-ink-muted", className)} aria-label={item.name}>
         {placeholder}
       </div>
     );
   }
   return (
-    <div className={cn("relative overflow-hidden bg-neutral-900", className)}>
+    <div className={cn("relative overflow-hidden bg-surface", className)}>
       {loaded ? null : placeholder}
       <img
         key={stage}

@@ -44,7 +44,7 @@ export function ReturnReportCard({ patientId, patientName, encounterId = null, c
             </Button>
           </>
         )}
-        {notice ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p> : null}
+        {notice ? <p role="status" className="text-sm text-done dark:text-done">{notice}</p> : null}
       </CardContent>
       <ReturnReportDialog open={open} onOpenChange={setOpen} patientId={patientId} patientName={patientName} encounterId={encounterId} onIssued={setNotice} />
     </Card>

@@ -6,12 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="VERTEXA — Plataforma de retenção clínica multiprofissional." />
     <title>VERTEXA</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Quadro #3445: Google Sans Flex servida pelo app e paleta em tokens (arquivos do Ernani em public/fonts). -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/web/GoogleSansFlex-Variable-latin.woff2" />
+    <link rel="stylesheet" href="/fonts/fontes.css" />
+    <link rel="stylesheet" href="/fonts/cores.css" />
     <script>
       // Aplica o tema antes da pintura para evitar flash (light é o padrão do produto).
       (function () {
@@ -19,6 +17,7 @@
           var stored = localStorage.getItem("vertexa-theme");
           var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           var isDark = stored === "dark" || (stored === "system" && prefersDark) || (!stored && false);
+          document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
           if (isDark) document.documentElement.classList.add("dark");
         } catch (e) {}
       })();

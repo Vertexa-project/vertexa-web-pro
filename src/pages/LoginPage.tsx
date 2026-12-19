@@ -79,19 +79,19 @@ export function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Brand — gradiente laranja → preto */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-primary via-[hsl(20_90%_25%)] to-black p-12 text-white lg:flex">
+      <div data-theme="dark" className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand/35 via-canvas to-canvas p-12 text-foreground lg:flex">
         <div className="flex items-center gap-2.5">
           <BrandMark className="h-9 w-9" variant="onDark" />
           <span className="font-display text-xl font-bold tracking-[-0.01em]">VERTEXA</span>
         </div>
         <div className="max-w-md">
           <h1 className="font-display text-3xl font-bold leading-tight">Plataforma de retenção clínica</h1>
-          <p className="mt-4 text-white/80">
+          <p className="mt-4 text-foreground/80">
             Médicos, nutricionistas e personal trainers acompanham seus pacientes em um só lugar —
             e reduzem o abandono.
           </p>
         </div>
-        <p className="text-sm text-white/50">© {new Date().getFullYear()} VERTEXA</p>
+        <p className="text-sm text-foreground/50">© {new Date().getFullYear()} VERTEXA</p>
       </div>
 
       {/* Card de acesso */}

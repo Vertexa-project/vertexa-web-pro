@@ -28,7 +28,7 @@ import { NoAccess } from "@/pages/finance/NoAccess";
 import { StatementDialog } from "@/pages/finance/payout/closing/StatementDialog";
 
 type Msg = { tone: "ok" | "warn" | "error"; text: string } | null;
-const msgClass = { ok: "border-emerald-300 bg-emerald-50 text-emerald-900", warn: "border-amber-300 bg-amber-50 text-amber-900", error: "border-destructive/30 bg-destructive/5 text-destructive" };
+const msgClass = { ok: "border-done/40 bg-done-bg text-done", warn: "border-diet/40 bg-diet-bg text-diet", error: "border-destructive/30 bg-destructive/5 text-destructive" };
 
 export function ClosingTab() {
   const { clinicId, access } = useFinContext();
@@ -106,9 +106,9 @@ export function ClosingTab() {
                   </ul>
                 </div>
               ) : null}
-              {pend.appointments_without_sale > 0 ? <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">Aviso: {pend.appointments_without_sale} atendimento(s) realizado(s) no mês sem venda ligada.</p> : null}
-              {pend.overdue_receivables > 0 ? <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">Aviso: {pend.overdue_receivables} título(s) com vencimento até o fim do mês ainda não liquidado(s); o percentual só entra quando o dinheiro liquida.</p> : null}
-              {pend.negative_count > 0 ? <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">Alerta: {pend.negative_count} profissional(is) com total do mês negativo. Sem retenção; o saldo é levado ao mês seguinte.</p> : null}
+              {pend.appointments_without_sale > 0 ? <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="note">Aviso: {pend.appointments_without_sale} atendimento(s) realizado(s) no mês sem venda ligada.</p> : null}
+              {pend.overdue_receivables > 0 ? <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="note">Aviso: {pend.overdue_receivables} título(s) com vencimento até o fim do mês ainda não liquidado(s); o percentual só entra quando o dinheiro liquida.</p> : null}
+              {pend.negative_count > 0 ? <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="note">Alerta: {pend.negative_count} profissional(is) com total do mês negativo. Sem retenção; o saldo é levado ao mês seguinte.</p> : null}
             </div>
           ) : null}
 

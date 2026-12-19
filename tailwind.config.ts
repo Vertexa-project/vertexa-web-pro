@@ -2,7 +2,8 @@ import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
 
 const config: Config = {
-  darkMode: ["class"],
+  // Quadro #3445: o tema é o data-theme do <html> (light | dark); dark: segue ele.
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     container: {
@@ -12,6 +13,28 @@ const config: Config = {
     },
     extend: {
       colors: {
+        // Quadro #3445: paleta do Ernani (public/fonts/cores.css), com opacidade (bg-brand/15).
+        "canvas": "rgb(var(--bg-rgb) / <alpha-value>)",
+        "surface": "rgb(var(--surface-rgb) / <alpha-value>)",
+        "surface-2": "rgb(var(--surface-2-rgb) / <alpha-value>)",
+        "ink": "rgb(var(--text-rgb) / <alpha-value>)",
+        "ink-muted": "rgb(var(--text-muted-rgb) / <alpha-value>)",
+        "action": "rgb(var(--action-rgb) / <alpha-value>)",
+        "on-action": "rgb(var(--on-action-rgb) / <alpha-value>)",
+        "action-text": "rgb(var(--action-text-rgb) / <alpha-value>)",
+        "brand": "rgb(var(--brand-rgb) / <alpha-value>)",
+        "done": "rgb(var(--done-rgb) / <alpha-value>)",
+        "done-fill": "rgb(var(--done-fill-rgb) / <alpha-value>)",
+        "done-bg": "rgb(var(--done-bg-rgb) / <alpha-value>)",
+        "water": "rgb(var(--water-rgb) / <alpha-value>)",
+        "water-bg": "rgb(var(--water-bg-rgb) / <alpha-value>)",
+        "diet": "rgb(var(--diet-rgb) / <alpha-value>)",
+        "diet-fill": "rgb(var(--diet-fill-rgb) / <alpha-value>)",
+        "diet-bg": "rgb(var(--diet-bg-rgb) / <alpha-value>)",
+        "training": "rgb(var(--training-rgb) / <alpha-value>)",
+        "training-bg": "rgb(var(--training-bg-rgb) / <alpha-value>)",
+        "danger": "rgb(var(--danger-rgb) / <alpha-value>)",
+        "danger-bg": "rgb(var(--danger-bg-rgb) / <alpha-value>)",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -78,9 +101,12 @@ const config: Config = {
       },
       fontFamily: {
         // Redesign P2: Google Sans Flex (protótipo) em corpo e títulos; fallback Google Sans e fontes do sistema.
-        sans: ['"Google Sans Flex"', '"Google Sans"', "system-ui", "-apple-system", '"Segoe UI"', "Roboto", "sans-serif"],
-        display: ['"Google Sans Flex"', '"Google Sans"', "system-ui", "-apple-system", '"Segoe UI"', "Roboto", "sans-serif"],
+        // Quadro #3445: a fonte vem de public/fonts/fontes.css (Google Sans Flex servida pelo próprio app).
+        sans: ["var(--font-sans)"],
+        display: ["var(--font-sans)"],
       },
+      // Quadro #3445: pesos 300, 400, 500 e 600; nada de 700 (bold/extrabold/black viram 600).
+      fontWeight: { bold: "600", extrabold: "600", black: "600" },
       boxShadow: {
         // NÃO sobrescrever 'sm' — shadcn/ui (TabsTrigger ativo, etc.) usa shadow-sm e o
         // token dark (--shadow-sm) é forte demais para um pill. Só nomes novos, sem colisão.

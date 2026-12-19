@@ -34,7 +34,7 @@ export function SectionTabs({ tabs, label, dense = false }: { tabs: SectionTab[]
                 to={t.to}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "-mb-px block whitespace-nowrap border-b-2 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  "-mb-px block whitespace-nowrap border-b-2 py-2 t-aba transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   dense ? "px-2" : "px-[13px]",
                   on
                     ? "border-brand font-semibold text-foreground"

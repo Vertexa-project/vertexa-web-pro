@@ -17,9 +17,9 @@ export function PageHeader({ title, description, actions, className }: PageHeade
         {/* Spine laranja — assinatura estrutural (ecoa a barra do item de menu ativo). */}
         <span className="mt-1 h-8 w-1 shrink-0 rounded-full bg-brand" aria-hidden />
         <div>
-          <h1 className="font-display text-2xl font-medium tracking-[-0.015em] text-foreground">{title}</h1>
+          <h1 className="t-pagina text-foreground">{title}</h1>
           {description ? (
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+            <p className="t-apoio mt-1 text-muted-foreground">{description}</p>
           ) : null}
         </div>
       </div>

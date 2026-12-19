@@ -70,11 +70,11 @@ export function PayoutRulesTab() {
   return (
     <div className="min-w-0 space-y-4">
       {!canWrite ? <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm" role="note">Você consulta as regras. Quem configura é o gestor da clínica.</p> : null}
-      {notice ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">{notice}</p> : null}
+      {notice ? <p className="rounded-md border border-done/40 bg-done-bg px-3 py-2 text-sm text-done" role="status">{notice}</p> : null}
 
       {queue.length > 0 ? (
         <section className="min-w-0 space-y-2" aria-label="Atendimentos sem regra de repasse">
-          <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">
+          <div className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="alert">
             <p className="font-medium">{queue.length} participante(s) sem regra de repasse</p>
             <p>O fechamento do mês só pode ser aprovado depois que você criar a regra ou marcar «sem repasse» para cada um.</p>
           </div>

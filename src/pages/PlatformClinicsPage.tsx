@@ -56,8 +56,8 @@ function StatusBadge({ status }: { status: PlatformClinic["status"] }) {
     <span
       className={
         suspended
-          ? "inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800"
-          : "inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-800"
+          ? "inline-flex rounded-full bg-diet-fill/15 px-2 py-0.5 text-xs font-medium text-diet"
+          : "inline-flex rounded-full bg-done-fill/15 px-2 py-0.5 text-xs font-medium text-done"
       }
     >
       {clinicLifecycleLabel(status)}
@@ -71,8 +71,8 @@ function PixStatusBadge({ status }: { status: string }) {
     <span
       className={
         refused
-          ? "inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-800"
-          : "inline-flex rounded-full bg-slate-500/15 px-2 py-0.5 text-xs font-medium text-slate-700"
+          ? "inline-flex rounded-full bg-danger/15 px-2 py-0.5 text-xs font-medium text-danger"
+          : "inline-flex rounded-full bg-surface-2/15 px-2 py-0.5 text-xs font-medium text-ink-muted"
       }
     >
       {pixAutomaticStatusLabel(status)}

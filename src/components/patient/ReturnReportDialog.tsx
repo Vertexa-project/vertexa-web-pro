@@ -247,7 +247,7 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
                   <Plus className="h-4 w-4" aria-hidden /> Adicionar marco
                 </Button>
               </fieldset>
-              {check.warnings.length ? <ul className="list-disc space-y-1 pl-5 text-xs text-amber-700 dark:text-amber-400">{check.warnings.map((w) => <li key={w}>{w}</li>)}</ul> : null}
+              {check.warnings.length ? <ul className="list-disc space-y-1 pl-5 text-xs text-diet dark:text-diet">{check.warnings.map((w) => <li key={w}>{w}</li>)}</ul> : null}
             </>
           ) : null}
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}

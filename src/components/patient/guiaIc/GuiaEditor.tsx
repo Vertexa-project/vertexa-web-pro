@@ -146,7 +146,7 @@ export function GuiaEditor({ docId, patientName, guard, onOpenDoc }: Props) {
         <div className="grid h-full min-h-0 lg:grid-cols-[minmax(0,1fr)_26rem]">
           <div className={cn("min-h-0 space-y-4 overflow-y-auto px-3 py-4 sm:px-6", tab === "editar" ? "block" : "hidden lg:block")} data-testid="guia-editor">
             {pending.length > 0 && !locked ? (
-              <section aria-label="Pendências" className="rounded-md border border-amber-500/60 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30" data-testid="guia-pendencias">
+              <section aria-label="Pendências" className="rounded-md border border-diet/60 bg-diet-bg px-3 py-2 text-sm dark:bg-diet-bg/30" data-testid="guia-pendencias">
                 <p className="flex items-center gap-1.5 font-medium"><AlertTriangle className="h-4 w-4" aria-hidden /> Falta antes de aprovar</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-5">{pending.map((p) => <li key={p}>{p}</li>)}</ul>
               </section>
@@ -243,7 +243,7 @@ function CampoEditor({ k, doc, locked, onChange, onConfirm }: { k: PlanoCampo; d
   const value = isMeds ? doc.medicamentos_lista.map(medLinha).join("\n") : c.valor;
   const flagged = c.confirmar;
   return (
-    <div className={cn("space-y-1.5 rounded-md border p-3", flagged && !locked ? "border-amber-500 bg-amber-50/60 dark:bg-amber-950/20" : "")} data-testid={`campo-${k}`} data-confirmar={flagged ? "sim" : "nao"}>
+    <div className={cn("space-y-1.5 rounded-md border p-3", flagged && !locked ? "border-diet bg-diet-bg/60 dark:bg-diet-bg/20" : "")} data-testid={`campo-${k}`} data-confirmar={flagged ? "sim" : "nao"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={`guia-${k}`} className="text-sm font-medium">{CAMPO_ROTULO[k]}</label>
         {flagged ? <Badge tone="warning">{c.valor.trim() ? "Conferir" : "A confirmar"}</Badge> : null}
@@ -251,7 +251,7 @@ function CampoEditor({ k, doc, locked, onChange, onConfirm }: { k: PlanoCampo; d
       <Textarea id={`guia-${k}`} value={value} readOnly={locked || isMeds} rows={isMeds ? Math.max(2, doc.medicamentos_lista.length) : 2}
         onChange={(e) => onChange(e.target.value)} className="min-h-[64px] text-base md:text-sm" placeholder={isMeds ? "Nenhum medicamento cadastrado" : "Escreva aqui"} />
       {isMeds ? <p className="text-xs text-muted-foreground">Vem só da prescrição cadastrada. Para mudar, altere a prescrição e use "Atualizar medicamentos da prescrição".</p> : null}
-      {flagged && c.falta ? <p className="text-xs text-amber-800 dark:text-amber-300">{c.falta}</p> : null}
+      {flagged && c.falta ? <p className="text-xs text-diet dark:text-diet">{c.falta}</p> : null}
       {!locked && c.valor.trim() ? (
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!c.confirmar} onChange={(e) => onConfirm(e.target.checked)} /> Conferi este campo</label>
       ) : null}

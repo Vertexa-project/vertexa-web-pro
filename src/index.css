@@ -1,3 +1,4 @@
+@import "./styles/tema-vertexa.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,119 +10,19 @@
 */
 
 @layer base {
-  :root {
-    /* Redesign P2 — tokens do protótipo da cliente (docs/redesign/prototipo-navegavel.html), tema "Preto e laranja".
-       Light: canvas #F6F6F4, superfície #FFF, linha #E5E5E2, texto #111314, laranja de marca #FE4927.
-       AA: o laranja de marca puro (#FE4927) dá 3,4:1 com texto branco; por isso --primary (fundo de botão e
-       texto laranja) usa #D43A1B (4,75:1) e --brand (#FE4927) fica só para acento não-textual (barra do menu,
-       foco, barras de progresso). --primary-ink (#C7351A) = texto laranja sobre tinta laranja suave. */
-    --background: 60 10% 96%;
-    --foreground: 200 8% 7%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 200 8% 7%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 200 8% 7%;
-
-    --primary: 10 77% 47%;
-    --primary-foreground: 0 0% 100%;
-    --primary-ink: 9 77% 44%;
-    --brand: 9 99% 57%;
-
-    --secondary: 60 7% 95%;
-    --secondary-foreground: 200 8% 7%;
-
-    --muted: 60 7% 95%;
-    --muted-foreground: 210 4% 40%;
-
-    --accent: 13 100% 95%;
-    --accent-foreground: 9 77% 44%;
-
-    /* Status — IDÊNTICOS ao app paciente (coerência de produto; não alterar). */
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-
-    --success: 142 71% 45%;
-    --success-foreground: 0 0% 100%;
-
-    --warning: 45 93% 47%;
-    --warning-foreground: 0 0% 12%;
-
-    --info: 207 90% 54%;
-    --info-foreground: 0 0% 100%;
-
-    --border: 60 5% 89%;
-    --input: 60 4% 80%;
-    --ring: 9 99% 57%;
-
-    /* Protótipo: cartão 16px, botão/campo 10px, chip 8px. */
+  /* Quadro #3445: as cores saem de public/fonts/cores.css (tokens do Ernani) pelo tema gerado em
+     src/styles/tema-vertexa.css; o tema é o data-theme do <html> (light | dark). Aqui só raio e sombras. */
+  :root,
+  [data-theme="light"] {
     --radius: 0.75rem;
-
     --shadow-sm: 0 1px 2px 0 hsl(200 9% 7% / 0.06);
     --shadow-card: 0 1px 2px 0 hsl(200 9% 7% / 0.04);
     --shadow-elevated: 0 24px 60px -30px hsl(200 9% 7% / 0.4);
-
-    /* Sidebar = superfície branca; item ativo = laranja suave + barra laranja à esquerda */
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 210 5% 33%;
-    --sidebar-primary: 9 99% 57%;
-    --sidebar-accent: 60 7% 95%;
-    --sidebar-border: 60 5% 89%;
   }
-
-  .dark {
-    /* Dark do protótipo: preto #101213, superfície #1A1C1E, linha #2A2D30, texto #F4F4F3. */
-    --background: 200 9% 7%;
-    --foreground: 60 4% 95%;
-
-    --card: 210 7% 11%;
-    --card-foreground: 60 4% 95%;
-
-    --popover: 210 7% 11%;
-    --popover-foreground: 60 4% 95%;
-
-    /* Laranja #FE4927 com texto escuro (5,5:1) — branco daria 3,4:1. */
-    --primary: 9 99% 57%;
-    --primary-foreground: 200 9% 7%;
-    --primary-ink: 11 100% 68%;
-    --brand: 9 99% 57%;
-
-    --secondary: 210 8% 14%;
-    --secondary-foreground: 60 4% 95%;
-
-    --muted: 210 8% 14%;
-    --muted-foreground: 210 4% 62%;
-
-    --accent: 12 41% 12%;
-    --accent-foreground: 11 100% 68%;
-
-    /* Status — IDÊNTICOS ao app paciente (coerência de produto; não alterar). */
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-
-    --success: 142 71% 45%;
-    --success-foreground: 0 0% 100%;
-
-    --warning: 45 93% 47%;
-    --warning-foreground: 0 0% 12%;
-
-    --info: 207 90% 54%;
-    --info-foreground: 0 0% 100%;
-
-    --border: 210 7% 18%;
-    --input: 210 7% 24%;
-    --ring: 9 99% 57%;
-
+  [data-theme="dark"] {
     --shadow-sm: 0 1px 2px 0 hsl(0 0% 0% / 0.4);
     --shadow-card: 0 1px 3px 0 hsl(0 0% 0% / 0.5);
     --shadow-elevated: 0 24px 60px -30px hsl(0 0% 0% / 0.9);
-
-    --sidebar-background: 210 7% 11%;
-    --sidebar-foreground: 210 4% 72%;
-    --sidebar-primary: 9 99% 57%;
-    --sidebar-accent: 210 8% 14%;
-    --sidebar-border: 210 7% 18%;
   }
 }
 
@@ -131,7 +32,9 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-        text-rendering: optimizeLegibility;
+    text-rendering: optimizeLegibility;
+    /* Quadro #3445: todo número que muda fica alinhado (tabular-nums). */
+    font-variant-numeric: tabular-nums;
   }
   /* Seleção com a cor da marca (sutil). */
   ::selection {
@@ -163,7 +66,7 @@
     --fc-non-business-color: hsl(60 7% 95%);
   }
   /* Tema escuro: fora do expediente e fundo neutro acompanham o escuro (achado D62). */
-  .dark .vtx-cal {
+  [data-theme="dark"] .vtx-cal {
     --fc-non-business-color: hsl(var(--muted) / 0.6);
     --fc-neutral-bg-color: hsl(var(--muted));
   }

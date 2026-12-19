@@ -9,7 +9,7 @@ import {
 } from "@/lib/domain/workoutEditor";
 
 const TONE: Record<SetType, string> = {
-  warmup: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  warmup: "bg-water/10 text-water dark:text-water",
   working: "bg-muted text-foreground",
   last: "bg-destructive/10 text-destructive",
 };

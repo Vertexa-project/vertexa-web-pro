@@ -57,7 +57,7 @@ export function ConversationList({ leads, loading, error, selectedId, onSelect, 
               </div>
               <div className="mt-0.5 flex items-center justify-between gap-2">
                 <span className="truncate text-xs text-muted-foreground">{l.last_message_preview ?? "—"}</span>
-                {l.unread_count > 0 ? <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white" aria-label={`${l.unread_count} não lidas`}>{l.unread_count}</span> : null}
+                {l.unread_count > 0 ? <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-on-action" aria-label={`${l.unread_count} não lidas`}>{l.unread_count}</span> : null}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <Badge tone={stageTone(l.stage)}>{stageLabel(l.stage)}</Badge>

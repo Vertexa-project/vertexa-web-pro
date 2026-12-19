@@ -339,7 +339,7 @@ export function PatientTeamSection({ patientId, clinicId, patientSex = null }: P
 
         {success ? (
           <p
-            className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200"
+            className="rounded-md border border-done/30 bg-done-fill/5 px-4 py-3 text-sm text-done dark:text-done"
             role="status"
           >
             {success}

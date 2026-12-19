@@ -13,7 +13,7 @@ interface NavRowProps {
 }
 
 const baseRow =
-  "group relative flex items-center gap-3 rounded-[10px] px-[11px] py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "group relative flex items-center gap-3 rounded-[10px] px-[11px] py-2 t-aba transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function Spine({ active }: { active: boolean }) {
   // Barra indicadora laranja do item ativo — a assinatura estrutural da marca.

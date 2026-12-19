@@ -10,6 +10,8 @@ function getSystemTheme(): "light" | "dark" {
 }
 
 function applyThemeClass(resolved: "light" | "dark") {
+  // Quadro #3445: o tema é o data-theme do <html>; a classe dark fica para componentes de terceiros.
+  document.documentElement.setAttribute("data-theme", resolved);
   document.documentElement.classList.toggle("dark", resolved === "dark");
 }
 

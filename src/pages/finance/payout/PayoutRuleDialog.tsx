@@ -255,7 +255,7 @@ export function PayoutRuleDialog({ clinicId, ctx, rule, prefill, canWrite, onClo
         <Field label="Observação (opcional)" htmlFor="rule-notes"><Input id="rule-notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} /></Field>
 
         {medication ? (
-          <div className="min-w-0 space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+          <div className="min-w-0 space-y-2 rounded-md border border-diet/40 bg-diet-bg p-3 text-sm text-diet" role="alert">
             <p className="font-medium">Atenção: comissão sobre medicamento ou manipulado</p>
             <p>O Código de Ética Médica (art. 69) veda ao médico obter vantagem pela comercialização de medicamentos. A comissão é permitida, mas exige o aceite do responsável pela clínica, registrado no Histórico com nome e data.</p>
             <CheckField id="rule-accept" label="Estou ciente e aceito como responsável pela clínica" checked={accept} onChange={setAccept} disabled={!ctx.is_owner} />

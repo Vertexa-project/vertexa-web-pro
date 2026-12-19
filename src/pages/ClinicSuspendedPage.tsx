@@ -32,10 +32,10 @@ export function ClinicSuspendedPage({ clinics }: { clinics: readonly ClinicMembe
       <Brand markClassName="h-10 w-10" wordmarkClassName="text-xl" />
 
       <Card className="w-full max-w-lg overflow-hidden">
-        <div className="h-1.5 bg-amber-500" aria-hidden />
+        <div className="h-1.5 bg-diet-fill" aria-hidden />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/15 text-amber-700">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-diet-fill/15 text-diet">
               <Pause className="h-4 w-4" aria-hidden />
             </span>
             Esta clínica está temporariamente suspensa

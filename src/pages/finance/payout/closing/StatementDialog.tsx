@@ -88,9 +88,9 @@ function StatementBody({ v, clinicId, onClose }: { v: StatementView; clinicId: s
           <Badge tone={r.payment_status === "paid" ? "success" : "muted"}>{paymentText(r)}</Badge>
           {r.negative ? <Badge tone="warning">Saldo negativo levado ao mês seguinte</Badge> : null}
         </div>
-        {notice ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">{notice}</p> : null}
+        {notice ? <p className="rounded-md border border-done/40 bg-done-bg px-3 py-2 text-sm text-done" role="status">{notice}</p> : null}
         {err ? <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{err}</p> : null}
-        {!v.check.matches ? <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">Os lançamentos do mês mudaram depois da última conferência. {v.can.prepare ? "Use «Atualizar extrato»." : "Peça ao financeiro para atualizar o extrato."}</p> : null}
+        {!v.check.matches ? <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="alert">Os lançamentos do mês mudaram depois da última conferência. {v.can.prepare ? "Use «Atualizar extrato»." : "Peça ao financeiro para atualizar o extrato."}</p> : null}
 
         <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-4">
           <div><dt className="text-xs text-muted-foreground">Percentual</dt><dd className="tabular-nums">{formatBRL(r.pct_cents)}</dd></div>

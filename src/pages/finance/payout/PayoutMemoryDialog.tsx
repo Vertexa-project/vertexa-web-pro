@@ -23,7 +23,7 @@ export function PayoutMemoryDialog({ line, onClose }: { line: PayoutLineRow; onC
             {view.rows.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="min-w-0 break-words">{value}</dd></div>)}
           </dl>
           {view.formula ? <p className="rounded-md bg-muted/50 px-3 py-2 text-sm"><span className="font-medium">Conta: </span>{view.formula}</p> : null}
-          {view.correction ? <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">{view.correction}</p> : null}
+          {view.correction ? <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="note">{view.correction}</p> : null}
         </DialogBody>
         <DialogFooter><Button onClick={onClose}>Fechar</Button></DialogFooter>
       </DialogContent>

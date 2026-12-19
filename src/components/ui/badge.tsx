@@ -6,15 +6,15 @@ import { cn } from "@/lib/utils";
 // Tons baseados nos tokens de status. Usados em fundo suave (/10) + texto na cor cheia,
 // padrão sóbrio do produto. "primary" é o laranja-acento.
 const badgeVariants = cva(
-  "inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none",
+  "inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1 t-chip transition-colors focus:outline-none",
   {
     variants: {
       tone: {
-        success: "border-transparent bg-success/10 text-success",
-        warning: "border-transparent bg-warning/15 text-warning-foreground dark:text-warning",
-        destructive: "border-transparent bg-destructive/10 text-destructive",
-        info: "border-transparent bg-info/10 text-info",
-        primary: "border-transparent bg-primary/10 text-primary-ink",
+        success: "border-transparent bg-done-bg text-done",
+        warning: "border-transparent bg-diet-bg text-diet",
+        destructive: "border-transparent bg-danger-bg text-danger",
+        info: "border-transparent bg-water-bg text-water",
+        primary: "border-transparent bg-training-bg text-action-text",
         muted: "border-transparent bg-muted text-muted-foreground",
         outline: "text-foreground",
       },

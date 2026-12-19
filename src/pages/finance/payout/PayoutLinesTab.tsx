@@ -80,10 +80,10 @@ export function PayoutLinesTab() {
             <p className="text-sm font-medium">Repasse de {periodName(period)} por profissional <span className="font-normal text-muted-foreground">(prévia, ainda sem fechamento)</span></p>
             {canRecalcPayout(access) ? <Button variant="outline" size="sm" onClick={runRecalc} disabled={recalc.isPending} aria-busy={recalc.isPending}><RefreshCw aria-hidden /> Recalcular repasse</Button> : null}
           </div>
-          {notice ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">{notice}</p> : null}
+          {notice ? <p className="rounded-md border border-done/40 bg-done-bg px-3 py-2 text-sm text-done" role="status">{notice}</p> : null}
           {recalcError ? <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{recalcError}</p> : null}
           {(all.data?.unruled_count ?? 0) > 0 ? (
-            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">
+            <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="alert">
               {all.data?.unruled_count} participante(s) de atendimentos deste mês estão <strong>sem regra de repasse</strong>.{" "}
               {canSeePayoutRules(access) ? <Link className="underline" to="/financeiro/repasse/regras">Criar a regra ou marcar «sem repasse»</Link> : null}
             </p>
@@ -122,7 +122,7 @@ export function PayoutLinesTab() {
                   {m.withholdings.map((w) => <div key={w.rule_type}><dt className="text-xs text-muted-foreground">Retenção {w.label ?? w.rule_type.toUpperCase()} ({String(w.rate_pct).replace(".", ",")}%)</dt><dd className="tabular-nums">{w.waived ? "dispensada" : `−${formatBRL(w.amount_cents)}`}</dd></div>)}
                   <div><dt className="text-xs text-muted-foreground">Líquido a pagar</dt><dd className="font-semibold tabular-nums">{formatBRL(m.net_total_cents)}</dd></div>
                 </dl>
-                {m.negative ? <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">O total do mês ficou negativo: sem retenção e o saldo é levado ao mês seguinte.</p> : null}
+                {m.negative ? <p className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet" role="alert">O total do mês ficou negativo: sem retenção e o saldo é levado ao mês seguinte.</p> : null}
                 <p className="text-xs text-muted-foreground">Prévia do mês: faixas, fixo mensal, garantia e taxa de uso são recalculados no fechamento.</p>
               </CardContent>
             </Card>

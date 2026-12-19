@@ -235,7 +235,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                       placeholder={"Itens da opção (um por linha)"}
                       aria-label={`Itens da opção ${j + 2}`}
                     />
-                    {warn ? <p className="text-xs text-amber-600" role="note">{warn}</p> : null}
+                    {warn ? <p className="text-xs text-diet" role="note">{warn}</p> : null}
                   </div>
                 );
               })}

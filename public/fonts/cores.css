@@ -1,0 +1,30 @@
+/* Vertexa · paleta do redesign (versão 3) · tokens dark e light
+   Todos os pares de texto passam no contraste WCAG AA (4,5:1).
+   Uso: <html data-theme="dark"> ou "light". Nas telas, só var(--...), nunca hex solto. */
+:root,[data-theme="light"]{
+  --bg:#F4F3F0; --surface:#FFFFFF; --surface-2:#ECEBE7; --border:#E2E1DC;
+  --text:#151517; --text-muted:#5F5F66;
+  --action:#D43A18;      /* fundo de botão, com texto branco */
+  --on-action:#FFFFFF;
+  --action-text:#B83A12; /* link/texto laranja pequeno */
+  --brand:#FE4927;       /* ícones, anéis, barras (não usar em texto pequeno) */
+  --done:#13804A; --done-fill:#1E9E5A; --done-bg:#E3F4EA;
+  --water:#1F6FD1; --water-bg:#E4EEFB;
+  --diet:#8A6400; --diet-fill:#F5C542; --diet-bg:#FBF1D6;
+  --training:#D43A18; --training-bg:#FCE6DF;
+  --danger:#C8282E; --danger-bg:#FBE3E3;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04);
+}
+[data-theme="dark"]{
+  --bg:#0B0B0C; --surface:#18181B; --surface-2:#222226; --border:#2A2A2E;
+  --text:#F5F5F5; --text-muted:#A1A1A7;
+  --action:#D43A18; --on-action:#FFFFFF;
+  --action-text:#FF6A4D; --brand:#FE4927;
+  --done:#2FBF71; --done-fill:#1E9E5A; --done-bg:#143323;
+  --water:#4DA3FF; --water-bg:#13263D;
+  --diet:#F5C542; --diet-fill:#F5C542; --diet-bg:#332A12;
+  --training:#FF6A4D; --training-bg:#3A1D14;
+  --danger:#FF5A5F; --danger-bg:#3A1618;
+  --shadow:none;
+}
+body{background:var(--bg);color:var(--text)}

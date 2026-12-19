@@ -53,7 +53,7 @@ export function PublicPageCard({ clinicId }: { clinicId: string }) {
             </div>
           </>
         ) : <p className="text-sm text-muted-foreground">Só o administrador ou o gestor ligam ou desligam a página. {d.enabled ? "Ela está ligada." : "Ela está desligada."}</p>}
-        {d.enabled && empty ? <p className="text-sm text-amber-700" role="status">Atenção: a página está ligada, mas não mostra horários porque falta liberar {d.online_services === 0 ? "ao menos um serviço (Configurações › Agenda online)" : "ao menos um local para marcação online (tabela acima)"}.</p> : null}
+        {d.enabled && empty ? <p className="text-sm text-diet" role="status">Atenção: a página está ligada, mas não mostra horários porque falta liberar {d.online_services === 0 ? "ao menos um serviço (Configurações › Agenda online)" : "ao menos um local para marcação online (tabela acima)"}.</p> : null}
         {link ? (
           <div className="min-w-0 space-y-1.5">
             <Label htmlFor="pp-link">Link para divulgar</Label>

@@ -24,7 +24,7 @@ export function LeadBoard({ leads, loading, counts, onOpen }: { leads: WaLead[] 
                   <button type="button" onClick={() => onOpen(l.id)} className="block w-full rounded-md border bg-card p-2.5 text-left shadow-sm hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-medium">{leadTitle(l)}</span>
-                      {l.unread_count > 0 ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white">{l.unread_count}</span> : null}
+                      {l.unread_count > 0 ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-on-action">{l.unread_count}</span> : null}
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{l.last_message_preview ?? "—"}</p>
                     <p className="mt-1.5 truncate text-[11px] text-muted-foreground">{l.assigned_name ?? "Sem responsável"}{l.last_message_at ? ` · ${formatRelative(l.last_message_at)}` : ""}</p>
