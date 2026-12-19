@@ -521,7 +521,9 @@ export function importResultMessage(o: ImportOutcome): string {
 }
 
 /** Origem mostrada na Timeline/cadastro. */
-export const importOriginLabel = (filename: string) => `Importado de ${filename}`;
+/** Lote da Doctoralia grava "doctoralia:<id do lote>" (Quadro #2570 E1); o id não é mostrado. */
+export const isDoctoraliaOrigin = (filename: string) => filename.startsWith("doctoralia:");
+export const importOriginLabel = (filename: string) => (isDoctoraliaOrigin(filename) ? "Importado da Doctoralia" : `Importado de ${filename}`);
 
 /** "3 pacientes removidos. 1 ficou porque já tem atividade ou vínculo com uma conta." */
 export function undoResultMessage(r: { removed: number; kept: number }): string {

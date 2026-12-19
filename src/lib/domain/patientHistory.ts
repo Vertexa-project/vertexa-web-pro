@@ -7,7 +7,7 @@ import { DOC_TYPE_LABEL } from "@/lib/domain/clinicalDocs";
 import { formatNumber } from "@/lib/domain/format";
 import { saoPauloDay } from "@/lib/domain/timelineGroups";
 import { activityEventDescription, activityEventMeta } from "@/lib/domain/activityEvents";
-import { importOriginLabel } from "@/lib/domain/patientImport";
+import { importOriginLabel, isDoctoraliaOrigin } from "@/lib/domain/patientImport";
 import { groupTimeline } from "@/lib/domain/timelineGroups";
 import type { ActivityEvent, BodyAssessment, PatientDocument, WeightLog } from "@/types/db";
 
@@ -246,7 +246,7 @@ export function importOriginItem(o: { source_filename: string; imported_at: stri
     type: "atividade",
     at: o.imported_at,
     title: importOriginLabel(o.source_filename),
-    summary: "Cadastro criado por importação de planilha.",
+    summary: isDoctoraliaOrigin(o.source_filename) ? "Cadastro trazido da Doctoralia." : "Cadastro criado por importação de planilha.",
     author: null,
     badges: [],
     action: null,

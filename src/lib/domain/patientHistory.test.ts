@@ -95,6 +95,10 @@ describe("mapeamento de tipos", () => {
     expect(items.map((i) => i.title)).toEqual(["Treino concluído", "Hábitos do dia"]);
     expect(items.every((i) => i.type === "atividade")).toBe(true);
     expect(importOriginItem({ source_filename: "lista.csv", imported_at: "2026-11-01T10:00:00Z" })).toMatchObject({ type: "atividade", title: "Importado de lista.csv" });
+    expect(importOriginItem({ source_filename: "doctoralia:c5c974d1-aac3-4f7a-af7b-61c346cd6d63", imported_at: "2026-12-19T00:47:00Z" })).toMatchObject({
+      title: "Importado da Doctoralia",
+      summary: "Cadastro trazido da Doctoralia.",
+    });
   });
 });
 

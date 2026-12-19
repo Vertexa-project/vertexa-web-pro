@@ -14,7 +14,7 @@
 // Acesso: Management API (token do cofre 1Password via `op read`, ou SUPABASE_ACCESS_TOKEN) e, só para anexos, a chave de serviço do projeto.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   classifyPatients, parseCsv, parsePatients, planAppointments, planFiles, planNotes, resolveUnits, storageName,
@@ -149,6 +149,7 @@ async function main() {
   const notesPlan = planNotes(readCsv(join(hr, "patients_ehr.csv")).filter((r) => patientIds.has(r["patientId"])));
   const apptIds = new Set(appts.rows.map((a) => a.source_id));
   const files = planFiles(readCsv(join(hr, "patients_ehr_attachments.csv")), patientIds);
+  const episodeStart = readEpisodeStarts(hr);
   const missingFile = files.rows.filter((f) => !existsSync(join(hr, f.rel_path)));
   const bytes = files.rows.reduce((s, f) => s + (existsSync(join(hr, f.rel_path)) ? statSync(join(hr, f.rel_path)).size : 0), 0);
 
@@ -209,7 +210,8 @@ async function main() {
 
   const noteRows = [
     ...notesPlan.rows.map((n) => ({ source_id: n.source_id, patient_source_id: n.patient_source_id, appointment_source_id: n.appointment_source_id, at: n.at, text: n.text })),
-    ...[...pats.extras].map(([pid, text]) => ({ source_id: `cad:${pid}`, patient_source_id: pid, appointment_source_id: null, at: new Date(now.getTime() - 60_000).toISOString(), text: `Ficha de cadastro da Doctoralia\n${text}` })),
+    // Ficha de cadastro: no dia do 1º registro do paciente (consulta ou episódio), para não virar "consulta de hoje".
+    ...[...pats.extras].map(([pid, text]) => ({ source_id: `cad:${pid}`, patient_source_id: pid, appointment_source_id: null, at: firstAt(pid, appts.rows, notesPlan.rows) ?? new Date(now.getTime() - 60_000).toISOString(), text: `Ficha de cadastro da Doctoralia\n${text}` })),
   ];
   for (const c of chunks(noteRows, 40)) bump(out.notes, (await rpc(ctx.actorAuth, "doctoralia_import_notes", lit(clinic), lit(run), pro, dollar(c))).results);
   console.log(`notas: ${JSON.stringify({ ...out.notes, erro: tally(out.notes.erro) })}`);
@@ -229,12 +231,34 @@ async function main() {
         method: "POST", headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": f.mime, "x-upsert": "true" }, body: buf,
       });
       if (!up.ok) { out.files.erro.push({ reason: `upload_${up.status}` }); continue; }
-      rows.push({ source_id: f.source_id, patient_source_id: f.patient_source_id, title: f.name, file_path: path, mime_type: f.mime, size: buf.length, at: noteAt(notesPlan.rows, f.episode_id) });
+      rows.push({ source_id: f.source_id, patient_source_id: f.patient_source_id, title: f.name, file_path: path, mime_type: f.mime, size: buf.length, at: episodeStart.get(f.episode_id) ?? noteAt(notesPlan.rows, f.episode_id) });
     }
     for (const c of chunks(rows, 20)) bump(out.files, (await rpc(ctx.actorAuth, "doctoralia_import_files", lit(clinic), lit(run), pro, dollar(c))).results);
     console.log(`anexos: ${JSON.stringify({ ...out.files, erro: tally(out.files.erro) })}`);
   }
   console.log(`\nPara desfazer: --clinic ${clinic} --undo --apply${str("run") ? "" : ` --run ${run}`}`);
+}
+
+/** Início de cada episódio pelo FHIR (patients-*.ndjson): episódio só com anexo não aparece no CSV das notas. */
+function readEpisodeStarts(hr: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const f of readdirSync(hr).filter((n) => /^patients-\d+\.ndjson$/.test(n))) {
+    for (const line of readFileSync(join(hr, f), "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      for (const e of (JSON.parse(line).entry ?? []) as Array<{ resource?: { resourceType?: string; identifier?: Array<{ system?: string; value?: string }>; period?: { start?: string } } }>) {
+        const r = e.resource;
+        if (r?.resourceType !== "Encounter" || !r.period?.start) continue;
+        const id = r.identifier?.find((i) => i.system === "urn:docplanner:episode")?.value;
+        if (id) out.set(id, r.period.start);
+      }
+    }
+  }
+  return out;
+}
+
+function firstAt(pid: string, appts: { patient_source_id: string; starts_at: string }[], notes: { patient_source_id: string; at: string }[]): string | null {
+  const all = [...appts.filter((a) => a.patient_source_id === pid).map((a) => a.starts_at), ...notes.filter((n) => n.patient_source_id === pid).map((n) => n.at)];
+  return all.length ? all.sort()[0] : null;
 }
 
 function noteAt(notes: { source_id: string; at: string }[], episode: string): string {
