@@ -130,7 +130,7 @@ describe("INCIDENTE Fase 2 — embeds professionals->profiles nomeiam a constrai
       0,
     );
     // Guarda contra falso-verde: se um refactor esconder os embeds do scanner, isto acusa.
-    expect(total).toBeGreaterThanOrEqual(9);
+    expect(total).toBeGreaterThanOrEqual(8);
   });
 });
 

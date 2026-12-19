@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 const st = vi.hoisted(() => ({ data: [] as unknown[], rpc: [] as unknown[] | null }));
 vi.mock("@/lib/supabase", () => ({
   supabase: {
-    from: () => ({ select: () => ({ order: () => Promise.resolve({ data: st.data, error: null }) }) }),
-    rpc: () => Promise.resolve(st.rpc ? { data: st.rpc, error: null } : { data: null, error: { message: "x" } }),
+    rpc: (name: string) => name === "patients_list_raw"
+      ? Promise.resolve({ data: st.data, error: null })
+      : Promise.resolve(st.rpc ? { data: st.rpc, error: null } : { data: null, error: { message: "x" } }),
   },
 }));
 const { listPatients, latestOf } = await import("./patients");

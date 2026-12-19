@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const rows = vi.hoisted(() => ({ data: [] as unknown[] }));
 vi.mock("@/lib/supabase", () => ({
-  supabase: { from: () => ({ select: () => ({ order: () => Promise.resolve({ data: rows.data, error: null }) }) }) },
+  supabase: { rpc: (name: string) => Promise.resolve(name === "patients_list_raw" ? { data: rows.data, error: null } : { data: [], error: null }) },
 }));
 const { listPatients } = await import("./patients");
 

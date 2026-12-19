@@ -110,21 +110,12 @@ export function latestOf(...dates: (string | null | undefined)[]): string | null
 
 export async function listPatients(): Promise<PatientListItem[]> {
   const lastMessagesP = fetchLastPatientMessages();
-  const { data, error } = await supabase
-    .from("patients")
-    .select(
-      `id, goal, current_weight, start_date, birth_date,
-       profile:profiles ( full_name, email, avatar_url, avatar_path, status ),
-       adherence_snapshots ( score, level, status, weekly_completion_rate, calculated_at ),
-       professional_patient_links ( status, professionals ( id, type, profile:profiles!professionals_profile_id_fkey ( full_name ) ) ),
-       activity_events ( type, created_at ),
-       weight_logs ( measured_at ),
-       progress_photos ( taken_at )`,
-    )
-    .order("start_date", { ascending: false });
+  // Uma chamada só (RPC patients_list_raw): a lista inteira com o mais recente de cada registro, calculada no banco com a mesma
+  // regra de acesso da RLS. Os embeds antigos faziam a RLS rodar por linha em 6 tabelas (≈8 s com 431 pacientes).
+  const { data, error } = await supabase.rpc("patients_list_raw");
   if (error) throw error;
 
-  const rows = (data ?? []) as unknown as RawPatientListRow[];
+  const rows = (Array.isArray(data) ? data : []) as unknown as RawPatientListRow[];
   const lastMessages = await lastMessagesP;
   // Paciente removido (exclusão de conta, anonimizado) não é paciente ativo: fora da lista,
   // portanto fora de Pacientes, KPIs, Foco do dia, Para reativar e Pendências.

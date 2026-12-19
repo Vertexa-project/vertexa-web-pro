@@ -236,7 +236,7 @@ export function AppointmentDialog({
         <DialogBody className="space-y-4">
           {existing && existing.origin && existing.origin !== "painel" ? (
             <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="origem-paciente">
-              {existing.origin === "paciente" ? "Marcada pelo paciente no app." : existing.origin === "pagina_publica" ? "Agendada pela página pública da clínica." : "Marcada pela Recepção a pedido do paciente."}
+              {existing.origin === "paciente" ? "Marcada pelo paciente no app." : existing.origin === "pagina_publica" ? "Agendada pela página pública da clínica." : existing.origin === "importacao" ? "Importada da Doctoralia." : "Marcada pela Recepção a pedido do paciente."}
               {existing.patient_confirmed_at ? " Presença confirmada pelo paciente." : ""}
               {existing.canceled_by === "paciente" ? " Cancelada pelo paciente." : ""}
             </p>

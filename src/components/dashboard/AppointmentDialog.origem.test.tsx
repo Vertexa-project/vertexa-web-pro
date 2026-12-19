@@ -27,6 +27,11 @@ describe("Compromisso: marca de quem marcou", () => {
     expect(screen.getByTestId("origem-paciente")).toHaveTextContent("Marcada pelo paciente no app. Presença confirmada pelo paciente.");
   });
   it("marcada pela Recepção a pedido do paciente", () => { open({ origin: "pedido" }); expect(screen.getByTestId("origem-paciente")).toHaveTextContent("a pedido do paciente"); });
+  it("consulta importada da Doctoralia não diz que a Recepção marcou", () => {
+    open({ origin: "importacao" });
+    expect(screen.getByTestId("origem-paciente")).toHaveTextContent("Importada da Doctoralia.");
+    expect(screen.getByTestId("origem-paciente")).not.toHaveTextContent("Recepção");
+  });
   it("agendada pela página pública: marca em texto e dados de quem pediu para a Recepção", () => {
     open({ origin: "pagina_publica", patient_id: null });
     expect(screen.getByTestId("origem-paciente")).toHaveTextContent("Agendada pela página pública da clínica.");

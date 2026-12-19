@@ -60,6 +60,17 @@ describe("Teleconsulta na consulta (web)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Link copiado/ })).toBeInTheDocument());
     expect(writeText).toHaveBeenCalledWith(`https://meet.jit.si/${ROOM}`);
   });
+  it("consulta já realizada ou faltou, sem sala, não oferece gerar sala de vídeo", () => {
+    h.room = null;
+    for (const situation of ["realizada", "faltou"] as const) {
+      const { unmount } = render(<TeleconsultaPanel appointment={appt({ situation })} clinicId="c1" online />);
+      expect(screen.queryByRole("button", { name: /Gerar sala de vídeo/ })).toBeNull();
+      expect(screen.getByTestId("tele-encerrada")).toBeInTheDocument();
+      unmount();
+    }
+    render(<TeleconsultaPanel appointment={appt({ situation: "realizada" })} clinicId="c1" online={false} />);
+    expect(screen.queryByRole("button", { name: /Gerar sala de vídeo/ })).toBeNull();
+  });
   it("erro do servidor ao marcar Em consulta aparece em texto", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     h.markFail = true;

@@ -97,11 +97,11 @@ function FieldBox({ k, def, field, readOnly, ordIndex, onSave, onUnlock, onSourc
           <Badge tone="warning" className="gap-1 whitespace-normal" data-testid="carried-badge">
             <History className="h-3 w-3 shrink-0" aria-hidden /> {carriedDate ? `Trazido da consulta de ${carriedDate}` : "Trazido da consulta anterior"}
           </Badge>
-        ) : field?.locked ? (
+        ) : field?.locked && !k.startsWith("doctoralia.") ? (
           <Badge tone="info" className="gap-1">
             <Lock className="h-3 w-3" aria-hidden /> Editado por você
           </Badge>
-        ) : field?.value ? (
+        ) : field?.value && !k.startsWith("doctoralia.") ? (
           <Badge tone="primary" className="gap-1">
             <Sparkles className="h-3 w-3" aria-hidden /> Preenchido pela IA
           </Badge>

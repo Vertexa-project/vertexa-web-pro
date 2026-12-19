@@ -1,32 +1,22 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const select = vi.hoisted(() => vi.fn());
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
-    from: () => ({
-      select: (query: string) => {
-        select(query);
-        return {
-          order: () => Promise.resolve({ data: [], error: null }),
-        };
-      },
-    }),
-  },
-}));
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/supabase", () => ({ supabase: { rpc: (name: string) => { rpc(name); return Promise.resolve({ data: [], error: null }); } } }));
 
 const { listPatients } = await import("./patients");
 
-beforeEach(() => {
-  select.mockClear();
-});
+beforeEach(() => rpc.mockClear());
 
-describe("listPatients — campo de avatar", () => {
-  it("o select pede avatar_path no embed de profiles, sem profiles(*)", async () => {
+describe("listPatients — uma chamada só e campo de avatar", () => {
+  it("lê a lista por uma RPC (sem embeds por linha que fazem a RLS rodar 6x)", async () => {
     await listPatients();
-    expect(select).toHaveBeenCalledTimes(1);
-    const query = select.mock.calls[0]?.[0] as string;
-    expect(query).toMatch(/avatar_path/);
-    expect(query).not.toMatch(/profiles\s*\(\s*\*/);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(["patients_list_raw"]));
+    expect(rpc.mock.calls.filter((c) => c[0] === "patients_list_raw")).toHaveLength(1);
+  });
+  it("a RPC devolve avatar_path do perfil, sem profiles(*)", () => {
+    const sql = readFileSync("supabase/migrations/20261219150000_c2570_d250_lista_pacientes.sql", "utf8");
+    expect(sql).toMatch(/'avatar_path'/);
+    expect(sql).toMatch(/private\.billing_clinical_product_permitted\(p\.clinic_id\)/);
   });
 });

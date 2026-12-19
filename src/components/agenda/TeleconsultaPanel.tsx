@@ -4,7 +4,7 @@ import { Check, Copy, Loader2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSituationMutation, useTeleRoom, useTeleRoomCreate } from "@/hooks/useAgendaE2";
 import { agendaErrorText, whenBR } from "@/lib/domain/agendaOnline";
-import { isTeleUrl, offerInProgress, teleAllowed } from "@/lib/domain/teleconsulta";
+import { isTeleUrl, offerInProgress, teleAllowed, teleCanCreate } from "@/lib/domain/teleconsulta";
 import { situationOf } from "@/lib/domain/agenda";
 import type { AppointmentSituation, AppointmentView } from "@/types/db";
 
@@ -15,6 +15,7 @@ import type { AppointmentSituation, AppointmentView } from "@/types/db";
 export function TeleconsultaPanel({ appointment, clinicId, online, onSituation }: { appointment: AppointmentView; clinicId: string; online: boolean; onSituation?: (s: AppointmentSituation) => void }) {
   const situation = situationOf(appointment);
   const allowed = teleAllowed(situation);
+  const canCreate = teleCanCreate(situation);
   const room = useTeleRoom(appointment.id, allowed);
   const create = useTeleRoomCreate(clinicId, appointment.id);
   const mark = useSituationMutation(clinicId);
@@ -28,6 +29,7 @@ export function TeleconsultaPanel({ appointment, clinicId, online, onSituation }
 
   if (!allowed) return online ? <p className="text-sm text-muted-foreground" data-testid="tele-cancelada">Consulta cancelada: sem sala de teleconsulta.</p> : null;
   if (room.isLoading) return <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Carregando teleconsulta…</p>;
+  if (!url && !canCreate) return online ? <p className="text-sm text-muted-foreground" data-testid="tele-encerrada">Consulta já encerrada: sem sala de teleconsulta.</p> : null;
   if (!url && !online) {
     return (
       <section className="min-w-0 space-y-2 rounded-lg border border-dashed p-3" aria-label="Teleconsulta" data-testid="painel-tele">

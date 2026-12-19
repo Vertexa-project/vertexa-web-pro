@@ -18,5 +18,8 @@ export const isTeleUrl = (url: string | null | undefined): url is string => Bool
 /** Consulta cancelada não tem sala. */
 export const teleAllowed = (situation: string) => situation !== "cancelada_profissional" && situation !== "cancelada_paciente";
 
+/** Consulta já passada (realizada ou faltou) não ganha sala nova; quem tem sala continua vendo o link. */
+export const teleCanCreate = (situation: string) => teleAllowed(situation) && situation !== "realizada" && situation !== "faltou";
+
 /** Depois de entrar na sala, oferecer "Em consulta" só enquanto a consulta ainda não começou. */
 export const offerInProgress = (situation: string) => situation === "agendada" || situation === "confirmada";
