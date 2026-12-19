@@ -114,3 +114,12 @@ verify_jwt = true
 # Ainda não publicada: só entra no ar com MEMED_API_KEY/MEMED_SECRET_KEY configurados e a clínica em doc_provider='memed'.
 [functions.memed-prescriber]
 verify_jwt = true
+
+# Quadro #3429: calculadora de alimentos única (TACO/TBCA, aliases, medidas caseiras). Qualquer usuário autenticado; sem dado de paciente.
+[functions.vertexa-food-calc]
+verify_jwt = true
+
+# Quadro #3429: retenção de 90 dias das fotos do prato. Caller = máquina (pg_cron → pg_net). Auth = named secret `asaas_processor_cron`
+# (a mesma do asaas-processor-cron, chave no Vault). verify_jwt=false NÃO torna a função pública: sem a chave → 401.
+[functions.vertexa-food-photo-purge]
+verify_jwt = false
