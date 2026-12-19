@@ -1,9 +1,12 @@
 // Validação da entrada da função vertexa-food-estimate (pura, testada).
 import { MAX_TEXT } from "./types.ts";
 
+/** ~4,5 MB de imagem em base64 (a foto comprimida a 1280 px tem ~200-400 KB). */
+export const MAX_INLINE_B64 = 6_000_000;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type ParsedInput = { ok: true; text: string; photoPath: string | null; mealId: string | null } | { ok: false; error: "invalid_request" | "empty" | "invalid_meal" | "text_too_long" | "invalid_path" };
+export type ParsedInput = { ok: true; text: string; photoPath: string | null; mealId: string | null; photoInline: string | null } | { ok: false; error: "invalid_request" | "empty" | "invalid_meal" | "text_too_long" | "invalid_path" };
 
 /** A foto tem que estar na pasta do próprio paciente do bucket privado (a RLS do Storage confere de novo ao baixar). */
 export function parseInput(body: Record<string, unknown>, patientId: string): ParsedInput {
@@ -12,11 +15,14 @@ export function parseInput(body: Record<string, unknown>, patientId: string): Pa
   if (text.length > MAX_TEXT) return { ok: false, error: "text_too_long" };
   const path = typeof body.photo_path === "string" && body.photo_path ? body.photo_path : null;
   if (path && !new RegExp(`^${patientId}/[A-Za-z0-9._-]{1,80}$`, "i").test(path)) return { ok: false, error: "invalid_path" };
-  if (!text && !path) return { ok: false, error: "empty" };
+  // Foto também pode vir junto no pedido (base64, já comprimida pelo app): o app envia ao bucket ao mesmo tempo, sem esperar o envio terminar.
+  const inline = typeof body.photo_base64 === "string" && body.photo_base64 ? body.photo_base64 : null;
+  if (inline && (inline.length > MAX_INLINE_B64 || !/^[A-Za-z0-9+/=]+$/.test(inline.slice(0, 200)))) return { ok: false, error: "invalid_path" };
+  if (!text && !path && !inline) return { ok: false, error: "empty" };
   // meal_id (opcional): a refeição do plano para a qual o prato é comparado (closest_option)
   const meal = body.meal_id == null || body.meal_id === "" ? null : typeof body.meal_id === "string" && UUID.test(body.meal_id) ? body.meal_id : undefined;
   if (meal === undefined) return { ok: false, error: "invalid_meal" };
-  return { ok: true, text, photoPath: path, mealId: meal };
+  return { ok: true, text, photoPath: path, mealId: meal, photoInline: inline };
 }
 
 export function sniffImageMime(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {

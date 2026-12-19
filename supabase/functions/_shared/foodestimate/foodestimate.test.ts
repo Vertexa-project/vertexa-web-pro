@@ -72,7 +72,10 @@ describe("entrada da função", () => {
     expect(parseInput({ action: "estimate", text: "x".repeat(601) }, PAT)).toEqual({ ok: false, error: "text_too_long" });
     expect(parseInput({ action: "estimate", photo_path: "outro/a.jpg" }, PAT)).toEqual({ ok: false, error: "invalid_path" });
     expect(parseInput({ action: "estimate", photo_path: `${PAT}/../x.jpg` }, PAT)).toEqual({ ok: false, error: "invalid_path" });
-    expect(parseInput({ action: "estimate", text: " pizza ", photo_path: `${PAT}/p1.jpg` }, PAT)).toEqual({ ok: true, text: "pizza", photoPath: `${PAT}/p1.jpg`, mealId: null });
+    expect(parseInput({ action: "estimate", text: " pizza ", photo_path: `${PAT}/p1.jpg` }, PAT)).toEqual({ ok: true, text: "pizza", photoPath: `${PAT}/p1.jpg`, mealId: null, photoInline: null });
+    // foto junto no pedido (o app envia ao bucket ao mesmo tempo): vale sozinha; texto que não é base64 é recusado
+    expect(parseInput({ action: "estimate", photo_base64: "/9j/4AAQSkZJRg==" }, PAT)).toMatchObject({ ok: true, photoInline: "/9j/4AAQSkZJRg==" });
+    expect(parseInput({ action: "estimate", photo_base64: "<script>" }, PAT)).toEqual({ ok: false, error: "invalid_path" });
   });
 
   it("reconhece JPEG, PNG e WebP pelos primeiros bytes (não pelo nome)", () => {

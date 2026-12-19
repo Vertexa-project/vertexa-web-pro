@@ -61,6 +61,8 @@ Deno.serve(async (req: Request) => {
 
   // Quem chama tem que ser PACIENTE (profissional não usa este registro).
   const admin = supabaseAdmin();
+  // A base de alimentos (cache do processo) carrega junto da identificação do paciente, sem esperar uma pela outra.
+  const ixP = loadIndex(admin).then((ix) => ({ ix }), () => null);
   const { data: prof } = await admin.from("profiles").select("id").eq("auth_user_id", uid).maybeSingle();
   const { data: pat } = prof ? await admin.from("patients").select("id, clinic_id").eq("profile_id", prof.id).limit(1).maybeSingle() : { data: null };
   const patientId = (pat as { id?: string } | null)?.id;
@@ -73,7 +75,15 @@ Deno.serve(async (req: Request) => {
   // Foto: baixada com o JWT do paciente (RLS do Storage: só a própria pasta).
   let photo: PhotoPayload | null = null;
   let key: string | null = null;
-  if (input.photoPath) {
+  if (input.photoInline) {
+    let bytes: Uint8Array;
+    try { bytes = Uint8Array.from(atob(input.photoInline), (c) => c.charCodeAt(0)); } catch (_e) { return jsonResponse({ error: "invalid_path" }, 400); }
+    if (bytes.length > MAX_PHOTO_BYTES) return jsonResponse({ error: "file_too_large" }, 413);
+    const mime = sniffImageMime(bytes);
+    if (!mime) return jsonResponse({ error: "unsupported_type" }, 415);
+    photo = { mime, base64: input.photoInline };
+    key = await cacheKey(bytes, input.text);
+  } else if (input.photoPath) {
     const { data: blob, error } = await supabaseUser(req).storage.from(BUCKET).download(input.photoPath);
     if (error || !blob) return jsonResponse({ error: "file_not_found" }, 404);
     if (blob.size > MAX_PHOTO_BYTES) return jsonResponse({ error: "file_too_large" }, 413);
@@ -84,12 +94,9 @@ Deno.serve(async (req: Request) => {
     key = await cacheKey(bytes, input.text);
   }
 
-  let ix;
-  try {
-    ix = await loadIndex(admin);
-  } catch (_e) {
-    return jsonResponse({ error: "catalog_unavailable" }, 503);
-  }
+  const loaded = await ixP;
+  if (!loaded) return jsonResponse({ error: "catalog_unavailable" }, 503);
+  const ix = loaded.ix;
   const apiKey = aiKey();
   const hasPhoto = photo != null;
 
