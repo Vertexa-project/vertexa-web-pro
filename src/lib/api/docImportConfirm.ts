@@ -11,6 +11,8 @@ import {
   type ConferenceState, type DocKind, type DocReadResult,
 } from "@/lib/domain/docImport";
 import { WriteForbiddenError } from "@/lib/domain/disciplines";
+import { calcItemsForPlan } from "@/lib/api/foodCalc";
+import { enrichMeals, type CalcFn } from "@/lib/domain/mealItems";
 
 export class ConferenceBlockedError extends Error {
   constructor() {
@@ -32,6 +34,8 @@ export interface ConfirmDeps {
   registerDocument: (input: RegisterDocumentInput) => Promise<{ id: string }>;
   resolve: typeof resolveDocRead;
   removeObject: (path: string) => Promise<void>;
+  /** Calculadora de alimentos (Quadro #3429): valores por 100 g de cada item do plano. Ausente ou com falha = itens sem valores. */
+  calc?: CalcFn;
 }
 
 export const defaultDeps: ConfirmDeps = {
@@ -41,6 +45,7 @@ export const defaultDeps: ConfirmDeps = {
   registerDocument: registerPatientDocument,
   resolve: resolveDocRead,
   removeObject: removeDocumentObject,
+  calc: calcItemsForPlan,
 };
 
 export interface ConfirmArgs {
@@ -83,8 +88,9 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
       if (!v.ok) throw new ImportValidationError(v.error);
       await deps.createAssessment({ ...v.value, patientId: a.patientId, professionalId: a.professionalId });
     } else if (a.kind === "dieta") {
-      const meals = buildMeals(a.result, a.state).filter((m) => m.items.length > 0);
-      if (meals.length === 0) throw new ImportValidationError("Nenhuma refeição para salvar.");
+      const built = buildMeals(a.result, a.state).filter((m) => m.items.length > 0);
+      if (built.length === 0) throw new ImportValidationError("Nenhuma refeição para salvar.");
+      const meals = await enrichMeals(built, deps.calc);
       await deps.saveNutrition({ patientId: a.patientId, professionalId: a.professionalId, title: IMPORTED_PLAN_TITLE.dieta, meals });
     } else {
       const workouts = buildWorkouts(a.result, a.state).filter((w) => w.exercises.length > 0);

@@ -266,10 +266,18 @@ export function buildAssessment(st: ConferenceState, today: string): ValidateRes
 
 const fmtQty = (label: string, qty: string) => (qty.trim() ? `${label} — ${qty.trim()}` : label);
 
+/** "100 g" / "2 un" / "30 g com água" → número e unidade (o resto é complemento e não vira medida). */
+function splitQty(qty: string): { quantity: number | null; unit: string | null } {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*([A-Za-zÀ-ÿ]+)?/.exec(qty);
+  if (!m) return { quantity: null, unit: null };
+  const n = Number(m[1].replace(",", "."));
+  return { quantity: Number.isFinite(n) && n > 0 ? n : null, unit: m[2] ? m[2].toLowerCase() : null };
+}
+
 /** Dieta → refeições do plano alimentar (as mesmas de saveNutritionPlan). */
 export function buildMeals(result: DocReadResult, st: ConferenceState): MealInput[] {
-  const itemsOf = (gid: string) =>
-    result.fields.filter((f) => f.group === gid && /\.i\d+$/.test(f.key)).map((f) => fmtQty(f.label, st.values[f.key] ?? ""));
+  const fieldsOf = (gid: string) => result.fields.filter((f) => f.group === gid && /\.i\d+$/.test(f.key));
+  const itemsOf = (gid: string) => fieldsOf(gid).map((f) => fmtQty(f.label, st.values[f.key] ?? ""));
   const kcalOf = (gid: string) => parseNumberBR(st.values[`${gid}.kcal`] ?? "", { integer: true });
   // Opção 1 = a própria refeição; opções 2+ (grupo com parent) = alternativas exclusivas, nunca somadas.
   return result.groups
@@ -277,24 +285,28 @@ export function buildMeals(result: DocReadResult, st: ConferenceState): MealInpu
     .map((g) => {
       const time = (st.values[`${g.id}.time`] ?? "").trim();
       const m = /^(\d{1,2})[:h](\d{2})$/.exec(time);
-      const options = result.groups
-        .filter((o) => o.parent === g.id)
-        .sort((a, b) => (a.option ?? 0) - (b.option ?? 0))
-        .map((o) => ({ items: itemsOf(o.id), calories: kcalOf(o.id) }))
-        .filter((o) => o.items.length > 0)
-        .slice(0, 6); // banco aceita até 5 alternativas (a 1ª pode subir para a refeição abaixo)
+      // todas as opções com item, na ordem: a posição na lista é o option_index (1 = a própria refeição, ou a 1ª que tiver item)
+      const groups = [g, ...result.groups.filter((o) => o.parent === g.id).sort((a, b) => (a.option ?? 0) - (b.option ?? 0))]
+        .filter((o) => itemsOf(o.id).length > 0)
+        .slice(0, 6); // banco aceita até 5 alternativas (a 1ª sobe para a refeição)
+      const opts = groups.map((o) => ({ g: o, items: itemsOf(o.id), calories: kcalOf(o.id) }));
+      const first = opts[0];
       const meal: MealInput = {
         time: m ? `${m[1].padStart(2, "0")}:${m[2]}` : null,
         name: g.title,
-        items: itemsOf(g.id),
-        calories: kcalOf(g.id),
+        items: first?.items ?? [],
+        calories: first?.calories ?? null,
       };
-      if (meal.items.length === 0 && options.length > 0) {
-        const first = options.shift()!;
-        meal.items = first.items;
-        meal.calories = first.calories;
+      const rest = opts.slice(1, 6);
+      if (rest.length > 0) meal.options = rest.map((o) => ({ items: o.items, calories: o.calories, ...(o.g.code ? { code: o.g.code } : {}), ...(o.g.dish ? { name: o.g.dish } : {}) }));
+      if (first?.g.code) { meal.code = first.g.code; meal.dish = first.g.dish ?? null; }
+      // meal_option_items: um registro por ingrediente, de todas as opções (valores por 100 g entram depois, pela calculadora)
+      if (opts.some((o) => o.g.code)) {
+        meal.optionItems = opts.map((o, i) => ({
+          option_index: i + 1,
+          items: fieldsOf(o.g.id).map((f) => ({ name: f.label, ...splitQty(st.values[f.key] ?? "") })),
+        }));
       }
-      if (options.length > 0) meal.options = options.slice(0, 5);
       return meal;
     });
 }

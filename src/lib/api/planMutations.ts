@@ -114,12 +114,31 @@ function blockPayload(ex: WorkoutExerciseInput) {
   };
 }
 
+/** Linha de meal_option_items de uma opção (valores por 100 g vêm da calculadora; sem par = nulos, nunca inventados). */
+export interface MealOptionItemInput {
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  grams_per_unit?: number | null;
+  kcal_100g?: number | null;
+  protein_100g?: number | null;
+  carb_100g?: number | null;
+  fat_100g?: number | null;
+  source?: string | null;
+}
+export interface MealOptionItemsInput { option_index: number; items: MealOptionItemInput[] }
+
 export interface MealInput {
   time: string | null;
   name: string | null;
   items: string[];
   calories: number | null;
-  options?: { items: string[]; calories: number | null }[];
+  /** Plano em tabela (Quadro #3429): código ("B1") e nome do prato da opção 1. Ausente = a RPC mantém o do plano anterior (mesma refeição). */
+  code?: string | null;
+  dish?: string | null;
+  options?: { items: string[]; calories: number | null; code?: string | null; name?: string | null }[];
+  /** Itens estruturados de TODAS as opções (option_index 1..N) → meal_option_items. Ausente = a RPC mantém os do plano anterior. */
+  optionItems?: MealOptionItemsInput[];
 }
 
 export interface SaveNutritionPlanInput {
@@ -143,7 +162,10 @@ export async function saveNutritionPlan(input: SaveNutritionPlanInput): Promise<
       name: m.name,
       items: m.items,
       calories: m.calories,
-      options: m.options ?? [],
+      options: (m.options ?? []).map((o) => ({ items: o.items, calories: o.calories, ...(o.code ? { code: o.code } : {}), ...(o.name ? { name: o.name } : {}) })),
+      ...(m.code !== undefined ? { code: m.code } : {}),
+      ...(m.dish !== undefined ? { dish: m.dish } : {}),
+      ...(m.optionItems?.length ? { option_items: m.optionItems } : {}),
     })),
   });
   if (error) throw error;
