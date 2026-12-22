@@ -40,6 +40,9 @@ export function parseCidsText(raw: string): { cids: ExamCid[]; error: string | n
   return { cids: out, error: null };
 }
 
+/** CID que vale para o exame: o ajuste dele; senão o CID do pedido; senão o que veio do modelo. */
+export const effectiveCidsText = (block: { cidsText: string; cidOwn?: boolean }, orderText: string): string => (!block.cidOwn && orderText.trim() ? orderText : block.cidsText);
+
 export const orientationsToText = (o: string[]): string => o.join("\n");
 export const parseOrientationsText = (raw: string): string[] => {
   const seen = new Set<string>();

@@ -35,6 +35,10 @@ for f in "$T/fin_local_stub.sql" "$T/fin_e9_stub.sql" "$M/20261113100000_fin_e1_
          "$T/c2660_e3_stub.sql" "$D/e5_helpers.sql" "$E3MIG" "$MIG" "$MIG"; do
   "${P[@]}" -d e84 -f "$f" >/dev/null 2>"$D/err" || { echo "falhou aplicar $f" >&2; cat "$D/err" >&2; exit 1; }
 done
+# tabela CID-10 (2x: idempotência): total oficial, leitura só para quem está logado, sem escrita
+for i in 1 2; do "${P[@]}" -d e84 -f "$M/20261222190100_c3428_e4_cid10.sql" >/dev/null 2>"$D/err" || { cat "$D/err" >&2; exit 1; }; done
+CID="$("${P[@]}" -d e84 -At -c "select count(*) || ' ' || has_table_privilege('authenticated','public.cid10_codes','select') || ' ' || has_table_privilege('anon','public.cid10_codes','select') || ' ' || has_table_privilege('authenticated','public.cid10_codes','insert') from public.cid10_codes")"
+[ "$CID" = "14233 true false false" ] && echo "CID-10 OK: $CID" || { echo "CID-10 FALHOU: $CID" >&2; exit 1; }
 OUT="$(psql -h 127.0.0.1 -p "$PORT" -U postgres -d e84 -q -At -F '|' -f "$T/c3428_e4_blocos.test.sql" 2>&1)" || true
 echo "$OUT" | grep -E 'FALHA|ERROR|^[0-9]+\|[0-9]+$' || true
 echo "$OUT" | tail -1 | grep -q '|0$' && echo "PROVA SQL OK C3428 E4 ($(echo "$OUT" | tail -1 | cut -d'|' -f1) asserções; migration aplicada 2x)" || { echo "PROVA SQL COM FALHAS" >&2; exit 1; }

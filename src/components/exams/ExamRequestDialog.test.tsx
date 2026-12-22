@@ -9,14 +9,14 @@ import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 const h = vi.hoisted(() => ({
   access: {} as import("@/lib/api/clinicalDocs").DocAccess,
   rows: [] as unknown[],
-  generate: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
+  generate: vi.fn(), known: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", isLoading: false, access: { isAdmin: false, roles: [], can: {} } }) }));
 vi.mock("@/hooks/useClinicalDocs", () => ({ useDocContext: () => ({ clinicId: "c1", access: h.access, isLoading: false }), useDocMutations: () => ({ refresh: async () => undefined }) }));
 vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: h.rows, isLoading: false, isError: false, refetch: vi.fn() }), useSaveExamTemplate: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("@/lib/api/examLabFavorites", () => ({ listLabFavorites: async () => [], toggleLabFavorite: async () => true }));
 vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => [], saveExamPack: vi.fn(), archiveExamPack: vi.fn() }));
-vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue }));
+vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: h.known }));
 vi.mock("@/lib/api/clinicalDocs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/clinicalDocs")>()), getDocument: h.getDocument }));
 vi.mock("@/lib/pdf/generateClinicalDocumentPdf", () => ({ downloadClinicalDocumentPdf: h.download }));
 
@@ -35,6 +35,7 @@ function open(props: { encounterId?: string | null } = {}) {
   render(<QueryClientProvider client={qc}><MemoryRouter><ExamRequestButton patientId="p1" patientName="Paciente Fictício" {...props} /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: /Novo pedido de exames/ }));
 }
+const confirmCid = () => fireEvent.click(screen.getByRole("checkbox", { name: /Conferi o CID/ }));
 const choose = (...names: string[]) => names.forEach((n) => fireEvent.click(screen.getByRole("checkbox", { name: n })));
 
 beforeEach(() => {
@@ -46,6 +47,7 @@ beforeEach(() => {
     items: ids.map((id) => ({ template_id: id, justification: `Justificativa de ${id} com Sobrepeso.`, mode: "demo", notes: id === "t2" ? ["Aviso do exame t2."] : [] })),
   }));
   h.issue.mockResolvedValue({ document_id: "d1", order_id: "o1", already: false });
+  h.known.mockImplementation(async (c: string[]) => c);
   h.getDocument.mockResolvedValue({ id: "d1", content: "1. MAPA de 24 horas\n..." });
   Object.assign(navigator, { clipboard: { writeText: h.clipboard } });
 });
@@ -85,6 +87,7 @@ describe("pedido de exames pelos modelos", () => {
     expect(first.value).toBe("Justificativa de t1 com Sobrepeso.");
     fireEvent.change(first, { target: { value: "Justificativa revisada pela médica." } });
     fireEvent.change(screen.getByLabelText("Prazo para trazer os exames (opcional)"), { target: { value: "2027-01-10" } });
+    confirmCid();
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
     await waitFor(() => expect(h.issue).toHaveBeenCalledTimes(1));
     const arg = h.issue.mock.calls[0]![0];
@@ -141,6 +144,7 @@ describe("pedido de exames pelos modelos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tirar do pedido: MAPA de 24 horas" }));
     expect(screen.getAllByTestId("exam-block")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /Tirar do pedido/ })).toBeNull();
+    confirmCid();
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
     await waitFor(() => expect(h.issue).toHaveBeenCalled());
     expect(h.issue.mock.calls[0]![0].blocks.map((b: { title: string }) => b.title)).toEqual(["Ecocardiograma"]);
@@ -162,6 +166,7 @@ describe("pedido de exames pelos modelos", () => {
     choose("MAPA de 24 horas");
     fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
     await screen.findByTestId("exam-block");
+    confirmCid();
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
     expect(await screen.findByText(/Cadastre seu conselho/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
@@ -176,5 +181,23 @@ describe("pedido de exames pelos modelos", () => {
     await screen.findByTestId("exam-block");
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(screen.getByRole("checkbox", { name: "MAPA de 24 horas" })).toBeChecked();
+  });
+
+  it("CID sugerido não entra sozinho; usado, vale para todos os exames (com ajuste por exame) e só emite depois de confirmar", async () => {
+    h.generate.mockResolvedValue({ mode: "demo", encounter_date: null, facts: [], items: [], cid: { suggestions: [{ code: "E66.9", label: "Obesidade não especificada", source: "Obesidade" }], note: null } });
+    open();
+    choose("MAPA de 24 horas", "Ecocardiograma");
+    fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
+    await screen.findAllByTestId("exam-block");
+    expect((screen.getByLabelText(/CID do pedido \(vale/) as HTMLTextAreaElement).value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Usar E66.9 no pedido" }));
+    fireEvent.change(screen.getAllByLabelText("CID-10, um por linha")[1]!, { target: { value: "I10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
+    expect(await screen.findByText("Confirme o CID antes de emitir.")).toBeInTheDocument();
+    expect(h.issue).not.toHaveBeenCalled();
+    confirmCid();
+    fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
+    await waitFor(() => expect(h.issue).toHaveBeenCalled());
+    expect(h.issue.mock.calls[0]![0].blocks.map((b: { cids: Array<{ code: string }> }) => b.cids.map((c) => c.code))).toEqual([["E66.9"], ["I10"]]);
   });
 });

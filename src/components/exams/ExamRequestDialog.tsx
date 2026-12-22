@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Loader2, Sparkles } from "lucide-react";
 
 import { ExamBlockEditor, type EditableBlock } from "@/components/exams/ExamBlockEditor";
+import { ExamCidPanel } from "@/components/exams/ExamCidPanel";
 import { ExamLabPicker } from "@/components/exams/ExamLabPicker";
 import { ExamPackBar } from "@/components/exams/ExamPackBar";
 import { countRequestedExams } from "@/lib/domain/labExamCatalog";
@@ -18,7 +19,7 @@ import { useExamTemplates } from "@/hooks/useExamTemplates";
 import { getDocument } from "@/lib/api/clinicalDocs";
 import { generateJustifications, issueExamRequest, type JustificationResult } from "@/lib/api/examRequest";
 import type { ExamTemplateRow } from "@/lib/api/examTemplates";
-import { cidsToText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
+import { cidsToText, effectiveCidsText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
 import { addAllLabs, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
 import type { Selection } from "@/lib/domain/examPack";
 import { qk } from "@/lib/queryKeys";
@@ -53,6 +54,9 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   const [blocks, setBlocks] = useState<EditableBlock[]>([]);
   const [context, setContext] = useState<JustificationResult | null>(null);
   const [dueOn, setDueOn] = useState("");
+  const [orderCids, setOrderCids] = useState("");
+  const [cidOk, setCidOk] = useState<string | null>(null); // códigos que ela confirmou; mudou o CID, pede de novo
+  const [cidError, setCidError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ general: string | null; byIndex: Record<number, string>; cids: Record<number, string> }>({ general: null, byIndex: {}, cids: {} });
   const [pending, setPending] = useState(false);
@@ -101,13 +105,15 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   async function issue() {
     const cidErr: Record<number, string> = {};
     const eb: ExamBlock[] = blocks.map((b, i) => {
-      const c = parseCidsText(b.cidsText);
+      const c = parseCidsText(effectiveCidsText(b, orderCids));
       if (c.error) cidErr[i] = c.error;
       return { templateId: b.templateId, title: b.title, requests: b.requests, justification: b.justification, cids: c.cids, orientations: parseOrientationsText(b.orientationsText) };
     });
     const v = validateBlocks(eb);
     setErrors({ general: v.general, byIndex: v.byIndex, cids: cidErr });
-    if (v.general || Object.keys(v.byIndex).length || Object.keys(cidErr).length) return;
+    const unconfirmed = usedCids.length > 0 && cidOk !== cidKey;
+    setCidError(unconfirmed ? "Confirme o CID antes de emitir." : null);
+    if (v.general || Object.keys(v.byIndex).length || Object.keys(cidErr).length || unconfirmed) return;
     setPending(true); setError(null);
     try {
       const r = await issueExamRequest({ patientId, encounterId: encounterId ?? null, blocks: eb, dueOn: dueOn || null, requestId: requestId.current });
@@ -132,6 +138,8 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     catch { setError("Não foi possível copiar. Abra o documento e copie o texto de lá."); } finally { setBusy(null); }
   }
 
+  const usedCids = blocks.flatMap((b) => parseCidsText(effectiveCidsText(b, orderCids)).cids.map((c) => c.code));
+  const cidKey = [...new Set(usedCids)].sort().join(",");
   const count = selected.length + loose.length + (labAdded?.length ?? 0);
   const title = step === "done" ? "Pedido de exames emitido" : "Novo pedido de exames";
   const description = step === "choose" ? `${patientName ? `${patientName}. ` : ""}Marque um exame só, vários, ou um bloco salvo.`
@@ -183,8 +191,10 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
                   ) : <p className="text-muted-foreground">Não há dados do atendimento para usar. As justificativas partem do texto de cada modelo.</p>}
                 </div>
               ) : null}
+              <ExamCidPanel value={orderCids} used={usedCids} suggestions={context?.cid?.suggestions ?? []} note={context?.cid?.note ?? null} error={cidError}
+                confirmed={cidOk === cidKey} onChange={(v) => { setOrderCids(v); setCidError(null); }} onConfirm={(on) => { setCidOk(on ? cidKey : null); setCidError(null); }} />
               {blocks.map((b, i) => (
-                <ExamBlockEditor key={b.key} block={b} index={i} error={errors.byIndex[i]} cidError={errors.cids[i]} canRemove={blocks.length > 1}
+                <ExamBlockEditor key={b.key} orderCids={orderCids} block={b} index={i} error={errors.byIndex[i]} cidError={errors.cids[i]} canRemove={blocks.length > 1}
                   onChange={(nb) => setBlocks((all) => all.map((x, j) => (j === i ? nb : x)))} onRemove={() => { if (b.key === "lab") setLabAdded(null); else if (b.templateId) setSelected((x) => x.filter((id) => id !== b.templateId)); else setLoose((x) => x.filter((n) => `avulso:${n}` !== b.key)); setBlocks((all) => all.filter((_, j) => j !== i)); }} />
               ))}
               <Field label="Prazo para trazer os exames (opcional)" htmlFor="exam-due" hint="Entra na fila de pendentes da recepção.">

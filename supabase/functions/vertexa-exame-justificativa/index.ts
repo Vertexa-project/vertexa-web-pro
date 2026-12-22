@@ -14,8 +14,9 @@ import { hasClinicalAccess } from "../_shared/docread/access.ts";
 import { examContext, type EncounterFields } from "../_shared/exame/facts.ts";
 import { lastValidatedWeight, type WeighingInput } from "../_shared/exame/weight.ts";
 import { justifyAll, type AskModel } from "../_shared/exame/justify.ts";
-import { openaiJustification } from "../_shared/exame/openai.ts";
+import { openaiCid, openaiJustification } from "../_shared/exame/openai.ts";
 import { parseExtras } from "../_shared/exame/extras.ts";
+import { suggestCids, type Diagnosis } from "../_shared/exame/cid.ts";
 import type { ExamTemplateInput } from "../_shared/exame/types.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -32,6 +33,12 @@ function jwtSub(token: string): string | null {
   } catch (_e) {
     return null;
   }
+}
+
+/** Campo de texto «Diagnósticos» do prontuário (o fechamento grava um diagnóstico por linha). Hipóteses em texto livre ficam de fora. */
+function diagnosisText(fields: Row): string[] {
+  return Object.entries(fields).filter(([k]) => /(^|\.)diagnosticos?$/.test(k))
+    .flatMap(([, v]) => String((typeof v === "string" ? v : v?.value) ?? "").split("\n")).map((t) => t.trim()).filter(Boolean);
 }
 
 Deno.serve(async (req: Request) => {
@@ -99,23 +106,34 @@ Deno.serve(async (req: Request) => {
     ...((wl ?? []) as Row[]).filter((w) => w.review_status !== "rejected" && w.review_status !== "pending").map((w) => ({ date: String(w.measured_at ?? ""), weight: Number(w.weight_kg), source: String(w.source ?? "app") })),
     ...((ba ?? []) as Row[]).filter((a) => a.weight != null).map((a) => ({ date: String(a.assessed_at ?? ""), weight: Number(a.weight), source: "assessment" })),
   ].filter((w) => /^\d{4}-\d{2}-\d{2}/.test(w.date) && Number.isFinite(w.weight) && w.weight > 0);
-  // só as hipóteses marcadas "visível ao paciente" (antes da migração a tabela não existe: nenhuma)
-  const { data: hyp } = enc
-    ? await user.from("clinical_encounter_items").select("text").eq("encounter_id", enc.id).eq("kind", "hipotese").eq("patient_visible", true).order("position", { ascending: true })
+  // diagnósticos e só as hipóteses marcadas "visível ao paciente": hipótese oculta não vai para a justificativa nem para o CID
+  const { data: items_ } = enc
+    ? await user.from("clinical_encounter_items").select("kind, text, cid, patient_visible").eq("encounter_id", enc.id).in("kind", ["diagnostico", "hipotese"]).order("position", { ascending: true })
     : { data: null };
+  const shown = ((items_ ?? []) as Row[]).filter((h) => h.kind === "diagnostico" || h.patient_visible === true);
+  const hyp = shown.filter((h) => h.kind === "hipotese");
   const cur = await curP;
   const ctx = examContext(encFields, {
     goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null,
     validatedWeight: cur.error ? lastValidatedWeight(weighings) : weightMap(cur.data).get(patientId) ? { kg: weightMap(cur.data).get(patientId)!.kg, date: String(weightMap(cur.data).get(patientId)!.at ?? "").slice(0, 10) } : null,
-  }, ((hyp ?? []) as Row[]).map((h) => String(h.text)));
+  }, hyp.map((h) => String(h.text)));
 
   const key = aiKey();
   const ask: AskModel | null = key ? (system, userPrompt) => openaiJustification(key, system, userPrompt) : null;
-  const items = await justifyAll([...templates, ...extras], ctx, ask);
+  let diagnoses: Diagnosis[] = shown.map((h) => ({ text: String(h.text), cid: h.cid ? String(h.cid) : null }));
+  if (!diagnoses.length) diagnoses = diagnosisText(fields).map((text) => ({ text }));
+  const [items, cid] = await Promise.all([
+    justifyAll([...templates, ...extras], ctx, ask),
+    suggestCids(diagnoses, async (codes) => {
+      const { data } = await user.from("cid10_codes").select("code, label").in("code", codes);
+      return new Map(((data ?? []) as Row[]).map((r) => [String(r.code), String(r.label)]));
+    }, ask ? (system, userPrompt) => openaiCid(key!, system, userPrompt) : null),
+  ]);
   return jsonResponse({
     mode: items.some((i) => i.mode === "openai") ? "openai" : "demo",
     encounter_date: ctx.encounterDate,
     facts: ctx.facts.map((f) => ({ label: f.label, text: f.text })),
+    cid,
     items: items.map((i) => ({ template_id: i.templateId, justification: i.text, mode: i.mode, notes: i.notes })),
   });
 });

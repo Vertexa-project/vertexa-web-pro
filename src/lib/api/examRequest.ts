@@ -4,7 +4,8 @@ import { supabase } from "@/lib/supabase";
 import type { ExamBlock, ExamCid, IssuedExamBlock } from "@/lib/domain/examRequest";
 
 export interface JustificationItem { template_id: string; justification: string; mode: "demo" | "openai"; notes: string[] }
-export interface JustificationResult { mode: "demo" | "openai"; encounter_date: string | null; facts: Array<{ label: string; text: string }>; items: JustificationItem[] }
+export interface CidSuggestion { code: string; label: string; source: string }
+export interface JustificationResult { mode: "demo" | "openai"; encounter_date: string | null; facts: Array<{ label: string; text: string }>; items: JustificationItem[]; cid?: { suggestions: CidSuggestion[]; note: string | null } }
 
 /** Exame sem modelo salvo (avulso ou o conjunto de laboratoriais): `key` volta em `template_id` da resposta. */
 export interface ExtraExam { key: string; title: string; requests: string; base: string }
@@ -30,4 +31,11 @@ export async function getExamBlocks(docId: string): Promise<IssuedExamBlock[]> {
   const { data, error } = await supabase.rpc("doc_exam_blocks", { p_doc: docId });
   if (error) throw error;
   return ((Array.isArray(data) ? data : []) as Array<Omit<IssuedExamBlock, "cids"> & { cids: ExamCid[] | null }>).map((b) => ({ ...b, cids: b.cids ?? [], orientations: b.orientations ?? [] }));
+}
+
+/** Dos códigos informados, quais existem na tabela oficial CID-10. */
+export async function knownCids(codes: string[]): Promise<string[]> {
+  const { data, error } = await supabase.from("cid10_codes").select("code").in("code", codes);
+  if (error) throw error;
+  return (data ?? []).map((r) => String(r.code));
 }
