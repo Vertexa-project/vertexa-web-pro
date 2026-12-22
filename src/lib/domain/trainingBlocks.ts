@@ -21,7 +21,17 @@ export interface BlockFields {
   hr_min?: number | null;
   hr_max?: number | null;
   mobility_region?: string | null;
+  /** Quadro #3428 (C08): dias da semana do bloco ("seg".."dom"). */
+  days?: string[] | null;
 }
+export const DAY_KEYS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"] as const;
+export const DAY_LABEL: Record<string, string> = { seg: "Seg", ter: "Ter", qua: "Qua", qui: "Qui", sex: "Sex", sab: "Sáb", dom: "Dom" };
+export type IntensityMode = "nenhuma" | "pse" | "zona" | "fala" | "texto";
+export const INTENSITY_MODES: ReadonlyArray<[IntensityMode, string]> = [["nenhuma", "Não definir"], ["pse", "PSE"], ["zona", "Zona de FC"], ["fala", "Teste da fala"], ["texto", "Texto livre"]];
+export const TALK_OPTIONS = ["Fala: conversa normal", "Fala: frases curtas", "Fala: poucas palavras"] as const;
+export const intensityMode = (v: string | null | undefined): IntensityMode =>
+  v == null ? "nenhuma" : /^PSE\s*\d*$/.test(v) ? "pse" : /^Zona\s*\d*$/.test(v) ? "zona" : (TALK_OPTIONS as readonly string[]).includes(v) ? "fala" : "texto";
+
 export interface WeekBlock extends BlockFields {
   name: string;
   times_per_week?: number | null;
@@ -58,6 +68,8 @@ export function blockParts(b: BlockFields): string[] {
   if (b.hr_min != null && b.hr_max != null) out.push(b.hr_min === b.hr_max ? `FC ${b.hr_min} bpm` : `FC ${b.hr_min}–${b.hr_max} bpm`);
   const region = regionName(b.mobility_region);
   if (region) out.push(region);
+  const days = DAY_KEYS.filter((d) => b.days?.includes(d));
+  if (days.length) out.push(days.map((d) => DAY_LABEL[d]).join(", "));
   return out;
 }
 export const blockSummary = (b: BlockFields): string => blockParts(b).join(" · ");

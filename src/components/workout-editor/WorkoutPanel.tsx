@@ -6,8 +6,7 @@ import { Dumbbell, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { workoutDayLabel } from "@/lib/domain/dayName";
 import {
-  isBlock, workoutGroups, workoutSummary, type EditorExercise, type EditorItem, type EditorWorkout,
-} from "@/lib/domain/workoutEditor";
+  isBlock, workoutGroups, workoutSummary, type EditorExercise, type EditorItem, type EditorWorkout, variationsFor } from "@/lib/domain/workoutEditor";
 import { BlockRow } from "./BlockRow";
 import { ExerciseCard } from "./ExerciseCard";
 
@@ -104,9 +103,9 @@ export function WorkoutPanel({ workouts, active, onActive, onPatchWorkout, onAdd
             <div className="flex flex-col gap-2.5">
               {w.exercises.map((e) =>
                 isBlock(e) ? (
-                  <BlockRow key={e.key} ex={e} onChange={onPatchExercise} onRemove={() => onRemoveExercise(e.key)} />
+                  <BlockRow key={e.key} ex={e} items={[...byId.values()]} onChange={onPatchExercise} onRemove={() => onRemoveExercise(e.key)} />
                 ) : (
-                  <ExerciseCard key={e.key} ex={e} item={e.libraryId ? byId.get(e.libraryId) ?? null : null} onChange={onPatchExercise} onDuplicate={() => onDuplicate(e.key)} onRemove={() => onRemoveExercise(e.key)} invalid={Boolean(emptyMessage) && !e.name.trim()} nameRef={nameRef ? (el) => nameRef(e.key, el) : undefined} />
+                  <ExerciseCard key={e.key} ex={e} variations={e.libraryId ? variationsFor("forca", e, [...byId.values()]) : []} item={e.libraryId ? byId.get(e.libraryId) ?? null : null} onChange={onPatchExercise} onDuplicate={() => onDuplicate(e.key)} onRemove={() => onRemoveExercise(e.key)} invalid={Boolean(emptyMessage) && !e.name.trim()} nameRef={nameRef ? (el) => nameRef(e.key, el) : undefined} />
                 ),
               )}
             </div>
