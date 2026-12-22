@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { contextSentence } from "./demo.ts";
+import { MAX_DATA_TEXT, parseDataText } from "./edited.ts";
+import { validateJustification } from "./validate.ts";
 import { NO_DIAGNOSIS, NO_MATCH, suggestCids, type CidLookup } from "./cid.ts";
 
 const TABLE: Record<string, string> = { "E66.9": "Obesidade não especificada", "I10": "Hipertensão essencial (primária)", "E11.9": "Diabetes sem complicações" };
@@ -20,5 +23,21 @@ describe("CID sugerido", () => {
     const r = await suggestCids([{ text: "Sobrepeso" }, { text: "Diabetes tipo 2" }, { text: "Outro", cid: "Z99.99" }], lookup, ask);
     expect(r.suggestions.map((s) => s.code)).toEqual(["E11.9"]);
     expect((await suggestCids([{ text: "x", cid: "A99" }], lookup, null)).note).toBe(NO_MATCH);
+  });
+});
+
+describe("dados usados ajustados pela médica", () => {
+  it("limita o tamanho e separa por linha; sem ajuste, vale o prontuário", () => {
+    expect(parseDataText(undefined)).toBeUndefined();
+    expect(parseDataText(" Peso:  90 kg \n\n")).toBe("Peso: 90 kg");
+    expect(parseDataText("x".repeat(MAX_DATA_TEXT + 1))).toBeNull();
+    expect(parseDataText(["a"])).toBeNull();
+  });
+  it("o texto dela substitui os fatos e número fora dele derruba a resposta da IA", () => {
+    const t = { id: "t", title: "MAPA", requests: "MAPA.", baseJustification: "" };
+    const ctx = { encounterDate: null, facts: [{ id: "peso", label: "Peso", text: "81 kg" }], custom: "Peso: 90 kg." };
+    expect(contextSentence(ctx)).toBe("Dados clínicos: Peso: 90 kg.");
+    expect(validateJustification({ justification: "Paciente com 90 kg em acompanhamento." }, t, ctx)).not.toBeNull();
+    expect(validateJustification({ justification: "Paciente com 81 kg em acompanhamento." }, t, ctx)).toBeNull();
   });
 });

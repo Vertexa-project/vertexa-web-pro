@@ -9,14 +9,14 @@ import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 const h = vi.hoisted(() => ({
   access: {} as import("@/lib/api/clinicalDocs").DocAccess,
   rows: [] as unknown[],
-  generate: vi.fn(), known: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
+  generate: vi.fn(), facts: vi.fn(), known: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", isLoading: false, access: { isAdmin: false, roles: [], can: {} } }) }));
 vi.mock("@/hooks/useClinicalDocs", () => ({ useDocContext: () => ({ clinicId: "c1", access: h.access, isLoading: false }), useDocMutations: () => ({ refresh: async () => undefined }) }));
 vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: h.rows, isLoading: false, isError: false, refetch: vi.fn() }), useSaveExamTemplate: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("@/lib/api/examLabFavorites", () => ({ listLabFavorites: async () => [], toggleLabFavorite: async () => true }));
 vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => [], saveExamPack: vi.fn(), archiveExamPack: vi.fn() }));
-vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: h.known }));
+vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: h.known, loadExamFacts: h.facts }));
 vi.mock("@/lib/api/clinicalDocs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/clinicalDocs")>()), getDocument: h.getDocument }));
 vi.mock("@/lib/pdf/generateClinicalDocumentPdf", () => ({ downloadClinicalDocumentPdf: h.download }));
 
@@ -81,7 +81,7 @@ describe("pedido de exames pelos modelos", () => {
     expect(h.generate).toHaveBeenCalledWith("p1", ["t1", "t2"], "e1");
     expect(screen.getByText(/Modo demonstração/)).toBeInTheDocument();
     expect(screen.getByText(/atendimento de 05\/12\/2026/)).toBeInTheDocument();
-    expect(screen.getByText("81,5 kg")).toBeInTheDocument();
+    expect((screen.getByLabelText(/Dados usados/) as HTMLTextAreaElement).value).toContain("Peso: 81,5 kg");
     expect(screen.getByText("Aviso do exame t2.")).toBeInTheDocument();
     const first = screen.getAllByLabelText(/Justificativa clínica/)[0] as HTMLTextAreaElement;
     expect(first.value).toBe("Justificativa de t1 com Sobrepeso.");
@@ -199,5 +199,29 @@ describe("pedido de exames pelos modelos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
     await waitFor(() => expect(h.issue).toHaveBeenCalled());
     expect(h.issue.mock.calls[0]![0].blocks.map((b: { cids: Array<{ code: string }> }) => b.cids.map((c) => c.code))).toEqual([["E66.9"], ["I10"]]);
+  });
+
+  it("dados usados editados antes de escrever vão para a IA; escrever de novo não troca texto editado à mão sem confirmar", async () => {
+    h.facts.mockResolvedValue({ mode: "demo", encounter_date: null, facts: [{ label: "Peso", text: "81 kg" }], items: [] });
+    open();
+    choose("MAPA de 24 horas");
+    const det = screen.getByText("Ver e ajustar os dados que a IA vai usar").closest("details")!;
+    det.open = true; fireEvent(det, new Event("toggle"));
+    await waitFor(() => expect((screen.getByLabelText(/Dados usados/) as HTMLTextAreaElement).value).toBe("Peso: 81 kg"));
+    fireEvent.change(screen.getByLabelText(/Dados usados/), { target: { value: "Peso: 90 kg" } });
+    fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
+    await screen.findByTestId("exam-block");
+    expect(h.generate).toHaveBeenLastCalledWith("p1", ["t1"], undefined, [], "Peso: 90 kg");
+    const just = () => screen.getByLabelText(/Justificativa clínica/) as HTMLTextAreaElement;
+    fireEvent.change(just(), { target: { value: "Texto escrito à mão pela médica." } });
+    fireEvent.click(screen.getByRole("button", { name: "Escrever de novo" }));
+    expect(screen.getByRole("alertdialog", { name: "Textos editados à mão" })).toBeInTheDocument();
+    expect(h.generate).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Manter o meu texto" }));
+    await waitFor(() => expect(h.generate).toHaveBeenCalledTimes(2));
+    expect((await screen.findByLabelText(/Justificativa clínica/) as HTMLTextAreaElement).value).toBe("Texto escrito à mão pela médica.");
+    fireEvent.click(screen.getByRole("button", { name: "Escrever de novo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trocar pelo novo" }));
+    await waitFor(() => expect(just().value).toBe("Justificativa de t1 com Sobrepeso."));
   });
 });

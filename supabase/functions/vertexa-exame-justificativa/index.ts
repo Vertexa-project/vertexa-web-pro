@@ -1,6 +1,7 @@
 // vertexa-exame-justificativa — escreve a justificativa individual de cada exame do pedido, a partir da impressão clínica/hipóteses, queixa, peso e
 // medidas do atendimento. verify_jwt=true.
-// Entrada: { patient_id, encounter_id?, template_ids: [uuid], extras?: [{key,title,requests,base}] } (1 a 15 somando os dois; extras = avulsos e laboratoriais, #3428). Sem encounter_id usa o atendimento mais recente do paciente.
+// action "facts": só lê os dados do prontuário e o CID, sem escrever. data_text: «Dados usados» ajustados pela médica (até 3000 letras).
+// Entrada: { patient_id, encounter_id?, action?, data_text?, template_ids: [uuid], extras?: [{key,title,requests,base}] } (1 a 15 somando os dois; extras = avulsos e laboratoriais, #3428). Sem encounter_id usa o atendimento mais recente do paciente.
 // Saída: { mode:"demo"|"openai", encounter_date, facts:[{label,text}], items:[{template_id, justification, mode, notes}] }.
 // Só LÊ (modelos e atendimento, com o JWT do usuário); não grava nada e não emite o pedido: quem emite é a RPC exam_request_issue, depois que o
 // profissional revisa e edita. Só quem tem acesso clínico ao paciente chama (Recepção/Financeiro/Estoque não).
@@ -16,6 +17,7 @@ import { lastValidatedWeight, type WeighingInput } from "../_shared/exame/weight
 import { justifyAll, type AskModel } from "../_shared/exame/justify.ts";
 import { openaiCid, openaiJustification } from "../_shared/exame/openai.ts";
 import { parseExtras } from "../_shared/exame/extras.ts";
+import { parseDataText } from "../_shared/exame/edited.ts";
 import { suggestCids, type Diagnosis } from "../_shared/exame/cid.ts";
 import type { ExamTemplateInput } from "../_shared/exame/types.ts";
 
@@ -52,7 +54,9 @@ Deno.serve(async (req: Request) => {
   const encounterId = body?.encounter_id == null || body.encounter_id === "" ? null : String(body.encounter_id);
   const ids: string[] = Array.isArray(body?.template_ids) ? [...new Set((body!.template_ids as unknown[]).map(String))] : [];
   const extras = parseExtras(body?.extras);
-  if (!UUID_RE.test(patientId) || (encounterId && !UUID_RE.test(encounterId)) || !extras || ids.length + extras.length === 0 || ids.length + extras.length > MAX_TEMPLATES || ids.some((i) => !UUID_RE.test(i))) {
+  const factsOnly = body?.action === "facts";
+  const dataText = parseDataText(body?.data_text);
+  if (!UUID_RE.test(patientId) || (encounterId && !UUID_RE.test(encounterId)) || !extras || dataText === null || (!factsOnly && ids.length + extras.length === 0) || ids.length + extras.length > MAX_TEMPLATES || ids.some((i) => !UUID_RE.test(i))) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
@@ -118,12 +122,13 @@ Deno.serve(async (req: Request) => {
     validatedWeight: cur.error ? lastValidatedWeight(weighings) : weightMap(cur.data).get(patientId) ? { kg: weightMap(cur.data).get(patientId)!.kg, date: String(weightMap(cur.data).get(patientId)!.at ?? "").slice(0, 10) } : null,
   }, hyp.map((h) => String(h.text)));
 
-  const key = aiKey();
+  if (dataText !== undefined) ctx.custom = dataText;
+  const key = factsOnly ? null : aiKey(); // «ver os dados» não chama a IA
   const ask: AskModel | null = key ? (system, userPrompt) => openaiJustification(key, system, userPrompt) : null;
   let diagnoses: Diagnosis[] = shown.map((h) => ({ text: String(h.text), cid: h.cid ? String(h.cid) : null }));
   if (!diagnoses.length) diagnoses = diagnosisText(fields).map((text) => ({ text }));
   const [items, cid] = await Promise.all([
-    justifyAll([...templates, ...extras], ctx, ask),
+    justifyAll(factsOnly ? [] : [...templates, ...extras], ctx, ask),
     suggestCids(diagnoses, async (codes) => {
       const { data } = await user.from("cid10_codes").select("code, label").in("code", codes);
       return new Map(((data ?? []) as Row[]).map((r) => [String(r.code), String(r.label)]));

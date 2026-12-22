@@ -1,10 +1,11 @@
 // «Novo pedido de exames» (#2660 E3): escolher modelos → a IA escreve a justificativa de cada exame a partir do atendimento → revisar/editar → emitir
 // (documento do Vertexa + fila de exames da Secretária) → baixar o PDF ou copiar o texto. Sem assinatura digital nesta entrega.
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Loader2, Sparkles } from "lucide-react";
 
 import { ExamBlockEditor, type EditableBlock } from "@/components/exams/ExamBlockEditor";
+import { ExamDataUsed } from "@/components/exams/ExamDataUsed";
 import { ExamCidPanel } from "@/components/exams/ExamCidPanel";
 import { ExamLabPicker } from "@/components/exams/ExamLabPicker";
 import { ExamPackBar } from "@/components/exams/ExamPackBar";
@@ -17,11 +18,12 @@ import { Input } from "@/components/ui/input";
 import { useDocMutations } from "@/hooks/useClinicalDocs";
 import { useExamTemplates } from "@/hooks/useExamTemplates";
 import { getDocument } from "@/lib/api/clinicalDocs";
-import { generateJustifications, issueExamRequest, type JustificationResult } from "@/lib/api/examRequest";
+import { generateJustifications, issueExamRequest, loadExamFacts, type JustificationResult } from "@/lib/api/examRequest";
 import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 import { cidsToText, effectiveCidsText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
 import { addAllLabs, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
 import type { Selection } from "@/lib/domain/examPack";
+import { factsToText, mergeRewrite } from "@/lib/domain/examRewrite";
 import { qk } from "@/lib/queryKeys";
 
 type Step = "choose" | "writing" | "review" | "done";
@@ -40,6 +42,18 @@ const toEditable = (t: ExamTemplateRow, text: string, notes: string[], ai: boole
   key: t.id, templateId: t.id, title: t.title, requests: t.requests, justification: text, cidsText: cidsToText(t.cids), orientationsText: orientationsToText(t.orientations), notes, ai,
 });
 
+function ReplaceAsk({ onKeep, onReplace }: { onKeep: () => void; onReplace: () => void }) {
+  return (
+    <div role="alertdialog" aria-label="Textos editados à mão" className="space-y-2 rounded-md border border-warning/40 bg-warning/15 p-3 text-sm">
+      <p>Você editou justificativa à mão. Quer manter o seu texto ou trocar pelo novo?</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" className="min-h-10" onClick={onKeep}>Manter o meu texto</Button>
+        <Button type="button" variant="outline" className="min-h-10" onClick={onReplace}>Trocar pelo novo</Button>
+      </div>
+    </div>
+  );
+}
+
 export function ExamRequestDialog({ patientId, patientName, encounterId, onClose }: { patientId: string; patientName?: string; encounterId?: string | null; onClose: () => void }) {
   const templates = useExamTemplates(false);
   const qc = useQueryClient();
@@ -54,6 +68,12 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   const [blocks, setBlocks] = useState<EditableBlock[]>([]);
   const [context, setContext] = useState<JustificationResult | null>(null);
   const [dueOn, setDueOn] = useState("");
+  const [dataText, setDataText] = useState<string | null>(null); // null = vale o prontuário, sem ajuste
+  const [dataOpen, setDataOpen] = useState(false);
+  const [askReplace, setAskReplace] = useState(false);
+  const facts = useQuery({ queryKey: ["exam-facts", patientId, encounterId ?? null], queryFn: () => loadExamFacts(patientId, encounterId), enabled: dataOpen, staleTime: 60_000, retry: false });
+  const known = context ?? facts.data ?? null;
+  const dataValue = dataText ?? factsToText(known?.facts ?? []);
   const [orderCids, setOrderCids] = useState("");
   const [cidOk, setCidOk] = useState<string | null>(null); // códigos que ela confirmou; mudou o CID, pede de novo
   const [cidError, setCidError] = useState<string | null>(null);
@@ -77,16 +97,22 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     if (s.labs.length !== (labAdded?.length ?? 0)) { setLabAdded(s.labs.length ? s.labs : null); setLabPicked(addAllLabs(labPicked, s.labs)); }
   }
 
-  async function write() {
+  async function write(replaceEdited?: boolean) {
     const chosen = selected.map((id) => (templates.data ?? []).find((t) => t.id === id)).filter((t): t is ExamTemplateRow => Boolean(t));
     const lab = labAdded && labAdded.length > 0 ? labBlock(labAdded) : null;
     const extras = [...loose.map(looseBlock), ...(lab ? [lab] : [])];
     if (chosen.length === 0 && extras.length === 0) return;
-    setStep("writing"); setError(null);
+    const keys = new Set([...chosen.map((t) => t.id), ...extras.map((b) => b.key)]);
+    if (replaceEdited === undefined && blocks.some((b) => b.edited && keys.has(b.key))) { setAskReplace(true); return; }
+    const from = step;
+    setAskReplace(false); setStep("writing"); setError(null);
+    const merge = (next: EditableBlock[]) => setBlocks((prev) => mergeRewrite(prev, next, replaceEdited === true));
     try {
-      const r = await generateJustifications(patientId, chosen.map((t) => t.id), encounterId, ...(extras.length ? [extras.map((b) => ({ key: b.key, title: b.title, requests: b.requests, base: b.justification }))] : []));
+      const sent = extras.map((b) => ({ key: b.key, title: b.title, requests: b.requests, base: b.justification }));
+      const rest = dataText !== null ? [sent, dataText] as const : sent.length ? [sent] as const : [] as const;
+      const r = await generateJustifications(patientId, chosen.map((t) => t.id), encounterId, ...rest);
       setContext(r);
-      setBlocks([...chosen.map((t) => {
+      merge([...chosen.map((t) => {
         const it = r.items.find((i) => i.template_id === t.id);
         return toEditable(t, it?.justification ?? t.base_justification, it?.notes ?? [], it?.mode === "openai");
       }), ...extras.map((b) => {
@@ -94,10 +120,9 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
         return it ? { ...b, justification: it.justification, notes: it.notes, ai: it.mode === "openai" } : b;
       })]);
     } catch (e) {
-      // sem a IA: o texto de partida é a justificativa do modelo, para a médica não ficar travada
-      setContext(null);
-      setBlocks([...chosen.map((t) => toEditable(t, t.base_justification, [], false)), ...extras]);
-      setError(examErrorMessage(e).startsWith("Não foi possível concluir") ? "Não consegui escrever as justificativas agora. Deixei o texto de partida de cada exame para você ajustar." : examErrorMessage(e));
+      // sem a IA: quem já estava na revisão não perde nada; no primeiro texto, parte da justificativa do modelo
+      if (from !== "review") merge([...chosen.map((t) => toEditable(t, t.base_justification, [], false)), ...extras]);
+      setError(examErrorMessage(e).startsWith("Não foi possível concluir") ? (from === "review" ? "Não consegui escrever de novo agora. Os textos ficaram como estavam." : "Não consegui escrever as justificativas agora. Deixei o texto de partida de cada exame para você ajustar.") : examErrorMessage(e));
     }
     setStep("review");
   }
@@ -163,7 +188,15 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
               </div>
               <div role="tabpanel" id="exam-panel-modelos" aria-labelledby="exam-tab-modelos" hidden={tab !== "modelos"}><ExamTemplatePicker selected={selected} onChange={setSelected} /></div>
               <div role="tabpanel" id="exam-panel-lab" aria-labelledby="exam-tab-lab" hidden={tab !== "lab"}><ExamLabPicker picked={labPicked} onChange={setLabPicked} added={labAdded} onAdd={addLab} /></div>
+              <details className="min-w-0 rounded-md border px-3" onToggle={(e) => { if (e.currentTarget.open) setDataOpen(true); }}>
+                <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">Ver e ajustar os dados que a IA vai usar</summary>
+                <div className="pb-3">
+                  {facts.isError ? <p className="text-sm text-destructive" role="alert">Não foi possível ler o prontuário agora.</p>
+                    : <ExamDataUsed value={dataValue} date={known?.encounter_date ?? null} loading={facts.isFetching && !known} onChange={setDataText} />}
+                </div>
+              </details>
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+              {askReplace ? <ReplaceAsk onKeep={() => void write(false)} onReplace={() => void write(true)} /> : null}
             </DialogBody>
             <DialogFooter className="flex-wrap gap-2">
               <span className="mr-auto text-sm text-muted-foreground" aria-live="polite">{count} {count === 1 ? "exame escolhido" : "exames escolhidos"}</span>
@@ -180,17 +213,12 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
         {step === "review" ? (
           <form className="contents" noValidate onSubmit={(ev) => { ev.preventDefault(); void issue(); }}>
             <DialogBody className="min-w-0 space-y-4">
-              {context ? (
-                <div className="min-w-0 space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
-                  {context.mode === "demo" ? <p role="note" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-xs font-medium text-warning-foreground dark:text-warning">Modo demonstração: a justificativa junta o texto do modelo com o que está registrado no atendimento. Com a IA ligada, ela é reescrita para este paciente.</p> : null}
-                  {context.facts.length > 0 ? (
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted-foreground">Dados usados{context.encounter_date ? ` (atendimento de ${context.encounter_date})` : ""}</p>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-5">{context.facts.map((f) => <li key={f.label} className="break-words"><span className="text-muted-foreground">{f.label}:</span> {f.text}</li>)}</ul>
-                    </div>
-                  ) : <p className="text-muted-foreground">Não há dados do atendimento para usar. As justificativas partem do texto de cada modelo.</p>}
-                </div>
-              ) : null}
+              <div className="min-w-0 space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
+                {context?.mode === "demo" ? <p role="note" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-xs font-medium text-warning-foreground dark:text-warning">Modo demonstração: a justificativa junta o texto do modelo com o que está registrado no atendimento. Com a IA ligada, ela é reescrita para este paciente.</p> : null}
+                <ExamDataUsed value={dataValue} date={known?.encounter_date ?? null} onChange={setDataText} />
+                {askReplace ? <ReplaceAsk onKeep={() => void write(false)} onReplace={() => void write(true)} />
+                  : <Button type="button" variant="outline" className="min-h-10" onClick={() => void write()} disabled={pending}><Sparkles className="h-4 w-4" aria-hidden /> Escrever de novo</Button>}
+              </div>
               <ExamCidPanel value={orderCids} used={usedCids} suggestions={context?.cid?.suggestions ?? []} note={context?.cid?.note ?? null} error={cidError}
                 confirmed={cidOk === cidKey} onChange={(v) => { setOrderCids(v); setCidError(null); }} onConfirm={(on) => { setCidOk(on ? cidKey : null); setCidError(null); }} />
               {blocks.map((b, i) => (

@@ -10,6 +10,10 @@ export const NO_CONTEXT_NOTE = "Hipóteses do prontuário só entram quando marc
 
 /** Frase com os dados do atendimento (só o que existe). Vazia se não houver nenhum. */
 export function contextSentence(ctx: ExamContext): string {
+  if (ctx.custom !== undefined) {
+    const lines = ctx.custom.split("\n").map((l) => l.replace(/[\s.;,:]+$/u, "")).filter(Boolean);
+    return lines.length ? `Dados clínicos: ${lines.join("; ")}.` : "";
+  }
   const parts: string[] = [];
   const hip = byId(ctx.facts, "hipoteses");
   if (hip) parts.push(`hipóteses diagnósticas: ${hip}`);
@@ -24,7 +28,7 @@ export function contextSentence(ctx: ExamContext): string {
 
 export function buildDemoJustification(t: ExamTemplateInput, ctx: ExamContext): ExamJustification {
   const base = t.baseJustification.trim() ? sentence(t.baseJustification.trim()) : `Exame solicitado (${t.title}) no acompanhamento clínico do paciente.`;
-  const clinical = ctx.facts.some((f) => f.id === "hipoteses");
+  const clinical = Boolean(ctx.custom) || ctx.facts.some((f) => f.id === "hipoteses");
   const extra = contextSentence(ctx);
   const text = clip(extra ? `${base} ${extra}` : base, MAX_JUSTIFICATION - 1);
   return { templateId: t.id, text, mode: "demo", notes: clinical ? [] : [NO_CONTEXT_NOTE] };

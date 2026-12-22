@@ -10,9 +10,14 @@ export interface JustificationResult { mode: "demo" | "openai"; encounter_date: 
 /** Exame sem modelo salvo (avulso ou o conjunto de laboratoriais): `key` volta em `template_id` da resposta. */
 export interface ExtraExam { key: string; title: string; requests: string; base: string }
 
-/** Escreve a justificativa de cada modelo a partir do atendimento (o indicado ou o mais recente). Sem chave da IA, monta pelas regras (demonstração). */
-export const generateJustifications = (patientId: string, templateIds: string[], encounterId?: string | null, extras: ExtraExam[] = []) =>
-  invokeFn<JustificationResult>("vertexa-exame-justificativa", { patient_id: patientId, template_ids: templateIds, ...(extras.length ? { extras } : {}), ...(encounterId ? { encounter_id: encounterId } : {}) });
+/** Escreve a justificativa de cada modelo a partir do atendimento (o indicado ou o mais recente). Sem chave da IA, monta pelas regras (demonstração).
+ *  `dataText` = «Dados usados» ajustados pela médica; sem ele, vale o prontuário. */
+export const generateJustifications = (patientId: string, templateIds: string[], encounterId?: string | null, extras: ExtraExam[] = [], dataText?: string) =>
+  invokeFn<JustificationResult>("vertexa-exame-justificativa", { patient_id: patientId, template_ids: templateIds, ...(extras.length ? { extras } : {}), ...(dataText !== undefined ? { data_text: dataText } : {}), ...(encounterId ? { encounter_id: encounterId } : {}) });
+
+/** Só os dados do prontuário (e o CID sugerido), para ver e ajustar antes de escrever. */
+export const loadExamFacts = (patientId: string, encounterId?: string | null) =>
+  invokeFn<JustificationResult>("vertexa-exame-justificativa", { action: "facts", patient_id: patientId, template_ids: [], ...(encounterId ? { encounter_id: encounterId } : {}) });
 
 export interface IssueResult { document_id: string; order_id: string | null; already: boolean }
 
