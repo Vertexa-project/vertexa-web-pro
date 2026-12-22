@@ -1,17 +1,19 @@
 import { parseOptions, optionLabel } from "@/lib/domain/mealOptions";
 import { lazy, Suspense, useState } from "react";
-import { FileText, Pencil, Plus, Send, Utensils } from "lucide-react";
+import { FileText, History, Pencil, Plus, Send, Utensils } from "lucide-react";
 
 import { AiFirstDraftSection } from "./AiFirstDraftSection";
 import { AsyncSection } from "./AsyncSection";
 import { DocImportSection } from "./docimport/DocImportSection";
 import { FoodDiaryCard } from "./FoodDiaryCard";
 import { GatedAction } from "./GatedAction";
+import { NutritionHistoryDialog } from "./NutritionHistoryDialog";
 import { NutritionPlanEditor } from "./NutritionPlanEditor";
 import { NutritionSimulatorCard } from "./NutritionSimulatorCard";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
 import { preparePlanPdf, warmPdfEngines } from "@/lib/pdf/preparePlanPdf";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useNutritionPlan } from "@/hooks/usePlans";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
@@ -29,6 +31,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [history, setHistory] = useState(false);
   const [sentNotice, showSentNotice] = useSentNotice();
   const { perms } = useDisciplinePermissions();
   const { data: professional } = useCurrentProfessional();
@@ -120,6 +123,10 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                   <Pencil className="h-4 w-4" />
                   Editar
                 </GatedAction>
+                <Button variant="outline" className="shrink-0" onClick={() => setHistory(true)}>
+                  <History className="h-4 w-4" />
+                  Histórico
+                </Button>
               </div>
             </div>
 
@@ -178,7 +185,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
               </Card>
             ))}
           </div>
-          <NutritionSimulatorCard key={data.id} patientId={patient.id} planId={data.id} canEdit={canEdit} />
+          <NutritionSimulatorCard key={`${data.id}:${data.created_at}`} patientId={patient.id} planId={data.id} canEdit={canEdit} />
         </div>
       ) : null}
       </AsyncSection>
@@ -204,6 +211,8 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
           <MealShareDialog open={sharing} onOpenChange={setSharing} patient={patient} plan={data} />
         </Suspense>
       ) : null}
+
+      {data ? <NutritionHistoryDialog patientId={patient.id} plan={data} canEdit={canEdit} open={history} onOpenChange={setHistory} /> : null}
 
       <NutritionPlanEditor
         patient={patient}

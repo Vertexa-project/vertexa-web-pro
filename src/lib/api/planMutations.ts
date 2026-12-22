@@ -129,6 +129,10 @@ export interface MealOptionItemInput {
 export interface MealOptionItemsInput { option_index: number; items: MealOptionItemInput[] }
 
 export interface MealInput {
+  /** Refeição que já existe no plano: a RPC mantém o id (e as marcações do paciente). */
+  id?: string;
+  /** De qual opção gravada veio cada opção enviada (posição 1 = a própria refeição; null = opção nova). */
+  optionSources?: (number | null)[];
   time: string | null;
   name: string | null;
   items: string[];
@@ -146,18 +150,22 @@ export interface SaveNutritionPlanInput {
   professionalId: string | null;
   title: string;
   meals: MealInput[];
+  /** `created_at` do plano aberto no editor: recusa gravar por cima de uma versão que mudou. */
+  expectedAt?: string | null;
 }
 
 /**
- * Cria o plano alimentar e SUBSTITUI o anterior do paciente.
- * Escreve pela RPC SECURITY DEFINER `save_nutrition_plan` (WP-APP-1): DELETE+INSERT atômico no
- * servidor (sem plano parcial) e autorização revalidada via can_prescribe_for_patient.
+ * Grava o plano alimentar do paciente pela RPC `save_nutrition_plan` (uma transação): a versão anterior vai para o histórico,
+ * as refeições que continuam mantêm o id e a autorização é revalidada no servidor.
  */
 export async function saveNutritionPlan(input: SaveNutritionPlanInput): Promise<void> {
   const { error } = await supabase.rpc("save_nutrition_plan", {
     p_patient_id: input.patientId,
     p_title: input.title,
+    ...(input.expectedAt ? { p_expected_at: input.expectedAt } : {}),
     p_meals: input.meals.map((m) => ({
+      ...(m.id ? { id: m.id } : {}),
+      ...(m.optionSources ? { option_sources: m.optionSources } : {}),
       time: m.time,
       name: m.name,
       items: m.items,

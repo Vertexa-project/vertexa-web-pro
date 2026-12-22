@@ -7,6 +7,9 @@ export const FRAME_RATIO = 3 / 4; // largura / altura
 export const MAX_ZOOM = 5;
 const H = 1 / FRAME_RATIO; // altura do quadro em "larguras de quadro"
 
+/** A foto inteira, sem enquadramento. */
+export const WHOLE_PHOTO: Crop = { x: 0.5, y: 0.5, zoom: 1 };
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 export function cropOf(row: CropRow | null | undefined): Crop | null {

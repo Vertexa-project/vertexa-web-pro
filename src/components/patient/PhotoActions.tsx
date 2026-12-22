@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { CalendarDays, Crop as CropIcon, Loader2, MoreVertical, RefreshCw, Trash2 } from "lucide-react";
 
-import { PhotoFrameEditor, WHOLE_PHOTO } from "./PhotoFrameEditor";
+import { PhotoFrameEditor } from "./PhotoFrameEditor";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useProgressPhotoActions } from "@/hooks/useBodyAssessments";
 import { progressPhotoErrorMessage, type ProgressPhotoWithUrl } from "@/lib/api/assessments";
 import { formatDate } from "@/lib/domain/format";
-import { cropOf, storedCrop } from "@/lib/domain/photoFrame";
+import { cropOf, storedCrop, WHOLE_PHOTO } from "@/lib/domain/photoFrame";
 import { todayYmd, validatePhotoDate, validatePhotoFile } from "@/lib/domain/photoPose";
 
 export type PhotoDialog = { kind: "crop" | "date" | "delete"; photo: ProgressPhotoWithUrl };

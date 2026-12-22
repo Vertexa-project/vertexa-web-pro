@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { useSaveNutritionPlan } from "@/hooks/usePlanMutations";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
 import { captureException } from "@/lib/observability/sentry";
-import type { SaveNutritionPlanInput } from "@/lib/api/planMutations";
+import type { MealInput, SaveNutritionPlanInput } from "@/lib/api/planMutations";
 import { MAX_ALTERNATIVES, kcalWarning, parseOptions } from "@/lib/domain/mealOptions";
 import { AiDraftBanner } from "./AiDraftBanner";
 import { nutritionFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
@@ -27,8 +27,12 @@ import type { NutritionPlanFull, PatientDetail } from "@/types/db";
 interface OptionForm {
   items: string;
   calories: string;
+  /** Posição desta opção no plano gravado (2..6); os itens calculados e as marcações a acompanham. */
+  source?: number;
 }
 interface MealForm {
+  /** Id da refeição no plano gravado: mantê-lo preserva as marcações "Comi esta" do paciente. */
+  id?: string;
   time: string;
   name: string;
   items: string;
@@ -48,11 +52,12 @@ function fromExisting(plan: NutritionPlanFull | null): PlanForm {
     title: plan.title,
     meals: plan.meals.length
       ? plan.meals.map((m) => ({
+          id: m.id,
           time: m.time ?? "",
           name: m.name ?? "",
           items: (m.items ?? []).join("\n"),
           calories: m.calories?.toString() ?? "",
-          options: parseOptions(m.options).map((o) => ({ items: o.items.join("\n"), calories: o.calories?.toString() ?? "" })),
+          options: parseOptions(m.options).map((o, k) => ({ items: o.items.join("\n"), calories: o.calories?.toString() ?? "", source: k + 2 })),
         }))
       : [emptyMeal()],
   };
@@ -69,6 +74,21 @@ interface Props {
   onDraftSaved?: (draft: AiPlanDraft) => void;
 }
 
+const toKcal = (v: string): number | null => (v.trim() && Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
+const linesOf = (text: string) => text.split("\n").map((s) => s.trim()).filter(Boolean);
+
+function mealInput(m: MealForm): MealInput {
+  const options = m.options.map((o) => ({ items: linesOf(o.items), calories: toKcal(o.calories), source: o.source })).filter((o) => o.items.length > 0);
+  return {
+    ...(m.id ? { id: m.id, optionSources: [1, ...options.map((o) => o.source ?? null)] } : {}),
+    time: m.time.trim() || null,
+    name: m.name.trim() || null,
+    items: linesOf(m.items),
+    calories: toKcal(m.calories),
+    options: options.map(({ items, calories }) => ({ items, calories })),
+  };
+}
+
 const initialForm = (existing: NutritionPlanFull | null, draft: AiPlanDraft | null | undefined): PlanForm =>
   draft && draft.payload.kind === "dieta" ? nutritionFormFromPayload(draft.payload) : fromExisting(existing);
 
@@ -79,11 +99,22 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
   const { perms } = useDisciplinePermissions();
   const canEdit = perms.canEditNutrition;
 
+  // O formulário é montado só ao abrir (ou ao trocar de rascunho): uma atualização dos dados no meio da edição não apaga o que foi digitado.
+  const seededFor = useRef<string | null>(null);
+  const expectedAt = useRef<string | null>(existing?.created_at ?? null);
+  const [removedSaved, setRemovedSaved] = useState(false);
   useEffect(() => {
-    if (open) {
-      setForm(initialForm(existing, draft));
-      setError(null);
+    if (!open) {
+      seededFor.current = null;
+      return;
     }
+    const key = draft?.id ?? "plan";
+    if (seededFor.current === key) return;
+    seededFor.current = key;
+    expectedAt.current = existing?.created_at ?? null;
+    setForm(initialForm(existing, draft));
+    setError(null);
+    setRemovedSaved(false);
   }, [open, existing, draft]);
 
   function patchMeal(i: number, patch: Partial<MealForm>) {
@@ -112,15 +143,8 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
       patientId: patient.id,
       professionalId: patient.professionals[0]?.id ?? null,
       title: form.title.trim(),
-      meals: meals.map((m) => ({
-        time: m.time.trim() || null,
-        name: m.name.trim() || null,
-        items: m.items.split("\n").map((s) => s.trim()).filter(Boolean),
-        calories: m.calories ? Number(m.calories) : null,
-        options: m.options
-          .map((o) => ({ items: o.items.split("\n").map((x) => x.trim()).filter(Boolean), calories: o.calories ? Number(o.calories) : null }))
-          .filter((o) => o.items.length > 0),
-      })),
+      meals: meals.map(mealInput),
+      expectedAt: expectedAt.current,
     };
     save.mutate(input, {
       onSuccess: () => {
@@ -128,7 +152,9 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
         onOpenChange(false);
       },
       onError: (err) => {
-        if (isDisciplineDenied(err)) {
+        if ((err as { hint?: string } | null)?.hint === "PLAN_CHANGED") {
+          setError("Este plano foi alterado enquanto você editava. Feche, abra de novo e refaça a mudança.");
+        } else if (isDisciplineDenied(err)) {
           captureException(err, { source: "authz", scope: "nutrition" });
           setError(writeDeniedMessage(err, "nutrition"));
         } else {
@@ -163,7 +189,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
           </div>
 
           {form.meals.map((m, i) => (
-            <div key={i} className="space-y-3 rounded-lg border p-4">
+            <div key={m.id ?? `new-${i}`} className="space-y-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <Input
                   className="w-24"
@@ -193,7 +219,10 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                   className="shrink-0 text-muted-foreground hover:text-destructive"
                   aria-label="Remover refeição"
                   disabled={form.meals.length === 1}
-                  onClick={() => setForm((f) => ({ ...f, meals: f.meals.filter((_, idx) => idx !== i) }))}
+                  onClick={() => {
+                    if (m.id) setRemovedSaved(true);
+                    setForm((f) => ({ ...f, meals: f.meals.filter((_, idx) => idx !== i) }));
+                  }}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -240,7 +269,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                 );
               })}
               {m.options.length < MAX_ALTERNATIVES ? (
-                <Button variant="ghost" size="sm" onClick={() => patchMeal(i, { options: [...m.options, { items: "", calories: "" }] })}>
+                <Button variant="ghost" size="sm" className="h-10 sm:h-9" onClick={() => patchMeal(i, { options: [...m.options, { items: "", calories: "" }] })}>
                   <Plus className="h-4 w-4" />
                   Adicionar opção de troca
                 </Button>
@@ -252,6 +281,12 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
             <Plus className="h-4 w-4" />
             Adicionar refeição
           </Button>
+
+          {removedSaved ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Ao salvar, as marcações do paciente nas refeições removidas ficam guardadas no Histórico.
+            </p>
+          ) : null}
 
           {!canEdit ? (
             <p className="text-sm text-muted-foreground" role="note">

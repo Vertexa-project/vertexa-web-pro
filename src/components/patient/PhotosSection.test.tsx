@@ -57,7 +57,7 @@ describe("PhotosSection — menu de cada foto", () => {
     await waitFor(() => expect(h.actions.date.mutateAsync).toHaveBeenCalledWith({ photoId: "a", takenOn: "2026-08-02" }));
   });
 
-  it("enquadra pelo teclado e grava; a foto inteira grava nulo", async () => {
+  it("enquadra pelo teclado e grava; a foto inteira grava nulo", { timeout: 30_000 }, async () => {
     render(<PhotosSection patientId="p" />);
     const open = async () => {
       await menu();

@@ -140,6 +140,8 @@ export interface NutritionPlan {
   title: string;
   status: string;
   created_at: string;
+  /** Quadro #3428: nome de quem gravou a versão atual (plano alimentar). */
+  saved_by_name?: string | null;
 }
 
 export interface Meal {

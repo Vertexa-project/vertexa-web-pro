@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 
-import { PhotoFrameEditor, WHOLE_PHOTO } from "./PhotoFrameEditor";
+import { PhotoFrameEditor } from "./PhotoFrameEditor";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { progressPhotoErrorMessage } from "@/lib/api/assessments";
 import { useUploadProgressPhoto } from "@/hooks/useBodyAssessments";
-import { storedCrop } from "@/lib/domain/photoFrame";
+import { storedCrop, WHOLE_PHOTO } from "@/lib/domain/photoFrame";
 import { isPhotoPose, PHOTO_POSES, POSE_LABEL, todayYmd, validatePhotoDate, validatePhotoFile, type PhotoPose } from "@/lib/domain/photoPose";
 
 const NO_POSE = "none";

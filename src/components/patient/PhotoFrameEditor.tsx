@@ -2,9 +2,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { clampCrop, frameStyle, MAX_ZOOM, panCrop, type Crop } from "@/lib/domain/photoFrame";
-
-export const WHOLE_PHOTO: Crop = { x: 0.5, y: 0.5, zoom: 1 };
+import { clampCrop, frameStyle, MAX_ZOOM, panCrop, WHOLE_PHOTO, type Crop } from "@/lib/domain/photoFrame";
 
 /** Enquadrar arrastando e aproximando (dedo, mouse ou teclado). Só muda o que aparece; o arquivo fica como está. */
 export function PhotoFrameEditor({ src, value, onChange, onRatio }: { src: string; value: Crop; onChange: (c: Crop) => void; onRatio: (r: number) => void }) {
