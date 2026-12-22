@@ -3,6 +3,7 @@
 import { BIO_DEFS, emptyBioFields, extractBio } from "./bio.ts";
 import { datesInText, fmtNumberBR, isoToBR, parseDateBR, parseNumberBR } from "./numbers.ts";
 import { isTableHeader } from "./dietTable.ts";
+import { MODALITY } from "./blocks.ts";
 import { tidyDayName } from "./dayName.ts";
 import { foldKeepLength } from "./numbers.ts";
 import { applyRules, splitRepRanges, checkPatientName, crossCheckBio, ruleFor, verifyAgainstText } from "./validate.ts";
@@ -11,7 +12,7 @@ import { CONFIDENCE_MIN, NOTICE_UNREADABLE, type DocKind, type DocReadResult, ty
 const KEYS_HELP: Record<DocKind, string> = {
   bioimpedancia: `Chaves permitidas (group sempre null): ${BIO_DEFS.map((d) => d.key).join(", ")}. Percorra as chaves uma a uma, procure cada uma no laudo inteiro (cabeçalho, tabelas, gráficos e rodapé) e devolva um campo para cada chave; value null só quando não estiver impresso. Data em dd/mm/aaaa: copie no source a data como está impressa e converta no value pelo formato do aparelho; InBody e outros imprimem ano.mês.dia (2026.12.08 = 8 de dezembro de 2026 = 08/12/2026, nunca 12/08). Números com vírgula decimal e sem unidade (peso e massas em kg, altura em cm, gordura em %, água em L, tmb em kcal, circunferências em cm). imc = o número impresso no laudo (não calcule). Segmentos (só se o laudo trouxer, sempre em kg, nunca o %): seg_magra_* = massa magra por segmento e seg_gord_* = gordura por segmento; braco_dir/braco_esq = braço direito/esquerdo, perna_dir/perna_esq = perna direita/esquerda.`,
   dieta: 'Uma refeição = um group {id:"m0",title:"Café da manhã"}. Chaves: "m0.time" (hh:mm), "m0.kcal" (inteiro, só se o documento trouxer), "m0.i0","m0.i1"… (um item de alimento: label = nome do alimento, value = quantidade escrita no documento, ex. "2 un", "50 g", "4 colheres de sopa (100 g)"; value null se o documento não traz a quantidade). "Opção 1/2/3" NUNCA é alimento: a Opção 1 são os itens do próprio group m0 (subtitle "Opção 1"); a Opção 2 é outro group {id:"m0o2",title:"Café da manhã",subtitle:"Opção 2"} com itens "m0o2.i0"… e "m0o2.kcal" se houver. "2 ovos + 2 claras" = dois itens. "A ou B" com quantidade dos dois = um item com value "1 un (ou 2 fatias de pão integral)". Calorias SEMPRE no campo próprio \"mX.kcal\" / \"mXoN.kcal\" (inteiro, só o número, só se o documento declarar para aquela refeição ou opção); NUNCA no label nem no value de um item (\"Azeite, 5 g 591\" = item Azeite, value \"5 g\", e 591 vai em kcal). Nunca some kcal de opções diferentes e nunca escreva 0 para kcal ausente (campo ausente = não gere a chave). Tabela \"Código / prato | Ingredientes (quantidade) | kcal\": cada linha (ex.: \"B1 - Vitamina banana\") é uma opção da refeição da seção (café, almoço, lanche, jantar), seu código e nome vão no subtitle (\"Opção 2 · B2 - Ovos e pão\"), cada ingrediente é um item com SUA quantidade (\"Whey 30 g, Banana 100 g\" = dois itens), e a linha quebrada pela célula (\"Arroz e\" + \"feijão 150 g\") é UM item só: junte antes de responder. IGNORE o cabeçalho da tabela (\"Código / prato Ingredientes (quantidade) kcal\", \"Dia Café Almoço Lanche Jantar kcal\"), o cardápio semanal-resumo, títulos, rodapés e orientações: nada disso é item. Horário só se escrito (\"Horários sugeridos: café 07:00\" vale para o café). Item sem número = value null (o profissional confere); número sem unidade = copie como está e use confidence menor que 0,8.',
-  treino: 'Quadro #2660 — além da musculação, o treino traz AQUECIMENTO, CARDIO e MOBILIDADE. Todo item que NÃO é musculação leva a chave "dX.eN.tipo" (value: "aquecimento", "cardio" ou "mobilidade"; label com o nome real, ex.: "Esteira · tipo"); musculação não leva ".tipo". Campos do bloco (todos opcionais, só quando o documento disser): ".min" (tempo em minutos, decimal com vírgula), ".sec" (tempo em segundos, inteiro; use quando o documento escreve "30s"), ".km" (distância em km), ".intensity" (zona ou palavra: "Zona 2", "Leve", "Moderada"), ".hr" (frequência cardíaca "120-140" ou "130", em bpm), ".sets"/".reps" (ex.: "2x30s" = sets 2 + sec 30; "10 rep" = reps 10), ".region" (só mobilidade: quadril, tornozelo, coluna_toracica, ombros, core ou equilibrio), ".note". Bloco da SEMANA toda ("Cardio 3x por semana 30 min", "Mobilidade todos os dias") vai em um group {id:"w0",title:"Na semana"} com chaves "w0.e0.tipo", "w0.e0.min", "w0.e0.freq" (vezes por semana, 1 a 7)… Linha do dia que você NÃO entendeu vira um item com ".tipo" value null e ".name" = texto original copiado (o profissional decide). Nunca descarte linha em silêncio. Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (o label começa SEMPRE com o nome real do exercício copiado do documento, ex.: "Agachamento livre · séries", "Agachamento livre · repetições", "Agachamento livre · carga"; nunca escreva a palavra "Nome" no lugar do nome; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. "8–12" ou "8-12"): "d0.e0.reps" = mínimo ("8") e "d0.e0.repsmax" = máximo ("12", label "· repetições (máx.)"); nunca deixe em branco. Também, só quando o documento disser: "d0.e0.rest" (descanso em segundos, label "· descanso") e "d0.e0.note" (observação do exercício, label "· observação"). Fichas "Dia 1" ou "Superiores/Inferiores" também são dias (title = "Dia 1", "Superiores"). Tabela de exercícios (Quadro #2689) — o texto vem com as células de cada linha separadas por " | " na ordem das colunas ("Exercício | Séries | Reps | RIR | Descanso | Nota técnica"); leia por COLUNA, nunca por posição no texto corrido: o nome do exercício é só o texto da coluna Exercício. Faixa de repetições com "–" ou "-" ("6–8"): "dX.eN.reps" = mínimo ("6") e "dX.eN.repsmax" = máximo ("8"); sem faixa, só "reps". RIR em campo PRÓPRIO, nunca como repetição: "dX.eN.rir" (mínimo) e "dX.eN.rirmax" (máximo, só se for faixa). Descanso em segundos: "2–3 min" = "dX.eN.rest" "120" e "dX.eN.restmax" "180". A coluna Nota técnica (ou Observação/Instrução) vai em "dX.eN.note" (label "· observação"). IGNORE cabeçalho da tabela, rodapé, orientações gerais e quadros-resumo (semana, volume): nada disso é exercício. O marcador "DIA 1 · SEGUNDA" abre um dia (title "Dia 1 · Segunda") e a linha logo abaixo ("Empurrar: peito, ombro e tríceps") é o subtitle do dia, não um dia novo nem um exercício; mantenha todos os dias da ficha. Campo de nome só com traços ou underline ("Nome: ______") está vazio. Número que não está no documento fica null.',
+  treino: 'Quadro #2660 — além da musculação, o treino traz AQUECIMENTO, CARDIO e MOBILIDADE. Todo item que NÃO é musculação leva a chave "dX.eN.tipo" (value: "aquecimento", "cardio" ou "mobilidade"; label com o nome real, ex.: "Esteira · tipo"); musculação não leva ".tipo". O nome no label é a modalidade escrita no documento ("Esteira", "Bicicleta", "Elíptico"): nunca só "Cardio", "Aeróbico" ou "Aquecimento" quando o documento diz qual é. Campos do bloco (todos opcionais, só quando o documento disser): ".min" (tempo em minutos, decimal com vírgula), ".sec" (tempo em segundos, inteiro; use quando o documento escreve "30s"), ".km" (distância em km), ".intensity" (zona ou palavra: "Zona 2", "Leve", "Moderada"), ".hr" (frequência cardíaca "120-140" ou "130", em bpm), ".sets"/".reps" (ex.: "2x30s" = sets 2 + sec 30; "10 rep" = reps 10), ".region" (só mobilidade: quadril, tornozelo, coluna_toracica, ombros, core ou equilibrio), ".note". Bloco da SEMANA toda ("Cardio 3x por semana 30 min", "Mobilidade todos os dias") vai em um group {id:"w0",title:"Na semana"} com chaves "w0.e0.tipo", "w0.e0.min", "w0.e0.freq" (vezes por semana, 1 a 7)… Linha do dia que você NÃO entendeu vira um item com ".tipo" value null e ".name" = texto original copiado (o profissional decide). Nunca descarte linha em silêncio. Um dia = um group {id:"d0",title:"Treino A",subtitle:"Peito e tríceps"}. Para cada exercício: "d0.e0.sets", "d0.e0.reps", "d0.e0.load" (o label começa SEMPRE com o nome real do exercício copiado do documento, ex.: "Agachamento livre · séries", "Agachamento livre · repetições", "Agachamento livre · carga"; nunca escreva a palavra "Nome" no lugar do nome; números inteiros, carga em kg com vírgula). Faixa de repetições (ex. "8–12" ou "8-12"): "d0.e0.reps" = mínimo ("8") e "d0.e0.repsmax" = máximo ("12", label "· repetições (máx.)"); nunca deixe em branco. Também, só quando o documento disser: "d0.e0.rest" (descanso em segundos, label "· descanso") e "d0.e0.note" (observação do exercício, label "· observação"). Fichas "Dia 1" ou "Superiores/Inferiores" também são dias (title = "Dia 1", "Superiores"). Tabela de exercícios (Quadro #2689) — o texto vem com as células de cada linha separadas por " | " na ordem das colunas ("Exercício | Séries | Reps | RIR | Descanso | Nota técnica"); leia por COLUNA, nunca por posição no texto corrido: o nome do exercício é só o texto da coluna Exercício. Faixa de repetições com "–" ou "-" ("6–8"): "dX.eN.reps" = mínimo ("6") e "dX.eN.repsmax" = máximo ("8"); sem faixa, só "reps". RIR em campo PRÓPRIO, nunca como repetição: "dX.eN.rir" (mínimo) e "dX.eN.rirmax" (máximo, só se for faixa). Descanso em segundos: "2–3 min" = "dX.eN.rest" "120" e "dX.eN.restmax" "180". A coluna Nota técnica (ou Observação/Instrução) vai em "dX.eN.note" (label "· observação"). IGNORE cabeçalho da tabela, rodapé, orientações gerais e quadros-resumo (semana, volume): nada disso é exercício. O marcador "DIA 1 · SEGUNDA" abre um dia (title "Dia 1 · Segunda") e a linha logo abaixo ("Empurrar: peito, ombro e tríceps") é o subtitle do dia, não um dia novo nem um exercício; mantenha todos os dias da ficha. Campo de nome só com traços ou underline ("Nome: ______") está vazio. Número que não está no documento fica null.',
 };
 
 export function buildSystemPrompt(): string {
@@ -96,6 +97,30 @@ function printedDate(f: ReadField): ReadField {
   return { ...f, value: isoToBR(printed), uncertain: true, reason: "O documento traz a data como ano.mês.dia. Confira dia e mês.", options: [...new Set([isoToBR(printed), ...(f.value ? [f.value] : [])])] };
 }
 
+const GENERIC_BLOCK = /^(?:cardio|aerobic[oa]s?|aerobio|aquecimento|warm.?up)(?:\s+(?:final|inicial))?$/;
+/** Quadro #3428 (D268): item chamado só "Cardio"/"Aquecimento" leva o nome da modalidade escrita no trecho ("esteira"). */
+function nameByModality(fields: ReadField[]): ReadField[] {
+  const item = (f: ReadField) => f.key.split(".").slice(0, 2).join(".");
+  const sources = new Map<string, string[]>();
+  for (const f of fields) if (f.source) sources.set(item(f), [...(sources.get(item(f)) ?? []), f.source]);
+  const written = (src: string): string | null => {
+    const found = [...foldKeepLength(src).matchAll(new RegExp(MODALITY.source, "g"))].filter((m) => m[1] !== "hiit");
+    if (!found.length) return null;
+    const last = found[found.length - 1];
+    // duas modalidades ("esteira ou bike") ficam como escritas: quem escolhe é o profissional
+    const text = src.slice(found[0].index, last.index + last[0].length).trim().toLowerCase();
+    return text.length <= 40 ? text.charAt(0).toUpperCase() + text.slice(1) : null;
+  };
+  return fields.map((f) => {
+    const [head, ...rest] = f.label.split(" · ");
+    const isName = f.key.endsWith(".name");
+    if (!GENERIC_BLOCK.test(foldKeepLength((isName ? f.value ?? "" : head).trim()))) return f;
+    const name = (sources.get(item(f)) ?? []).map(written).find(Boolean);
+    if (!name) return f;
+    return isName ? { ...f, value: name } : { ...f, label: [name, ...rest].join(" · ") };
+  });
+}
+
 export interface ModelCtx { pages: string[] | null; today?: string; patientName?: string | null }
 
 /** Saída crua do modelo → resultado validado, ou null se o formato está errado (a função tenta de novo uma vez). */
@@ -143,8 +168,13 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
   if (kind === "bioimpedancia") {
     const empties = emptyBioFields("Não encontrei no documento.");
     all = empties.map((e) => fields.find((f) => f.key === e.key) ?? e);
+    // Quadro #3428 (D268): o que a IA pulou e está no texto do PDF vem das regras, com o trecho; o que ela leu não muda
+    if (ctx.pages) {
+      const rules = extractBio(ctx.pages, ctx.today);
+      all = all.map((f) => (f.value != null ? f : rules.find((r) => r.key === f.key && r.value != null) ?? f));
+    }
   }
-  let out = applyRules(kind, kind === "treino" ? splitRepRanges(all) : all, ctx.today);
+  let out = applyRules(kind, kind === "treino" ? nameByModality(splitRepRanges(all)) : all, ctx.today);
   if (ctx.pages) out = verifyAgainstText(out, ctx.pages);
   if (kind === "bioimpedancia") out = out.map(printedDate);
   if (kind === "bioimpedancia") out = crossCheckBio(out);
@@ -160,8 +190,3 @@ export function normalizeModelOutput(kind: DocKind, raw: unknown, ctx: ModelCtx)
 export function unreadable(kind: DocKind): DocReadResult {
   return { kind, mode: "openai", groups: [], fields: kind === "bioimpedancia" ? emptyBioFields("Não li o arquivo. Preencha à mão.") : [], notice: NOTICE_UNREADABLE, warnings: [], unrecognized: [], legible: false };
 }
-    // Quadro #3428 (D268): o que a IA pulou e está no texto do PDF vem das regras, com o trecho; o que ela leu não muda
-    if (ctx.pages) {
-      const rules = extractBio(ctx.pages, ctx.today);
-      all = all.map((f) => (f.value != null ? f : rules.find((r) => r.key === f.key && r.value != null) ?? f));
-    }

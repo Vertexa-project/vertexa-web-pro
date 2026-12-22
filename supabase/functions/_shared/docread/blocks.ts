@@ -22,7 +22,7 @@ const SECTION_RE: Array<[BlockKind | "forca", RegExp]> = [
 const MOB_KW = /\b(?:mobilidade|alongament\w*|alongar|mobiliza\w*|liberacao miofascial|foam roller|rotacao (?:toracica|de tronco|do tronco)|gato.?camelo|cat.?cow|90\/90|abertura de quadril|open book|livro aberto)\b/;
 const CARDIO_KW = /\b(?:cardio|aerobic\w*|hiit|esteira|bike|bicicleta|spinning|corrida|correr|trote|caminhada|caminhar|eliptico|transport|remo erg\w*|remo indoor|rowing|natacao|nadar|pular corda|escada|stair\w*)\b/;
 const WARM_KW = /\b(?:aquecimento|aquecer|warm[- ]?up)\b/;
-const MODALITY = /\b(esteira|bike|bicicleta|spinning|corrida|correr|trote|caminhada|caminhar|eliptico|transport|remo erg\w*|remo indoor|rowing|natacao|nadar|pular corda|escada|hiit)\b/;
+export const MODALITY = /\b(esteira|bike|bicicleta|spinning|corrida|correr|trote|caminhada|caminhar|eliptico|transport|remo erg\w*|remo indoor|rowing|natacao|nadar|pular corda|escada|hiit)\b/;
 const LEAD_IN = /^(?:comece|comecar|inicie|finalize|finalizar|termine|terminar|feche|fechar|para fechar|para finalizar|depois|em seguida|por fim|no final|ao final|e depois|faca|fazer|realize|realizar|opcional)\b/;
 
 export interface SectionHead { kind: BlockKind | "forca"; /** texto depois da palavra da seção (original, com pontuação) */ rest: string; /** só o título da seção, sem conteúdo */ only: boolean; /** conteúdo veio depois de ":" ou "-" */ colon: boolean }
