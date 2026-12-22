@@ -12,8 +12,12 @@ export function splitQtyText(qty: string | null): { qty: number | null; unit: st
   return { qty: Number.isFinite(n) && n > 0 ? n : null, unit: m[2] ? m[2].toLowerCase() : null };
 }
 
+/** "Arroz integral (100 g)" → "Arroz integral 100 g": a porção entre parênteses é a quantidade quando a linha não começa por número. */
+const PORTION = /^([^\d(][^(]*?)\s*\((\d+(?:[.,]\d+)?\s*(?:g|ml|un|unidades?|fatias?|colher(?:es)?(?: de (?:sopa|ch[aá]|sobremesa))?|conchas?|x[ií]caras?|copos?)\b)[^)]*\)\s*$/i;
+
 export function lineItems(line: string): LineItem[] {
-  return splitItems(line).map((part) => {
+  return splitItems(line).map((raw) => {
+    const part = raw.replace(PORTION, "$1 $2");
     const it = parseItem(part);
     if (!it) return { name: part.trim().slice(0, 120), qty: null, unit: null };
     return { name: it.name.slice(0, 120), ...splitQtyText(it.qty) };
