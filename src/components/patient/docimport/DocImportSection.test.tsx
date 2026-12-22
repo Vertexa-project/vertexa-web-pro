@@ -25,7 +25,11 @@ const h = vi.hoisted(() => ({
   removeDocumentObject: vi.fn(),
   uploadPatientDocumentObject: vi.fn(),
   readDocument: vi.fn(),
+  calcItemsForPlan: vi.fn(),
+  listFoods: vi.fn(),
 }));
+vi.mock("@/lib/api/foodCalc", () => ({ calcItemsForPlan: h.calcItemsForPlan }));
+vi.mock("@/lib/api/mealShare", () => ({ listFoods: h.listFoods }));
 
 vi.mock("@/hooks/useCurrentProfessional", () => ({
   useCurrentProfessional: () => ({ data: { id: "pro-1", clinicId: "cli-1" }, isLoading: false }),
@@ -58,7 +62,7 @@ import { DocImportSection } from "./DocImportSection";
 
 const patient = { id: "pat-1" } as never;
 const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
-const LABEL: Record<DocKind, string> = { bioimpedancia: "Importar bioimpedância (PDF ou foto)", dieta: "Importar dieta de PDF", treino: "Importar treino de PDF" };
+const LABEL: Record<DocKind, string> = { bioimpedancia: "Ler bioimpedância de um PDF ou foto", dieta: "Ler dieta de um PDF ou foto", treino: "Ler treino de um PDF ou foto" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -72,6 +76,9 @@ beforeEach(() => {
   h.createBodyAssessment.mockResolvedValue({});
   h.saveWorkoutPlan.mockResolvedValue(undefined);
   h.saveNutritionPlan.mockResolvedValue(undefined);
+  // calculadora reconhece tudo (o caso "fora da biblioteca" tem teste próprio)
+  h.calcItemsForPlan.mockImplementation(async (items: Array<{ name: string }>) => items.map((i) => ({ name: i.name, food_id: "f", food_name: i.name, grams: null, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, kcal: null, protein_g: null, carb_g: null, fat_g: null, matched: false })));
+  h.listFoods.mockResolvedValue([]);
   h.readDocument.mockImplementation(async (_p: string, kind: DocKind) => {
     const result: DocReadResult = readDemo({ kind, pages: h.photo ? null : fx(FILE[kind]), isImage: h.photo, patientName: "Mariana Teste", today: "2026-11-16" });
     return { mode: "demo", read_id: "read-1", result };
@@ -203,7 +210,7 @@ describe("DocImportSection — Conferência de ponta a ponta (modo demonstraçã
     fireEvent.click(within(screen.getByTestId("field-m0.i2")).getByRole("button", { name: /Conferido/ }));
     fireEvent.click(within(screen.getByTestId("field-m1.i3")).getByRole("button", { name: /Conferido/ }));
     // Quadro #2680: salvar só libera com todos os blocos (refeições) conferidos
-    expect(screen.getByText(/Falta conferir 3 refeições/)).toBeInTheDocument();
+    expect(await screen.findByText(/Falta conferir 3 refeições/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirmar e salvar plano" })).toBeDisabled();
     for (const meal of ["Café da manhã", "Almoço", "Jantar"]) fireEvent.click(screen.getByRole("button", { name: `Conferir bloco: ${meal}` }));
     expect(screen.getByTestId("bloco-log-m0").textContent).toMatch(/^Conferido por Teste Hefesto às \d{2}:\d{2}$/);
@@ -218,6 +225,28 @@ describe("DocImportSection — Conferência de ponta a ponta (modo demonstraçã
     await waitFor(() => expect(h.resolveDocRead).toHaveBeenCalledWith("read-1", "confirmado", expect.objectContaining({
       blocks: ["Café da manhã", "Almoço", "Jantar"].map((block) => ({ block, at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), checked: expect.any(Number), total: expect.any(Number) })),
     })));
+  });
+
+  it("dieta: alimento fora da biblioteca mostra o parecido e só muda com a resposta do profissional (Quadro #3428)", async () => {
+    h.disciplines = ["nutricionista"];
+    const item = (name: string, food_id: string | null) => ({ name, food_id, food_name: null, grams: null, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, kcal: null, protein_g: null, carb_g: null, fat_g: null, matched: false });
+    h.calcItemsForPlan.mockImplementation(async (items: Array<{ name: string }>) => items.map((i) => item(i.name, i.name === "Mamão" ? null : "f")));
+    h.listFoods.mockResolvedValue([{ id: "food-1", name: "Mamão papaia", taco_name: null, source: "TACO", kcal_100: 40, name_norm: "mamao papaia" }]);
+    wrap(<DocImportSection patient={patient} kind="dieta" />);
+    await pick("dieta", "dieta.pdf");
+    const link = await screen.findByTestId("food-m0.i2");
+    expect(link).toHaveAttribute("data-state", "pending");
+    expect(link.textContent).toMatch(/«Mamão» não está na biblioteca\. Parecido: Mamão papaia\./);
+    fireEvent.change(within(screen.getByTestId("field-m0.i2")).getByRole("textbox"), { target: { value: "100 g" } });
+    fireEvent.click(within(screen.getByTestId("field-m0.i2")).getByRole("button", { name: /Conferido/ }));
+    fireEvent.click(within(screen.getByTestId("field-m1.i3")).getByRole("button", { name: /Conferido/ }));
+    for (const meal of ["Café da manhã", "Almoço", "Jantar"]) fireEvent.click(screen.getByRole("button", { name: `Conferir bloco: ${meal}` }));
+    expect(screen.getByText(/Confirme 1 alimento fora da biblioteca/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirmar e salvar plano" })).toBeDisabled();
+    fireEvent.change(within(screen.getByTestId("food-m0.i2")).getByRole("combobox"), { target: { value: "food-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar e salvar plano" }));
+    await waitFor(() => expect(h.saveNutritionPlan).toHaveBeenCalledTimes(1));
+    expect(h.saveNutritionPlan.mock.calls[0][0].meals[0].items).toContain("Mamão papaia — 100 g");
   });
 
   it("treino: faixa 8–12 vira escolha; salva pelo plano de treino", async () => {

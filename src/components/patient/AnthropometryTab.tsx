@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Droplet, Ruler } from "lucide-react";
 
 import { AssessmentsSection } from "./AssessmentsSection";
+import { BioDetailsCard } from "./BioDetailsCard";
 import { DocImportSection } from "./docimport/DocImportSection";
 import { AsyncSection } from "./AsyncSection";
 import { WeightReviewCard } from "./WeightReviewCard";
@@ -85,6 +86,7 @@ export function AnthropometryTab({ patient }: { patient: PatientDetail }) {
     <DocImportSection patient={patient} kind="bioimpedancia" />
     <WeightReviewCard patientId={patient.id} />
     <AssessmentsSection patientId={patient.id} />
+    <BioDetailsCard assessments={assessmentList} />
     <AsyncSection
       isLoading={series.isLoading}
       isError={series.isError}
