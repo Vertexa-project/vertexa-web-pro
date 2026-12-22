@@ -39,3 +39,7 @@ export const openaiRead = (apiKey: string, kind: DocKind, file: FilePayload | nu
 /** Suplementos e manipulados: PDF/foto (file) e/ou texto (colado ou extraído do PDF). */
 export const openaiReadSupplements = (apiKey: string, file: FilePayload | null, text: string | null): Promise<unknown> =>
   chatJson(apiKey, SUPP_SYSTEM_PROMPT, buildSuppUserPrompt(text), file, "vertexa_supplements_read", SUPP_JSON_SCHEMA);
+
+/** Treino ditado ou escrito (Quadro #3428): o texto e a biblioteca (só nomes) → dias e exercícios. */
+export const openaiReadWorkoutText = (apiKey: string, system: string, text: string, names: string[], schema: unknown): Promise<unknown> =>
+  chatJson(apiKey, system, JSON.stringify({ texto: text, biblioteca_de_exercicios: names }), null, "vertexa_workout_text", schema);

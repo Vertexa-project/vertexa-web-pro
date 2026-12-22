@@ -71,7 +71,8 @@ export interface ConfirmProgress {
 export const freshProgress = (): ConfirmProgress => ({ wrote: false, documentId: null });
 
 export interface ConfirmOutcome {
-  documentId: string;
+  /** null = treino ditado ou escrito (não há arquivo). */
+  documentId: string | null;
   /** Rastro de quem confirmou, em segundo plano (a tela não espera por ele). false = os dados e o documento foram salvos,
    *  mas o rastro não chegou (avisar sem desfazer). */
   traced: Promise<boolean>;
@@ -105,7 +106,7 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
     progress.wrote = true;
   };
   const doc = async () => {
-    if (progress.documentId) return;
+    if (progress.documentId || !a.path) return;
     const doc = await deps.registerDocument({
       patientId: a.patientId,
       path: a.path,
@@ -121,7 +122,7 @@ export async function confirmImport(a: ConfirmArgs, progress: ConfirmProgress = 
   const [w, d] = await Promise.allSettled([write(), doc()]);
   if (w.status === "rejected") throw w.reason;
   if (d.status === "rejected") throw d.reason;
-  if (!progress.documentId) throw new Error("documento não registrado");
+  if (a.path && !progress.documentId) throw new Error("documento não registrado");
 
   const blocks = blocksLog(a.kind, a.result, a.state, a.today);
   const traced = deps.resolve(a.readId, "confirmado", { fieldsCorrected: correctedCount(a.result, a.state), documentId: progress.documentId, ...(blocks.length ? { blocks } : {}) })
@@ -136,5 +137,5 @@ export async function discardImport(readId: string, path: string, deps: ConfirmD
   } catch {
     // rastro é best-effort aqui: descartar nunca trava o profissional
   }
-  await deps.removeObject(path);
+  if (path) await deps.removeObject(path);
 }

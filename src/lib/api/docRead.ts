@@ -36,6 +36,10 @@ export const warmDocReader = () => { void invokeFn({ action: "ping" }).catch(() 
 export const readDocument = (patientId: string, kind: DocKind, filePath: string) =>
   invokeFn<DocReadAnswer>({ action: "read", patient_id: patientId, kind, file_path: filePath });
 
+/** Treino ditado ou escrito (Quadro #3428): volta o mesmo rascunho da Conferência. */
+export const readWorkoutText = (patientId: string, text: string) =>
+  invokeFn<DocReadAnswer>({ action: "workout_text", patient_id: patientId, text });
+
 export interface SupplementReadAnswer {
   mode: "demo" | "openai";
   read_id: string;
@@ -68,7 +72,8 @@ const MESSAGES: Record<string, string> = {
   unsupported_type: "Formato não suportado. Envie PDF, DOCX, JPG ou PNG.",
   unreadable_file: "Não consegui abrir este arquivo. Tente outro.",
   empty_text: "Cole o texto da suplementação antes de ler.",
-  text_too_long: "Texto muito grande. Cole até 20 mil caracteres por vez.",
+  text_too_long: "Texto muito grande. Diminua e tente de novo.",
+  library_unavailable: "A Biblioteca de exercícios não está disponível agora. Tente de novo em instantes.",
   already_resolved: "Esta leitura já foi decidida.",
 };
 export const friendlyDocReadError = (code: string) => MESSAGES[code] ?? "Não consegui ler o arquivo agora. Nada foi salvo. Tente de novo.";

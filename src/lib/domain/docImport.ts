@@ -208,6 +208,12 @@ export function matchWorkout(result: DocReadResult, library: ExerciseLibraryItem
   for (const it of workoutItems(result)) {
     if (it.tipo === "" || it.tipo === "ignorar") continue; // linha ainda sem tipo: o profissional decide primeiro
     const m = matcherFor(it.tipo).match(it.name);
+    // treino ditado (Quadro #3428): o que não existe na biblioteca mostra os parecidos e espera a escolha do profissional
+    const near = (result.suggestions?.[it.key] ?? []).map((id) => library.find((l) => l.id === id)).filter((x): x is ExerciseLibraryItem => Boolean(x));
+    if (near.length && m.status !== "linked") {
+      out[it.key] = { status: "similar", item: null, candidates: [...new Set([...near, ...m.candidates])].slice(0, 4), via: null };
+      continue;
+    }
     out[it.key] = m.status === "none" && it.tipo === "mobilidade" ? suggestByRegion(it.region, libraryForTipo("mobilidade", library)) : m;
   }
   return out;
@@ -369,7 +375,7 @@ const BLOCK_KIND_SET: readonly string[] = ["aquecimento", "cardio", "mobilidade"
 /** Um item do treino lido e conferido → exercício do plano (musculação) ou bloco de aquecimento/cardio/mobilidade. null = "Não importar". */
 function itemToExercise(result: DocReadResult, st: ConferenceState, ek: string): WorkoutExerciseInput | null {
   // leitura em tabela (Quadro #2689): o documento trouxe faixa de repetições/descanso ou RIR → séries por tipo (set_plan) e RIR do editor novo
-  const tableRead = result.fields.some((f) => /\.(?:repsmax|restmax|rir)$/.test(f.key));
+  const tableRead = result.fields.some((f) => /\.(?:repsmax|restmax|rir|pse)$/.test(f.key));
   const hasTipo = result.fields.some((f) => f.key === `${ek}.tipo`);
   const tipo = hasTipo ? (st.values[`${ek}.tipo`] ?? "").trim() : "forca";
   if (tipo === "ignorar" || tipo === "") return null;
@@ -398,7 +404,9 @@ function itemToExercise(result: DocReadResult, st: ConferenceState, ek: string):
       out.set_plan = [{ type: "working", count: Math.min(20, sets), reps: text }];
     }
     const rir = rangeText(st.values[`${ek}.rir`], st.values[`${ek}.rirmax`]);
+    const pse = (st.values[`${ek}.pse`] ?? "").trim();
     if (rir) out.rir = rir;
+    else if (pse) out.rir = `PSE ${pse}`;
     if (rest != null && rest > 0) out.rest_seconds = rest;
     // descanso em faixa: a coluna do banco guarda um número (o mínimo); a faixa inteira segue na instrução do exercício
     const restRange = rest != null && restMax != null && restMax > rest ? `Descanso: ${restText(rest, restMax)}.` : "";
