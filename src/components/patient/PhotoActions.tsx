@@ -34,6 +34,11 @@ export function PhotoMenu({ photo, patientId, onOpen, onError }: { photo: Progre
 
   return (
     <>
+      {replace.isPending ? (
+        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md bg-background/80 text-xs font-medium text-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Trocando a foto…
+        </div>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon" className="absolute right-1.5 top-1.5 h-10 w-10 bg-background/90" aria-label={`Opções da foto de ${label}`} disabled={replace.isPending}>

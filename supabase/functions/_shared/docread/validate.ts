@@ -127,6 +127,25 @@ export function validateValue(kind: DocKind, key: string, value: string | null |
   }
 }
 
+const REPS_KEY = /^d\d{1,2}\.e\d{1,2}\.reps$/;
+const REPS_RANGE = /^(\d{1,3})\s*(?:-|–|—|a|até)\s*(\d{1,3})$/i;
+
+/** Faixa de repetições lida num campo só ("8-10", ou em branco com 8 e 10 nas opções) vira mínimo e máximo: o profissional não escolhe um número que o documento não escolheu. */
+export function splitRepRanges(fields: ReadField[]): ReadField[] {
+  const keys = new Set(fields.map((f) => f.key));
+  return fields.flatMap((f) => {
+    if (!REPS_KEY.test(f.key) || keys.has(`${f.key}max`)) return [f];
+    const m = REPS_RANGE.exec((f.value ?? "").trim());
+    const opts = f.value ? [] : (f.options ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    const pair = m ? [Number(m[1]), Number(m[2])] : opts.length >= 2 ? opts : null;
+    if (!pair) return [f];
+    const lo = Math.min(...pair), hi = Math.max(...pair);
+    const base: ReadField = { ...f, options: null, uncertain: false, reason: null, confidence: Math.max(f.confidence, CONFIDENCE_MIN) };
+    if (lo === hi) return [{ ...base, value: String(lo) }];
+    return [{ ...base, value: String(lo) }, { ...base, key: `${f.key}max`, label: `${f.label} (máx.)`, value: String(hi) }];
+  });
+}
+
 /** Aplica as regras a cada campo: fora da faixa, vazio obrigatório ou confiança baixa viram incertos. Não apaga valor. */
 export function applyRules(kind: DocKind, fields: ReadField[], today?: string): ReadField[] {
   const out: ReadField[] = [];

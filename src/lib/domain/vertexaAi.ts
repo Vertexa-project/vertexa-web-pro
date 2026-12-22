@@ -88,6 +88,9 @@ export const QUICK_ACTIONS: Array<{ label: string; prompt: string }> = [
   { label: "Rascunhar mensagem", prompt: "Escreve um rascunho de mensagem" },
 ];
 
+/** Recepção, Financeiro e Estoque não recebem atalho que a IA recusaria (todos os de cima usam dado clínico); a pergunta da agenda vem de suggestionsFor. */
+export const quickActionsFor = (clinical: boolean): typeof QUICK_ACTIONS => (clinical ? QUICK_ACTIONS : []);
+
 export function greetingFor(hour: number): string {
   if (hour < 12) return "Bom dia";
   if (hour < 18) return "Boa tarde";
@@ -99,9 +102,9 @@ export function hourBR(now: Date = new Date()): number {
   return Number(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).format(now)) % 24;
 }
 
-export function introMessage(who: string | null, contextText: string, hour: number): string {
+export function introMessage(who: string | null, contextText: string, hour: number, clinical = true): string {
   const nome = who ? `, ${who}` : "";
-  return `${greetingFor(hour)}${nome}. Estou vendo: ${contextText}. Posso resumir o dia, preparar um retorno ou rascunhar uma mensagem. Tudo o que eu fizer nasce como rascunho e nada é salvo sem a sua confirmação.`;
+  return `${greetingFor(hour)}${nome}. Estou vendo: ${contextText}. ${clinical ? "Posso resumir o dia, preparar um retorno ou rascunhar uma mensagem." : "Posso falar da agenda de hoje."} Tudo o que eu fizer nasce como rascunho e nada é salvo sem a sua confirmação.`;
 }
 
 // ---------------------------------------------------------------- rascunho

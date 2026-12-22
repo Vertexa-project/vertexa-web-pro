@@ -74,7 +74,8 @@ export const useUploadProgressPhoto = (patientId: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: Omit<UploadPatientPhotoInput, "patientId">) => uploadProgressPhotoForPatient({ ...input, patientId }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.progressPhotos(patientId) }),
+    // A foto já está salva: a janela fecha na hora e a galeria avisa que está atualizando.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.progressPhotos(patientId) }),
   });
 };
 

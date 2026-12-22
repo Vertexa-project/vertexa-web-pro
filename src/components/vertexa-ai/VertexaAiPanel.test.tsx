@@ -4,7 +4,8 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 
 const PID = "cc2a636b-aec9-4132-afe7-475d293d67de";
 const api = vi.hoisted(() => ({ ask: vi.fn(), resolve: vi.fn() }));
-vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
+const fin = vi.hoisted(() => ({ isAdmin: true, roles: [] as Array<{ role: string }>, loading: false }));
+vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: fin.isAdmin, roles: fin.roles, can: {} }, isLoading: fin.loading }) }));
 vi.mock("@/lib/api/vertexaAi", () => ({
   askVertexaAi: api.ask,
   resolveVertexaDraft: api.resolve,
@@ -124,5 +125,17 @@ describe("painel Vertexa IA", () => {
   it("botão sem provider não aparece (telas fora do AppShell)", () => {
     render(<MemoryRouter><VertexaAiButton variant="menu" /></MemoryRouter>);
     expect(screen.queryByText("Vertexa IA")).toBeNull();
+  });
+
+  it("Recepção: sem os atalhos que a IA recusaria; fica a pergunta da agenda", () => {
+    fin.isAdmin = false; fin.roles = [{ role: "recepcao" }];
+    try {
+      setup("/");
+      fireEvent.click(screen.getByRole("button", { name: /Vertexa IA/ }));
+      expect(screen.queryByRole("group", { name: "Ações rápidas" })).toBeNull();
+      for (const n of ["Resumir o dia", "Preparar retorno", "Rascunhar mensagem"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
+      expect(screen.getByRole("button", { name: "Como está minha agenda de hoje?" })).toBeInTheDocument();
+      expect(screen.getByText(/Posso falar da agenda de hoje\./)).toBeInTheDocument();
+    } finally { fin.isAdmin = true; fin.roles = []; }
   });
 });

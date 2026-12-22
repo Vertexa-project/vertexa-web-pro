@@ -302,7 +302,7 @@ function PhotoTile({ uri, tag, caption, brandTag }: { uri: string | null; tag: s
         <Image src={uri} style={{ width: "100%", height: PHOTO_H, objectFit: "contain" }} />
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ lineHeight: 1.3, fontSize: 8.4, color: TOKENS.muted }}>Imagem indisponível</Text>
+          <Text style={{ lineHeight: 1.3, fontSize: 8.4, color: TOKENS.muted }}>{present(caption) ? "Imagem indisponível" : "Só uma foto desta vista no período"}</Text>
         </View>
       )}
       <View style={{ position: "absolute", top: 6, left: 6, backgroundColor: brandTag ? brand.brandBg : TOKENS.white, borderRadius: 2, paddingVertical: 2, paddingHorizontal: 5 }}>

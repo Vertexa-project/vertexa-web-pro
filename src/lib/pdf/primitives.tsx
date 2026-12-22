@@ -697,7 +697,7 @@ export function PhotoPair({ before, after }: { before: PhotoSlot; after: PhotoSl
         <Image src={p.uri} style={{ width: "100%", height: PHOTO_BOX_HEIGHT, borderRadius: RADIUS.md, objectFit: "contain", backgroundColor: TOKENS.panel }} />
       ) : (
         <View style={{ width: "100%", height: PHOTO_BOX_HEIGHT, borderRadius: RADIUS.md, backgroundColor: TOKENS.panel, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: 8.4, color: TOKENS.muted }}>Imagem indisponível</Text>
+          <Text style={{ fontSize: 8.4, color: TOKENS.muted }}>{present(p.caption) ? "Imagem indisponível" : "Só uma foto desta vista"}</Text>
         </View>
       )}
       {present(p.caption) ? <Text style={[s.mono, { marginTop: 5, textAlign: "center" }]}>{p.caption}</Text> : null}
