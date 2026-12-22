@@ -1,6 +1,6 @@
 // vertexa-exame-justificativa — escreve a justificativa individual de cada exame do pedido, a partir da impressão clínica/hipóteses, queixa, peso e
 // medidas do atendimento. verify_jwt=true.
-// Entrada: { patient_id, encounter_id?, template_ids: [uuid] (1 a 15) }. Sem encounter_id usa o atendimento mais recente do paciente.
+// Entrada: { patient_id, encounter_id?, template_ids: [uuid], extras?: [{key,title,requests,base}] } (1 a 15 somando os dois; extras = avulsos e laboratoriais, #3428). Sem encounter_id usa o atendimento mais recente do paciente.
 // Saída: { mode:"demo"|"openai", encounter_date, facts:[{label,text}], items:[{template_id, justification, mode, notes}] }.
 // Só LÊ (modelos e atendimento, com o JWT do usuário); não grava nada e não emite o pedido: quem emite é a RPC exam_request_issue, depois que o
 // profissional revisa e edita. Só quem tem acesso clínico ao paciente chama (Recepção/Financeiro/Estoque não).
@@ -15,6 +15,7 @@ import { examContext, type EncounterFields } from "../_shared/exame/facts.ts";
 import { lastValidatedWeight, type WeighingInput } from "../_shared/exame/weight.ts";
 import { justifyAll, type AskModel } from "../_shared/exame/justify.ts";
 import { openaiJustification } from "../_shared/exame/openai.ts";
+import { parseExtras } from "../_shared/exame/extras.ts";
 import type { ExamTemplateInput } from "../_shared/exame/types.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -43,7 +44,8 @@ Deno.serve(async (req: Request) => {
   const patientId = String(body?.patient_id ?? "");
   const encounterId = body?.encounter_id == null || body.encounter_id === "" ? null : String(body.encounter_id);
   const ids: string[] = Array.isArray(body?.template_ids) ? [...new Set((body!.template_ids as unknown[]).map(String))] : [];
-  if (!UUID_RE.test(patientId) || (encounterId && !UUID_RE.test(encounterId)) || ids.length === 0 || ids.length > MAX_TEMPLATES || ids.some((i) => !UUID_RE.test(i))) {
+  const extras = parseExtras(body?.extras);
+  if (!UUID_RE.test(patientId) || (encounterId && !UUID_RE.test(encounterId)) || !extras || ids.length + extras.length === 0 || ids.length + extras.length > MAX_TEMPLATES || ids.some((i) => !UUID_RE.test(i))) {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
@@ -109,7 +111,7 @@ Deno.serve(async (req: Request) => {
 
   const key = aiKey();
   const ask: AskModel | null = key ? (system, userPrompt) => openaiJustification(key, system, userPrompt) : null;
-  const items = await justifyAll(templates, ctx, ask);
+  const items = await justifyAll([...templates, ...extras], ctx, ask);
   return jsonResponse({
     mode: items.some((i) => i.mode === "openai") ? "openai" : "demo",
     encounter_date: ctx.encounterDate,

@@ -22,6 +22,7 @@ vi.mock("@/lib/api/examLabFavorites", () => ({
   listLabFavorites: async () => [...h.favs],
   toggleLabFavorite: async (n: string) => { h.toggleFav(n); const i = h.favs.findIndex((x) => x.toLowerCase() === n.toLowerCase()); if (i >= 0) { h.favs.splice(i, 1); return false; } h.favs.push(n); return true; },
 }));
+vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => [], saveExamPack: vi.fn(), archiveExamPack: vi.fn() }));
 vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue }));
 
 import { ExamRequestButton } from "./ExamRequestButton";
@@ -117,13 +118,13 @@ describe("aba Exames laboratoriais", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
     expect(await screen.findAllByTestId("exam-block")).toHaveLength(1);
-    expect(h.generate).not.toHaveBeenCalled(); // só o bloco laboratorial: nada para a função de IA
+    expect(h.generate).toHaveBeenCalledWith("p1", [], undefined, [{ key: "lab", title: "Exames laboratoriais", requests: "TSH; Cálcio total; T4 livre", base: expect.stringContaining("3 exames") }]); // #3428: laboratorial também passa pela IA
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
     await waitFor(() => expect(h.issue).toHaveBeenCalledTimes(1));
     expect(h.issue.mock.calls[0]![0].blocks).toEqual([{ templateId: null, title: "Exames laboratoriais", requests: "TSH; Cálcio total; T4 livre", justification: expect.stringContaining("3 exames"), cids: [], orientations: [] }]);
   });
 
-  it("junto com modelos: a IA recebe só os modelos e o bloco laboratorial vai por último", async () => {
+  it("junto com modelos: a IA recebe os modelos e o bloco laboratorial, que vai por último", async () => {
     await openLab();
     fireEvent.click(sec("Tireoide").getByRole("button", { name: "TSH" }));
     fireEvent.click(screen.getByRole("button", { name: "Adicionar ao pedido" }));
@@ -133,7 +134,7 @@ describe("aba Exames laboratoriais", () => {
     fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
     const blocks = await screen.findAllByTestId("exam-block");
     expect(blocks).toHaveLength(2);
-    expect(h.generate).toHaveBeenCalledWith("p1", ["t1"], undefined);
+    expect(h.generate).toHaveBeenCalledWith("p1", ["t1"], undefined, [expect.objectContaining({ key: "lab", requests: "TSH" })]);
     expect(within(blocks[1]!).getByText(/2\. Exames laboratoriais/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Emitir pedido" }));
     await waitFor(() => expect(h.issue).toHaveBeenCalled());

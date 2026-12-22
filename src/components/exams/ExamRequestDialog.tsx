@@ -6,6 +6,7 @@ import { CheckCircle2, Copy, Loader2, Sparkles } from "lucide-react";
 
 import { ExamBlockEditor, type EditableBlock } from "@/components/exams/ExamBlockEditor";
 import { ExamLabPicker } from "@/components/exams/ExamLabPicker";
+import { ExamPackBar } from "@/components/exams/ExamPackBar";
 import { countRequestedExams } from "@/lib/domain/labExamCatalog";
 import { ExamTemplatePicker } from "@/components/exams/ExamTemplatePicker";
 import { Field } from "@/components/fin/FinUi";
@@ -18,15 +19,20 @@ import { getDocument } from "@/lib/api/clinicalDocs";
 import { generateJustifications, issueExamRequest, type JustificationResult } from "@/lib/api/examRequest";
 import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 import { cidsToText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
-import { LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
+import { addAllLabs, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
+import type { Selection } from "@/lib/domain/examPack";
 import { qk } from "@/lib/queryKeys";
 
 type Step = "choose" | "writing" | "review" | "done";
 type Tab = "modelos" | "lab";
 
-// Bloco «Exames laboratoriais» (#2684): sem modelo salvo; a justificativa parte de um texto-base editável (a função de IA só lê modelos).
+// Bloco «Exames laboratoriais» (#2684): sem modelo salvo; a justificativa parte de um texto-base editável. Exame avulso (#3428) idem.
 const labBlock = (exams: string[]): EditableBlock => ({
   key: "lab", templateId: null, title: LAB_BLOCK_TITLE, requests: labRequestsText(exams), justification: labBaseJustification(exams.length), cidsText: "", orientationsText: "", notes: [], ai: false,
+});
+
+const looseBlock = (name: string): EditableBlock => ({
+  key: `avulso:${name}`, templateId: null, title: name, requests: name, justification: "", cidsText: "", orientationsText: "", notes: [], ai: false,
 });
 
 const toEditable = (t: ExamTemplateRow, text: string, notes: string[], ai: boolean): EditableBlock => ({
@@ -43,6 +49,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   const [tab, setTab] = useState<Tab>("modelos");
   const [labPicked, setLabPicked] = useState<string[]>([]);
   const [labAdded, setLabAdded] = useState<string[] | null>(null);
+  const [loose, setLoose] = useState<string[]>([]);
   const [blocks, setBlocks] = useState<EditableBlock[]>([]);
   const [context, setContext] = useState<JustificationResult | null>(null);
   const [dueOn, setDueOn] = useState("");
@@ -55,28 +62,38 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
 
   function addLab() {
     if (labPicked.length === 0) { setLabAdded(null); setError(null); return; }
-    if (labAdded === null && selected.length >= MAX_BLOCKS) { setError(`No máximo ${MAX_BLOCKS} exames por pedido. Tire um modelo para incluir os exames laboratoriais.`); return; }
+    if (labAdded === null && selected.length + loose.length >= MAX_BLOCKS) { setError(`No máximo ${MAX_BLOCKS} exames por pedido. Tire um modelo para incluir os exames laboratoriais.`); return; }
     setError(null); setLabAdded([...labPicked]);
+  }
+
+  const selection: Selection = { templates: selected, labs: labAdded ?? [], loose };
+  function applySelection(s: Selection) {
+    setSelected(s.templates); setLoose(s.loose);
+    // o que o bloco trouxe entra no pedido; o que ela só marcou na aba, sem adicionar, continua marcado
+    if (s.labs.length !== (labAdded?.length ?? 0)) { setLabAdded(s.labs.length ? s.labs : null); setLabPicked(addAllLabs(labPicked, s.labs)); }
   }
 
   async function write() {
     const chosen = selected.map((id) => (templates.data ?? []).find((t) => t.id === id)).filter((t): t is ExamTemplateRow => Boolean(t));
     const lab = labAdded && labAdded.length > 0 ? labBlock(labAdded) : null;
-    if (chosen.length === 0 && !lab) return;
+    const extras = [...loose.map(looseBlock), ...(lab ? [lab] : [])];
+    if (chosen.length === 0 && extras.length === 0) return;
     setStep("writing"); setError(null);
     try {
-      if (chosen.length === 0) throw new Error("only_lab");
-      const r = await generateJustifications(patientId, chosen.map((t) => t.id), encounterId);
+      const r = await generateJustifications(patientId, chosen.map((t) => t.id), encounterId, ...(extras.length ? [extras.map((b) => ({ key: b.key, title: b.title, requests: b.requests, base: b.justification }))] : []));
       setContext(r);
       setBlocks([...chosen.map((t) => {
         const it = r.items.find((i) => i.template_id === t.id);
         return toEditable(t, it?.justification ?? t.base_justification, it?.notes ?? [], it?.mode === "openai");
-      }), ...(lab ? [lab] : [])]);
+      }), ...extras.map((b) => {
+        const it = r.items.find((i) => i.template_id === b.key);
+        return it ? { ...b, justification: it.justification, notes: it.notes, ai: it.mode === "openai" } : b;
+      })]);
     } catch (e) {
       // sem a IA: o texto de partida é a justificativa do modelo, para a médica não ficar travada
       setContext(null);
-      setBlocks([...chosen.map((t) => toEditable(t, t.base_justification, [], false)), ...(lab ? [lab] : [])]);
-      if (chosen.length > 0) setError(examErrorMessage(e).startsWith("Não foi possível concluir") ? "Não consegui escrever as justificativas agora. Deixei a justificativa de cada modelo para você ajustar." : examErrorMessage(e));
+      setBlocks([...chosen.map((t) => toEditable(t, t.base_justification, [], false)), ...extras]);
+      setError(examErrorMessage(e).startsWith("Não foi possível concluir") ? "Não consegui escrever as justificativas agora. Deixei o texto de partida de cada exame para você ajustar." : examErrorMessage(e));
     }
     setStep("review");
   }
@@ -115,9 +132,9 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     catch { setError("Não foi possível copiar. Abra o documento e copie o texto de lá."); } finally { setBusy(null); }
   }
 
-  const count = selected.length + (labAdded?.length ?? 0);
+  const count = selected.length + loose.length + (labAdded?.length ?? 0);
   const title = step === "done" ? "Pedido de exames emitido" : "Novo pedido de exames";
-  const description = step === "choose" ? `${patientName ? `${patientName}. ` : ""}Escolha modelos ou marque exames laboratoriais.`
+  const description = step === "choose" ? `${patientName ? `${patientName}. ` : ""}Marque um exame só, vários, ou um bloco salvo.`
     : step === "writing" ? "Escrevendo a justificativa de cada exame…"
     : step === "review" ? "Revise e edite cada justificativa antes de emitir." : "O documento está na ficha do paciente e os exames entraram na fila de pendentes.";
 
@@ -129,6 +146,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
         {step === "choose" ? (
           <>
             <DialogBody className="min-w-0 space-y-3">
+              <ExamPackBar value={selection} titles={(templates.data ?? []).filter((t) => selected.includes(t.id)).map((t) => t.title)} available={new Set((templates.data ?? []).map((t) => t.id))} onChange={applySelection} />
               <div role="tablist" aria-label="Como escolher os exames" className="flex gap-1 rounded-md bg-muted p-1">
                 {([["modelos", `Modelos${selected.length ? ` (${selected.length})` : ""}`], ["lab", `Exames laboratoriais${labAdded ? ` (${labAdded.length})` : ""}`]] as const).map(([id, label]) => (
                   <button key={id} type="button" role="tab" id={`exam-tab-${id}`} aria-selected={tab === id} aria-controls={`exam-panel-${id}`} onClick={() => setTab(id)}
@@ -167,7 +185,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
               ) : null}
               {blocks.map((b, i) => (
                 <ExamBlockEditor key={b.key} block={b} index={i} error={errors.byIndex[i]} cidError={errors.cids[i]} canRemove={blocks.length > 1}
-                  onChange={(nb) => setBlocks((all) => all.map((x, j) => (j === i ? nb : x)))} onRemove={() => { if (b.key === "lab") setLabAdded(null); setBlocks((all) => all.filter((_, j) => j !== i)); }} />
+                  onChange={(nb) => setBlocks((all) => all.map((x, j) => (j === i ? nb : x)))} onRemove={() => { if (b.key === "lab") setLabAdded(null); else if (b.templateId) setSelected((x) => x.filter((id) => id !== b.templateId)); else setLoose((x) => x.filter((n) => `avulso:${n}` !== b.key)); setBlocks((all) => all.filter((_, j) => j !== i)); }} />
               ))}
               <Field label="Prazo para trazer os exames (opcional)" htmlFor="exam-due" hint="Entra na fila de pendentes da recepção.">
                 <Input id="exam-due" type="date" className="w-auto max-w-full" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />

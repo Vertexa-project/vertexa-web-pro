@@ -111,6 +111,8 @@ const CODE_TEXT: Record<string, string> = {
   CIDS_COUNT: "No máximo 10 CIDs por exame.",
   LIST_LEN: "Uma orientação passou de 300 letras.",
   LIST_COUNT: "No máximo 20 orientações por exame.",
+  PACK_COUNT: `O bloco precisa de 1 a ${MAX_BLOCKS} exames.`,
+  PACK_ITEM: "Um exame do bloco não é válido.",
   FORBIDDEN: "Você não tem permissão para isso.",
   forbidden: "Você não tem permissão para isso.",
 };
