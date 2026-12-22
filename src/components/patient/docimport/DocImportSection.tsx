@@ -186,7 +186,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
       </div>
       {reading ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Lendo o arquivo {reading}… {kind === "dieta" ? "Montando refeições." : kind === "treino" ? "Montando os dias de treino." : "Extraindo medidas."}
+          Lendo o arquivo {reading}… {kind === "dieta" ? "Montando refeições." : kind === "treino" ? "Montando os dias de treino." : "Extraindo medidas."} Pode levar até 1 minuto; deixe esta tela aberta.
         </p>
       ) : null}
       {done ? <p role="status" className="text-sm text-success">{done}</p> : null}

@@ -182,7 +182,7 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
         </div>
       ) : null}
 
-      {reading && reading !== "o texto colado" ? <p role="status" className="text-sm text-muted-foreground">Lendo o arquivo {reading}… Separando os suplementos.</p> : null}
+      {reading && reading !== "o texto colado" ? <p role="status" className="text-sm text-muted-foreground">Lendo o arquivo {reading}… Separando os suplementos. Pode levar até 1 minuto; deixe esta tela aberta.</p> : null}
       {done ? <p role="status" className="text-sm text-success">{done}</p> : null}
       {error && !session ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {session ? (

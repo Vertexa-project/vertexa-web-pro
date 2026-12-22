@@ -17,10 +17,12 @@ export const useCareTemplate = (clinicId: string | null | undefined, enabled = t
 function useRefresh(patientId: string) {
   const qc = useQueryClient();
   return () => {
-    qc.invalidateQueries({ queryKey: qk.patientCare(patientId) });
+    // a ação só termina com o cronograma relido: a tela já mostra a data nova quando a janela fecha
+    const fresh = qc.invalidateQueries({ queryKey: qk.patientCare(patientId) });
     qc.invalidateQueries({ queryKey: qk.secretaryAll });
     qc.invalidateQueries({ queryKey: qk.patientExamOrders(patientId) });
     qc.invalidateQueries({ queryKey: qk.clinicReminders });
+    return fresh;
   };
 }
 

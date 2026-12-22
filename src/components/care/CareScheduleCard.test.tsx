@@ -58,6 +58,7 @@ describe("CareScheduleCard — linha do tempo", () => {
     fireEvent.change(screen.getByLabelText("Nova data"), { target: { value: "2026-12-28" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar data" }));
     await waitFor(() => expect(h.reschedule).toHaveBeenCalledWith({ id: "m45", dueOn: "2026-12-28" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Data de Checagem dos 45 dias salva: 28/12/2026.");
   });
   it("marco de exames sem pedido: gera o pedido com os exames do modelo; com pedido mostra 2 de 3 e que fecha sozinho", async () => {
     mount();

@@ -33,11 +33,13 @@ export function CareScheduleCard({ patientId, patientName, clinicId }: { patient
   const { isClinicAdmin } = useIsClinicAdmin(clinicId);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [raw, setRaw] = useState("");
 
   const run = (fn: () => Promise<unknown>, after?: () => void) => {
     setError(null);
+    setOk(null);
     fn().then(() => { after?.(); setDlg(null); }).catch(() => setError("Não foi possível concluir. Tente novamente."));
   };
   const sch = data?.schedule ?? null;
@@ -148,6 +150,7 @@ export function CareScheduleCard({ patientId, patientName, clinicId }: { patient
           </>
         )}
         {error && !dlg ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+        {ok && !dlg ? <p className="break-words text-sm text-success" role="status">{ok}</p> : null}
       </CardContent>
 
       {dlg && (dlg.type === "pause" || dlg.type === "resume" || dlg.type === "discharge") ? (
@@ -195,7 +198,7 @@ export function CareScheduleCard({ patientId, patientName, clinicId }: { patient
             </DialogBody>
             <DialogFooter className="flex-wrap">
               <Button variant="ghost" onClick={() => setDlg(null)}>Cancelar</Button>
-              <Button disabled={busy || !date} onClick={() => run(() => act.reschedule.mutateAsync({ id: dlg.m.id, dueOn: date }))}>Salvar data</Button>
+              <Button disabled={busy || !date} onClick={() => run(() => act.reschedule.mutateAsync({ id: dlg.m.id, dueOn: date }), () => setOk(`Data de ${dlg.m.title} salva: ${isoDateBRText(date)}.`))}>Salvar data</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
