@@ -54,3 +54,33 @@ describe("editor do plano alimentar — opções de troca (PDF do Ernâni, tela 
     expect(screen.getByRole("note")).toHaveTextContent("54% de diferença");
   });
 });
+
+describe("aviso de calorias à vista, junto do campo (Quadro #3428, D267)", () => {
+  it("diz a opção, fica junto do campo errado, com foco e rolagem até ele", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    open();
+    const campo = screen.getByLabelText("Calorias da opção 2");
+    fireEvent.change(campo, { target: { value: "abc" } });
+    fireEvent.click(screen.getByText("Salvar plano"));
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent('"Café" (Opção 2)');
+    expect(screen.getByTestId("meal-option")).toContainElement(aviso);
+    expect(campo).toHaveFocus();
+    expect(scroll).toHaveBeenCalled();
+    expect(campo).toHaveAccessibleDescription(aviso.textContent!);
+    expect(m.mutate).not.toHaveBeenCalled();
+    fireEvent.change(campo, { target: { value: "300" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("erro na refeição (opção 1) fica dentro do cartão dela, sem citar opção", () => {
+    open();
+    const campo = screen.getByLabelText("Calorias");
+    fireEvent.change(campo, { target: { value: "abc" } });
+    fireEvent.click(screen.getByText("Salvar plano"));
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent('Confira as calorias de "Café":');
+    expect(campo.closest("[data-testid=meal-card]")).toContainElement(aviso);
+    expect(campo).toHaveFocus();
+  });
+});
