@@ -86,7 +86,7 @@ export function PlatformShell() {
           ))}
         </ul>
       </nav>
-      <main className="flex-1 overflow-y-auto">
+      <main className="relative flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
           <Suspense fallback={<LoadingState />}>
             <Outlet />

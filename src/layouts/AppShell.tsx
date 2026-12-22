@@ -17,7 +17,8 @@ export function AppShell() {
           <div className="flex min-w-0 flex-1 flex-col">
             <Topbar />
             <CommercialObserveBanner />
-            <main className="flex-1 overflow-y-auto">
+            {/* relative: campo oculto (sr-only) e outros absolutos ficam presos à área que rola; sem isso esticam a página e sobra um vão em branco. */}
+            <main className="relative flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-7xl px-4 py-5 md:px-[22px] md:py-[22px]">
                 <Suspense fallback={<LoadingState />}>
                   <Outlet />
