@@ -16,6 +16,7 @@ import { readDemo, readDietTable } from "../_shared/docread/demo.ts";
 import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
 import { betterWorkout, rulesReadIsComplete } from "../_shared/docread/workoutChoice.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
+import { completeBioFromImage } from "../_shared/docread/bioSecondPass.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
 import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
 import { isSupplementsKind, MAX_PASTED_TEXT, readSupplementsDemo, SUPPLEMENTS_KIND, type SuppReadResult, type SupplementsKind } from "../_shared/docread/supplements.ts";
@@ -278,6 +279,7 @@ Deno.serve(async (req: Request) => {
   } else {
     result = unreadable(kind);
     let providerDown = false;
+    const startedAt = Date.now();
     for (let attempt = 0; attempt < (workoutRules?.legible ? 1 : 2) && !providerDown; attempt++) {
       try {
         const raw = await openaiRead(key, kind, isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" }, modelPages ? modelPages.join("\n\f\n") : null);
@@ -290,6 +292,9 @@ Deno.serve(async (req: Request) => {
     if (providerDown) {
       result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
       result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto do PDF pelas regras básicas. Confira tudo com atenção.";
+    } else if (kind === "bioimpedancia" && !pages && !isDocx) {
+      const file = { mime: mime as string, base64: toBase64(bytes), name: "documento" };
+      result = await completeBioFromImage(result as DocReadResult, (only) => openaiRead(key, kind, file, null, only), { pages, today, patientName }, Date.now() - startedAt);
     } else if (kind === "treino") {
       const best = betterWorkout(result as DocReadResult, workoutRules);
       if (best) result = { ...best, mode: "openai" };
