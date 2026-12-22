@@ -53,7 +53,7 @@ describe("Cartão Pré-consulta na ficha (A1)", () => {
   });
   it("respondida: mostra respostas, exames, resumo com selo Modo demonstração", async () => {
     h.rows = [row({ status: "respondida", answered_at: "2026-11-21T15:00:00Z", answers: { objetivo: "Emagrecer", saude: "Gastrite" } })];
-    h.files = [{ document_id: "d1", title: "Hemograma.pdf", file_path: "p/pre-consulta/x.pdf", mime_type: "application/pdf" }];
+    h.files = [{ document_id: "d1", title: "Hemograma.pdf", exam_name: "Hemograma de rotina", file_path: "p/pre-consulta/x.pdf", mime_type: "application/pdf" }];
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<PreConsultaCard patientId="p" />);
     expect(screen.getByText("Respondida em 21/11")).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("Cartão Pré-consulta na ficha (A1)", () => {
     expect(screen.getByText("Objetivo: Emagrecer")).toBeInTheDocument();
     expect(screen.getByText("Exames: 1 arquivo anexado")).toBeInTheDocument();
     expect(screen.getByText("Gastrite", { selector: "dd" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Hemograma\.pdf/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Hemograma de rotina/ }));
     await waitFor(() => expect(open).toHaveBeenCalledWith("https://signed.example/x", "_blank", "noopener,noreferrer"));
     open.mockRestore();
   });

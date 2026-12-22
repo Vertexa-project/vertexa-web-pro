@@ -121,7 +121,7 @@ describe("modo demonstração é determinístico e passa na validação", () => 
   });
   it("incerto vai marcado no resumo", () => {
     const r = buildDemoReply({ intent: "resumo_retorno", screen: hojeScreen, facts: [...facts, ...buildPatientFacts(novo, null, NOW)], patientFacts: buildPatientFacts(novo, null, NOW), patientDenied: false, clinical: true });
-    expect(r.draft?.fields.filter((f) => f.uncertain).map((f) => f.label)).toEqual(expect.arrayContaining(["Peso atual", "Adesão na semana", "Último registro (peso, foto, treino ou app)", "Próximo compromisso"]));
+    expect(r.draft?.fields.filter((f) => f.uncertain).map((f) => f.label)).toEqual(expect.arrayContaining(["Peso atual", "Adesão ao treino na semana", "Último registro (peso, foto, treino ou app)", "Próximo compromisso"]));
   });
   it("pagamento: recusa e diz que não marca pagamento nem movimenta caixa", () => {
     const r = run("marca a Camila como paga");

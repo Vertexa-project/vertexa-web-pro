@@ -48,7 +48,7 @@ export function classifyPatient(p: AttentionInput, now: number = Date.now()): Pa
   else if (status === "atencao") level = "atencao";
 
   if (status === "em_risco" || status === "atencao") {
-    reasons.push({ kind: "adherence_drop", label: rate != null ? `Adesão caiu (${Math.round(rate)}% na semana)` : "Adesão caiu" });
+    reasons.push({ kind: "adherence_drop", label: rate != null ? `VRI baixo (treino ${Math.round(rate)}% na semana)` : "VRI baixo" });
   }
   if (since == null) {
     reasons.push({ kind: "never_registered", label: "Ainda não registrou no app" });

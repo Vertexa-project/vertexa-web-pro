@@ -3,6 +3,7 @@
 // Lê a ficha com o JWT do profissional (RLS); só quem tem a DISCIPLINA do plano e vínculo clínico gera. Grava o rascunho em
 // ai_plan_drafts (NUNCA em nutrition_plans/workout_plans: o paciente não vê e o plano publicado não é substituído) e o rastro
 // em vertexa_ai_events (sem texto de saúde). Sem OPENAI_API_KEY = modo demonstração determinístico.
+import { weightMap } from "../_shared/currentWeight.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
@@ -77,17 +78,18 @@ Deno.serve(async (req: Request) => {
   if (!hasClinicalAccess(Boolean(acc?.is_admin), roles) || access !== true) return jsonResponse({ error: "forbidden" }, 403);
   if (can !== true) return jsonResponse({ error: "no_discipline" }, 403);
 
-  const [pat, ass, enc, docs, cfg, lib, pending, published] = await Promise.all([
+  const [pat, ass, enc, docs, cfg, lib, pending, published, cur] = await Promise.all([
     user.from("patients").select("id, clinic_id, birth_date, sex, height_cm, goal, current_weight, target_weight").eq("id", patientId).maybeSingle(),
     user.from("body_assessments").select("assessed_at, weight, body_fat_pct").eq("patient_id", patientId).order("assessed_at", { ascending: false }).limit(1),
     user.from("clinical_encounters").select("finalized_at, final_fields").eq("patient_id", patientId).eq("status", "finalizado").order("finalized_at", { ascending: false }).limit(1),
-    user.from("patient_documents").select("title").eq("patient_id", patientId).eq("kind", "exam").order("uploaded_at", { ascending: false }).limit(20),
+    user.from("patient_documents").select("exam_name").eq("patient_id", patientId).eq("kind", "exam").order("uploaded_at", { ascending: false }).limit(20),
     user.from("clinic_plan_draft_config").select("patient_types, method_dieta, method_treino").eq("clinic_id", clinicId).maybeSingle(),
     kind === "treino" ? user.from("exercise_library").select("id, name, group_key, group_label, sort_order").eq("active", true).order("sort_order", { ascending: true }) : Promise.resolve({ data: [] as Row[] }),
     user.from("ai_plan_drafts").select("id").eq("patient_id", patientId).eq("kind", kind).eq("status", "pendente").limit(1),
     kind === "dieta"
       ? user.from("nutrition_plans").select("id").eq("patient_id", patientId).limit(1)
       : user.from("workout_plans").select("id, is_draft").eq("patient_id", patientId).eq("is_draft", false).limit(1),
+    user.rpc("patient_current_weights", { p_ids: [patientId] }),
   ]);
   if (!pat.data || pat.data.clinic_id !== clinicId) return jsonResponse({ error: "forbidden" }, 403);
 
@@ -96,7 +98,7 @@ Deno.serve(async (req: Request) => {
   const library = ((lib.data ?? []) as Row[]).map((r) => ({ id: r.id, name: r.name, group_key: r.group_key, group_label: r.group_label, sort_order: r.sort_order })) as LibraryExercise[];
   if (kind === "treino" && library.length < 10) return jsonResponse({ error: "library_unavailable" }, 409);
 
-  const facts = buildFacts({ patient: pat.data as Row, assessment: (ass.data?.[0] ?? null) as Row | null, encounter: (enc.data?.[0] ?? null) as Row | null, docs: (docs.data ?? []) as Row[], notes });
+  const facts = buildFacts({ patient: pat.data as Row, assessment: (ass.data?.[0] ?? null) as Row | null, encounter: (enc.data?.[0] ?? null) as Row | null, docs: (docs.data ?? []) as Row[], notes, currentWeight: cur.error ? undefined : weightMap(cur.data).get(patientId) ?? null });
   const key = aiKey();
   let result;
   try {

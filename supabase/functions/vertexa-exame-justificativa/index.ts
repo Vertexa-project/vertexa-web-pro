@@ -5,6 +5,7 @@
 // Só LÊ (modelos e atendimento, com o JWT do usuário); não grava nada e não emite o pedido: quem emite é a RPC exam_request_issue, depois que o
 // profissional revisa e edita. Só quem tem acesso clínico ao paciente chama (Recepção/Financeiro/Estoque não).
 // Sem OPENAI_API_KEY = modo demonstração (justificativa base + dados registrados, sem inventar). Com chave, número que não esteja nos dados derruba a resposta da IA.
+import { weightMap } from "../_shared/currentWeight.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
@@ -56,7 +57,8 @@ Deno.serve(async (req: Request) => {
   // pesagens (app e avaliações clínicas) para o peso do pedido: a última VALIDADA, não o peso de um atendimento antigo
   const wP = user.from("weight_logs").select("weight_kg, measured_at, source, review_status").eq("patient_id", patientId).order("measured_at", { ascending: false }).limit(60);
   const aP = user.from("body_assessments").select("weight, assessed_at").eq("patient_id", patientId).order("assessed_at", { ascending: false }).limit(30);
-  for (const p of [tplP, patP, encP, wP, aP]) Promise.resolve(p).catch(() => null);
+  const curP = user.rpc("patient_current_weights", { p_ids: [patientId] }).then((r) => r);
+  for (const p of [tplP, patP, encP, wP, aP, curP]) Promise.resolve(p).catch(() => null);
 
   const mePromise = user.from("professionals")
     .select("id, clinic_id, profile:profiles!professionals_profile_id_fkey!inner ( auth_user_id )")
@@ -95,9 +97,10 @@ Deno.serve(async (req: Request) => {
     ...((wl ?? []) as Row[]).filter((w) => w.review_status !== "rejected" && w.review_status !== "pending").map((w) => ({ date: String(w.measured_at ?? ""), weight: Number(w.weight_kg), source: String(w.source ?? "app") })),
     ...((ba ?? []) as Row[]).filter((a) => a.weight != null).map((a) => ({ date: String(a.assessed_at ?? ""), weight: Number(a.weight), source: "assessment" })),
   ].filter((w) => /^\d{4}-\d{2}-\d{2}/.test(w.date) && Number.isFinite(w.weight) && w.weight > 0);
+  const cur = await curP;
   const ctx = examContext(encFields, {
     goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null,
-    validatedWeight: lastValidatedWeight(weighings),
+    validatedWeight: cur.error ? lastValidatedWeight(weighings) : weightMap(cur.data).get(patientId) ? { kg: weightMap(cur.data).get(patientId)!.kg, date: String(weightMap(cur.data).get(patientId)!.at ?? "").slice(0, 10) } : null,
   });
 
   const key = aiKey();

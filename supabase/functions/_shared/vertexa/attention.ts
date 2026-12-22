@@ -25,7 +25,7 @@ export function classify(p: AttInput, now: number): { level: Level; reasons: Rea
   const reasons: Reason[] = [];
   let level: Level = p.status === "em_risco" ? "em_risco" : p.status === "atencao" ? "atencao" : "ok";
   if (p.status === "em_risco" || p.status === "atencao") {
-    reasons.push({ kind: "adherence_drop", label: p.rate != null ? `Adesão caiu (${Math.round(p.rate)}% na semana)` : "Adesão caiu" });
+    reasons.push({ kind: "adherence_drop", label: p.rate != null ? `VRI baixo (treino ${Math.round(p.rate)}% na semana)` : "VRI baixo" });
   }
   if (since == null) reasons.push({ kind: "never_registered", label: "Ainda não registrou no app" });
   else if (pend > 0) reasons.push({ kind: "no_record", label: `Sem registro há ${since} ${since === 1 ? "dia" : "dias"}` });

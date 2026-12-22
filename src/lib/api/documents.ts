@@ -33,6 +33,8 @@ export interface UploadPatientDocumentInput {
   title?: string | null;
   uploadedByRole?: DocumentUploaderRole; // default 'professional' (a web); 'patient' é o app (futuro)
   uploadedByProfessionalId?: string | null; // professionals.id (null quando o paciente envia)
+  examName?: string | null;
+  examDate?: string | null; // YYYY-MM-DD, nunca futura (o banco recusa)
 }
 
 function extFor(file: File): string {
@@ -59,6 +61,8 @@ export async function uploadPatientDocument(
     title = null,
     uploadedByRole = "professional",
     uploadedByProfessionalId = null,
+    examName = null,
+    examDate = null,
   } = input;
 
   if (!patientId) throw new Error("Paciente não informado.");
@@ -87,6 +91,7 @@ export async function uploadPatientDocument(
       uploaded_by_professional_id: uploadedByRole === "patient" ? null : uploadedByProfessionalId,
       kind,
       title: title?.trim() || null,
+      ...(examName?.trim() ? { exam_name: examName.trim(), exam_date: examDate || null } : {}),
       file_path: path,
       mime_type: file.type || null,
       file_size_bytes: file.size,

@@ -51,9 +51,9 @@ export function statusToTone(status: PatientStatus): BadgeTone {
 /** Rótulo pt-BR para o nível do VRI. */
 export function vriLevelLabel(level: VriLevel): string {
   const labels: Record<VriLevel, string> = {
-    alta: "Adesão alta",
-    moderada: "Adesão moderada",
-    baixa: "Adesão baixa",
+    alta: "VRI alto",
+    moderada: "VRI moderado",
+    baixa: "VRI baixo",
     risco: "Em risco",
     inativo: "Inativo",
   };

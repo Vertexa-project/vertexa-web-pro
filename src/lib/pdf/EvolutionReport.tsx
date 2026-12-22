@@ -44,7 +44,7 @@ export interface EvolutionReportData {
   startWeight: number | null;
   currentWeight: number | null;
   targetWeight: number | null;
-  adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null; coverage: { daysWith: number; days: number } | null } | null;
+  adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null; coverage: { daysWith: number; days: number } | null; calculatedAt?: string | null } | null;
   weightPoints: WeightPoint[]; // já filtrados ao período
   assessments: BodyAssessment[]; // já filtrados ao período (asc)
   /** Um par antes/depois por posição (frente/lado/costas); `label` null quando as fotos não têm posição. */
@@ -87,7 +87,7 @@ function anthropometryRows(data: EvolutionReportData) {
   // Peso: início = avaliação clínica do período (senão a 1ª validada); atual = último validado; só pesagens VALIDADAS entram na variação.
   const wv = validateWeighings(wp);
   let w0: number | null = wv.start?.weight ?? null;
-  let w1: number | null = wv.current?.weight ?? null;
+  let w1: number | null = data.currentWeight ?? wv.current?.weight ?? null;
   let hasTwoW = wv.delta !== null;
   if (wp.length === 0 && a.length > 0) {
     w0 = a[0].weight != null ? Number(a[0].weight) : null;
@@ -170,7 +170,7 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
     { label: "Objetivo", value: data.goal ?? "" },
   ];
 
-  const facts = buildWeightFacts(data.weightPoints, data.targetWeight, data.goal);
+  const facts = buildWeightFacts(data.weightPoints, data.targetWeight, data.goal, data.currentWeight);
   const fatCheck = fatMethodCheck(data.assessments);
   const days = periodLabelDays(data.periodLabel);
   const fats = data.assessments.filter((x) => x.body_fat_pct != null);
@@ -205,7 +205,7 @@ export function EvolutionReportDoc({ data }: { data: EvolutionReportData }) {
         <View style={{ marginTop: SP.lg }}>
           {(() => {
             const cells = [
-              hasVri ? <VriPanel key="v" score={data.adherence?.score} level={data.adherence?.level} coverage={data.adherence?.coverage} /> : null,
+              hasVri ? <VriPanel key="v" score={data.adherence?.score} level={data.adherence?.level} coverage={data.adherence?.coverage} calculatedAt={data.adherence?.calculatedAt} /> : null,
               lastFat ? <FatPanel key="f" pct={Number(lastFat.body_fat_pct)} method={lastFat.method ? methodLabel(lastFat.method) : null} date={lastFat.assessed_at} count={fats.length} delta={fatCheck.comparable ? { pp: Number(lastFat.body_fat_pct) - Number(fats[0]!.body_fat_pct), since: fats[0]!.assessed_at ?? "" } : null} /> : null,
               facts.quality ? <QualityPanel key="q" facts={facts} /> : null,
             ].filter((c) => c !== null);

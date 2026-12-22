@@ -1,10 +1,11 @@
 // Relatório de retorno (Quadro #2660 · E5): leitura do que já está registrado (para o rascunho por regras), rascunho no banco e emissão.
 import { supabase } from "@/lib/supabase";
 import { uploadPatientDocument } from "@/lib/api/documents";
+import { examName } from "@/lib/domain/examLabel";
 import { getNutritionPlan, getWorkoutPlan } from "@/lib/api/plans";
 import { listPatientSupplements } from "@/lib/api/supplements";
 import { getWeightSeries } from "@/lib/api/weight";
-import { latestWeightKg } from "@/lib/domain/returnReport";
+import { summarizeWeight } from "@/lib/domain/bodyMetrics";
 import {
   normalizeContent, normalizeSavedMilestones, type ReportMilestone, type ReturnReportContent, type ReturnReportSource,
 } from "@/lib/domain/returnReport";
@@ -62,10 +63,10 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   let encQ = supabase.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields").eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null);
   encQ = encounterId ? encQ.eq("id", encounterId) : encQ.order("finalized_at", { ascending: false }).limit(1);
   const [pat, enc, orders, docs, weights, workout, nutrition, supps] = await Promise.all([
-    supabase.from("patients").select("id, goal, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle(),
+    supabase.from("patients").select("id, goal, start_weight, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle(),
     encQ,
     supabase.from("exam_orders").select("id, title, created_at, items:exam_order_items ( name, status )").eq("patient_id", patientId).order("created_at", { ascending: false }).limit(5),
-    supabase.from("patient_documents").select("id, title, kind, uploaded_at").eq("patient_id", patientId).eq("kind", "exam").order("uploaded_at", { ascending: false }).limit(20),
+    supabase.from("patient_documents").select("id, exam_name, exam_date, kind, uploaded_at").eq("patient_id", patientId).eq("kind", "exam").order("uploaded_at", { ascending: false }).limit(20),
     getWeightSeries(patientId),
     getWorkoutPlan(patientId),
     getNutritionPlan(patientId),
@@ -95,7 +96,7 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   const orderRows = (orders.data ?? []) as Row[];
   const orderInputs: OrderInput[] = orderRows.map((o) => ({ id: String(o.id), title: o.title ?? null, createdAt: String(o.created_at), items: ((o.items ?? []) as Row[]).map((i) => ({ name: String(i.name), status: String(i.status) })) }));
   // Peso atual = pesagem mais recente da série inteira (app + avaliações), mesmo antes do período do relatório; o peso do cadastro só sem série (D236).
-  const latestKg = latestWeightKg(weights);
+  const latestKg = summarizeWeight(weights, p).current; // a mesma conta do painel
   const inPeriod = weights.filter((w) => !from || w.date.slice(0, 10) >= from).map((w) => ({ kg: Number(w.weight), at: w.date }));
   const wInputs: WeightInput[] = inPeriod.map((w) => ({ kg: w.kg, at: w.at }));
   const set = retornoFacts({ goal: p.goal ?? null, currentWeight: p.current_weight ?? null, targetWeight: p.target_weight ?? null, heightCm: p.height_cm ?? null }, encounters, docInputs, orderInputs, wInputs);
@@ -107,10 +108,10 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
 
   const exams = orderRows.flatMap((o) => ((o.items ?? []) as Row[]).map((i) => ({ name: String(i.name), status: String(i.status), orderDate: asDate(o.created_at) })))
     .filter((e) => e.status === "pending" || (e.status === "received" && (!from || (e.orderDate ?? "").slice(0, 10) >= from)));
-  const examDocs = ((docs.data ?? []) as Row[]).filter((d) => !from || String(d.uploaded_at).slice(0, 10) >= from).map((d) => ({ title: String(d.title ?? ""), date: asDate(d.uploaded_at) }));
+  const examDocs = ((docs.data ?? []) as Row[]).filter((d) => !from || String(d.uploaded_at).slice(0, 10) >= from).map((d) => ({ title: examName(d), date: asDate(d.exam_date ?? d.uploaded_at) }));
 
   return {
-    patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg ?? (p.current_weight != null ? Number(p.current_weight) : null),
+    patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg,
     targetKg: p.target_weight != null ? Number(p.target_weight) : null, heightCm: p.height_cm != null ? Number(p.height_cm) : null,
     weights: inPeriod, exams, examDocs, facts, periodFrom,
     workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,

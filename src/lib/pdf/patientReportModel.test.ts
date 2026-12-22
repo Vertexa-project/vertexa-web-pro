@@ -59,9 +59,8 @@ describe("buildPatientReportModel — montagem do PDF a partir do JSON da RPC", 
     const adh = m.sections.find((s) => s.key === "adherence");
     // 3 dias com registro em 91 (3%): sem nível, só o número com 'indicativo' e a cobertura em texto.
     expect(adh?.kpis).toEqual([
-      { label: "Score", value: "82", sub: "indicativo · 3 de 91 dias com registro" },
+      { label: "VRI", value: "82 de 100", sub: "indicativo · 3 de 91 dias com registro" },
       { label: "Sequência", value: "12 dias" },
-      { label: "Conclusão semanal", value: "90%" },
     ]);
   });
 
@@ -69,7 +68,7 @@ describe("buildPatientReportModel — montagem do PDF a partir do JSON da RPC", 
     const timeline = Array.from({ length: 60 }, (_, i) => ({ created_at: new Date(Date.UTC(2026, 3, 21 + i, 15)).toISOString(), type: "workout_checked" }));
     const m = buildPatientReportModel(rpc({ sections: { adherence: { score: 82, level: "alta", streak: 12, weekly_completion_rate: 90 }, timeline } }), NOW);
     const adh = m.sections.find((s) => s.key === "adherence");
-    expect(adh?.kpis?.[0]).toEqual({ label: "Score", value: "82", sub: "60 de 91 dias com registro" });
+    expect(adh?.kpis?.[0]).toEqual({ label: "VRI", value: "82 de 100", sub: "60 de 91 dias com registro" });
     expect(adh?.kpis?.[1]).toEqual({ label: "Nível", value: "Alta" });
   });
 
@@ -77,7 +76,7 @@ describe("buildPatientReportModel — montagem do PDF a partir do JSON da RPC", 
     const timeline = Array.from({ length: 40 }, (_, i) => ({ created_at: new Date(Date.UTC(2026, 3, 21 + i, 15)).toISOString(), type: "workout_checked" }));
     const m = buildPatientReportModel(rpc({ sections: { adherence: { score: 82, level: "alta", streak: 12, weekly_completion_rate: 90 }, timeline } }), NOW);
     const adh = m.sections.find((s) => s.key === "adherence");
-    expect(adh?.kpis?.[0]).toEqual({ label: "Score", value: "82", sub: "indicativo · 40 de 91 dias com registro" });
+    expect(adh?.kpis?.[0]).toEqual({ label: "VRI", value: "82 de 100", sub: "indicativo · 40 de 91 dias com registro" });
     expect(adh?.kpis?.[1]).toEqual({ label: "Nível", value: "Alta" });
   });
 
@@ -267,8 +266,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     // possíveis = 3 suplementos × 21 dias = 63; marcadas = 6 → 10%
     expect(s?.kpis).toEqual([
       { label: "Doses marcadas", value: "6", sub: "de 63 possíveis" },
-      { label: "Adesão", value: "10%", sub: "Poucos registros (3 de 21 dias): a média pode não representar o período" },
-      { label: "Dias com marcação", value: "3 de 21" },
+      { label: "Dias com marcação", value: "3 de 21", sub: "Poucos registros (3 de 21 dias): a média pode não representar o período" },
     ]);
     expect(s?.table?.rows).toEqual([
       { week: "01/06", taken: "5", days: "2" },
@@ -285,7 +283,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     });
     const s = m.sections.find((x) => x.key === "supplement_intakes");
     expect(s?.kpis?.[0]).toEqual({ label: "Doses marcadas", value: "2", sub: "de 10 possíveis" });
-    expect(s?.kpis?.[1].value).toBe("20%");
+    expect(s?.kpis?.map((k) => k.label)).not.toContain("Adesão"); // a adesão por área vem só de patient_adherence
   });
 
   it("cobertura: ≥ 50% dos dias não leva aviso; < 50% leva em água, sono e suplementos; sem registro nunca vira 0", () => {
@@ -456,7 +454,7 @@ describe("buildPatientReportModel — regras de dado do guia (Quadro #3180)", ()
   it("VRI 92 com 12% de conclusão: número com 'indicativo' e sem o nível 'Alta'", () => {
     const m = withSections({ adherence: { score: 92, level: "alta", streak: 1, weekly_completion_rate: 12 } });
     const kpis = m.sections.find((x) => x.key === "adherence")?.kpis ?? [];
-    expect(kpis[0]).toEqual({ label: "Score", value: "92", sub: "indicativo · 0 de 107 dias com registro" });
+    expect(kpis[0]).toEqual({ label: "VRI", value: "92 de 100", sub: "indicativo · 0 de 107 dias com registro" });
     expect(kpis.map((k) => k.label)).not.toContain("Nível");
     expect(JSON.stringify(kpis)).not.toMatch(/Alta/);
   });

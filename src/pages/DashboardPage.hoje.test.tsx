@@ -69,8 +69,8 @@ describe("Hoje no formato do protótipo", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^(Bom dia|Boa tarde|Boa noite), Dra\. Juliana$/);
     const weekday = new Date().toLocaleDateString("pt-BR", { weekday: "long", timeZone: "America/Sao_Paulo" });
     expect(screen.getByText(new RegExp(`${weekday}, \\d+ de .+ · 2 compromissos · 2 pacientes precisam de você`))).toBeTruthy();
-    for (const k of ["Pacientes ativos", "Em risco", "Em atenção", "Adesão média", "Com pendências"]) expect(screen.getByText(k)).toBeTruthy();
-    for (const t of ["Foco do dia", "Agenda de hoje", "Para reativar", "Pendências de registro", "Vertexa IA sugere", "Adesão semanal por paciente"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+    for (const k of ["Pacientes ativos", "Em risco", "Em atenção", "Adesão ao treino", "Com pendências"]) expect(screen.getByText(k)).toBeTruthy();
+    for (const t of ["Foco do dia", "Agenda de hoje", "Para reativar", "Pendências de registro", "Vertexa IA sugere", "Adesão ao treino na semana por paciente"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
   });
 
   it("agenda de hoje: horário de Brasília, desmarcado fora, Google marcado; sem dado fictício", () => {
@@ -95,7 +95,7 @@ describe("Hoje no formato do protótipo", () => {
     renderHoje();
     const foco = screen.getByText("Foco do dia").closest('[class*="rounded"]') as HTMLElement;
     expect(within(foco).getByText("Mariana Teste da Silva Pereira")).toBeTruthy();
-    expect(within(foco).getByText("Adesão caiu (41% na semana)")).toBeTruthy();
+    expect(within(foco).getByText("VRI baixo (treino 41% na semana)")).toBeTruthy();
     fireEvent.click(within(foco).getByRole("button", { name: /^Preparar retorno/ }));
     expect(screen.getByTestId("where").textContent).toBe(`/pacientes/${id1}`);
     fireEvent.click(within(foco).getByRole("button", { name: /^Chamar no app/ }));

@@ -21,7 +21,7 @@ export function MedicationSummaryCard({ patientId, onOpen }: { patientId: string
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         {q.isLoading ? <Skeleton className="h-10 w-full" /> : active.length === 0 ? <p className="text-muted-foreground">Nenhum medicamento em uso na lista.{(d?.statements.length ?? 0) > 0 ? ` ${d?.statements.length} relato(s) esperando conferência.` : ""}</p> : (
-          <ul className="space-y-1">{active.slice(0, 4).map((i) => <li key={i.id} className="min-w-0 break-words"><strong>{i.name}</strong> · {versionText(i.current)}</li>)}</ul>
+          <ul className="space-y-1">{active.slice(0, 4).map((i) => <li key={i.id} className="min-w-0 break-words"><strong>{i.name}</strong> · {versionText(i.current)}{i.missing_last_date ? <span className="text-warning"> · pendência: sem data da última aplicação</span> : null}</li>)}</ul>
         )}
         {next ? <p className="break-words text-muted-foreground">Próxima aplicação: {next.item_name}, {dateBR(next.scheduled_on)}{next.state === "late" ? ` · ${lateText(next.days_late)}` : ""}{next.report?.status === "pending" ? " · paciente informou que aplicou" : ""}.</p> : null}
         {(d?.statements.length ?? 0) > 0 && active.length > 0 ? <p className="text-muted-foreground">{d?.statements.length} relato(s) esperando conferência.</p> : null}

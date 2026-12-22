@@ -234,6 +234,9 @@ export interface PatientDocument {
   file_size_bytes: number | null;
   uploaded_at: string;
   created_at: string;
+  /** Nome e data do exame (nulos no que foi enviado antes de o envio pedir). */
+  exam_name?: string | null;
+  exam_date?: string | null;
 }
 
 // Documento com o nome de quem enviou resolvido (professionals -> profiles) para a lista da web.

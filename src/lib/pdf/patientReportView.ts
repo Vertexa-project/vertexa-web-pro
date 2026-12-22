@@ -1,5 +1,6 @@
 // Visão do Relatório do paciente para o modelo novo do cliente (Quadro #3180, parte 2): números prontos para os painéis, gráficos e
 // notas. Puro e testável; tudo sai do JSON da RPC export_patient_report e das regras de dataRules (peso validado, cobertura, VRI).
+import type { AdherenceAreaRow } from "@/lib/domain/adherenceAreas";
 import type { ReportExportResponse } from "@/lib/api/report";
 import { methodLabel } from "@/lib/domain/anthropometry";
 import { muscleGroupLabelSafe, muscleStatusLabelSafe } from "@/lib/domain/reportLabels";
@@ -77,7 +78,11 @@ export interface PatientReportView {
   weightPoints: Array<{ date: string; weight: number; source: string }>;
   /** Pesagens do app + peso das avaliações clínicas (source "assessment"), igual à série dos PDFs de evolução e pontos. */
   weightSeries: Array<{ date: string; weight: number; source: string }>;
-  adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null; coverage: Coverage } | null;
+  adherence: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null; coverage: Coverage; calculatedAt?: string | null } | null;
+  /** Adesão por área no período (public.patient_adherence). */
+  areas?: AdherenceAreaRow[];
+  /** Peso atual (mesma função do painel e do app). */
+  currentKg?: number | null;
   fatCount: number;
   lastFat: { pct: number; method: string | null; date: string } | null;
   fatFirst: { pct: number; date: string } | null;
@@ -108,7 +113,7 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
 
   const weightPoints = arr(sec.weight)
     .map((x) => ({ date: day(x.measured_at), weight: toNum(x.weight_kg) as number, source: (x.source as string | null) ?? "app" }))
-    .filter((x) => x.date && Number.isFinite(x.weight));
+    .filter((x) => x.date && Number.isFinite(x.weight) && x.source !== "assessment");
   const assess = arr(sec.anthropometry).map((a) => ({ date: day(a.assessed_at), weight: toNum(a.weight), fat: toNum(a.body_fat_pct), method: (a.method as string | null) ?? null })).filter((a) => a.date).sort((a, b) => a.date.localeCompare(b.date));
   const fats = assess.filter((a) => a.fat != null);
   const lastFat = fats[fats.length - 1];
@@ -180,7 +185,9 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
       ...weightPoints,
       ...assess.filter((a) => a.weight != null && Number.isFinite(a.weight)).map((a) => ({ date: a.date, weight: a.weight as number, source: "assessment" })),
     ].sort((x, y) => x.date.localeCompare(y.date)),
-    adherence: a ? { score: toNum(a.score), level: (a.level as string | null) ?? null, streak: toNum(a.streak), weeklyRate: toNum(a.weekly_completion_rate), coverage: coverage(overall.daysWith, overall.days) } : null,
+    adherence: a ? { score: toNum(a.score), level: (a.level as string | null) ?? null, streak: toNum(a.streak), weeklyRate: toNum(a.weekly_completion_rate), coverage: coverage(overall.daysWith, overall.days), calculatedAt: (a.calculated_at as string | null) ?? null } : null,
+    areas: arr(a?.areas) as unknown as AdherenceAreaRow[],
+    currentKg: toNum((rpc.patient ?? {}).current_weight),
     fatCount: fats.length,
     fatFirst: fats[0] ? { pct: fats[0].fat as number, date: fats[0].date } : null,
     fatCheck: fatMethodCheck(assess.map((a) => ({ body_fat_pct: a.fat, method: a.method }))),

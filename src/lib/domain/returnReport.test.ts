@@ -97,7 +97,7 @@ describe("rascunho por regras (só o que está registrado)", () => {
     }), TODAY);
     expect(c.sections[3].items).toEqual(["Treino A — Peito e tríceps · 6 exercícios", "Cardio: Caminhada — 20 min · Leve · 3 vezes por semana"]);
     expect(c.sections[4].items).toEqual(["Café da manhã · 07:00: Ovos, Pão (400 kcal)", "Almoço (600 kcal)"]);
-    expect(c.sections[4].text).toContain("Total aproximado: 1.000 kcal por dia");
+    expect(c.sections[4].text).toContain("Total: 1.000 kcal/dia");
     expect(c.sections[5].items).toEqual(["Whey — 30 g · Pós-treino", "Creatina — 5 g (com água)"]);
     expect(supplementInUse({ name: "x", dose: null, timeLabel: null, kind: "supplement", startsOn: "2027-01-01", endsOn: null, notes: null }, TODAY)).toBe(false);
   });

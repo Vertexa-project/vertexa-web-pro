@@ -26,8 +26,9 @@ export function RetentionPage() {
     const ativos = list.filter((p) => p.snapshot?.status !== "inativo").length;
     const emRisco = list.filter((p) => p.snapshot?.status === "em_risco").length;
     const stale = list.filter((p) => isStale(p.lastActivityAt)).length;
-    const rates = list.map((p) => p.snapshot?.weekly_completion_rate ?? 0);
-    const adesaoMedia = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : 0;
+    // sem plano ou sem registro não entra como 0%
+    const rates = list.map((p) => p.snapshot?.weekly_completion_rate).filter((x): x is number => x != null);
+    const adesaoMedia = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
     return { ativos, emRisco, stale, adesaoMedia };
   }, [data]);
 
@@ -52,7 +53,7 @@ export function RetentionPage() {
             <StatCard icon={Activity} label="Pacientes ativos" value={stats.ativos} tone="primary" />
             <StatCard icon={AlertTriangle} label="Em risco" value={stats.emRisco} tone="destructive" />
             <StatCard icon={CalendarOff} label="Sem atividade (7d)" value={stats.stale} tone="warning" />
-            <StatCard icon={Gauge} label="Adesão média" value={`${stats.adesaoMedia}%`} tone="success" />
+            <StatCard icon={Gauge} label="Adesão ao treino" value={stats.adesaoMedia == null ? "não registrado" : `${stats.adesaoMedia}%`} tone="success" />
           </div>
 
           <RetentionPanel patients={data ?? []} onNavigate={navigate} />

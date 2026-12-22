@@ -24,7 +24,7 @@ const wrap = () => render(<QueryClientProvider client={new QueryClient({ default
 describe("DocumentsTab: tipo do documento", () => {
   it("relatório de progresso enviado NÃO vira Exame", async () => {
     const { container } = wrap();
-    await screen.findByText("Relatório de progresso.pdf");
+    await screen.findByText("Exame sem nome"); // exame antigo: nunca o nome do arquivo
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(["x"], "evolucao-ana-2026-11-12.pdf", { type: "application/pdf" });
     fireEvent.change(input, { target: { files: [file] } });
@@ -33,15 +33,31 @@ describe("DocumentsTab: tipo do documento", () => {
   });
   it("cada documento enviado tem seletor para o profissional trocar o tipo", async () => {
     wrap();
-    expect(await screen.findByRole("combobox", { name: /Tipo do documento Relatório de progresso/ })).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: /Tipo do documento Exame sem nome/ })).toBeInTheDocument();
   });
   it("celular (390 px): a coluna de botões do documento quebra linha e encolhe — não empurra 'Retirar do app' para fora da tela", async () => {
     wrap();
-    await screen.findByRole("combobox", { name: /Tipo do documento Relatório de progresso/ });
+    await screen.findByRole("combobox", { name: /Tipo do documento Exame sem nome/ });
     const actions = screen.getAllByTestId("doc-actions")[0];
     expect(actions.className).toContain("flex-wrap");
     expect(actions.className).toContain("min-w-0");
     expect(actions.className).not.toContain("shrink-0"); // shrink-0 + flex-wrap fazia a coluna passar da borda (right=413 em 390 px)
     expect(screen.getAllByTestId("doc-row")[0].className).toContain("flex-wrap");
+  });
+  it("exame pede nome e data antes de subir; data futura não envia", async () => {
+    api.upload.mockClear();
+    const { container } = wrap();
+    await screen.findByText("Exame sem nome");
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["x"], "hemograma-exame.pdf", { type: "application/pdf" })] } });
+    const enviar = await screen.findByRole("button", { name: "Enviar exame" });
+    expect(api.upload).not.toHaveBeenCalled();
+    expect(enviar).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Nome do exame"), { target: { value: "Hemograma" } });
+    fireEvent.change(screen.getByLabelText("Data do exame"), { target: { value: "2099-01-01" } });
+    expect(enviar).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Data do exame"), { target: { value: "2026-01-05" } });
+    fireEvent.click(enviar);
+    await waitFor(() => expect(api.upload).toHaveBeenCalledWith(expect.objectContaining({ kind: "exam", title: "Hemograma", examName: "Hemograma", examDate: "2026-01-05" })));
   });
 });

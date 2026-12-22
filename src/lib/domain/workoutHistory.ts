@@ -1,6 +1,7 @@
 // Treino feito pelo paciente no app (Quadro #3118): o que a ficha mostra ao profissional, prescrito ao lado do feito.
 // Funções puras de texto; as contas e a junção vêm prontas do servidor (patient_workout_history).
 import { isoDateBRText } from "@/lib/domain/patientReminders";
+import { isForgottenSession } from "@/lib/pdf/dataRules";
 
 export interface PrescribedSets { sets: number | null; reps: number | string | null; load_kg: number | null }
 export interface DoneSet { set_index: number; weight_kg: number; reps_done: number }
@@ -60,7 +61,7 @@ export function setsDiffText(p: PrescribedSets | null, done: DoneSet[]): string 
 export function sessionTitle(s: HistorySession): string {
   return `${isoDateBRText(s.performed_on)} · ${s.workout_name?.trim() || "Treino"}`;
 }
-export const durationText = (min: number | null): string | null => (min && min > 0 ? `${min} min` : null);
+export const durationText = (min: number | null): string | null => (min && min > 0 ? `${min} min${isForgottenSession(min) ? " · esquecida aberta" : ""}` : null);
 
 /** Quantas séries e quantas notas a sessão tem (resumo da linha). */
 export function sessionSummary(s: HistorySession): string {

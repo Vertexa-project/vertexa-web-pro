@@ -31,6 +31,7 @@ export function ItemCard({ item, patientId, d }: { item: MedItem; patientId: str
       </div>
       <p className="break-words text-sm">{versionText(item.current)}</p>
       <p className="text-xs text-muted-foreground">{item.current ? `Receita versão ${item.current.version} · ${validityText(item.current.valid_from, item.current.valid_to)}` : "Sem receita registrada"}{item.current?.prescribed_by ? ` · por ${item.current.prescribed_by}` : ""}</p>
+      {item.missing_last_date ? <p className="break-words rounded-md border border-warning/40 p-2 text-sm text-warning" data-testid="med-missing-last">Pendência: sem data da última aplicação. Confirme a aplicação realizada para as próximas contarem dela.</p> : null}
       {item.status !== "active" && item.suspended_reason ? (
         <p className="break-words rounded-md bg-muted/60 p-2 text-sm">{item.status === "ended" ? "Encerrado" : "Suspenso"} em {dateBR(item.suspended_at)}{item.suspended_by ? ` por ${item.suspended_by}` : ""}. Motivo: {item.suspended_reason}</p>
       ) : null}

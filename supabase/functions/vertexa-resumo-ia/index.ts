@@ -4,6 +4,7 @@
 // Só quem tem acesso clínico ao paciente gera (Recepção/Financeiro/Estoque não; a RLS e vertexa_ai_can_access_patient conferem).
 // A função só LÊ dados do paciente com o JWT do usuário e grava o resumo pela RPC save_patient_ai_summary (service_role).
 // Não grava dado clínico, não envia mensagem. Sem OPENAI_API_KEY = modo demonstração (monta dos dados reais, sem inventar nada).
+import { weightMap } from "../_shared/currentWeight.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@1.9.1";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
@@ -81,10 +82,11 @@ Deno.serve(async (req: Request) => {
   lastQ = preId ? lastQ.eq("pre_consulta_id", preId) : lastQ.is("pre_consulta_id", null);
   const lastP = lastQ.maybeSingle();
   const patP = user.from("patients").select("id, goal, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle();
+  const curP = user.rpc("patient_current_weights", { p_ids: [patientId] }).then((r) => r);
   const preP = kind === "pre_consulta"
     ? Promise.all([
       user.from("pre_consultas").select("id, status, questions, answers, sent_at, answered_at, area_escolhida").eq("id", preId).eq("patient_id", patientId).maybeSingle(),
-      user.from("pre_consulta_files").select("document_id, created_at, doc:patient_documents ( title, file_path, mime_type )").eq("pre_consulta_id", preId).order("created_at", { ascending: true }).limit(MAX_FILES),
+      user.from("pre_consulta_files").select("document_id, created_at, doc:patient_documents ( exam_name, file_path, mime_type )").eq("pre_consulta_id", preId).order("created_at", { ascending: true }).limit(MAX_FILES),
     ])
     : null;
   const retP = kind === "retorno"
@@ -93,7 +95,7 @@ Deno.serve(async (req: Request) => {
         .eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null)
         .order("finalized_at", { ascending: false }).limit(3),
       user.from("exam_orders").select("id, title, created_at, items:exam_order_items ( name, status )").eq("patient_id", patientId).order("created_at", { ascending: false }).limit(3),
-      user.from("weight_logs").select("weight_kg, measured_at").eq("patient_id", patientId).order("measured_at", { ascending: false }).limit(12),
+      user.from("weight_logs").select("weight_kg, measured_at").eq("patient_id", patientId).in("review_status", ["ok", "approved"]).order("measured_at", { ascending: false }).limit(12),
     ])
     : null;
   // Evita aviso de promessa rejeitada sem dono quando a checagem recusa antes.
@@ -123,6 +125,8 @@ Deno.serve(async (req: Request) => {
   const { data: pat } = await patP;
   if (!pat) return jsonResponse({ error: "sem_acesso" }, 403);
   const basics = basicsOf(pat as Row);
+  const cur = await curP;
+  if (!cur.error) basics.currentWeight = weightMap(cur.data).get(patientId)?.kg ?? null;
   let set: FactSet;
 
   if (kind === "pre_consulta") {
@@ -130,7 +134,7 @@ Deno.serve(async (req: Request) => {
     if (!pc) return jsonResponse({ error: "not_found" }, 404);
     const files: ExamFile[] = await Promise.all(((fileRows ?? []) as Row[]).filter((f) => f.doc).map(async (f): Promise<ExamFile> => {
       const path = String(f.doc.file_path);
-      const base = { id: String(f.document_id), title: f.doc.title ?? null };
+      const base = { id: String(f.document_id), title: f.doc.exam_name?.trim() || "Exame sem nome" };
       if (!new RegExp(`^${patientId}/[A-Za-z0-9._/-]{1,200}$`).test(path)) return { ...base, isImage: false, pages: null };
       const { data: blob } = await user.storage.from(BUCKET).download(path);
       if (!blob) return { ...base, isImage: false, pages: null };

@@ -48,13 +48,16 @@ export interface FactsInput {
   encounter: Obj | null;
   docs: Obj[];
   notes: string;
+  /** Peso atual pela função única do banco; undefined = não veio (usa avaliação/ficha). */
+  currentWeight?: { kg: number; at: string | null } | null;
   now?: Date;
 }
 
 export function buildFacts(i: FactsInput): PlanFacts {
   const now = i.now ?? new Date();
-  const aWeight = num(i.assessment?.weight);
-  const weightKg = aWeight ?? num(i.patient.current_weight);
+  const db = i.currentWeight;
+  const aWeight = db === undefined ? num(i.assessment?.weight) : null;
+  const weightKg = db !== undefined ? db?.kg ?? null : aWeight ?? num(i.patient.current_weight);
   const notes = String(i.notes ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
   const goal = typeof i.patient.goal === "string" && i.patient.goal.trim() ? i.patient.goal.trim() : null;
   return {
@@ -62,13 +65,13 @@ export function buildFacts(i: FactsInput): PlanFacts {
     ageYears: ageFrom(i.patient.birth_date as string | null, now),
     heightCm: num(i.patient.height_cm),
     weightKg,
-    weightSource: aWeight != null ? `avaliação corporal de ${brDate(String(i.assessment?.assessed_at ?? "")) ?? "data não informada"}` : weightKg != null ? "peso atual da ficha" : null,
+    weightSource: db?.at ? `última medida válida de ${brDate(db.at)}` : aWeight != null ? `avaliação corporal de ${brDate(String(i.assessment?.assessed_at ?? "")) ?? "data não informada"}` : weightKg != null ? "peso atual da ficha" : null,
     bodyFatPct: num(i.assessment?.body_fat_pct),
     goal,
     targetWeightKg: num(i.patient.target_weight),
     clinicalText: [flattenFields(i.encounter?.final_fields), goal ?? "", notes].filter(Boolean).join("\n"),
     encounterAt: brDate(i.encounter?.finalized_at as string | null),
-    examTitles: i.docs.map((d) => String(d.title ?? "").trim()).filter(Boolean).slice(0, 20),
+    examTitles: i.docs.map((d) => String(d.exam_name ?? "").trim() || "Exame sem nome").slice(0, 20),
     notes,
   };
 }

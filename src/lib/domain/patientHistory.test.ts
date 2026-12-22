@@ -71,7 +71,7 @@ describe("mapeamento de tipos", () => {
     expect(i).toMatchObject({ type: "exame", title: "Pedido de exames", summary: "Glicemia, TSH · 1 de 2 recebidos", action: null });
   });
   it("arquivo enviado: exame vira Exames, o resto Documentos; abre pelo caminho do arquivo", () => {
-    const f = { id: "f1", patient_id: "p", uploaded_by_role: "professional" as const, uploaded_by_professional_id: null, kind: "exam", title: "Hemograma", file_path: "p/a.pdf", mime_type: null, file_size_bytes: null, uploaded_at: "2026-12-05T10:00:00Z", created_at: "2026-12-05T10:00:00Z", uploaded_by_name: "Dr. Teste" };
+    const f = { id: "f1", patient_id: "p", uploaded_by_role: "professional" as const, uploaded_by_professional_id: null, kind: "exam", title: "arquivo-123.pdf", exam_name: "Hemograma", file_path: "p/a.pdf", mime_type: null, file_size_bytes: null, uploaded_at: "2026-12-05T10:00:00Z", created_at: "2026-12-05T10:00:00Z", uploaded_by_name: "Dr. Teste" };
     expect(fileItem(f)).toMatchObject({ type: "exame", title: "Hemograma", summary: "Exame enviado · por Dr. Teste", action: { kind: "file", filePath: "p/a.pdf" } });
     expect(fileItem({ ...f, kind: "other", title: null, uploaded_by_role: "patient", uploaded_by_name: null })).toMatchObject({ type: "arquivo", title: "Arquivo enviado", summary: "Arquivo enviado · por Paciente" });
   });

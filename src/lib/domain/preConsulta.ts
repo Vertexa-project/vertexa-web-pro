@@ -25,7 +25,7 @@ export interface PreConsultaRow {
   canceled_at: string | null;
 }
 
-export interface PreConsultaFile { document_id: string; title: string | null; file_path: string; mime_type: string | null }
+export interface PreConsultaFile { document_id: string; title: string | null; file_path: string; mime_type: string | null; exam_name?: string | null; exam_date?: string | null }
 
 export const DEFAULT_QUESTIONS: PreConsultaQuestion[] = [
   { id: "objetivo", label: "Qual é o seu principal objetivo com o acompanhamento?", type: "long" },

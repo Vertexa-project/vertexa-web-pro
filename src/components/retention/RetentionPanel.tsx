@@ -52,7 +52,8 @@ export function RetentionPanel({
 
     const byProf = new Map<string, { id: string; name: string; type: string; total: number; sum: number }>();
     patients.forEach((p) => {
-      const rate = p.snapshot?.weekly_completion_rate ?? 0;
+      const rate = p.snapshot?.weekly_completion_rate;
+      if (rate == null) return; // sem plano ou sem registro não puxa a média para 0
       p.professionals.forEach((pr) => {
         const cur = byProf.get(pr.id) ?? {
           id: pr.id,
@@ -129,7 +130,7 @@ export function RetentionPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle>Adesão por profissional</CardTitle>
+          <CardTitle>Adesão ao treino por profissional</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {view.professionals.length === 0 ? (
