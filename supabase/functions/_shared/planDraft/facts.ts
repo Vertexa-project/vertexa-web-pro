@@ -1,5 +1,6 @@
 // Monta os "fatos" da ficha a partir das linhas lidas com o JWT do profissional (RLS). Sem I/O.
 import type { PlanFacts } from "./types.ts";
+import { safeFields, type SafeSection } from "../clinical/hypothesis.ts";
 
 type Obj = Record<string, unknown>;
 
@@ -42,6 +43,11 @@ export function flattenFields(fields: unknown): string {
   return out.join("\n").slice(0, 8000);
 }
 
+const sectionsOf = (encounter: Obj | null): SafeSection[] => {
+  const s = (encounter?.template_snapshot as Obj | undefined)?.sections;
+  return Array.isArray(s) ? (s as SafeSection[]) : [];
+};
+
 export interface FactsInput {
   patient: Obj;
   assessment: Obj | null;
@@ -67,6 +73,7 @@ export function buildFacts(i: FactsInput): PlanFacts {
     goal,
     targetWeightKg: num(i.patient.target_weight),
     clinicalText: [flattenFields(i.encounter?.final_fields), goal ?? "", notes].filter(Boolean).join("\n"),
+    promptText: [flattenFields(safeFields(sectionsOf(i.encounter), (i.encounter?.final_fields ?? {}) as Obj)), goal ?? "", notes].filter(Boolean).join("\n"),
     encounterAt: brDate(i.encounter?.finalized_at as string | null),
     examTitles: i.docs.map((d) => String(d.title ?? "").trim()).filter(Boolean).slice(0, 20),
     notes,

@@ -95,10 +95,14 @@ Deno.serve(async (req: Request) => {
     ...((wl ?? []) as Row[]).filter((w) => w.review_status !== "rejected" && w.review_status !== "pending").map((w) => ({ date: String(w.measured_at ?? ""), weight: Number(w.weight_kg), source: String(w.source ?? "app") })),
     ...((ba ?? []) as Row[]).filter((a) => a.weight != null).map((a) => ({ date: String(a.assessed_at ?? ""), weight: Number(a.weight), source: "assessment" })),
   ].filter((w) => /^\d{4}-\d{2}-\d{2}/.test(w.date) && Number.isFinite(w.weight) && w.weight > 0);
+  // só as hipóteses marcadas "visível ao paciente" (antes da migração a tabela não existe: nenhuma)
+  const { data: hyp } = enc
+    ? await user.from("clinical_encounter_items").select("text").eq("encounter_id", enc.id).eq("kind", "hipotese").eq("patient_visible", true).order("position", { ascending: true })
+    : { data: null };
   const ctx = examContext(encFields, {
     goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null,
     validatedWeight: lastValidatedWeight(weighings),
-  });
+  }, ((hyp ?? []) as Row[]).map((h) => String(h.text)));
 
   const key = aiKey();
   const ask: AskModel | null = key ? (system, userPrompt) => openaiJustification(key, system, userPrompt) : null;

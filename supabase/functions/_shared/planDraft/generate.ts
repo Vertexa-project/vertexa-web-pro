@@ -72,7 +72,7 @@ export function buildUserPrompt(kind: PlanKind, facts: PlanFacts, type: PatientT
       objetivo: facts.goal, peso_meta_kg: facts.targetWeightKg, exames_anexados: facts.examTitles.length,
     },
     restricoes_detectadas: restrictions,
-    prontuario_e_observacoes: facts.clinicalText.slice(0, 6000),
+    prontuario_e_observacoes: (facts.promptText ?? facts.clinicalText).slice(0, 6000),
   };
   if (kind === "dieta") payload.meta_calorica_kcal = extras.targetKcal ?? null;
   else payload.biblioteca_de_exercicios = (extras.library ?? []).map((e) => `${e.name} (${e.group_key})`);
