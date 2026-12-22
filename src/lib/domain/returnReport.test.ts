@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildReturnReportDraft, latestWeightKg, refreshDraftMeasures, DEFAULT_MILESTONES, MARCO_TITLE, milestoneDueIso, milestoneRows, normalizeContent, normalizeMilestones, normalizeSavedMilestones,
-  returnReportFileName, sectionIsEmpty, supplementInUse, validateForIssue, type ReturnReportSource,
+  returnReportFileName, sectionIsEmpty, stripHiddenHypotheses, supplementInUse, validateForIssue, type ReturnReportSource,
 } from "./returnReport";
 
 const TODAY = "2026-12-09";
@@ -79,10 +79,22 @@ describe("rascunho por regras (só o que está registrado)", () => {
     ]);
     expect(e.text).toBe("Exame físico sem alterações");
   });
-  it("condutas vêm do plano, da medicação e das hipóteses registrados no atendimento", () => {
+  it("condutas vêm do plano e da medicação; hipótese do prontuário não vai para o paciente (Quadro #3428)", () => {
     const c = buildReturnReportDraft(base({ facts: { "Plano e condutas": ["Manter dieta atual"], Medicações: ["Vitamina D 2000 UI"], Hipóteses: ["Sobrepeso"] } }), TODAY);
     expect(c.sections[2].items).toEqual(["Manter dieta atual", "Vitamina D 2000 UI"]);
-    expect(c.sections[2].text).toBe("Sobrepeso");
+    expect(c.sections[2].text).toBe("");
+    expect(JSON.stringify(c)).not.toContain("Sobrepeso");
+  });
+  it("só a hipótese marcada como visível ao paciente entra", () => {
+    const c = buildReturnReportDraft(base({ facts: { Hipóteses: ["Oculta"] }, visibleHypotheses: ["Resistência à insulina"] }), TODAY);
+    expect(c.sections[2].text).toBe("Resistência à insulina");
+    expect(JSON.stringify(c)).not.toContain("Oculta");
+  });
+  it("rascunho antigo perde o parágrafo de hipótese e mantém o que o profissional escreveu", () => {
+    const old = buildReturnReportDraft(base({ visibleHypotheses: ["Hipóteses diagnósticas: Sobrepeso", "Volte com o diário."] }), TODAY);
+    const out = stripHiddenHypotheses(old, ["Hipóteses diagnósticas:  Sobrepeso"]);
+    expect(out.sections[2].text).toBe("Volte com o diário.");
+    expect(stripHiddenHypotheses(out, ["outra"])).toBe(out);
   });
   it("treino, alimentação e suplementação atuais; suplemento fora da vigência e medicação não entram", () => {
     const c = buildReturnReportDraft(base({

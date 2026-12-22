@@ -21,6 +21,8 @@ export interface PlanFacts {
   targetWeightKg: number | null;
   /** Texto do prontuário finalizado + observações do profissional (só para detectar restrições; não vai ao log). */
   clinicalText: string;
+  /** O mesmo texto sem hipóteses: é o que vai ao modelo, que escreve o plano entregue ao paciente (Quadro #3428). */
+  promptText?: string;
   /** Rótulos dos campos do prontuário que existiam (para a lista "o que usei"). */
   encounterAt: string | null;
   examTitles: string[];

@@ -94,6 +94,10 @@ export interface ReturnReportSource {
   nutrition: { title: string; meals: MealInput[] } | null;
   supplements: SupplementInput[];
   periodFrom: string | null;
+  /** Só as hipóteses do fechamento marcadas "visível ao paciente" (Quadro #3428). */
+  visibleHypotheses?: string[];
+  /** Linhas de hipótese do prontuário que rascunhos antigos traziam: saem do rascunho salvo. */
+  hiddenHypotheses?: string[];
 }
 
 const num = (n: number, d = 1): string => formatNumber(Math.round(n * 10 ** d) / 10 ** d, d);
@@ -133,7 +137,8 @@ function exames(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
 
 function condutas(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
   const items = [...(s.facts["Plano e condutas"] ?? []), ...(s.facts.Medicações ?? [])];
-  return { text: (s.facts.Hipóteses ?? []).join("\n\n"), items };
+  // Hipótese do prontuário não vai para o paciente; só a marcada como visível (Quadro #3428).
+  return { text: (s.visibleHypotheses ?? []).join("\n\n"), items };
 }
 
 function treino(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
@@ -293,6 +298,21 @@ export function refreshDraftMeasures(draft: ReturnReportContent, fresh: ReturnRe
       if (!used.has(p) && !sec.items.some((x) => measurePrefix(x) === p)) { items.push(it); changed = true; }
     }
     return { ...sec, items };
+  });
+  return changed ? { ...draft, sections } : draft;
+}
+
+/** Rascunho salvo antes do Quadro #3428 trazia as hipóteses no texto de "O que ficou decidido": tira os parágrafos iguais aos do prontuário. */
+export function stripHiddenHypotheses(draft: ReturnReportContent, hidden: readonly string[]): ReturnReportContent {
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  const block = new Set(hidden.map(norm).filter(Boolean));
+  let changed = false;
+  const sections = draft.sections.map((sec) => {
+    const parts = sec.text.split(/\n\s*\n/);
+    const kept = parts.filter((p) => !block.has(norm(p)));
+    if (kept.length === parts.length) return sec;
+    changed = true;
+    return { ...sec, text: kept.join("\n\n") };
   });
   return changed ? { ...draft, sections } : draft;
 }

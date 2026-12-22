@@ -9,6 +9,8 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Textarea } from "@/components/ui/textarea";
 import { clinicalKeys, useAgreementSends, useVersions } from "@/hooks/useClinical";
 import { addAddendum, clinicalErrorMessage, type Encounter, type EncounterPeople, purgeAudio, sendAgreements } from "@/lib/api/clinical";
+import { getClosing } from "@/lib/api/closing";
+import { closingAsRecord } from "@/lib/domain/closing";
 import { agreementsDraft } from "@/lib/clinical/agreements";
 import { formatDateTimeBr } from "@/lib/clinical/display";
 import { buildEncounterPdfData } from "@/lib/clinical/pdfModel";
@@ -42,12 +44,14 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
     try {
       const { downloadEncounterReport } = await import("@/lib/pdf/generateEncounterReport");
       const addenda = people?.addenda ?? [];
+      // Fechamento estruturado (#3428), quando houver; sem a opção ou sem a tabela, o PDF sai como antes.
+      const extra = await getClosing(encounter.id).then(closingAsRecord).catch(() => null);
       await downloadEncounterReport(
         buildEncounterPdfData({
           patientName,
           clinicName,
-          sections: encounter.template_snapshot.sections,
-          fields,
+          sections: extra ? [...encounter.template_snapshot.sections, extra.section] : encounter.template_snapshot.sections,
+          fields: extra ? { ...fields, ...extra.fields } : fields,
           people,
           startedAt: encounter.started_at,
           finalizedAt: encounter.finalized_at,

@@ -6,6 +6,7 @@ import { Bell, Building2, CalendarDays, CreditCard, Monitor, Moon, ShieldCheck, 
 import { OwnAvatarControl } from "@/components/avatar/OwnAvatarControl";
 import { GoogleCalendarConnection } from "@/components/calendar/GoogleCalendarConnection";
 import { CommSettingsRow } from "@/components/settings/CommSettingsRow";
+import { ClinicFeaturesCard } from "@/components/settings/ClinicFeaturesCard";
 import { ClinicBrandRow } from "@/components/settings/ClinicBrandRow";
 import { PatientExportsAudit } from "@/components/settings/PatientExportsAudit";
 import { RoutineSettingsCard } from "@/components/routine/RoutineSettingsCard";
@@ -393,6 +394,8 @@ export function SettingsPage() {
           </SettingRow>
         </SectionCard>
       </div>
+
+      {isClinicAdmin ? <ClinicFeaturesCard clinicId={professional?.clinicId ?? null} /> : null}
 
       {isClinicAdmin ? <RoutineSettingsCard clinicId={professional?.clinicId ?? null} /> : null}
 

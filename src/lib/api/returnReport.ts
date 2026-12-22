@@ -12,6 +12,7 @@ import {
 import {
   retornoFacts, type DocInput, type EncounterInput, type OrderInput, type WeightInput,
 } from "../../../supabase/functions/_shared/resumo/facts";
+import { withoutHypotheses } from "../../../supabase/functions/_shared/clinical/hypothesis";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -99,11 +100,19 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   const latestKg = summarizeWeight(weights, p).current; // a mesma conta do painel
   const inPeriod = weights.filter((w) => !from || w.date.slice(0, 10) >= from).map((w) => ({ kg: Number(w.weight), at: w.date }));
   const wInputs: WeightInput[] = inPeriod.map((w) => ({ kg: w.kg, at: w.at }));
-  const set = retornoFacts({ goal: p.goal ?? null, currentWeight: p.current_weight ?? null, targetWeight: p.target_weight ?? null, heightCm: p.height_cm ?? null }, encounters, docInputs, orderInputs, wInputs);
+  const basics = { goal: p.goal ?? null, currentWeight: p.current_weight ?? null, targetWeight: p.target_weight ?? null, heightCm: p.height_cm ?? null };
+  // Hipótese não entra no relatório do paciente (Quadro #3428): os campos saem antes de montar os fatos.
+  const set = retornoFacts(basics, encounters.map((e) => ({ ...e, sections: withoutHypotheses(e.sections) })), docInputs, orderInputs, wInputs);
+  const hiddenHypotheses = retornoFacts(basics, encounters, [], [], []).facts.filter((f) => f.topic === "Hipóteses").map((f) => f.text);
+  // Antes da migração a tabela não existe: o erro vira "nenhuma visível".
+  const hyp = encIds.length
+    ? await supabase.from("clinical_encounter_items").select("text, position").in("encounter_id", encIds).eq("kind", "hipotese").eq("patient_visible", true).order("position", { ascending: true })
+    : null;
+  const visibleHypotheses = ((hyp?.data ?? []) as Row[]).map((h) => String(h.text));
   const facts: ReturnReportSource["facts"] = {};
   for (const f of set.facts) {
     const t = f.topic as keyof ReturnReportSource["facts"];
-    if (["Achados", "Hipóteses", "Plano e condutas", "Medicações", "Exames pedidos"].includes(t)) (facts[t] ??= []).push(f.text);
+    if (["Achados", "Plano e condutas", "Medicações", "Exames pedidos"].includes(t)) (facts[t] ??= []).push(f.text);
   }
 
   const exams = orderRows.flatMap((o) => ((o.items ?? []) as Row[]).map((i) => ({ name: String(i.name), status: String(i.status), orderDate: asDate(o.created_at) })))
@@ -113,7 +122,7 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   return {
     patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg,
     targetKg: p.target_weight != null ? Number(p.target_weight) : null, heightCm: p.height_cm != null ? Number(p.height_cm) : null,
-    weights: inPeriod, exams, examDocs, facts, periodFrom,
+    weights: inPeriod, exams, examDocs, facts, periodFrom, visibleHypotheses, hiddenHypotheses,
     workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,
     nutrition: nutrition ? { title: nutrition.title, meals: nutrition.meals.map((m) => ({ name: m.name, time: m.time, items: m.items ?? [], calories: m.calories })) } : null,
     supplements: supps.map((s) => ({ name: s.name, dose: s.dose, timeLabel: s.time_label, kind: s.kind ?? null, startsOn: s.starts_on ?? null, endsOn: s.ends_on ?? null, notes: s.notes ?? null })),

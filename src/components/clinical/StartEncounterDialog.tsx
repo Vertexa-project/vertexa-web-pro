@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDisciplinesList } from "@/hooks/useDisciplines";
 import { useStartOptions } from "@/hooks/useClinicalTemplates";
-import { clinicalErrorMessage, startEncounter } from "@/lib/api/clinical";
+import { clinicalErrorMessage, linkAppointment, startEncounter } from "@/lib/api/clinical";
 import type { TemplateKind } from "@/lib/api/clinicalTemplates";
 import { formatDateBr } from "@/lib/clinical/display";
 import { reusableSummary, templatesForKind } from "@/lib/clinical/startChoice";
@@ -15,7 +15,7 @@ import { KIND_LABEL, ORIGIN_LABEL } from "@/lib/clinical/templateDraft";
 
 const BLANK = "__blank__";
 
-export function StartEncounterDialog({ patientId, open, onOpenChange }: { patientId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function StartEncounterDialog({ patientId, open, onOpenChange, appointmentId }: { patientId: string; open: boolean; onOpenChange: (o: boolean) => void; appointmentId?: string }) {
   const navigate = useNavigate();
   const opts = useStartOptions(patientId, open);
   const disciplines = useDisciplinesList();
@@ -52,6 +52,8 @@ export function StartEncounterDialog({ patientId, open, onOpenChange }: { patien
         templateId: choice === BLANK ? null : choice,
         reuse: canReuse && reuse,
       });
+      // Se a ligação falhar o atendimento já existe: abre assim mesmo (a pendência continua no Hoje).
+      if (appointmentId) await linkAppointment(id, appointmentId).catch(() => undefined);
       onOpenChange(false);
       navigate(`/pacientes/${patientId}/atendimento/${id}`);
     } catch (e) {

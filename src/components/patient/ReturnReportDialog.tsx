@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { useIssueReturnReport, useReturnReportSource, useReturnReportState, useSaveReturnReport } from "@/hooks/useReturnReport";
-import { refreshDraftMeasures,
+import { refreshDraftMeasures, stripHiddenHypotheses,
   buildReturnReportDraft, DEFAULT_MILESTONES, MARCO_KINDS, MARCO_TITLE, MAX_MILESTONES, MAX_WEEKS, milestoneDueIso, normalizeContent, normalizeMilestones,
   returnReportErrorMessage, returnReportFileName, returnReportTitle, SECTION_META, tidyContent, validateForIssue, weeksLabel,
   type ReportMilestone, type ReturnReportContent,
@@ -81,7 +81,7 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
     if (!open) { refreshedFor.current = null; return; }
     if (!draft || !content || !sourceQ.data || refreshedFor.current === draft.id) return;
     refreshedFor.current = draft.id;
-    setContent((c) => (c ? refreshDraftMeasures(c, buildReturnReportDraft(sourceQ.data!, today)) : c));
+    setContent((c) => (c ? stripHiddenHypotheses(refreshDraftMeasures(c, buildReturnReportDraft(sourceQ.data!, today)), sourceQ.data!.hiddenHypotheses ?? []) : c));
   }, [open, draft, content, sourceQ.data, today]);
 
   const clean = useMemo(() => (content ? tidyContent(content) : null), [content]);

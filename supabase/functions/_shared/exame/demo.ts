@@ -6,13 +6,12 @@ import { MAX_JUSTIFICATION, type ExamContext, type ExamFact, type ExamJustificat
 const byId = (facts: ExamFact[], id: string): string | null => facts.find((f) => f.id === id)?.text ?? null;
 const sentence = (s: string): string => (/[.!?…]$/.test(s) ? s : `${s}.`);
 
-export const NO_CONTEXT_NOTE = "Não há impressão clínica nem hipóteses registradas no atendimento. Escrevi só com a justificativa do modelo; complete antes de emitir.";
+export const NO_CONTEXT_NOTE = "Hipóteses do prontuário só entram quando marcadas como visíveis ao paciente. Complete a justificativa antes de emitir.";
 
 /** Frase com os dados do atendimento (só o que existe). Vazia se não houver nenhum. */
 export function contextSentence(ctx: ExamContext): string {
   const parts: string[] = [];
-  const imp = byId(ctx.facts, "impressao"), hip = byId(ctx.facts, "hipoteses");
-  if (imp) parts.push(`impressão clínica: ${imp}`);
+  const hip = byId(ctx.facts, "hipoteses");
   if (hip) parts.push(`hipóteses diagnósticas: ${hip}`);
   const q = byId(ctx.facts, "queixa"); if (q) parts.push(`queixa principal: ${q}`);
   const obj = byId(ctx.facts, "objetivo"); if (obj) parts.push(`objetivo: ${obj}`);
@@ -25,7 +24,7 @@ export function contextSentence(ctx: ExamContext): string {
 
 export function buildDemoJustification(t: ExamTemplateInput, ctx: ExamContext): ExamJustification {
   const base = t.baseJustification.trim() ? sentence(t.baseJustification.trim()) : `Exame solicitado (${t.title}) no acompanhamento clínico do paciente.`;
-  const clinical = ctx.facts.some((f) => f.id === "impressao" || f.id === "hipoteses");
+  const clinical = ctx.facts.some((f) => f.id === "hipoteses");
   const extra = contextSentence(ctx);
   const text = clip(extra ? `${base} ${extra}` : base, MAX_JUSTIFICATION - 1);
   return { templateId: t.id, text, mode: "demo", notes: clinical ? [] : [NO_CONTEXT_NOTE] };

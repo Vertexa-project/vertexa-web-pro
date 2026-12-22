@@ -45,8 +45,6 @@ export const noTrailingPunct = (t: string): string => t.replace(/[\s.;,:]+$/u, "
 
 /** Campos do prontuário que viram fato, na ordem em que aparecem na justificativa. Procura por seção + campo (modelos padrão da Vertexa). */
 const WANTED: Array<{ id: string; label: string; keys: string[]; max: number; unit?: string }> = [
-  { id: "impressao", label: "Impressão clínica", keys: ["avaliacao.impressao_clinica", "avaliacao.avaliacao_hipoteses"], max: 600 },
-  { id: "hipoteses", label: "Hipóteses diagnósticas", keys: ["avaliacao.hipoteses_diagnosticas"], max: 600 },
   { id: "queixa", label: "Queixa principal", keys: ["historia.queixa_principal", "queixa_principal.queixa_principal"], max: 300 },
   { id: "objetivo", label: "Objetivo", keys: ["historia.objetivo_principal", "identificacao.objetivo", "objetivo.objetivo_principal"], max: 300 },
   { id: "peso", label: "Peso", keys: ["exame_fisico.peso"], max: 20, unit: "kg" },
@@ -69,8 +67,11 @@ function findValue(enc: EncounterFields, keys: string[]): string | null {
   return null;
 }
 
-export function examContext(enc: EncounterFields | null, patient: PatientBasics | null): ExamContext {
+export function examContext(enc: EncounterFields | null, patient: PatientBasics | null, visibleHypotheses: string[] = []): ExamContext {
   const facts: ExamFact[] = [];
+  // O pedido vai para a mão do paciente: hipótese do prontuário não entra, só a marcada "visível ao paciente" (Quadro #3428).
+  const visible = visibleHypotheses.map(oneLine).filter(Boolean).join("; ");
+  if (visible) facts.push({ id: "hipoteses", label: "Hipóteses diagnósticas", text: noTrailingPunct(clip(visible, 600)) });
   if (enc) {
     for (const w of WANTED) {
       const raw = findValue(enc, w.keys);

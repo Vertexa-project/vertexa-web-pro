@@ -11,6 +11,7 @@ vi.mock("@/hooks/useAppointments", () => ({ useAgenda: () => ({ items: [], isLoa
 vi.mock("@/hooks/useSecretary", () => ({ useSecretaryQueue: () => ({ data: null }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: null }), useCurrentProfessionalName: () => ({ data: "Dra. Ana" }) }));
 vi.mock("@/components/dashboard/TodayAgenda", () => ({ TodayAgenda: () => null }));
+vi.mock("@/components/dashboard/OutcomePendingCard", () => ({ OutcomePendingCard: () => null }));
 vi.mock("@/components/secretary/SecretaryCard", () => ({ SecretaryCard: () => null }));
 vi.mock("@/components/dashboard/AdherenceChart", () => ({ AdherenceChart: () => null }));
 

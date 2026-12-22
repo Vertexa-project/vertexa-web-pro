@@ -93,6 +93,9 @@ const ERROR_TEXT: Record<string, string> = {
   ENCOUNTER_NOT_READY: "Termine a gravação e o processamento antes de finalizar.",
   INVALID_VALUE: "O valor não combina com o campo (número, escolha ou sim/não).",
   TEMPLATE_NOT_FOUND: "Esse modelo não está mais disponível. Escolha outro.",
+  RETURN_REQUIRED: "Para finalizar, informe o prazo de retorno: 30, 60, 90 dias ou uma data a partir de hoje.",
+  EXAMS_REQUIRED: "Para finalizar, faça o pedido de exames ou marque “Nenhum exame”.",
+  INVALID_RETURN: "O prazo de retorno precisa ser 30, 60, 90 dias ou uma data de hoje até um ano.",
   REUSE_ONLY_RETURN: "Só dá para reaproveitar a consulta anterior em um retorno com modelo.",
 };
 
@@ -270,3 +273,7 @@ export const transcribeChunk = (chunkId: string) => invokeFn<TranscribeResult>("
 export const structureEncounter = (encounterId: string) => invokeFn<StructureResult>("clinical-structure", { encounter_id: encounterId });
 export const purgeAudio = (body: { encounter_id?: string; now?: boolean }) =>
   invokeFn<{ purged: number; checked: number }>("clinical-audio-purge", body);
+
+/** Liga o atendimento à consulta da agenda (pendência antiga do Hoje; no mesmo dia o banco liga sozinho). */
+export const linkAppointment = (encounterId: string, appointmentId: string) =>
+  rpc<void>("clinical_link_appointment", { p_encounter: encounterId, p_appointment: appointmentId });

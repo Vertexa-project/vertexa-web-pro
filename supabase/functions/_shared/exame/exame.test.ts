@@ -31,7 +31,7 @@ describe("peso do pedido = última pesagem validada (Quadro #3180, D228)", () =>
     const peso = c.facts.filter((f) => f.id === "peso");
     expect(peso).toHaveLength(1);
     expect(peso[0]).toMatchObject({ label: "Peso (última pesagem validada)", text: "68,9 kg em 27/08/2026" });
-    expect(c.facts.map((f) => f.id)).toEqual(["impressao", "hipoteses", "peso", "pa"]);
+    expect(c.facts.map((f) => f.id)).toEqual(["peso", "pa"]);
     expect(JSON.stringify(c.facts)).not.toContain("78,4");
   });
   it("sem peso no atendimento, o validado entra no lugar do peso da ficha; sem validado, a ficha continua valendo", () => {
@@ -49,10 +49,10 @@ describe("peso do pedido = última pesagem validada (Quadro #3180, D228)", () =>
 });
 
 describe("fatos do atendimento", () => {
-  it("lê impressão, hipóteses, peso e pressão, com data e decimal em pt-BR", () => {
+  it("lê peso e pressão, com data e decimal em pt-BR; impressão e hipóteses do prontuário ficam fora (Quadro #3428)", () => {
     const c = examContext(enc(FIELDS), null);
     expect(c.encounterDate).toBe("05/12/2026");
-    expect(c.facts.map((f) => f.id)).toEqual(["impressao", "hipoteses", "peso", "pa"]);
+    expect(c.facts.map((f) => f.id)).toEqual(["peso", "pa"]);
     expect(c.facts.find((f) => f.id === "peso")?.text).toBe("81,5 kg");
   });
   it("ignora campo vazio ou 'não informado' e usa a ficha do paciente quando falta peso", () => {
@@ -69,20 +69,20 @@ describe("fatos do atendimento", () => {
     expect(examContext(null, null)).toEqual({ encounterDate: null, facts: [] });
   });
   it("acha o campo pelo id mesmo em modelo pessoal com outra seção", () => {
-    const e: EncounterFields = { date: null, sections: [{ id: "meu_bloco", fields: [{ id: "impressao_clinica" }] }], fields: { "meu_bloco.impressao_clinica": { value: "Palpitações aos esforços." } } };
+    const e: EncounterFields = { date: null, sections: [{ id: "meu_bloco", fields: [{ id: "queixa_principal" }] }], fields: { "meu_bloco.queixa_principal": { value: "Palpitações aos esforços." } } };
     expect(examContext(e, null).facts[0]?.text).toBe("Palpitações aos esforços");
   });
 });
 
 describe("justificativa em modo demonstração", () => {
-  const ctx = examContext(enc(FIELDS), null);
+  const ctx = examContext(enc(FIELDS), null, ["Resistência à insulina a investigar"]);
   it("junta a justificativa base com o que está registrado, sem inventar", () => {
     const j = buildDemoJustification(MAPA, ctx);
     expect(j.mode).toBe("demo");
     expect(j.text).toContain("Paciente em acompanhamento médico para controle de peso e redução do risco cardiometabólico.");
     expect(j.text).toContain("Dados do atendimento de 05/12/2026");
-    expect(j.text).toContain("impressão clínica: Sobrepeso com risco cardiometabólico aumentado;");
-    expect(j.text).toContain("hipóteses diagnósticas: Sobrepeso; resistência à insulina a investigar; medidas");
+    expect(j.text).not.toContain("Sobrepeso com risco");
+    expect(j.text).toContain("hipóteses diagnósticas: Resistência à insulina a investigar; medidas");
     expect(j.text).toContain("peso 81,5 kg");
     expect(j.notes).toEqual([]);
   });
@@ -111,7 +111,7 @@ describe("justificativa em modo demonstração", () => {
     expect(buildDemoJustification({ ...MAPA, baseJustification: "" }, examContext(null, null)).text).toContain("MAPA de 24 horas");
   });
   it("respeita o limite de tamanho", () => {
-    const big = examContext(enc({ "avaliacao.impressao_clinica": { value: "x ".repeat(3000) } }), null);
+    const big = examContext(enc({}), null, ["x ".repeat(3000)]);
     expect(buildDemoJustification({ ...MAPA, baseJustification: "y ".repeat(900) }, big).text.length).toBeLessThanOrEqual(MAX_JUSTIFICATION);
   });
 });
