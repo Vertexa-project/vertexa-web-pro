@@ -55,8 +55,8 @@ describe("pedido unitário ou em bloco", () => {
   });
   it("exame avulso sozinho: pedido de um exame só", async () => {
     open();
-    fireEvent.change(screen.getByLabelText("Exame avulso"), { target: { value: "  Raio-X   de joelho " } });
-    fireEvent.click(screen.getByRole("button", { name: "Incluir exame" }));
+    fireEvent.change(screen.getByLabelText("Buscar exame, modelo ou bloco"), { target: { value: "  Raio-X   de joelho " } });
+    fireEvent.click(screen.getByRole("button", { name: /como exame avulso/ }));
     expect(screen.getByText("1 exame escolhido")).toBeInTheDocument();
     expect(screen.queryByLabelText("Nome do bloco")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));

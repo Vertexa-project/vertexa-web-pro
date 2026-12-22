@@ -1,21 +1,20 @@
-// Blocos de exames salvos (#3428 C09): um toque marca o conjunto; o exame um a um continua logo abaixo. Também inclui exame avulso e salva o que está marcado.
+// Blocos de exames salvos (#3428 C09): um toque marca o conjunto; o exame um a um continua logo abaixo. Mostra os avulsos e salva o que está marcado.
 import { useState } from "react";
-import { Archive, Layers, Loader2, Plus, X } from "lucide-react";
+import { Archive, Layers, Loader2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useArchiveExamPack, useExamPacks, useSaveExamPack } from "@/hooks/useExamPacks";
-import { addLoose, applyPack, packItems, selectionFits, type Selection } from "@/lib/domain/examPack";
+import { applyPack, packItems, selectionFits, type Selection } from "@/lib/domain/examPack";
 import { examErrorMessage, MAX_BLOCKS } from "@/lib/domain/examRequest";
 import { cleanLabName, LAB_NAME_MAX } from "@/lib/domain/labExamCatalog";
 
 const TOO_MANY = `O pedido passa de ${MAX_BLOCKS} exames. Tire algum ou divida em dois pedidos.`;
 
-export function ExamPackBar({ value, titles, available, onChange }: { value: Selection; titles: string[]; available: ReadonlySet<string>; onChange: (s: Selection) => void }) {
+export function ExamPackBar({ value, available, onChange }: { value: Selection; available: ReadonlySet<string>; onChange: (s: Selection) => void }) {
   const packs = useExamPacks();
   const save = useSaveExamPack();
   const archive = useArchiveExamPack();
-  const [loose, setLoose] = useState("");
   const [name, setName] = useState("");
   const [archived, setArchived] = useState<{ id: string; title: string } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -25,11 +24,6 @@ export function ExamPackBar({ value, titles, available, onChange }: { value: Sel
     if (!selectionFits(next)) { setMsg({ ok: false, text: TOO_MANY }); return false; }
     onChange(next); setMsg(ok ? { ok: true, text: ok } : null);
     return true;
-  }
-  function includeLoose() {
-    const r = addLoose(value.loose, loose, titles);
-    if (r.error) { setMsg({ ok: false, text: r.error }); return; }
-    if (put({ ...value, loose: r.next }, null)) setLoose("");
   }
   async function savePack() {
     const title = cleanLabName(name);
@@ -62,11 +56,6 @@ export function ExamPackBar({ value, titles, available, onChange }: { value: Sel
       ) : null}
       {packs.isError ? <p className="text-sm text-destructive" role="alert">Não foi possível carregar seus blocos. <button type="button" className="underline" onClick={() => void packs.refetch()}>Tentar de novo</button></p> : null}
 
-      <div className="flex min-w-0 flex-wrap gap-2">
-        <Input aria-label="Exame avulso" className="min-w-0 flex-1 basis-48" placeholder="Outro exame (ex.: Tomografia de tórax)" maxLength={LAB_NAME_MAX} value={loose} onChange={(e) => setLoose(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); includeLoose(); } }} />
-        <Button type="button" variant="outline" className="min-h-10" disabled={!loose.trim()} onClick={includeLoose}><Plus className="h-4 w-4" aria-hidden /> Incluir exame</Button>
-      </div>
       {value.loose.length > 0 ? (
         <ul aria-label="Exames avulsos" className="flex min-w-0 flex-wrap gap-2">
           {value.loose.map((n) => (

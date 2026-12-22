@@ -107,13 +107,19 @@ describe("pedido de exames pelos modelos", () => {
     await waitFor(() => expect(h.download).toHaveBeenCalledTimes(1));
   });
 
-  it("busca no catálogo e mostra modelo pessoal; sem resultado, avisa", () => {
+  it("uma busca só acha modelo, laboratorial e avulso sem trocar de aba", () => {
     open();
-    fireEvent.change(screen.getByLabelText("Buscar modelo de exame"), { target: { value: "holter" } });
-    expect(screen.getByRole("checkbox", { name: "Meu Holter" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Ecocardiograma" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Buscar modelo de exame"), { target: { value: "xyz" } });
-    expect(screen.getByText(/Nenhum modelo com “xyz”/)).toBeInTheDocument();
+    const search = screen.getByLabelText("Buscar exame, modelo ou bloco");
+    const results = () => within(screen.getByRole("region", { name: "Resultados da busca" }));
+    fireEvent.change(search, { target: { value: "holter" } });
+    fireEvent.click(results().getByRole("button", { name: /Meu Holter/ }));
+    expect(results().queryByRole("button", { name: /Ecocardiograma/ })).toBeNull();
+    fireEvent.change(search, { target: { value: "tgp" } });
+    fireEvent.click(results().getByRole("button", { name: "TGP (ALT)" }));
+    fireEvent.change(search, { target: { value: "Tomografia de tórax" } });
+    fireEvent.click(results().getByRole("button", { name: /como exame avulso/ }));
+    expect(screen.getByText("3 exames escolhidos")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Meu Holter" })).toBeChecked();
   });
 
   it("justificativa em branco barra a emissão e aponta o exame; nada é enviado", async () => {

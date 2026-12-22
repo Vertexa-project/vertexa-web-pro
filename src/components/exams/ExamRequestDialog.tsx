@@ -7,6 +7,7 @@ import { CheckCircle2, Copy, Loader2, Sparkles } from "lucide-react";
 import { ExamBlockEditor, type EditableBlock } from "@/components/exams/ExamBlockEditor";
 import { ExamDataUsed } from "@/components/exams/ExamDataUsed";
 import { ExamHistory, ExamRecentWarnings } from "@/components/exams/ExamHistory";
+import { ExamSearch } from "@/components/exams/ExamSearch";
 import { ExamCidPanel } from "@/components/exams/ExamCidPanel";
 import { ExamLabPicker } from "@/components/exams/ExamLabPicker";
 import { ExamPackBar } from "@/components/exams/ExamPackBar";
@@ -22,7 +23,7 @@ import { getDocument } from "@/lib/api/clinicalDocs";
 import { generateJustifications, issueExamRequest, loadExamFacts, type JustificationResult } from "@/lib/api/examRequest";
 import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 import { cidsToText, effectiveCidsText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
-import { addAllLabs, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
+import { addAllLabs, hasLab, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
 import { applyPack, selectionFits, type Selection } from "@/lib/domain/examPack";
 import { listPastExams } from "@/lib/api/examHistory";
 import { orderItems, recentWarnings, type PastOrder } from "@/lib/domain/examHistory";
@@ -71,6 +72,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   const [blocks, setBlocks] = useState<EditableBlock[]>([]);
   const [context, setContext] = useState<JustificationResult | null>(null);
   const [dueOn, setDueOn] = useState("");
+  const [query, setQuery] = useState("");
   const [dataText, setDataText] = useState<string | null>(null); // null = vale o prontuário, sem ajuste
   const [dataOpen, setDataOpen] = useState(false);
   const [askReplace, setAskReplace] = useState(false);
@@ -98,7 +100,8 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   function applySelection(s: Selection) {
     setSelected(s.templates); setLoose(s.loose);
     // o que o bloco trouxe entra no pedido; o que ela só marcou na aba, sem adicionar, continua marcado
-    if (s.labs.length !== (labAdded?.length ?? 0)) { setLabAdded(s.labs.length ? s.labs : null); setLabPicked(addAllLabs(labPicked, s.labs)); }
+    const before = labAdded ?? [];
+    if (s.labs.length !== before.length) { setLabAdded(s.labs.length ? s.labs : null); setLabPicked(addAllLabs(labPicked.filter((p) => !hasLab(before, p) || hasLab(s.labs, p)), s.labs)); }
   }
 
   function repeat(order: PastOrder) {
@@ -193,9 +196,11 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
         {step === "choose" ? (
           <>
             <DialogBody className="min-w-0 space-y-3">
-              <ExamPackBar value={selection} titles={(templates.data ?? []).filter((t) => selected.includes(t.id)).map((t) => t.title)} available={new Set((templates.data ?? []).map((t) => t.id))} onChange={applySelection} />
+              <ExamSearch query={query} onQuery={setQuery} value={selection} onChange={applySelection} />
+              <ExamPackBar value={selection} available={new Set((templates.data ?? []).map((t) => t.id))} onChange={applySelection} />
               <ExamHistory orders={past.data?.orders ?? []} onRepeat={repeat} />
               <ExamRecentWarnings warnings={warnings} />
+              <div hidden={Boolean(query.trim())} className="min-w-0 space-y-3">
               <div role="tablist" aria-label="Como escolher os exames" className="flex gap-1 rounded-md bg-muted p-1">
                 {([["modelos", `Modelos${selected.length ? ` (${selected.length})` : ""}`], ["lab", `Exames laboratoriais${labAdded ? ` (${labAdded.length})` : ""}`]] as const).map(([id, label]) => (
                   <button key={id} type="button" role="tab" id={`exam-tab-${id}`} aria-selected={tab === id} aria-controls={`exam-panel-${id}`} onClick={() => setTab(id)}
@@ -203,7 +208,8 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
                 ))}
               </div>
               <div role="tabpanel" id="exam-panel-modelos" aria-labelledby="exam-tab-modelos" hidden={tab !== "modelos"}><ExamTemplatePicker selected={selected} onChange={setSelected} /></div>
-              <div role="tabpanel" id="exam-panel-lab" aria-labelledby="exam-tab-lab" hidden={tab !== "lab"}><ExamLabPicker picked={labPicked} onChange={setLabPicked} added={labAdded} onAdd={addLab} /></div>
+              <div role="tabpanel" id="exam-panel-lab" aria-labelledby="exam-tab-lab" hidden={tab !== "lab"}><ExamLabPicker picked={labPicked} onChange={setLabPicked} added={labAdded} onAdd={addLab} onGroup={(names) => { const next = { ...selection, labs: addAllLabs(selection.labs, names) }; if (!selectionFits(next)) { setError(`O pedido ficou grande demais. Tire alguns exames ou divida em dois pedidos.`); return; } setError(null); setLabPicked(addAllLabs(labPicked, names)); setLabAdded(next.labs); }} /></div>
+              </div>
               <details className="min-w-0 rounded-md border px-3" onToggle={(e) => { if (e.currentTarget.open) setDataOpen(true); }}>
                 <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">Ver e ajustar os dados que a IA vai usar</summary>
                 <div className="pb-3">

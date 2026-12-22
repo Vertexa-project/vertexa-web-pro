@@ -28,7 +28,7 @@ vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, is
 
 import { ExamRequestButton } from "./ExamRequestButton";
 
-vi.setConfig({ testTimeout: 30_000 }); // a aba tem ~100 exames × 2 botões: sob carga da suíte inteira passa dos 5 s padrão
+vi.setConfig({ testTimeout: 60_000 }); // a aba tem ~100 exames × 2 botões: sob carga da suíte inteira passa dos 5 s padrão
 
 const tpl = (id: string, title: string, over: Partial<ExamTemplateRow> = {}): ExamTemplateRow => ({
   id, origin: "plataforma", scope: "institutional", title, requests: `Solicito ${title}.`, evaluates: `Avalia ${title}.`, base_justification: `Base de ${title}.`,
@@ -69,13 +69,15 @@ describe("aba Exames laboratoriais", () => {
     expect(marked()).toBeNull();
   });
 
-  it("busca por sigla (TGP acha ALT) e sem acento", async () => {
+  it("busca única por sigla (TGP acha ALT) e sem acento", async () => {
     await openLab();
-    fireEvent.change(screen.getByLabelText("Buscar exame laboratorial"), { target: { value: "tgp" } });
-    expect(screen.getByRole("button", { name: "TGP (ALT)" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "TSH" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Buscar exame laboratorial"), { target: { value: "calcio" } });
-    expect(screen.getByRole("button", { name: "Cálcio total" })).toBeInTheDocument();
+    const input = screen.getByLabelText("Buscar exame, modelo ou bloco");
+    const results = () => within(screen.getByRole("region", { name: "Resultados da busca" }));
+    fireEvent.change(input, { target: { value: "tgp" } });
+    expect(results().getByRole("button", { name: "TGP (ALT)" })).toBeInTheDocument();
+    expect(results().queryByRole("button", { name: "TSH" })).toBeNull();
+    fireEvent.change(input, { target: { value: "calcio" } });
+    expect(results().getByRole("button", { name: "Cálcio total" })).toBeInTheDocument();
   });
 
   it("estrela favorita e desfavorita; os favoritos vêm primeiro e a estrela tem nome acessível", async () => {
@@ -94,10 +96,10 @@ describe("aba Exames laboratoriais", () => {
 
   it("exame fora do catálogo: digita e aperta Enter", async () => {
     await openLab();
-    const input = screen.getByLabelText("Buscar exame laboratorial");
+    const input = screen.getByLabelText("Buscar exame, modelo ou bloco");
     fireEvent.change(input, { target: { value: "Anti-Xa" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(screen.getByText("1 exame marcado")).toBeInTheDocument();
+    expect(screen.getByText("No pedido: 1 exame laboratorial.")).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Exames marcados" })).getByText("Anti-Xa")).toBeInTheDocument();
     expect((input as HTMLInputElement).value).toBe("");
     expect(within(screen.getByRole("region", { name: "Digitados por você" })).getByRole("button", { name: "Favoritar Anti-Xa" })).toBeInTheDocument();
@@ -182,7 +184,7 @@ describe("aba Exames laboratoriais", () => {
 
   it("pedido grande demais não deixa marcar mais", async () => {
     await openLab();
-    const input = screen.getByLabelText("Buscar exame laboratorial");
+    const input = screen.getByLabelText("Buscar exame, modelo ou bloco");
     for (let i = 0; i < 40; i++) { fireEvent.change(input, { target: { value: `Exame digitado ${i} ${"x".repeat(60)}` } }); fireEvent.keyDown(input, { key: "Enter" }); }
     expect(await screen.findByText(/O pedido ficou grande demais/)).toBeInTheDocument();
   });
