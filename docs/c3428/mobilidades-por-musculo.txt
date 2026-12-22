@@ -1,0 +1,15 @@
+Sugestão de mobilidade por músculo (proposta para revisão da Dra. Juliana)
+Gerada em 22/12/2026 a partir das regiões de mobilidade da Biblioteca de exercícios. Todas têm animação.
+Para cada músculo trabalhado no dia, o sistema sugere até 2; o profissional decide se usa.
+Responda com "de acordo" ou com a troca que quiser em cada linha.
+
+Bíceps: 1) Alongamento dos flexores do punho   2) Alongamento do peitoral na porta
+Core: 1) Gato-camelo   2) Postura da criança
+Costas: 1) Alongamento de dorsais no banco   2) Rotação torácica em quatro apoios
+Glúteo: 1) Alongamento de glúteo deitado (figura 4)   2) Quadril 90/90
+Ombro: 1) Deslizamento dos braços na parede   2) Mobilidade de ombro com bastão
+Panturrilha: 1) Alongamento de panturrilha na parede   2) Alongamento de sóleo na parede
+Peito: 1) Alongamento do peitoral na porta   2) Extensão torácica no rolo
+Posterior: 1) Alongamento de posteriores deitado   2) Alongamento do flexor do quadril ajoelhado
+Quadríceps: 1) Alongamento de quadríceps em pé   2) Mobilidade de tornozelo na parede
+Tríceps: 1) Alongamento de tríceps acima da cabeça   2) Alongamento de ombro cruzado
