@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { VertexaAiPanel } from "./VertexaAiPanel";
 import { VertexaAiContext, type VertexaAiContextValue } from "./vertexa-ai-context";
 import { useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
+import { useFinContext } from "@/hooks/useFin";
 import { usePatient } from "@/hooks/usePatients";
 import { askVertexaAi, friendlyAiError, resolveVertexaDraft } from "@/lib/api/vertexaAi";
 import { shortName } from "@/lib/domain/format";
@@ -11,6 +12,7 @@ import {
   applyDraftAction,
   assistantMessage,
   contextLabel,
+  hasClinicalAccess,
   hourBR,
   introMessage,
   patchDraft,
@@ -108,9 +110,12 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const { access, isLoading: accessLoading } = useFinContext();
+  // enquanto o papel não chega, nada de atalho clínico (não pisca botão que a recepção não pode usar)
+  const clinical = !accessLoading && hasClinicalAccess(access.isAdmin, access.roles.map((r) => r.role));
   const intro = useMemo(
-    () => introMessage(shortName(professionalName), contextText, hourBR()),
-    [professionalName, contextText],
+    () => introMessage(shortName(professionalName), contextText, hourBR(), clinical),
+    [professionalName, contextText, clinical],
   );
 
   const value: VertexaAiContextValue = useMemo(
@@ -121,7 +126,7 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
   return (
     <VertexaAiContext.Provider value={value}>
       {children}
-      <VertexaAiPanel intro={intro} />
+      <VertexaAiPanel intro={intro} clinical={clinical} />
     </VertexaAiContext.Provider>
   );
 }

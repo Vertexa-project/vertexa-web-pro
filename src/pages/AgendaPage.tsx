@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 
@@ -12,7 +12,7 @@ import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 
 /** Agenda em tela própria: o mesmo componente que continua na tela Hoje, com as abas de pedidos de agendamento e disponibilidade (E7). */
 export function AgendaPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   // "Novo compromisso" do Hoje (?novo=1) abre o formulário em branco. Vindo do WhatsApp (Quadro #2577): abre o novo compromisso já com o paciente e/ou o título.
   const prefill = useMemo(() => {
     const patientId = params.get("agendar");
@@ -21,6 +21,11 @@ export function AgendaPage() {
   }, [params]);
   const { data: professional } = useCurrentProfessional();
   const clinicId = professional?.clinicId ?? null;
+  // Formulário já aberto (o efeito do AgendaCard roda antes deste): tira o pedido do endereço, para recarregar ou voltar não reabrir sozinho.
+  useEffect(() => {
+    if (!prefill || !clinicId) return;
+    setParams((p) => { const n = new URLSearchParams(p); for (const k of ["novo", "agendar", "titulo"]) n.delete(k); return n; }, { replace: true });
+  }, [prefill, clinicId, setParams]);
   const access = useAgendaAccess(clinicId);
   const a = access.data;
   const open = useAgendaRequests(a?.can_manage ? clinicId : null);

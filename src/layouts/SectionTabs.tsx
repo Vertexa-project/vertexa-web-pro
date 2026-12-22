@@ -24,7 +24,7 @@ export function SectionTabs({ tabs, label, dense = false }: { tabs: SectionTab[]
   }, [active?.to]);
   if (tabs.length === 0) return null;
   return (
-    <nav ref={navRef} aria-label={label} className="min-w-0 max-w-full overflow-x-auto border-b border-border">
+    <nav ref={navRef} aria-label={label} className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden border-b border-border">
       <ul className="flex w-max min-w-full gap-1">
         {tabs.map((t) => {
           const on = active?.to === t.to;

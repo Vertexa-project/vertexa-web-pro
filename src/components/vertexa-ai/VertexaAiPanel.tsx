@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { QUICK_ACTIONS, type ChatMessage } from "@/lib/domain/vertexaAi";
+import { quickActionsFor, type ChatMessage } from "@/lib/domain/vertexaAi";
 import { cn } from "@/lib/utils";
 
 function Bubble({ m }: { m: ChatMessage }) {
@@ -64,7 +64,7 @@ function Bubble({ m }: { m: ChatMessage }) {
 }
 
 /** Painel lateral da Vertexa IA (Sheet; em 390 px ocupa a tela). */
-export function VertexaAiPanel({ intro }: { intro: string }) {
+export function VertexaAiPanel({ intro, clinical = true }: { intro: string; clinical?: boolean }) {
   const { open, setOpen, screen, contextText, messages, pending, ask, mode } = useVertexaAi();
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -115,13 +115,15 @@ export function VertexaAiPanel({ intro }: { intro: string }) {
         </div>
 
         <div className="space-y-2 border-t border-border px-4 py-3">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações rápidas">
-            {QUICK_ACTIONS.map((a) => (
-              <Button key={a.label} size="sm" variant="outline" disabled={pending} onClick={() => void ask(a.prompt)}>
-                {a.label}
-              </Button>
-            ))}
-          </div>
+          {quickActionsFor(clinical).length > 0 ? (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações rápidas">
+              {quickActionsFor(clinical).map((a) => (
+                <Button key={a.label} size="sm" variant="outline" disabled={pending} onClick={() => void ask(a.prompt)}>
+                  {a.label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           <ScreenSuggestions screen={screen} disabled={pending} onPick={(s) => void ask(s)} />
           <form onSubmit={submit} className="flex gap-2">
             <Input
