@@ -13,6 +13,7 @@ import { urlToDataUri } from "./images";
 import { loadReportBrand } from "./reportBrand";
 import { summarizeWeight } from "@/lib/domain/bodyMetrics";
 import { formatDate } from "@/lib/domain/format";
+import { cropOf } from "@/lib/domain/photoFrame";
 import { buildPairs, POSE_LABEL } from "@/lib/domain/photoPose";
 import type { AdherenceSnapshot, BodyAssessment, PatientDetail, ProfessionalType, ProgressPhoto, WeightPoint } from "@/types/db";
 
@@ -83,8 +84,8 @@ export async function buildEvolutionReportData(input: EvolutionReportInput): Pro
       : await Promise.all(
           pairs.map(async (pair) => {
             const [beforeUri, afterUri] = await Promise.all([
-              pair.before ? urlToDataUri(pair.before.display_url ?? pair.before.photo_url) : Promise.resolve(null),
-              urlToDataUri(pair.after.display_url ?? pair.after.photo_url),
+              pair.before ? urlToDataUri(pair.before.display_url ?? pair.before.photo_url, { crop: cropOf(pair.before) }) : Promise.resolve(null),
+              urlToDataUri(pair.after.display_url ?? pair.after.photo_url, { crop: cropOf(pair.after) }),
             ]);
             return {
               label: labelled ? POSE_LABEL[pair.pose] : null,

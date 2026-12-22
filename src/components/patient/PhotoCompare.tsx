@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ImageIcon } from "lucide-react";
 
+import { FramedPhoto } from "./FramedPhoto";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProgressPhotoWithUrl } from "@/lib/api/assessments";
@@ -12,12 +13,8 @@ function Frame({ photo, tag }: { photo: ProgressPhotoWithUrl | undefined; tag: s
     <figure className="flex-1 space-y-1.5">
       <p className="text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tag}</p>
       {photo?.display_url ? (
-        // contain: a foto aparece inteira (cabeça aos pés) em qualquer proporção.
-        <img
-          src={photo.display_url}
-          alt={`${tag}: foto de ${formatDate(photo.taken_at)}`}
-          className="aspect-[3/4] w-full rounded-md border bg-muted object-contain"
-        />
+        // foto inteira ou no enquadramento guardado, sempre na proporção original
+        <FramedPhoto key={photo.id} src={photo.display_url} alt={`${tag}: foto de ${formatDate(photo.taken_at)}`} photo={photo} className="border" />
       ) : (
         <div role="img" aria-label={`${tag}: foto indisponível`} className="flex aspect-[3/4] w-full items-center justify-center rounded-md border bg-muted text-muted-foreground">
           <ImageIcon className="h-6 w-6" />
@@ -72,7 +69,7 @@ export function PhotoCompare({ photos }: { photos: ProgressPhotoWithUrl[] }) {
               setAfterSel(null);
             }}
           >
-            <SelectTrigger id="cmp-pose" className="h-9">
+            <SelectTrigger id="cmp-pose" className="h-10 sm:h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -87,7 +84,7 @@ export function PhotoCompare({ photos }: { photos: ProgressPhotoWithUrl[] }) {
         <div className="space-y-1.5">
           <Label htmlFor="cmp-before">Antes</Label>
           <Select value={before.id} onValueChange={setBeforeSel}>
-            <SelectTrigger id="cmp-before" className="h-9">
+            <SelectTrigger id="cmp-before" className="h-10 sm:h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>{list.map(opt)}</SelectContent>
@@ -96,7 +93,7 @@ export function PhotoCompare({ photos }: { photos: ProgressPhotoWithUrl[] }) {
         <div className="space-y-1.5">
           <Label htmlFor="cmp-after">Depois</Label>
           <Select value={after.id} onValueChange={setAfterSel}>
-            <SelectTrigger id="cmp-after" className="h-9">
+            <SelectTrigger id="cmp-after" className="h-10 sm:h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>{list.map(opt)}</SelectContent>

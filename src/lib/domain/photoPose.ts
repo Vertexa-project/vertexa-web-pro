@@ -75,6 +75,11 @@ export function comparablePoses<T extends PoseLike>(list: readonly T[]): PoseKey
   return POSE_ORDER.filter((k) => groups[k].length >= 2);
 }
 
+/** YYYY-MM-DD no fuso do navegador. */
+export function todayYmd(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** Data (YYYY-MM-DD) escolhida para uma foto enviada pelo profissional. Devolve a mensagem de erro ou null. */
 export function validatePhotoDate(day: string, today: string): string | null {
   if (!day) return "Informe a data da foto.";

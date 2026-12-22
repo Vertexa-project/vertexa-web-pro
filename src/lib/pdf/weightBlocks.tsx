@@ -297,7 +297,7 @@ function PhotoTile({ uri, tag, caption, brandTag }: { uri: string | null; tag: s
   return (
     <View style={{ flex: 1, height: PHOTO_H, borderRadius: RADIUS.md, backgroundColor: TOKENS.panel, overflow: "hidden", marginLeft: 3 }}>
       {uri ? (
-        <Image src={uri} style={{ width: "100%", height: PHOTO_H, objectFit: "cover" }} />
+        <Image src={uri} style={{ width: "100%", height: PHOTO_H, objectFit: "contain" }} />
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ lineHeight: 1.3, fontSize: 8.4, color: TOKENS.muted }}>Imagem indisponível</Text>
