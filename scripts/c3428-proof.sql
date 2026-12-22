@@ -161,6 +161,11 @@ begin
   perform pg_temp.su();
   perform pg_temp.chk('P19 id alheio não move refeição nem marca', (select nutrition_plan_id = pl from public.meals where id = lanche));
   perform pg_temp.chk('P20 migração registrada uma vez', (select count(*) from public.schema_migration_log where version = '20261222150000') = 1);
+  delete from public.progress_photos where patient_id = '00000000-0000-0000-0000-0000000000e2';
+  delete from public.progress_photos_trash where patient_id = '00000000-0000-0000-0000-0000000000e2';
+  perform pg_temp.chk('P21 sem foto nenhuma: cadastro sem documento', not private.patient_deletion_assessment('00000000-0000-0000-0000-0000000000e2'));
+  insert into public.progress_photos_trash (id, patient_id, data) values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000e2', '{}');
+  perform pg_temp.chk('P22 só foto na lixeira: conta como documento', private.patient_deletion_assessment('00000000-0000-0000-0000-0000000000e2'));
 end $t$;
 
 select n, case when ok then 'OK ' else 'FALHA' end as resultado, name, case when ok then '' else detail end as detalhe from tr order by n;

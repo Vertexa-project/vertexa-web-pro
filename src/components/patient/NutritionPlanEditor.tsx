@@ -89,6 +89,22 @@ function mealInput(m: MealForm): MealInput {
   };
 }
 
+const minutesOf = (t: string): number | null => {
+  const m = /^(\d{1,2})(?::|h)(\d{2})?/i.exec(t.trim());
+  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : null;
+};
+
+/** Refeição nova com horário entra no lugar certo do dia (almoço antes do jantar); as que já existiam mantêm a ordem do profissional. */
+export function placeNewMeals<T extends { id?: string | null; time: string }>(meals: T[]): T[] {
+  if (!meals.some((m) => m.id)) return meals;
+  const out = meals.filter((m) => m.id || minutesOf(m.time) === null);
+  for (const m of meals.filter((x) => !x.id && minutesOf(x.time) !== null)) {
+    const at = out.findIndex((x) => (minutesOf(x.time) ?? -1) > (minutesOf(m.time) as number));
+    out.splice(at < 0 ? out.length : at, 0, m);
+  }
+  return out;
+}
+
 const initialForm = (existing: NutritionPlanFull | null, draft: AiPlanDraft | null | undefined): PlanForm =>
   draft && draft.payload.kind === "dieta" ? nutritionFormFromPayload(draft.payload) : fromExisting(existing);
 
@@ -134,7 +150,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
       setError("Dê um título ao plano.");
       return;
     }
-    const meals = form.meals.filter((m) => m.name.trim() || m.items.trim());
+    const meals = placeNewMeals(form.meals.filter((m) => m.name.trim() || m.items.trim()));
     if (meals.length === 0) {
       setError("Adicione ao menos uma refeição.");
       return;

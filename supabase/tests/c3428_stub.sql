@@ -22,3 +22,9 @@ alter table public.patients add column if not exists height_cm numeric, add colu
   add column if not exists current_weight numeric, add column if not exists target_weight numeric;
 create table if not exists public.report_exports (id uuid primary key default gen_random_uuid(), exported_by_profile_id uuid, patient_id uuid, clinic_id uuid, period_from date, period_to date,
   sections text[], record_count int, surface text, batch_id uuid);
+-- só a checagem de documentos de patient_deletion_assessment (a migration acrescenta a lixeira de fotos)
+create or replace function private.patient_deletion_assessment(p_patient_id uuid) returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  return false
+    or exists (select 1 from public.progress_photos x where x.patient_id = p_patient_id);
+end $$;

@@ -448,6 +448,20 @@ end $$;
 revoke all on function public.restore_nutrition_plan_version(uuid, timestamptz) from public, anon;
 grant execute on function public.restore_nutrition_plan_version(uuid, timestamptz) to authenticated;
 
+-- "Excluir cadastro sem uso": paciente com foto na lixeira TEM documento (senão o cadastro sairia e os arquivos ficariam órfãos).
+do $do$
+declare
+  v_fn regprocedure := to_regprocedure('private.patient_deletion_assessment(uuid)');
+  v_old text := 'or exists (select 1 from public.progress_photos x where x.patient_id = p_patient_id)';
+  v_def text;
+begin
+  if v_fn is null then raise exception 'private.patient_deletion_assessment não existe'; end if;
+  v_def := pg_get_functiondef(v_fn);
+  if position('progress_photos_trash' in v_def) > 0 then return; end if;
+  if position(v_old in v_def) = 0 then raise exception 'patient_deletion_assessment mudou: rever a checagem de fotos'; end if;
+  execute replace(v_def, v_old, v_old || E'\n    or exists (select 1 from public.progress_photos_trash x where x.patient_id = p_patient_id)');
+end $do$;
+
 insert into public.schema_migration_log (version, filename, description, session)
 select '20261222150000', '20261222150000_c3428_e1_fotos_plano.sql',
   'Quadro #3428 E1: enquadramento, troca de arquivo, data e lixeira das fotos de evolução; plano alimentar com versões, marcações preservadas e Restaurar.', 'C3428'
