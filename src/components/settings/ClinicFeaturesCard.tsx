@@ -34,7 +34,7 @@ export function ClinicFeaturesCard({ clinicId }: { clinicId: string | null }) {
               </div>
               <Button type="button" role="switch" aria-checked={on} aria-label={f.title} variant={on ? "default" : "outline"} className="shrink-0" disabled={!q.data || set.isPending}
                 onClick={() => set.mutate({ key: f.key, enabled: !on })}>
-                {on ? "Ligado" : "Desligado"}
+                {!q.data ? (q.isError ? "Indisponível" : "Carregando…") : on ? "Ligado" : "Desligado"}
               </Button>
             </div>
           );
