@@ -27,23 +27,31 @@ function EntryHead({ n, e }: { n: number; e: HistoryPrintData["entries"][number]
   );
 }
 
+/** Linhas de prontuário por bloco de páginas. O react-pdf refaz o layout de TUDO o que falta a cada quebra de página: num bloco só, o tempo cresce
+ *  com o quadrado do tamanho (20 páginas levavam ~10 s). Em blocos, cresce em linha reta; atendimentos curtos continuam na mesma página. */
+const ROWS_PER_GROUP = 40;
+export function groupEntries(entries: HistoryPrintData["entries"]): Array<Array<{ e: HistoryPrintData["entries"][number]; n: number }>> {
+  const out: Array<Array<{ e: HistoryPrintData["entries"][number]; n: number }>> = [[]];
+  let rows = 0;
+  entries.forEach((e, i) => {
+    const size = 2 + e.addenda.length + e.sections.reduce((t, x) => t + 1 + x.rows.length, 0);
+    if (rows > 0 && rows + size > ROWS_PER_GROUP) {
+      out.push([]);
+      rows = 0;
+    }
+    out[out.length - 1]!.push({ e, n: i + 1 });
+    rows += size;
+  });
+  return out;
+}
+
 export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand?: ReportBrand | null }) {
   const n = data.entries.length;
   const code = docCode(["Atendimentos", data.patientName, data.periodText, data.emittedAt, data.clinicName].join("|"));
-  return (
-    <Document title={`Atendimentos · ${data.patientName}`} author={data.clinicName} subject="Atendimentos do paciente" creator="VERTEXA">
-      <ReportShell
-        brand={brand}
-        paper="white"
-        hero={false}
-        eyebrow="Atendimentos"
-        patientName={data.patientName}
-        identity={[]}
-        clinicName={data.clinicName}
-        emittedAt={data.emittedAt}
-        code={code}
-        footerLabel="Atendimentos"
-      >
+  const groups = groupEntries(data.entries);
+  const shell = { brand, paper: "white" as const, hero: false, eyebrow: "Atendimentos", patientName: data.patientName, identity: [], clinicName: data.clinicName, emittedAt: data.emittedAt, code, footerLabel: "Atendimentos" };
+  const cover = (
+    <>
         <DocTitle tag="Histórico de atendimentos" title="Atendimentos" subtitle={data.patientName} code={code} />
         <View style={{ marginTop: SP.lg }}>
           <Mosaic cols={3}>
@@ -68,18 +76,26 @@ export function HistoryPrintDoc({ data, brand }: { data: HistoryPrintData; brand
         <View style={{ marginTop: SP.md }}>
           <MonoLabel>Do mais antigo ao mais recente</MonoLabel>
         </View>
-        {data.entries.map((e, i) => (
-          <View key={i} style={{ marginTop: SP.lg }}>
-            <EntryHead n={i + 1} e={e} />
-            {e.sections.length === 0 ? <Text style={L({ fontSize: 9, color: TOKENS.muted, marginTop: SP.sm })}>Nenhum campo do prontuário foi preenchido neste atendimento.</Text> : <RecordSections sections={e.sections} />}
-            {e.addenda.map((a, j) => (
-              <View key={j} style={{ marginTop: 3 }} wrap={false}>
-                <Note>{`${joinPresent(["Adendo", a.author, a.date]) ?? ""}: ${a.text}`}</Note>
-              </View>
-            ))}
-          </View>
-        ))}
-      </ReportShell>
+    </>
+  );
+  return (
+    <Document title={`Atendimentos · ${data.patientName}`} author={data.clinicName} subject="Atendimentos do paciente" creator="VERTEXA">
+      {groups.map((g, gi) => (
+        <ReportShell key={gi} {...shell}>
+          {gi === 0 ? cover : null}
+          {g.map(({ e, n: k }) => (
+            <View key={k} style={{ marginTop: SP.lg }}>
+              <EntryHead n={k} e={e} />
+              {e.sections.length === 0 ? <Text style={L({ fontSize: 9, color: TOKENS.muted, marginTop: SP.sm })}>Nenhum campo do prontuário foi preenchido neste atendimento.</Text> : <RecordSections sections={e.sections} />}
+              {e.addenda.map((a, j) => (
+                <View key={j} style={{ marginTop: 3 }} wrap={false}>
+                  <Note>{`${joinPresent(["Adendo", a.author, a.date]) ?? ""}: ${a.text}`}</Note>
+                </View>
+              ))}
+            </View>
+          ))}
+        </ReportShell>
+      ))}
     </Document>
   );
 }

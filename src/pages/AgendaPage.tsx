@@ -13,11 +13,11 @@ import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 /** Agenda em tela própria: o mesmo componente que continua na tela Hoje, com as abas de pedidos de agendamento e disponibilidade (E7). */
 export function AgendaPage() {
   const [params] = useSearchParams();
-  // Vindo do WhatsApp (Quadro #2577): abre o novo compromisso já com o paciente e/ou o título.
+  // "Novo compromisso" do Hoje (?novo=1) abre o formulário em branco. Vindo do WhatsApp (Quadro #2577): abre o novo compromisso já com o paciente e/ou o título.
   const prefill = useMemo(() => {
     const patientId = params.get("agendar");
     const title = params.get("titulo");
-    return patientId || title ? { patientId: patientId || null, title: title || null } : null;
+    return patientId || title || params.get("novo") ? { patientId: patientId || null, title: title || null } : null;
   }, [params]);
   const { data: professional } = useCurrentProfessional();
   const clinicId = professional?.clinicId ?? null;

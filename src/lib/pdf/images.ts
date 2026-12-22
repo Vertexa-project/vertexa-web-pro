@@ -1,4 +1,4 @@
-import { compressImageForPdf } from "./dataRules";
+import { compressImageForPdf, shrinkLogoForPdf } from "./dataRules";
 
 /**
  * Converte uma URL de imagem em data URI para embutir no PDF. Desde WP-STORAGE P2 recebe a
@@ -9,7 +9,7 @@ import { compressImageForPdf } from "./dataRules";
  *
  * Fotos (padrão) são reduzidas antes de entrar no PDF: 1600 px no maior lado, JPEG 80 (guia do redesign,
  * regra de fotos), para um relatório de dezenas de MB virar menos de 1 MB e caber no WhatsApp.
- * Logos passam `{ compress: false }` para manter a transparência.
+ * Logos passam `{ compress: false }` para manter a transparência (só diminuem para 256 px).
  */
 /** Formato real pelos primeiros bytes (a URL assinada pode devolver application/octet-stream, sem tipo ou com o tipo errado). */
 function sniffMime(head: Uint8Array): "image/jpeg" | "image/png" | null {
@@ -64,7 +64,7 @@ export async function urlToDataUri(url: string | null | undefined, opts: { compr
       } catch {
         blob = original;
       }
-    }
+    } else blob = await shrinkLogoForPdf(original);
     return await blobToDataUri(blob);
   } catch {
     return null;

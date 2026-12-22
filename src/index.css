@@ -190,6 +190,9 @@
   .vtx-cal .fc .fc-header-toolbar .fc-toolbar-chunk { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; min-width: 0; }
   .vtx-cal .fc .fc-button { padding: 0.3rem 0.5rem; font-size: 0.8rem; }
   .vtx-cal .fc .fc-toolbar-title { font-size: 0.95rem; }
+  /* Semana em 390: dia e data em duas linhas, sem um cabeçalho invadir o outro (D262). */
+  .vtx-cal .fc-timeGridWeek-view .fc-col-header-cell { overflow: hidden; }
+  .vtx-cal .fc-timeGridWeek-view .fc-col-header-cell-cushion { display: block; padding: 2px 0; font-size: 0.68rem; line-height: 1.25; white-space: normal; text-align: center; }
   .vtx-cal .fc-dayGridMonth-view .fc-daygrid-event { min-width: 0; max-width: 100%; overflow: hidden; margin-left: 1px; margin-right: 1px; }
   .vtx-cal .fc-dayGridMonth-view .fc-daygrid-event-harness { min-width: 0; max-width: 100%; }
   .vtx-cal .fc-dayGridMonth-view .fc-event-time,

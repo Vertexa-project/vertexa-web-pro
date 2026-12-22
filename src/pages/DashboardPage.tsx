@@ -17,9 +17,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
+import { useAgenda } from "@/hooks/useAppointments";
 import { useListPatients } from "@/hooks/usePatients";
+import { useSecretaryQueue } from "@/hooks/useSecretary";
 import { greeting, shortName } from "@/lib/domain/format";
-import { hojeSubtitle, weekdayDateBR } from "@/lib/domain/hoje";
+import { hojeSubtitle, todayRangeBR, weekdayDateBR } from "@/lib/domain/hoje";
 import { hasClinicalAccess, hourBR } from "@/lib/domain/vertexaAi";
 import { useFinContext } from "@/hooks/useFin";
 import { attentionKpis, focusAction, focusOrder, type PatientAttention } from "@/lib/domain/attention";
@@ -67,6 +69,10 @@ export function DashboardPage() {
   const { data: professional } = useCurrentProfessional();
   const who = shortName(professionalName);
   const { access, isLoading: finLoading } = useFinContext();
+  // Agenda e fila começam junto com a regra de acesso (os cartões reaproveitam o mesmo cache): uma ida a menos ao servidor em fila.
+  const [today] = useState(todayRangeBR);
+  useAgenda(professional?.clinicId ?? null, professional?.id ?? null, today.from, today.to);
+  useSecretaryQueue(professional?.clinicId ?? null);
   // Recepção/Financeiro/Estoquista não veem dado clínico: o Hoje deles mostra só a agenda (mesma regra da Vertexa IA).
   const clinical = finLoading || hasClinicalAccess(access.isAdmin, access.roles.map((r) => r.role));
 
@@ -93,7 +99,7 @@ export function DashboardPage() {
         description={hojeSubtitle(weekdayDateBR(now), agendaCount, !clinical || isLoading || isError ? null : stats.emRisco + stats.atencao)}
         actions={
           ai ? (
-            <Button onClick={() => ai.openWith("Quem precisa de mim hoje?")}>
+            <Button onClick={() => ai.openWith(clinical ? "Quem precisa de mim hoje?" : "Como está minha agenda de hoje?")}>
               <Sparkles className="h-4 w-4" aria-hidden />
               Preparar meu dia
             </Button>

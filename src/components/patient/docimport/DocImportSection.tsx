@@ -169,7 +169,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-end gap-3">
+      <div className="relative flex flex-wrap items-start justify-end gap-3">
         <GatedAction
           canEdit={gate.canWrite}
           disabled={Boolean(reading) || Boolean(session)}

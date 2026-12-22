@@ -27,3 +27,10 @@ describe("Agenda no celular (CSS)", () => {
     expect(tsx).toMatch(/moreLinkContent=\{\(arg\) => arg\.shortText\}/);
   });
 });
+
+describe("Agenda na Semana em 390 (D262)", () => {
+  it("dia e data quebram em duas linhas e não invadem a coluna vizinha", () => {
+    expect(block).toMatch(/\.fc-timeGridWeek-view \.fc-col-header-cell-cushion\s*\{[^}]*white-space:\s*normal/);
+    expect(block).toMatch(/\.fc-timeGridWeek-view \.fc-col-header-cell\s*\{[^}]*overflow:\s*hidden/);
+  });
+});

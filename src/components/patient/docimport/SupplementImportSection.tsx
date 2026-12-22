@@ -149,7 +149,7 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
   const locked = Boolean(reading) || Boolean(session);
   return (
     <div className="mb-4 space-y-3" data-testid="supplement-import">
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="relative flex flex-wrap items-start gap-2">
         <GatedAction
           canEdit={gate.canWrite} disabled={locked} reason={gate.reason ?? ""} wrapperClassName="items-start" variant="outline" size="sm"
           onClick={() => { warmDocReader(); fileRef.current?.click(); }}

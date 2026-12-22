@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PrintableEncounter } from "@/lib/api/patientHistory";
 import { DEFAULT_SECTIONS } from "../../../supabase/functions/_shared/clinical/template";
-import { HistoryPrintDoc } from "./HistoryPrint";
+import { groupEntries, HistoryPrintDoc } from "./HistoryPrint";
 import { buildHistoryPrintData, historyPrintFilename, type EncounterMeta } from "./historyPrintModel";
 import { registerDiskFonts } from "./preview/diskFonts";
 
@@ -34,6 +34,12 @@ describe("PDF 'Imprimir atendimentos'", () => {
     expect(data.entries[1].addenda[0]).toMatchObject({ author: "Dra. Teste", text: "Adendo fictício" });
     expect(data.demoCount).toBe(1);
     expect(historyPrintFilename("Ana Fictícia", new Date("2026-12-09T12:00:00Z"))).toBe("atendimentos-ana-ficticia-2026-12-09.pdf");
+  });
+  it("blocos de páginas: atendimento longo abre bloco, curtos dividem, ordem e numeração seguem (D262)", () => {
+    const entry = (rows: number) => ({ ...data.entries[0], addenda: [], sections: [{ title: "S", rows: Array.from({ length: rows }, () => ({ label: "a", lines: ["b"] })) }] });
+    const g = groupEntries([entry(5), entry(5), entry(60), entry(5)]);
+    expect(g.map((x) => x.map((y) => y.n))).toEqual([[1, 2], [3], [4]]);
+    expect(groupEntries([])).toEqual([[]]);
   });
   it("gera PDF válido, com e sem marca da clínica", async () => {
     for (const brand of [null, { logoUri: null, color: "#336699" }]) {

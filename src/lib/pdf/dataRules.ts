@@ -391,6 +391,29 @@ export function fitWithin(w: number, h: number, max = PHOTO_MAX_SIDE): { width: 
   const k = max / big;
   return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
 }
+/** Maior lado do logo no PDF (sai com ~20 pt): acima disso só pesa, porque o pdfkit reabre e recomprime PNG com transparência em TODA página. */
+export const LOGO_MAX_SIDE = 256;
+/** Logo: só diminui, em PNG, mantendo a transparência. Sem canvas ou com erro devolve o original. */
+export async function shrinkLogoForPdf(blob: Blob, max = LOGO_MAX_SIDE): Promise<Blob> {
+  try {
+    if (typeof document === "undefined" || typeof createImageBitmap !== "function") return blob;
+    const bmp = await createImageBitmap(blob);
+    if (Math.max(bmp.width, bmp.height) <= max) return blob;
+    const { width, height } = fitWithin(bmp.width, bmp.height, max);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return blob;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bmp, 0, 0, width, height);
+    bmp.close?.();
+    const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    return out && out.size > 0 ? out : blob;
+  } catch {
+    return blob;
+  }
+}
 /**
  * No navegador: redimensiona para 1600 px no maior lado e recodifica em JPEG 80 (canvas), com fundo branco.
  * Um relatório com fotos de celular cai de dezenas de MB para menos de 1 MB. Sem canvas, ou se der erro, ou se o

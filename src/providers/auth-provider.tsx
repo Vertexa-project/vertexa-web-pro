@@ -10,6 +10,7 @@ import { captureException } from "@/lib/observability/sentry";
 import { AuthContext } from "./auth-context";
 import { queryClient } from "./query-client";
 
+const PROFILE_OK_KEY = "vertexa-profile-ok";
 const LEGACY_DEMO_KEY = "vertexa-demo-session";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -23,8 +24,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let active = true;
     supabase.auth.getSession().then(async ({ data }) => {
-      if (data.session) {
-        await ensureMyProfile().catch(() => undefined);
+      // Só o primeiro acesso da conta neste navegador espera criar o perfil; depois o evento de sessão confere em segundo plano.
+      if (data.session && localStorage.getItem(PROFILE_OK_KEY) !== data.session.user.id) {
+        const userId = data.session.user.id;
+        await ensureMyProfile().then(() => localStorage.setItem(PROFILE_OK_KEY, userId)).catch(() => undefined);
       }
       if (!active) return;
       setSession(data.session);

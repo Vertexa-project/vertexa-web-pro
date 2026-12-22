@@ -5,6 +5,9 @@ import type { DocKind } from "./types.ts";
 
 export interface FilePayload { mime: string; base64: string; name: string }
 
+/** Sem resposta nesse tempo, a leitura cai nas regras em vez de deixar a tela esperando. */
+const TIMEOUT_MS = 75_000;
+
 /** Chamada comum ao provedor: prompt do sistema + usuário (texto e, se houver, o arquivo) → JSON no esquema pedido. */
 async function chatJson(apiKey: string, system: string, userText: string, file: FilePayload | null, schemaName: string, schema: unknown): Promise<unknown> {
   const model = Deno.env.get("VERTEXA_DOC_MODEL") ?? "gpt-4.1-mini";
@@ -13,6 +16,7 @@ async function chatJson(apiKey: string, system: string, userText: string, file: 
     : [{ type: "image_url", image_url: { url: `data:${file.mime};base64,${file.base64}`, detail: "high" } }];
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,

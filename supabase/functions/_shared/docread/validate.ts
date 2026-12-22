@@ -160,13 +160,16 @@ export function verifyAgainstText(fields: ReadField[], pages: string[]): ReadFie
 const BLANK_NAME = /^[\s_\-–—.·•/\\*:]*$/;
 const NEXT_LABEL = /\s+(?:in[ií]cio|data|objetivo|n[ií]vel|idade|peso|altura|nascimento|profissional|validade|tel\w*|cpf)\s*:.*$/i;
 
+/** Título sem rótulo: "Plano de treino personalizado para Mariana Teste" (dois nomes próprios; "para Ganho de Massa" não casa). */
+const TITLE_NAME = /(?:treino|plano|ficha|dieta)[^\n:]{0,40}?\s+para\s+((?!(?:Ganho|Perda|Emagrec|Hipertrof|Inici|Mulher|Homen|Defini|Casa|Academia)[a-zà-ÿ]*)[A-ZÀ-Ý][a-zà-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ý][a-zà-ÿ]+)+)/;
+
 /** Nome do paciente no documento difere do paciente aberto? Compara o primeiro nome. Campo em branco não gera aviso. */
 export function checkPatientName(pages: string[], patientName: string | null | undefined): string | null {
   if (!patientName) return null;
   const text = pages.join("\n");
   const m = /(?:^|\n)\s*(?:nome(?: do paciente)?|paciente|cliente|name)\s*[:-]\s*([^\n\d]{3,60})/i.exec(text);
-  if (!m) return null;
-  const typed = m[1].replace(NEXT_LABEL, "").trim();
+  const typed = (m ? m[1] : (TITLE_NAME.exec(text.slice(0, 600))?.[1] ?? "")).replace(NEXT_LABEL, "").trim();
+  if (!typed) return null;
   if (BLANK_NAME.test(typed) || !/[a-zà-ÿ]/i.test(typed)) return null;
   const doc = stripAccents(typed).trim().split(/\s+/)[0];
   const mine = stripAccents(patientName).trim().split(/\s+/)[0];

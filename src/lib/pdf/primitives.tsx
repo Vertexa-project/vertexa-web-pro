@@ -53,7 +53,7 @@ import { Document, Page, View, Image, StyleSheet, Svg, Path } from "@react-pdf/r
 
 import { Text } from "./pdfText";
 
-import { VERTEXA_WORDMARK_PNG as wordmarkPng } from "@/assets/vertexaWordmark";
+import { VERTEXA_WORDMARK_ON_CANVAS, VERTEXA_WORDMARK_ON_WHITE } from "@/assets/vertexaWordmark";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
 import { docCode, fmtDelta, fmtPage, initialsOf, isBlank, joinPresent, present, vriDisplay, type Coverage } from "./dataRules";
 import { brandTokens, FONT, GAP, PAGE, RADIUS, SP, TOKENS, TYPE, vriColor, type BrandTokens } from "./theme";
@@ -231,7 +231,7 @@ export function Footer({ professional, registry, emittedAt, clinicName, paper = 
       <Text style={s.ftLeft}>{left}</Text>
       <View style={s.ftRight}>
         <Text style={s.ftVia}>via</Text>
-        <Image src={wordmarkPng} style={s.ftWord} />
+        <Image src={paper === "canvas" ? VERTEXA_WORDMARK_ON_CANVAS : VERTEXA_WORDMARK_ON_WHITE} style={s.ftWord} />
         <View style={{ width: 44 }} />
       </View>
     </View>

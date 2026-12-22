@@ -14,6 +14,7 @@ import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo, readDietTable } from "../_shared/docread/demo.ts";
 import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
+import { betterWorkout, rulesReadIsComplete } from "../_shared/docread/workoutChoice.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
 import { openaiRead } from "../_shared/docread/openai.ts";
 import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
@@ -242,6 +243,7 @@ Deno.serve(async (req: Request) => {
 
   const key = aiKey();
   const tableRead = kind === "dieta" ? readDietTable({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today }) : null;
+  const workoutRules = kind === "treino" && rulesPages ? readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today }) : null;
   let result: DocReadResult | SuppReadResult;
   if (isSupplementsKind(kind)) {
     // Suplementos e manipulados (texto colado, PDF com texto ou foto): mesmo formato nos dois caminhos (regras ou IA).
@@ -268,12 +270,15 @@ Deno.serve(async (req: Request) => {
   } else if (tableRead) {
     // Quadro #3429: plano em tabela com código — as regras leem exato; a IA não é chamada (e não pode estragar nem colar o kcal no item)
     result = { ...tableRead, mode: key ? "openai" : "demo" };
+  } else if (key && workoutRules && rulesReadIsComplete(workoutRules)) {
+    // Quadro #2660 (D262): treino que as regras entenderam inteiro sai na hora e exato, sem a IA
+    result = { ...workoutRules, mode: "openai" };
   } else if (!key) {
     result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
   } else {
     result = unreadable(kind);
     let providerDown = false;
-    for (let attempt = 0; attempt < 2 && !providerDown; attempt++) {
+    for (let attempt = 0; attempt < (workoutRules?.legible ? 1 : 2) && !providerDown; attempt++) {
       try {
         const raw = await openaiRead(key, kind, isDocx ? null : { mime: mime as string, base64: toBase64(bytes), name: "documento" }, modelPages ? modelPages.join("\n\f\n") : null);
         const parsed = normalizeModelOutput(kind, raw, { pages, today, patientName });
@@ -285,6 +290,9 @@ Deno.serve(async (req: Request) => {
     if (providerDown) {
       result = readDemo({ kind, pages: rulesPages, plainPages: pages, isImage, patientName, today });
       result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto do PDF pelas regras básicas. Confira tudo com atenção.";
+    } else if (kind === "treino") {
+      const best = betterWorkout(result as DocReadResult, workoutRules);
+      if (best) result = { ...best, mode: "openai" };
     }
   }
   const total = "items" in result ? result.items.length : result.fields.length;

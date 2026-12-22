@@ -112,7 +112,7 @@ describe("SecretaryCard — profissional", () => {
 });
 
 describe("SecretaryCard — recepção (sem acesso clínico)", () => {
-  it("vê nome, o que falta, contagem e prazo; sem ficha e sem marcar exame; chamar no app continua", () => {
+  it("vê nome, o que falta, contagem e prazo; sem ficha e sem marcar exame; sem Chamar no app (a recepção não acessa as conversas, D262), com Enviar lembrete", () => {
     h.queue = queue(false);
     mount();
     expect(screen.getByText("Bia Teste")).toBeTruthy();
@@ -120,7 +120,8 @@ describe("SecretaryCard — recepção (sem acesso clínico)", () => {
     expect(screen.getByText("3 de 5 entregues · faltam 2")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Abrir ficha/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Recebido:/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Chamar no app: Bia Teste" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Chamar no app/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Enviar lembrete: Bia Teste" })).toBeTruthy();
   });
   it("recepção marca retorno e tarefa como feitos", async () => {
     h.queue = queue(false, { exams: [], returns: [{ key: "gap:p2", source: "gap", reminder_id: null, patient_id: "p2", patient_name: "Caio", due_on: "2026-11-30", last_visit_on: "2026-10-31" }], tasks: [{ id: "t1", title: "Ligar", due_on: "2026-12-02", patient_id: null, patient_name: null, created_at: "x" }] });

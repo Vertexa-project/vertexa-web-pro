@@ -7,6 +7,8 @@ const patients = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: patients.list, isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useAppointments", () => ({ useAgenda: () => ({ items: [], isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useSecretary", () => ({ useSecretaryQueue: () => ({ data: null }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: null }), useCurrentProfessionalName: () => ({ data: "Dra. Ana" }) }));
 vi.mock("@/components/dashboard/TodayAgenda", () => ({ TodayAgenda: () => null }));
 vi.mock("@/components/secretary/SecretaryCard", () => ({ SecretaryCard: () => null }));

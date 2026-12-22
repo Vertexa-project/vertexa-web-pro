@@ -1,5 +1,5 @@
 // Bloco "Secretária" do Hoje (Quadro #2114 · E6): Exames pendentes, Retornos a marcar e Tarefas, numa chamada só (secretary_queue).
-// Recepção vê o mesmo bloco SEM ficha: nome, o que falta e prazo (o servidor já devolve só isso). "Chamar no app" só abre Mensagens.
+// Recepção vê o mesmo bloco SEM ficha: nome, o que falta e prazo (o servidor já devolve só isso). "Chamar no app" só abre Mensagens, e só para quem acessa as conversas (a recepção usa "Enviar lembrete").
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarClock, CalendarRange, Check, ClipboardList, FlaskConical, Send } from "lucide-react";
@@ -58,7 +58,7 @@ function QueueRow({ patientId, patientName, clinical, lines, due, badge, actions
             <Send className="h-4 w-4" aria-hidden />Enviar lembrete
           </Button>
         ) : null}
-        {patientId ? (
+        {patientId && clinical ? (
           <Button size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal" aria-label={`Chamar no app: ${name}`} onClick={() => navigate(`/mensagens?patient=${patientId}`)}>Chamar no app</Button>
         ) : null}
       </div>

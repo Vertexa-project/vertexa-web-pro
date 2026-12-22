@@ -70,7 +70,7 @@ export function TodayAgenda({
           <Button size="sm" variant="outline" onClick={() => navigate("/agenda")}>
             Ver semana
           </Button>
-          <Button size="sm" variant="outline" onClick={() => navigate("/agenda")}>
+          <Button size="sm" variant="outline" onClick={() => navigate("/agenda?novo=1")}>
             <CalendarPlus className="h-4 w-4" aria-hidden />
             Novo compromisso
           </Button>
