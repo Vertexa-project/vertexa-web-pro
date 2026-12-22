@@ -84,6 +84,8 @@ begin
   v_inst := public.exam_pack_save(null, 'institutional', 'Da clínica', '[{"kind":"lab","name":"TSH"}]');
   perform pg_temp.su(); perform pg_temp.as_user('pro2');
   perform pg_temp.chk('B15 colega usa o da clínica, sem editar', (select count(*) from public.exam_pack_list() where id = v_inst and not can_edit) = 1);
+  perform pg_temp.expect('B21 colega não arquiva o bloco da clínica', '42501', format('select public.exam_pack_archive(%L)', v_inst));
+  perform pg_temp.expect('B22 colega não altera o bloco da clínica', '42501', format('select public.exam_pack_save(%L, %L, %L, %L)', v_inst, 'institutional', 'Trocado', '[{"kind":"lab","name":"TSH"}]'));
   perform pg_temp.su(); perform pg_temp.as_user('recep');
   perform pg_temp.chk('B16 recepção não vê bloco nenhum', (select count(*) from public.exam_pack_list()) = 0);
   perform pg_temp.su(); perform pg_temp.as_user('other');
