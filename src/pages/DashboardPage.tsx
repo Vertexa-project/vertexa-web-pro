@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, ArrowRight, ClipboardList, Gauge, Sparkles, Tr
 
 import { AdherenceChart } from "@/components/dashboard/AdherenceChart";
 import { AttentionRow } from "@/components/dashboard/AttentionRow";
+import { OutcomePendingCard } from "@/components/dashboard/OutcomePendingCard";
 import { TodayAgenda } from "@/components/dashboard/TodayAgenda";
 import { SecretaryCard } from "@/components/secretary/SecretaryCard";
 import { ScreenSuggestions } from "@/components/vertexa-ai/ScreenSuggestions";
@@ -116,6 +117,8 @@ export function DashboardPage() {
         <ErrorState onRetry={() => refetch()} />
       ) : (
         <>
+          <OutcomePendingCard clinicId={professional?.clinicId ?? null} />
+
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
             <StatCard icon={Users} label="Pacientes ativos" value={stats.total} tone="primary" />
             <StatCard icon={AlertTriangle} label="Em risco" value={stats.emRisco} tone="destructive" />

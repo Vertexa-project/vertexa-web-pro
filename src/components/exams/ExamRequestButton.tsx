@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useDocContext } from "@/hooks/useClinicalDocs";
 
 /** «Novo pedido de exames» pelos modelos. Só aparece para quem tem acesso clínico (Recepção, Financeiro e Estoque não veem); sem registro profissional fica desabilitado e explica por quê. */
-export function ExamRequestButton({ patientId, patientName, encounterId, variant = "outline" }: {
-  patientId: string; patientName?: string; encounterId?: string | null; variant?: "default" | "outline";
+export function ExamRequestButton({ patientId, patientName, encounterId, variant = "outline", onClosed }: {
+  patientId: string; patientName?: string; encounterId?: string | null; variant?: "default" | "outline"; onClosed?: () => void;
 }) {
   const { clinicId, access } = useDocContext();
   const [open, setOpen] = useState(false);
@@ -19,7 +19,7 @@ export function ExamRequestButton({ patientId, patientName, encounterId, variant
         <FlaskConical className="h-4 w-4" aria-hidden /> Novo pedido de exames
       </Button>
       {why ? <span id="novo-exame-motivo" className="sr-only">{why}</span> : null}
-      {open ? <ExamRequestDialog patientId={patientId} patientName={patientName} encounterId={encounterId} onClose={() => setOpen(false)} /> : null}
+      {open ? <ExamRequestDialog patientId={patientId} patientName={patientName} encounterId={encounterId} onClose={() => { setOpen(false); onClosed?.(); }} /> : null}
     </>
   );
 }

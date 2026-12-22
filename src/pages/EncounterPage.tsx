@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { ClinicalDocumentsPanel } from "@/components/documents/ClinicalDocumentsPanel";
+import { ClosingBlock } from "@/components/clinical/ClosingBlock";
 import { ConsentCard } from "@/components/clinical/ConsentCard";
 import { FinalizedActions } from "@/components/clinical/FinalizedActions";
 import { ReturnReportCard } from "@/components/patient/ReturnReportCard";
@@ -27,6 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clinicalKeys, useChunks, useEncounter, usePeople, useRecord, useSegments } from "@/hooks/useClinical";
 import { useClinic } from "@/hooks/useClinic";
+import { useClinicFeature } from "@/hooks/useClinicFeatures";
+import { useClosing } from "@/hooks/useClosing";
 import { useEncounterRecording } from "@/hooks/useEncounterRecording";
 import { usePatient } from "@/hooks/usePatients";
 import {
@@ -40,6 +43,7 @@ import {
 } from "@/lib/api/clinical";
 import { resolveChunkMs } from "@/lib/clinical/chunking";
 import { formatDateTimeBr } from "@/lib/clinical/display";
+import { STRUCTURED_CLOSING } from "@/lib/domain/closing";
 import { DEMO_BANNER } from "../../supabase/functions/_shared/clinical/demoScript";
 
 const STATUS_LABEL: Record<EncounterStatus, { label: string; tone: "muted" | "destructive" | "warning" | "success" | "info" }> = {
@@ -75,6 +79,8 @@ export function EncounterPage() {
   const patientQ = usePatient(patientId);
   const clinicQ = useClinic(enc?.clinic_id);
   const peopleQ = usePeople(encounterId, enc?.status);
+  const structured = useClinicFeature(enc?.clinic_id, STRUCTURED_CLOSING);
+  const closing = useClosing(encounterId, structured);
 
   const [highlight, setHighlight] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -154,7 +160,7 @@ export function EncounterPage() {
           {warning}
         </p>
       ) : null}
-      {actionError ? (
+      {actionError && !(structured && editable) ? (
         <p role="alert" className="text-sm text-destructive">
           {actionError}
         </p>
@@ -205,6 +211,10 @@ export function EncounterPage() {
             />
           )}
 
+          {structured && enc.status !== "cancelado" ? (
+            <ClosingBlock closing={closing} encounterId={enc.id} patientId={patientId} patientName={patientName} readOnly={!editable} />
+          ) : null}
+
           {editable ? (
             <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
               <Button onClick={() => setConfirmFinalize(true)} disabled={busy || enc.status !== "rascunho" || rec.structuring || !!rec.working || pendingChunks}>
@@ -216,6 +226,7 @@ export function EncounterPage() {
               <Button variant="ghost" onClick={() => setConfirmCancel(true)} disabled={busy || enc.status === "gravando"}>
                 Cancelar atendimento
               </Button>
+              {structured && actionError ? <p role="alert" className="w-full text-sm text-destructive">{actionError}</p> : null}
               {enc.status !== "rascunho" || rec.structuring || !!rec.working || pendingChunks ? <span className="text-xs text-muted-foreground">Para finalizar, encerre a gravação e aguarde o prontuário terminar de ser preenchido.</span> : null}
             </div>
           ) : null}
@@ -233,7 +244,7 @@ export function EncounterPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void run(() => finalizeEncounter(enc.id))}>Finalizar</AlertDialogAction>
+            <AlertDialogAction onClick={() => void run(async () => { if (structured) await closing.flush(); await finalizeEncounter(enc.id); })}>Finalizar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

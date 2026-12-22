@@ -27,6 +27,7 @@ vi.mock("@/hooks/useSecretary", () => {
   };
 });
 vi.mock("@/lib/api/secretary", () => ({ findPatientCandidates: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/components/dashboard/OutcomePendingCard", () => ({ OutcomePendingCard: () => null }));
 vi.mock("@/components/dashboard/AdherenceChart", () => ({ AdherenceChart: () => null }));
 
 import { VertexaAiContext, type VertexaAiContextValue } from "@/components/vertexa-ai/vertexa-ai-context";
