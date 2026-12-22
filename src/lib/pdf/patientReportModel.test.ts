@@ -159,7 +159,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     const ev = m.sections.find((s) => s.key === "evolution");
     expect(ev?.title).toBe("Evolução no período");
     expect(ev?.kpis).toEqual([
-      { label: "Peso", value: "76 kg", sub: "−4 kg desde 80 kg" },
+      { label: "Peso", value: "76 kg", sub: expect.stringContaining("−4 kg no período, desde 80 kg em ") },
       { label: "% Gordura", value: "27,5%", sub: "−2,5 p.p. desde 30%" },
       { label: "Medições", value: "3 pesagens", sub: "2 avaliações" },
     ]);
@@ -438,7 +438,7 @@ describe("buildPatientReportModel — regras de dado do guia (Quadro #3180)", ()
     });
     const peso = m.sections.find((x) => x.key === "evolution")?.kpis?.[0];
     expect(peso?.value).toBe("117 kg");
-    expect(peso?.sub).toContain("−2 kg desde 119 kg");
+    expect(peso?.sub).toContain("−2 kg no período, desde 119 kg");
     expect(peso?.sub).toContain("1 pesagem inconsistente fora do cálculo");
     const tabela = m.sections.find((x) => x.key === "weight")?.table;
     expect(tabela?.columns.map((c) => c.key)).toContain("status");
@@ -465,7 +465,9 @@ describe("cobertura do VRI: Relatório completo e Relatório de Pontos contam ig
     const { buildPointsReportData } = await import("./generatePointsReport");
     const now = new Date("2026-07-20T12:00:00Z");
     const activity = ["2026-05-02T13:00:00Z", "2026-05-02T20:00:00Z", "2026-05-05T13:00:00Z", "2026-06-10T13:00:00Z", "2026-03-01T13:00:00Z"]; // o último é antes da janela
-    const model = buildPatientReportModel(rpc(), now, activity);
+    const full = rpc();
+    full.meta.from = "2026-04-22"; // "Últimos 90 dias" conta hoje (D268): a mesma janela dos dois
+    const model = buildPatientReportModel(full, now, activity);
     const adherence = model.sections.find((s) => s.key === "adherence")!;
     const text = adherence.kpis![0]!.sub!;
     const points = buildPointsReportData({
@@ -483,8 +485,8 @@ describe("cobertura do VRI: Relatório completo e Relatório de Pontos contam ig
       now,
     });
     const cov = points.vri!.coverage!;
-    // 02/05, 05/05, 10/06 (atividade) + 01/05, 01/06, 10/05 (pesagens e avaliação) = 6 dias; janela 21/04 a 20/07 = 91 dias.
-    expect(cov).toEqual({ daysWith: 6, days: 91 });
-    expect(text).toContain("6 de 91 dias com registro");
+    // 02/05, 05/05, 10/06 (atividade) + 01/05, 01/06, 10/05 (pesagens e avaliação) = 6 dias; janela 22/04 a 20/07 = 90 dias.
+    expect(cov).toEqual({ daysWith: 6, days: 90 });
+    expect(text).toContain("6 de 90 dias com registro");
   });
 });

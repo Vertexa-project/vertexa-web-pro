@@ -151,7 +151,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
       kpis.push({
         label: "Peso",
         value: `${dec(atual ?? wv.current.weight)} kg`,
-        sub: `${signed(wv.delta)} kg desde ${dec(wv.start.weight)} kg${wv.inconsistent.length ? `. ${wv.inconsistent.length === 1 ? "1 pesagem inconsistente fora" : `${wv.inconsistent.length} pesagens inconsistentes fora`} do cálculo` : ""}`,
+        sub: `${signed(wv.delta)} kg no período, desde ${dec(wv.start.weight)} kg em ${fmtD(wv.start.date)}${wv.inconsistent.length ? `. ${wv.inconsistent.length === 1 ? "1 pesagem inconsistente fora" : `${wv.inconsistent.length} pesagens inconsistentes fora`} do cálculo` : ""}`,
       });
     else if (wv.current) kpis.push({ label: "Peso", value: `${dec(atual ?? wv.current.weight)} kg`, sub: wv.items.length === 1 ? "1 registro" : undefined });
     if (fats.length >= 2) kpis.push({ label: "% Gordura", value: `${dec(fats[fats.length - 1].fat)}%`, sub: `${signed(fats[fats.length - 1].fat - fats[0].fat)} p.p. desde ${dec(fats[0].fat)}%` });
