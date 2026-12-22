@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useDocMutations } from "@/hooks/useClinicalDocs";
 import { useExamTemplates } from "@/hooks/useExamTemplates";
 import { getDocument } from "@/lib/api/clinicalDocs";
-import { generateJustifications, issueExamRequest, loadExamFacts, type JustificationResult } from "@/lib/api/examRequest";
+import { generateJustifications, issueExamRequest, loadExamFacts, type ExtraExam, type JustificationResult } from "@/lib/api/examRequest";
 import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 import { cidsToText, effectiveCidsText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
 import { addAllLabs, hasLab, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
@@ -124,7 +124,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     const merge = (next: EditableBlock[]) => setBlocks((prev) => mergeRewrite(prev, next, replaceEdited === true));
     try {
       const sent = extras.map((b) => ({ key: b.key, title: b.title, requests: b.requests, base: b.justification }));
-      const rest = dataText !== null ? [sent, dataText] as const : sent.length ? [sent] as const : [] as const;
+      const rest: [ExtraExam[]?, string?] = dataText !== null ? [sent, dataText] : sent.length ? [sent] : [];
       const r = await generateJustifications(patientId, chosen.map((t) => t.id), encounterId, ...rest);
       setContext(r);
       merge([...chosen.map((t) => {
