@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   listPatientDocuments,
+  updatePatientDocumentExam,
   updatePatientDocumentKind,
   uploadPatientDocument,
   type UploadPatientDocumentInput,
@@ -37,6 +38,15 @@ export const useUpdateDocumentKind = (patientId: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { id: string; kind: string }) => updatePatientDocumentKind(v.id, v.kind),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.patientExams(patientId) }),
+  });
+};
+
+/** Grava nome e data de um exame já anexado; recarrega a lista. */
+export const useUpdateDocumentExam = (patientId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; name: string; date: string; kind?: "exam" }) => updatePatientDocumentExam(v.id, { name: v.name, date: v.date, ...(v.kind ? { kind: v.kind } : {}) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.patientExams(patientId) }),
   });
 };

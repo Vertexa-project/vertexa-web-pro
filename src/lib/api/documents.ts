@@ -182,6 +182,16 @@ export async function updatePatientDocumentKind(id: string, kind: string): Promi
   if (error) throw error;
 }
 
+/** Nome e data de um exame já anexado; `kind` quando o documento está virando exame agora. RLS: quem prescreve p/ o paciente. */
+export async function updatePatientDocumentExam(id: string, exam: { name: string; date: string; kind?: "exam" }): Promise<void> {
+  if (!id) throw new Error("Documento não informado.");
+  const { error } = await supabase
+    .from("patient_documents")
+    .update({ exam_name: exam.name.trim(), exam_date: exam.date, ...(exam.kind ? { kind: exam.kind } : {}) })
+    .eq("id", id);
+  if (error) throw error;
+}
+
 // ───────────────────────── Importação com Conferência (redesign P5)
 // A leitura precisa do ARQUIVO no bucket privado, mas o documento só vira registro em Documentos depois que o
 // profissional confirma. Por isso o envio do objeto e o registro da linha são passos separados (mesmas regras de
