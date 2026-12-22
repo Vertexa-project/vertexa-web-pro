@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const h = vi.hoisted(() => ({ prefill: undefined as unknown }));
+const h = vi.hoisted(() => ({ prefill: undefined as unknown, all: [] as unknown[] }));
 vi.mock("@/hooks/useAppointments", () => ({
   useCreateAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }), useUpdateAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
   useDeleteAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
@@ -12,7 +12,7 @@ vi.mock("@/hooks/useAppointments", () => ({
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: [{ id: "pt1", profile: { full_name: "Marina Paciente" } }], isLoading: false }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }), useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "p1" } }) }));
 vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true } }), useAgendaRequests: () => ({ data: [] }) }));
-vi.mock("@/components/dashboard/AgendaCard", () => ({ AgendaCard: (p: { prefill?: unknown }) => { h.prefill = p.prefill; return <div data-testid="calendario" />; } }));
+vi.mock("@/components/dashboard/AgendaCard", () => ({ AgendaCard: (p: { prefill?: unknown }) => { h.prefill = p.prefill; h.all.push(p.prefill); return <div data-testid="calendario" />; } }));
 
 import { AppointmentDialog } from "./AppointmentDialog";
 import { AgendaPage } from "@/pages/AgendaPage";
@@ -22,7 +22,9 @@ const qc = () => new QueryClient();
 describe("Agendar a partir do WhatsApp", () => {
   it("a agenda lê ?agendar= e ?titulo= e repassa ao calendário", () => {
     render(<QueryClientProvider client={qc()}><MemoryRouter initialEntries={["/agenda?agendar=pt1&titulo=Consulta%20Maria"]}><AgendaPage /></MemoryRouter></QueryClientProvider>);
-    expect(h.prefill).toEqual({ patientId: "pt1", title: "Consulta Maria" });
+    // o calendário recebe uma vez e guarda; depois o pedido sai do endereço, para recarregar não reabrir
+    expect(h.all.filter(Boolean)).toEqual([{ patientId: "pt1", title: "Consulta Maria" }]);
+    expect(h.prefill).toBeNull();
   });
   it("sem parâmetros nada é preenchido", () => {
     h.prefill = "x";
