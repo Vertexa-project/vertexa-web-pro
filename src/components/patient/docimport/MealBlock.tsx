@@ -3,6 +3,7 @@
 import { CheckCircle2, Undo2 } from "lucide-react";
 
 import { FieldBox, type FieldBoxProps } from "./ConferenceFields";
+import { FoodLink } from "./FoodLink";
 import { Button } from "@/components/ui/button";
 import { blockStats, checkBlock, clockTime, undoBlock } from "@/lib/domain/docBlocks";
 import type { ReadField } from "@/lib/domain/docImport";
@@ -36,6 +37,7 @@ export function MealBlock({ meal, options, common, reviewer, onFocusField }: {
         {result.fields.filter((f) => f.group === g.id).map((f) => (
           <div key={f.key} className={(state.values[f.key] ?? "").length > 22 ? "min-w-0 sm:col-span-2" : "min-w-0"}>
             <FieldBox {...common} field={f} label={f.label} onFocusField={onFocusField} />
+            <FoodLink fieldKey={f.key} name={f.label} state={state} disabled={disabled} onChange={onChange} />
           </div>
         ))}
       </div>
@@ -59,12 +61,12 @@ export function MealBlock({ meal, options, common, reviewer, onFocusField }: {
             {s.done} de {s.total} conferidos
           </span>
           {s.checked ? (
-            <Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={`Desfazer a conferência: ${meal.title}`} onClick={() => onChange(undoBlock(result, state, meal.id))}>
+            <Button type="button" variant="outline" disabled={disabled} aria-label={`Desfazer a conferência: ${meal.title}`} onClick={() => onChange(undoBlock(result, state, meal.id))}>
               <Undo2 className="h-3.5 w-3.5" aria-hidden />
               Desfazer
             </Button>
           ) : (
-            <Button type="button" size="sm" variant="outline" disabled={disabled || s.total === 0} aria-label={`Conferir bloco: ${meal.title}`}
+            <Button type="button" variant="outline" disabled={disabled || s.total === 0} aria-label={`Conferir bloco: ${meal.title}`}
               onClick={() => onChange(checkBlock(result, state, meal.id, reviewer, new Date().toISOString(), today))}>
               Conferir bloco
             </Button>

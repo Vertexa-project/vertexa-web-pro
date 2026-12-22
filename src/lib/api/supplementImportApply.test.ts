@@ -4,7 +4,7 @@ import { readSupplementsDemo } from "../../../supabase/functions/_shared/docread
 import { ConferenceBlockedError } from "@/lib/api/docImportConfirm";
 import { confirmSupplementImport, discardSupplementImport, freshApplyProgress, type ApplyArgs, type ApplyDeps } from "@/lib/api/supplementImportApply";
 import { WriteForbiddenError } from "@/lib/domain/disciplines";
-import { initSupplementImport, planImport, setConfItem } from "@/lib/domain/supplementImport";
+import { chooseLibrary, initSupplementImport, planImport, setConfItem } from "@/lib/domain/supplementImport";
 import type { Supplement } from "@/types/db";
 
 const TODAY = "2026-12-09";
@@ -19,7 +19,8 @@ function deps(over: Partial<ApplyDeps> = {}): ApplyDeps & { create: ReturnType<t
   } as never;
 }
 function args(over: Partial<ApplyArgs> = {}, ex: Supplement[] = []): ApplyArgs {
-  const state = initSupplementImport(result, TODAY);
+  // sugestões do catálogo respondidas com "manter como no documento"
+  const state = result.items.reduce((s, i) => chooseLibrary(s, i, "document"), initSupplementImport(result, TODAY));
   return { patientId: "pat-1", professionalId: "pro-1", canWrite: true, readId: "read-1", path: "pat-1/doc.pdf", mime: "application/pdf", size: 10, result, state, planned: planImport(result, state, ex, TODAY), today: TODAY, ...over };
 }
 

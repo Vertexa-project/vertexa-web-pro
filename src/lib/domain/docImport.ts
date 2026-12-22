@@ -3,7 +3,8 @@
 import { hasClinicalAccess } from "../../../supabase/functions/_shared/docread/access";
 import { parseDateBR, parseNumberBR, stripAccents } from "../../../supabase/functions/_shared/docread/numbers";
 import { tidyDayName } from "../../../supabase/functions/_shared/docread/dayName";
-import { validateValue } from "../../../supabase/functions/_shared/docread/validate";
+import { imcDivergence, SEGMENTS, validateValue } from "../../../supabase/functions/_shared/docread/validate";
+import { pendingFoodLinks, chosenFood, type FoodCheck } from "./docFoodLinks";
 import type { DocKind, DocReadResult, ReadField } from "../../../supabase/functions/_shared/docread/types";
 import { validateAssessment, type AssessmentForm, type ValidateResult } from "@/lib/domain/anthropometry";
 import { canWriteSurface, DISCIPLINE_REASON, type DisciplinePermissions, type ScopedSurface } from "@/lib/domain/disciplines";
@@ -30,9 +31,9 @@ export const DOC_KIND_LABEL: Record<DocKind, string> = {
 };
 
 export const IMPORT_BUTTON_LABEL: Record<DocKind, string> = {
-  bioimpedancia: "Importar bioimpedância (PDF ou foto)",
-  dieta: "Importar dieta de PDF",
-  treino: "Importar treino de PDF",
+  bioimpedancia: "Ler bioimpedância de um PDF ou foto",
+  dieta: "Ler dieta de um PDF ou foto",
+  treino: "Ler treino de um PDF ou foto",
 };
 
 /** Texto fixo do selo do modo demonstração (sem OPENAI_API_KEY). */
@@ -69,6 +70,10 @@ export interface ConferenceState {
   reviewed?: Record<string, boolean>;
   /** Dieta: refeição (bloco) conferida — quem e quando. */
   blocks?: Record<string, BlockCheck>;
+  /** Dieta: o que a biblioteca de alimentos reconheceu (ausente = ainda não consultada / sem consulta). */
+  foods?: FoodCheck;
+  /** Dieta: escolha do profissional para alimento fora da biblioteca (id do alimento, ou LINK_NONE = manter como no documento). */
+  foodLinks?: Record<string, string>;
 }
 
 /** Escolha "manter o nome como está no documento" (sem ligar à biblioteca). */
@@ -120,6 +125,8 @@ export interface ConferenceStatus {
   pendingBlocks: string[];
   /** Treino: exercícios com candidatos na biblioteca (parecidos/ambíguos) que o profissional ainda não resolveu. */
   pendingLinks: string[];
+  /** Dieta: alimentos fora da biblioteca com um parecido sugerido e ainda sem resposta. */
+  pendingFoods: string[];
   canConfirm: boolean;
   /** Mensagem do rodapé (como no protótipo: "Revise 2 campos para liberar"). */
   hint: string;
@@ -135,14 +142,18 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
   const invalidOnly = invalid.filter((k) => !pending.includes(k));
   const pendingLinks = kind === "treino" ? pendingExerciseLinks(st) : [];
   const blocksOpen = kind === "dieta" && !nothing ? pendingBlocks(result, st, today) : [];
+  const pendingFoods = kind === "dieta" ? pendingFoodLinks(st) : [];
+  const checkingFoods = kind === "dieta" && st.foods?.status === "loading";
   let hint = "";
   if (nothing) hint = "Nada foi lido neste arquivo. Cancele e monte à mão.";
   else if (pending.length > 0) hint = `Revise ${pending.length} ${plural(pending.length, "campo", "campos")} em laranja para liberar.`;
   else if (invalidOnly.length > 0) hint = `Corrija ${invalidOnly.length} ${plural(invalidOnly.length, "campo", "campos")} com valor inválido.`;
   else if (pendingLinks.length > 0) hint = `Escolha na biblioteca ${pendingLinks.length} ${plural(pendingLinks.length, "exercício", "exercícios")} (ou mantenha como digitado) para liberar.`;
+  else if (checkingFoods) hint = "Procurando os alimentos na biblioteca…";
+  else if (pendingFoods.length > 0) hint = `Confirme ${pendingFoods.length} ${plural(pendingFoods.length, "alimento", "alimentos")} fora da biblioteca (use o parecido ou mantenha como no documento) para liberar.`;
   else if (blocksOpen.length > 0) hint = `Falta conferir ${blocksOpen.length} ${plural(blocksOpen.length, "refeição", "refeições")} (use "Conferir bloco") para liberar.`;
   else hint = kind === "bioimpedancia" ? "Tudo conferido. Nada foi salvo ainda." : "Tudo conferido. O plano atual será substituído ao confirmar.";
-  return { pending, invalid, pendingLinks, pendingBlocks: blocksOpen, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0 && blocksOpen.length === 0, hint };
+  return { pending, invalid, pendingLinks, pendingFoods, pendingBlocks: blocksOpen, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0 && pendingFoods.length === 0 && !checkingFoods && blocksOpen.length === 0, hint };
 }
 
 // ───────────────────────── treino × biblioteca de exercícios
@@ -253,6 +264,18 @@ export function buildAssessment(st: ConferenceState, today: string): ValidateRes
   put("agua", "agua_corporal_l");
   put("gordura_visceral", "gordura_visceral_nivel", true);
   put("tmb", "tmb_kcal", true);
+  put("altura", "altura_cm");
+  put("imc", "imc_laudo");
+  put("massa_gorda", "massa_gorda_kg");
+  // IMC lido nunca substitui o calculado: a divergência fica gravada junto
+  if (imcDivergence(parseNumberBR(v("imc")), parseNumberBR(v("peso")), parseNumberBR(v("altura"))) != null) extras.imc_divergente = true;
+  for (const [section, name] of [["magra", "massa_magra_kg"], ["gord", "gordura_kg"]] as const) {
+    const parts = SEGMENTS.flatMap((s) => {
+      const n = parseNumberBR(v(`seg_${section}_${s.id}`));
+      return n == null ? [] : [[s.id, n] as const];
+    });
+    if (parts.length) extras.segmentos = { ...(extras.segmentos as object | undefined), [name]: Object.fromEntries(parts) };
+  }
   const form: AssessmentForm = {
     day,
     method: "bioimpedancia",
@@ -277,7 +300,9 @@ function splitQty(qty: string): { quantity: number | null; unit: string | null }
 /** Dieta → refeições do plano alimentar (as mesmas de saveNutritionPlan). */
 export function buildMeals(result: DocReadResult, st: ConferenceState): MealInput[] {
   const fieldsOf = (gid: string) => result.fields.filter((f) => f.group === gid && /\.i\d+$/.test(f.key));
-  const itemsOf = (gid: string) => fieldsOf(gid).map((f) => fmtQty(f.label, st.values[f.key] ?? ""));
+  // nome do documento, a não ser que o profissional tenha escolhido o alimento da biblioteca
+  const nameOf = (f: ReadField) => chosenFood(st, f.key)?.name ?? f.label;
+  const itemsOf = (gid: string) => fieldsOf(gid).map((f) => fmtQty(nameOf(f), st.values[f.key] ?? ""));
   const kcalOf = (gid: string) => parseNumberBR(st.values[`${gid}.kcal`] ?? "", { integer: true });
   // Opção 1 = a própria refeição; opções 2+ (grupo com parent) = alternativas exclusivas, nunca somadas.
   return result.groups
@@ -304,7 +329,10 @@ export function buildMeals(result: DocReadResult, st: ConferenceState): MealInpu
       if (opts.some((o) => o.g.code)) {
         meal.optionItems = opts.map((o, i) => ({
           option_index: i + 1,
-          items: fieldsOf(o.g.id).map((f) => ({ name: f.label, ...splitQty(st.values[f.key] ?? "") })),
+          items: fieldsOf(o.g.id).map((f) => {
+            const food = chosenFood(st, f.key);
+            return { name: nameOf(f), ...splitQty(st.values[f.key] ?? ""), ...(food ? { food_id: food.id } : {}) };
+          }),
         }));
       }
       return meal;

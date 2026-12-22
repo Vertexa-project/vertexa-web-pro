@@ -1,7 +1,7 @@
 // Bioimpedância — leitura DETERMINÍSTICA do texto do PDF (modo demonstração): rótulos comuns de InBody/Tanita/laudos BR.
 // Nunca calcula nem completa: o que não achar com segurança fica vazio e incerto.
-import { fmtNumberBR, foldKeepLength, isoToBR, parseDateBR, parseNumberBR } from "./numbers.ts";
-import { crossCheckBio, applyRules } from "./validate.ts";
+import { DATE_PATTERN, fmtNumberBR, foldKeepLength, isoToBR, parseDateBR, parseNumberBR } from "./numbers.ts";
+import { applyRules, crossCheckBio, SEGMENTS } from "./validate.ts";
 import type { ReadField } from "./types.ts";
 
 const NUM = String.raw`\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?`;
@@ -17,6 +17,9 @@ interface Def {
   re: string;
   forbidUnit?: RegExp;
   prefixForbid?: RegExp;
+  /** Segmentar: lido pela seção do laudo (massa magra × gordura), não pelo rótulo solto. */
+  segment?: { section: "magra" | "gord"; part: string };
+  scale?: (n: number) => number;
 }
 
 const NOT_REL = /(relacao|razao|rcq)[^\n]{0,24}$/;
@@ -33,6 +36,12 @@ export const BIO_DEFS: Def[] = [
   { key: "cintura", label: "Cintura", unit: "cm", required: false, re: String.raw`(?:circunferencia (?:da |de )?cintura|cintura)`, prefixForbid: NOT_REL },
   { key: "quadril", label: "Quadril", unit: "cm", required: false, re: String.raw`(?:circunferencia (?:do |de )?quadril|quadril)`, prefixForbid: /(cintura[- ]?|relacao[^\n]{0,24})$/ },
   { key: "abdomen", label: "Abdômen", unit: "cm", required: false, re: String.raw`(?:circunferencia (?:do )?abdomen|abdomen|abdominal)`, prefixForbid: NOT_REL },
+  { key: "altura", label: "Altura", unit: "cm", required: false, re: String.raw`(?:\baltura\b|\bestatura\b|\bheight\b)`, forbidUnit: /^(%|kg|kcal|l)$/, scale: (n) => (n < 3 ? Math.round(n * 100) : n) },
+  { key: "imc", label: "IMC (do laudo)", unit: null, required: false, re: String.raw`(?:indice de massa corporal(?:\s*\(imc\))?|\bimc\b|body mass index|\bbmi\b)(?:\s*\(?kg\s*\/\s*m[2²]\)?)?` },
+  { key: "massa_gorda", label: "Massa gorda", unit: "kg", required: false, re: String.raw`(?:massa gorda|massa de gordura(?: corporal)?|massa adiposa|body fat mass|\bbfm\b)`, forbidUnit: /^%$/ },
+  ...(["magra", "gord"] as const).flatMap((section) => SEGMENTS.map((s): Def => ({
+    key: `seg_${section}_${s.id}`, label: `${section === "magra" ? "Massa magra" : "Gordura"} · ${s.label.toLowerCase()}`, unit: "kg", required: false, re: "", segment: { section, part: s.id },
+  }))),
 ];
 
 interface Hit { value: number; text: string; page: number; snippet: string }
@@ -52,13 +61,38 @@ function findAll(pages: string[], d: Def): Hit[] {
       if (unit && d.forbidUnit?.test(unit)) continue;
       const n = parseNumberBR(m[1], { integer: d.integer });
       if (n == null) continue;
-      hits.push({ value: n, text: m[1], page: p + 1, snippet: clip(raw.slice(m.index, m.index + m[0].length)) });
+      hits.push({ value: d.scale ? d.scale(n) : n, text: m[1], page: p + 1, snippet: clip(raw.slice(m.index, m.index + m[0].length)) });
     }
   });
   return hits;
 }
 
-const DATE_RE = String.raw`(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})`;
+const DATE_RE = DATE_PATTERN;
+
+// ── segmentos: "Massa magra segmentar" / "Gordura segmentar" seguidas de "Braço direito 3,10 kg"…
+const SEG_HEADING = /(?<fat>gordura segmentar|gordura por segmento|analise segmentar de gordura|segmental fat)|(?<lean>(?:massa magra|massa muscular|musculo) (?:segmentar|por segmento)|analise segmentar(?: de massa magra)?|segmental lean)/g;
+const SEG_PARTS: Record<string, string> = {
+  braco_dir: String.raw`(?:braco direito|braco d\b\.?|right arm)`, braco_esq: String.raw`(?:braco esquerdo|braco e\b\.?|left arm)`,
+  tronco: String.raw`(?:tronco|trunk)`, perna_dir: String.raw`(?:perna direita|perna d\b\.?|right leg)`, perna_esq: String.raw`(?:perna esquerda|perna e\b\.?|left leg)`,
+};
+
+function findSegment(pages: string[], seg: NonNullable<Def["segment"]>): Hit[] {
+  const hits: Hit[] = [];
+  let section: "magra" | "gord" | null = null;
+  pages.forEach((raw, p) => {
+    const f = foldKeepLength(raw);
+    const heads = [...f.matchAll(SEG_HEADING)].map((m) => ({ at: m.index ?? 0, section: m.groups?.fat ? "gord" as const : "magra" as const }));
+    // só vale o número em kg: a coluna de % do aparelho nunca vira massa
+    for (const m of f.matchAll(new RegExp(`${SEG_PARTS[seg.part]}${GAP}(${NUM})(?:\\s*kg(?![a-z])|(?![\\d.,]|\\s*%))`, "g"))) {
+      const at = m.index ?? 0;
+      const here = heads.filter((h) => h.at < at).pop()?.section ?? section;
+      const n = parseNumberBR(m[1]);
+      if (here === seg.section && n != null) hits.push({ value: n, text: m[1], page: p + 1, snippet: clip(raw.slice(at, at + m[0].length)) });
+    }
+    section = heads[heads.length - 1]?.section ?? section;
+  });
+  return hits;
+}
 
 function findDate(pages: string[]): { iso: string | null; hits: { iso: string; page: number; snippet: string; labeled: boolean }[] } {
   const labeled = new RegExp(String.raw`(?:data(?: do exame| da avaliacao| da medicao| do teste| de realizacao)?|exame realizado em|realizado em|test date|date of test)${GAP}${DATE_RE}`, "g");
@@ -112,7 +146,7 @@ export function extractBio(pages: string[], today?: string): ReadField[] {
       });
       continue;
     }
-    const hits = findAll(pages, d);
+    const hits = d.segment ? findSegment(pages, d.segment) : findAll(pages, d);
     if (hits.length === 0) { fields.push(emptyField(d, "Não encontrei no documento.")); continue; }
     const digits = d.integer ? 0 : 1;
     const fmt = (n: number) => (d.integer ? String(n) : fmtNumberBR(n, 2));

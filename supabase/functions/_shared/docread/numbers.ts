@@ -28,7 +28,12 @@ export function fmtNumberBR(n: number, digits = 1): string {
   return String(r).replace(".", ",");
 }
 
-/** "10/11/2026" | "10-11-26" | "2026-11-10" → "2026-11-10" (data válida) ou null. */
+/** Ano na frente, com ponto, barra ou hífen (InBody imprime 2026.12.08). Vem ANTES das formas dia/mês/ano. */
+const YMD = String.raw`(?<!\d)\d{4}[./-]\d{1,2}[./-]\d{1,2}(?!\d)`;
+/** Uma data escrita no documento, em qualquer das formas aceitas. */
+export const DATE_PATTERN = String.raw`(${YMD}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})`;
+
+/** "10/11/2026" | "10-11-26" | "2026-11-10" | "2026.11.10" → "2026-11-10" (data válida) ou null. */
 export function parseDateBR(raw: string | null | undefined): string | null {
   const t = (raw ?? "").trim();
   let d: number, m: number, y: number;
@@ -36,13 +41,18 @@ export function parseDateBR(raw: string | null | undefined): string | null {
   if (x) {
     d = Number(x[1]); m = Number(x[2]); y = Number(x[3]);
     if (x[3].length === 2) y += 2000;
-  } else if ((x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t))) {
+  } else if ((x = /^(\d{4})[./-](\d{1,2})[./-](\d{1,2})\.?$/.exec(t))) {
     y = Number(x[1]); m = Number(x[2]); d = Number(x[3]);
   } else return null;
   if (y < 1990 || y > 2100 || m < 1 || m > 12 || d < 1) return null;
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   if (d > last) return null;
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** Datas válidas (ISO) escritas num texto, na ordem em que aparecem. */
+export function datesInText(text: string): string[] {
+  return [...text.matchAll(new RegExp(DATE_PATTERN, "g"))].map((m) => parseDateBR(m[1])).filter((d): d is string => d != null);
 }
 
 /** "2026-11-10" → "10/11/2026". */

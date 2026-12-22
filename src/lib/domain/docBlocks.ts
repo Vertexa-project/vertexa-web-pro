@@ -3,6 +3,7 @@
 // incerto ainda não conferido) fica de fora e é resolvido um a um. O bloco só fica verde quando todos os itens estão conferidos.
 import { validateValue } from "../../../supabase/functions/_shared/docread/validate";
 import type { ConferenceState, DocReadResult, ReadField } from "./docImport";
+import { foodPending } from "./docFoodLinks";
 
 export interface BlockCheck { by: string; at: string }
 
@@ -28,6 +29,7 @@ export function hasAlert(f: ReadField, st: ConferenceState, today: string): bool
   const v = (st.values[f.key] ?? "").trim();
   if (f.uncertain && !st.checked[f.key]) return true;
   if (isItemKey(f.key) && v === "") return true;
+  if (foodPending(st, f.key)) return true;
   return validateValue("dieta", f.key, st.values[f.key], f.required, today) != null;
 }
 

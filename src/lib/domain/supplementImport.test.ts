@@ -5,14 +5,18 @@ import { readSupplementsDemo } from "../../../supabase/functions/_shared/docread
 import { derivePermissions } from "@/lib/domain/disciplines";
 import {
   addDaysIso, buildNotes, buildTimeLabel, correctedCount, endsOnFor, findDuplicate, importStatus, initSupplementImport, planImport, reminderFromMoment,
-  setConfItem, setStartsOn, supplementImportAccess,
+  setConfItem, setStartsOn, supplementImportAccess, chooseLibrary,
 } from "@/lib/domain/supplementImport";
+import { matchSupplement } from "@/lib/domain/supplementCatalog";
 import type { Supplement } from "@/types/db";
 
 const fx = (n: string): string[] => JSON.parse(readFileSync(`${__dirname}/../../../supabase/functions/_shared/docread/fixtures/${n}.json`, "utf8"));
 const read = (n: string) => readSupplementsDemo({ pages: fx(n), isImage: false, patientName: "Mariana Teste" }, "", "");
 const TODAY = "2026-12-09";
 const S = (id: string, name: string, o: Partial<Supplement> = {}): Supplement => ({ id, patient_id: "p1", name, dose: null, time_label: null, order_index: 0, created_at: "", kind: "supplement", brand: null, notes: null, reminder_time: null, starts_on: null, ends_on: null, ...o } as Supplement);
+
+// as sugestões do catálogo respondidas com "manter como no documento"
+const answered = (r: ReturnType<typeof read>, today = TODAY) => r.items.reduce((s, i) => chooseLibrary(s, i, "document"), initSupplementImport(r, today));
 
 describe("vigência", () => {
   it("60 dias a partir de hoje termina no 60º dia (início + 59); sem dias, sem fim", () => {
@@ -80,7 +84,7 @@ describe("mapeamento do item lido para o cadastro de suplemento", () => {
 describe("conferência: o que libera o Confirmar", () => {
   it("item a conferir bloqueia até ser conferido ou tirado; nada some", () => {
     const r = read("suplementos-texto-chatgpt-mariana");
-    let st = initSupplementImport(r, TODAY);
+    let st = answered(r);
     let status = importStatus(planImport(r, st, [], TODAY));
     const loose = r.items.find((i) => i.name === null)!;
     const manipulado = r.items.find((i) => i.isCompounded)!;
@@ -128,7 +132,7 @@ describe("item repetido", () => {
   });
   it("por padrão MANTÉM o atual (não cria); 'substituir' vira atualização do item existente", () => {
     const existing = [S("ex-1", "Creatina", { dose: "5 g" })];
-    let st = initSupplementImport(r, TODAY);
+    let st = answered(r);
     let plan = planImport(r, st, existing, TODAY).find((p) => p.source.id === creatina.id)!;
     expect(plan).toMatchObject({ action: "skip" });
     expect(plan.duplicate?.id).toBe("ex-1");
@@ -159,5 +163,30 @@ describe("permissão", () => {
   });
   it("carregando, nada aparece", () => {
     expect(supplementImportAccess(perms(["nutricionista"]), false, [], true).visible).toBe(false);
+  });
+});
+
+describe("item fora do catálogo (Quadro #3428)", () => {
+  const r = read("suplementos-plano-guiado-mariana");
+  const creatina = r.items.find((i) => i.name?.startsWith("Creatina"))!;
+  it("sugere o parecido, bloqueia até a resposta e nunca troca o nome sozinho", () => {
+    const st = initSupplementImport(r, TODAY);
+    const plan = planImport(r, st, [], TODAY);
+    expect(plan.find((p) => p.id === creatina.id)).toMatchObject({ suggestion: { name: "Creatina" }, conf: { name: "Creatina monohidratada" } });
+    expect(importStatus(plan)).toMatchObject({ canConfirm: false, pendingLibrary: expect.arrayContaining([creatina.id]) });
+  });
+  it("usar o do catálogo troca só o nome; manter volta ao escrito no documento", () => {
+    let st = chooseLibrary(initSupplementImport(r, TODAY), creatina, "catalog");
+    expect(st.items[creatina.id]).toMatchObject({ name: "Creatina", dose: "6 g", libraryChoice: "catalog" });
+    st = chooseLibrary(st, creatina, "document");
+    expect(st.items[creatina.id].name).toBe("Creatina monohidratada");
+    expect(importStatus(planImport(r, answered(r), [], TODAY)).pendingLibrary).toEqual([]);
+  });
+  it("nome idêntico, vitamina diferente e manipulado não pedem confirmação", () => {
+    expect(matchSupplement("Ômega 3")?.status).toBe("exact");
+    expect(matchSupplement("Vitamina D3")?.status).toBe("exact");
+    expect(matchSupplement("Vitamina C")).toBeNull();
+    const m = read("suplementos-manipulado-mariana");
+    expect(planImport(m, initSupplementImport(m, TODAY), [], TODAY)[0].suggestion).toBeNull();
   });
 });

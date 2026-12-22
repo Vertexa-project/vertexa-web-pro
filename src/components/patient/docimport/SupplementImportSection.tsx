@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardPaste, FileUp, Loader2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
+import { preloadPdfRenderer } from "./pdfRenderer";
 import { SupplementConference } from "./SupplementConference";
 import { GatedAction } from "../GatedAction";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,9 @@ interface Session {
   result: SuppReadResult;
   state: ImportState;
   previewUrl: string | null;
+  isImage: boolean;
+  pdfBytes: ArrayBuffer | null;
+  docText: string | null;
 }
 
 function uploadErrorMessage(e: unknown): string {
@@ -80,9 +84,14 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
     try {
       const ready = await prepareImportFile(file);
       path = await uploadPatientDocumentObject(patient.id, ready);
-      const [answer, previewUrl] = await Promise.all([readSupplementsFile(patient.id, path), getDocumentSignedUrl(path).catch(() => null)]);
+      const isImage = ready.type.startsWith("image/");
+      const [answer, previewUrl, pdfBytes] = await Promise.all([
+        readSupplementsFile(patient.id, path),
+        getDocumentSignedUrl(path).catch(() => null),
+        ready.type !== "application/pdf" || typeof ready.arrayBuffer !== "function" ? Promise.resolve(null) : ready.arrayBuffer().catch(() => null),
+      ]);
       progress.current = freshApplyProgress();
-      setSession({ readId: answer.read_id, path, fileName: ready.name, mime: ready.type || null, size: ready.size, result: answer.result, state: initSupplementImport(answer.result, today), previewUrl });
+      setSession({ readId: answer.read_id, path, fileName: ready.name, mime: ready.type || null, size: ready.size, result: answer.result, state: initSupplementImport(answer.result, today), previewUrl, isImage, pdfBytes, docText: answer.doc_text ?? null });
     } catch (e) {
       if (path) void removeDocumentObject(path);
       setError(path ? friendlyDocReadError(e instanceof Error ? e.message : "") : uploadErrorMessage(e));
@@ -101,7 +110,7 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
     try {
       const answer = await readSupplementsText(patient.id, text);
       progress.current = freshApplyProgress();
-      setSession({ readId: answer.read_id, path: null, fileName: null, mime: null, size: null, result: answer.result, state: initSupplementImport(answer.result, today), previewUrl: null });
+      setSession({ readId: answer.read_id, path: null, fileName: null, mime: null, size: null, result: answer.result, state: initSupplementImport(answer.result, today), previewUrl: null, isImage: false, pdfBytes: null, docText: text });
       setPasteOpen(false);
       setPasted("");
     } catch (e) {
@@ -151,13 +160,13 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
     <div className="mb-4 space-y-3" data-testid="supplement-import">
       <div className="relative flex flex-wrap items-start gap-2">
         <GatedAction
-          canEdit={gate.canWrite} disabled={locked} reason={gate.reason ?? ""} wrapperClassName="items-start" variant="outline" size="sm"
-          onClick={() => { warmDocReader(); fileRef.current?.click(); }}
+          canEdit={gate.canWrite} disabled={locked} reason={gate.reason ?? ""} wrapperClassName="items-start" variant="outline" className="h-auto min-h-10 whitespace-normal"
+          onClick={() => { warmDocReader(); void preloadPdfRenderer().catch(() => undefined); fileRef.current?.click(); }}
         >
           {reading && reading !== "o texto colado" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileUp className="h-4 w-4" aria-hidden />}
           {SUPPLEMENT_IMPORT_LABEL}
         </GatedAction>
-        <GatedAction canEdit={gate.canWrite} disabled={locked} reason={gate.reason ?? ""} wrapperClassName="items-start" variant="outline" size="sm" onClick={() => { setPasteOpen((o) => !o); setError(null); }}>
+        <GatedAction canEdit={gate.canWrite} disabled={locked} reason={gate.reason ?? ""} wrapperClassName="items-start" variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={() => { setPasteOpen((o) => !o); setError(null); }}>
           <ClipboardPaste className="h-4 w-4" aria-hidden />
           {SUPPLEMENT_PASTE_LABEL}
         </GatedAction>
@@ -172,8 +181,8 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
             placeholder={"Ex.: Creatina 5 g por dia, de manhã\nManipulado: Magnésio 300 mg + Taurina 500 mg, tomar 1 cápsula 2x ao dia por 60 dias"}
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={Boolean(reading)} onClick={() => { setPasteOpen(false); setError(null); }}>Cancelar</Button>
-            <Button type="button" size="sm" disabled={Boolean(reading) || pasted.trim() === ""} onClick={() => void onReadText()}>
+            <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal" disabled={Boolean(reading)} onClick={() => { setPasteOpen(false); setError(null); }}>Cancelar</Button>
+            <Button type="button" disabled={Boolean(reading) || pasted.trim() === ""} onClick={() => void onReadText()}>
               {reading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
               Ler texto
             </Button>
@@ -188,7 +197,7 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
       {session ? (
         <SupplementConference
           result={session.result} state={session.state} planned={planned} onChange={patchState}
-          sourceLabel={session.fileName ? `do arquivo ${session.fileName}` : "do texto colado"} pasted={!session.fileName} previewUrl={session.previewUrl}
+          sourceLabel={session.fileName ? `do arquivo ${session.fileName}` : "do texto colado"} pasted={!session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText}
           busy={busy} error={error} onConfirm={() => void onConfirm()} onDiscard={onDiscard}
         />
       ) : null}

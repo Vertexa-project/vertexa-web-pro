@@ -4,13 +4,14 @@
 import { hasClinicalAccess } from "../../../supabase/functions/_shared/docread/access";
 import { stripAccents } from "../../../supabase/functions/_shared/docread/numbers";
 import type { SuppItem, SuppReadResult } from "../../../supabase/functions/_shared/docread/supplements";
+import { matchSupplement, type CatalogSupplement } from "@/lib/domain/supplementCatalog";
 import { canWriteSurface, DISCIPLINE_REASON, type DisciplinePermissions } from "@/lib/domain/disciplines";
 import { emptySupplementForm, normalizeReminderTime, validateSupplement, type SupplementForm, type SupplementPayload } from "@/lib/domain/supplementForm";
 import type { Supplement } from "@/types/db";
 
 export type { SuppItem, SuppReadResult };
 
-export const SUPPLEMENT_IMPORT_LABEL = "Importar de PDF ou foto";
+export const SUPPLEMENT_IMPORT_LABEL = "Ler suplementos de um PDF ou foto";
 export const SUPPLEMENT_PASTE_LABEL = "Colar texto";
 export const SUPPLEMENT_DONE_PDF = "Itens criados a partir do documento. O PDF original ficou guardado em Documentos.";
 export const SUPPLEMENT_DONE_TEXT = "Itens criados a partir do texto colado.";
@@ -62,6 +63,8 @@ export interface ConfItem {
   /** "HH:MM" ou vazio. */
   reminder: string;
   onDuplicate: DuplicateChoice;
+  /** Resposta à sugestão do catálogo: "" (sem resposta), "catalog" (usar o nome do catálogo) ou "document" (manter como escrito). */
+  libraryChoice?: "" | "catalog" | "document";
 }
 
 export interface ImportState {
@@ -105,6 +108,20 @@ export function initSupplementImport(result: SuppReadResult, today: string): Imp
 export const setConfItem = (st: ImportState, id: string, patch: Partial<ConfItem>): ImportState =>
   st.items[id] ? { ...st, items: { ...st.items, [id]: { ...st.items[id], ...patch } } } : st;
 
+/** Parecido (não idêntico) no catálogo. Manipulado é fórmula própria: não se compara. */
+export function librarySuggestion(source: SuppItem): CatalogSupplement | null {
+  if (source.isCompounded) return null;
+  const m = matchSupplement(source.name ?? "");
+  return m?.status === "similar" ? m.item : null;
+}
+
+/** Só a escolha do profissional muda o nome; dose e momento continuam os do documento. */
+export function chooseLibrary(st: ImportState, source: SuppItem, choice: "catalog" | "document"): ImportState {
+  const item = librarySuggestion(source);
+  if (!item) return st;
+  return setConfItem(st, source.id, { libraryChoice: choice, name: choice === "catalog" ? item.name : (source.name ?? "") });
+}
+
 export const setStartsOn = (st: ImportState, startsOn: string): ImportState => ({ ...st, startsOn });
 
 // ───────────────────────── item repetido
@@ -132,6 +149,8 @@ export interface PlannedItem {
   error: string | null;
   duplicate: Supplement | null;
   action: "create" | "replace" | "skip";
+  /** Fora do catálogo, com um parecido à espera da resposta do profissional. */
+  suggestion: CatalogSupplement | null;
 }
 
 export function toForm(conf: ConfItem, startsOn: string): SupplementForm {
@@ -158,7 +177,7 @@ export function planImport(result: SuppReadResult, st: ImportState, existing: re
     const error = conf.include ? daysError(conf.days) ?? (v.ok ? null : v.error) : null;
     const duplicate = conf.include && conf.name.trim() ? findDuplicate(conf.name, existing, today) : null;
     const action: PlannedItem["action"] = !conf.include ? "skip" : duplicate ? (conf.onDuplicate === "replace" ? "replace" : "skip") : "create";
-    return { id: source.id, source, conf, form, payload: v.ok ? v.value : null, error, duplicate, action };
+    return { id: source.id, source, conf, form, payload: v.ok ? v.value : null, error, duplicate, action, suggestion: librarySuggestion(source) };
   });
 }
 
@@ -166,6 +185,8 @@ export interface ImportStatus {
   /** Itens "a conferir" que ainda não foram conferidos (nem tirados). */
   pending: string[];
   invalid: string[];
+  /** Com sugestão do catálogo sem resposta. */
+  pendingLibrary: string[];
   /** Quantos serão criados / substituídos / ficam como estão. */
   create: number;
   replace: number;
@@ -183,15 +204,17 @@ export function importStatus(planned: readonly PlannedItem[]): ImportStatus {
   const create = planned.filter((p) => p.action === "create").length;
   const replace = planned.filter((p) => p.action === "replace").length;
   const keep = included.length - create - replace;
+  const pendingLibrary = included.filter((p) => p.suggestion && !p.conf.libraryChoice).map((p) => p.id);
   let hint: string;
   if (planned.length === 0) hint = "Nada foi lido. Cancele e cadastre à mão.";
   else if (included.length === 0) hint = "Nenhum item marcado para entrar na lista.";
   else if (pending.length > 0) hint = `Confira ${pending.length} ${plural(pending.length, "item", "itens")} em laranja (ou tire da lista) para liberar.`;
   else if (invalid.length > 0) hint = `Corrija ${invalid.length} ${plural(invalid.length, "item", "itens")} com valor inválido.`;
+  else if (pendingLibrary.length > 0) hint = `Responda a sugestão do catálogo em ${pendingLibrary.length} ${plural(pendingLibrary.length, "item", "itens")} para liberar.`;
   else if (create + replace === 0) hint = "Todos os itens marcados já existem e ficam como estão. Troque para substituir, se quiser.";
   else hint = `Tudo conferido. Nada foi salvo ainda: ${create} ${plural(create, "item novo", "itens novos")}${replace ? ` e ${replace} ${plural(replace, "substituição", "substituições")}` : ""}.`;
-  const canConfirm = planned.length > 0 && pending.length === 0 && invalid.length === 0 && create + replace > 0;
-  return { pending, invalid, create, replace, keep, canConfirm, hint };
+  const canConfirm = planned.length > 0 && pending.length === 0 && invalid.length === 0 && pendingLibrary.length === 0 && create + replace > 0;
+  return { pending, invalid, pendingLibrary, create, replace, keep, canConfirm, hint };
 }
 
 /** Quantos itens o profissional mudou em relação ao que foi lido (vai para o rastro, sem os valores). */

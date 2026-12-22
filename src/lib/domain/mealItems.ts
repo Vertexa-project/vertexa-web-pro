@@ -4,12 +4,14 @@
 import type { CalcItemOut } from "../../../supabase/functions/_shared/foodcalc/calc";
 import type { MealInput, MealOptionItemInput } from "@/lib/api/planMutations";
 
-export interface CalcRequestItem { name: string; qty: number | null; unit: string | null }
+export interface CalcRequestItem { name: string; qty: number | null; unit: string | null; food_id?: string }
+/** Item com o alimento da biblioteca escolhido na Conferência: vai à calculadora pelo id e não é gravado. */
+type Linked = MealOptionItemInput & { food_id?: string };
 export type CalcFn = (items: CalcRequestItem[]) => Promise<CalcItemOut[]>;
 
 /** Todos os itens de todas as opções, numa lista só (uma chamada à calculadora por importação). */
 export function collectCalcItems(meals: MealInput[]): CalcRequestItem[] {
-  return meals.flatMap((m) => (m.optionItems ?? []).flatMap((o) => o.items.map((i) => ({ name: i.name, qty: i.quantity, unit: i.unit }))));
+  return meals.flatMap((m) => (m.optionItems ?? []).flatMap((o) => o.items.map((i: Linked) => ({ name: i.name, qty: i.quantity, unit: i.unit, ...(i.food_id ? { food_id: i.food_id } : {}) }))));
 }
 
 export const NUTRITION_SOURCE = "calculadora";
@@ -25,7 +27,7 @@ export function applyCalc(meals: MealInput[], results: CalcItemOut[]): MealInput
       ...m,
       optionItems: m.optionItems.map((o) => ({
         ...o,
-        items: o.items.map((i): MealOptionItemInput => {
+        items: o.items.map(({ food_id: _chosen, ...i }: Linked): MealOptionItemInput => {
           const r = results[k++];
           // sem par (ou sem medida para a unidade): valores nulos; achou o alimento mas não os gramas: ainda guarda os valores por 100 g
           if (!r || r.kcal_100g == null) return { ...i, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, source: null };
@@ -39,14 +41,15 @@ export function applyCalc(meals: MealInput[], results: CalcItemOut[]): MealInput
 /** Junta calculadora e refeições. Falha da calculadora não impede de salvar o plano: os itens seguem sem valores. */
 export async function enrichMeals(meals: MealInput[], calcFn: CalcFn | undefined): Promise<MealInput[]> {
   const wanted = collectCalcItems(meals);
-  if (!calcFn || wanted.length === 0) return meals;
+  const plain = () => meals.map((m) => (m.optionItems ? { ...m, optionItems: m.optionItems.map((o) => ({ ...o, items: o.items.map(({ food_id: _chosen, ...x }: Linked) => x) })) } : m));
+  if (!calcFn || wanted.length === 0) return plain();
   try {
     // A calculadora aceita até 60 itens por chamada (um plano de 4 refeições × 4 opções passa disso): lotes em paralelo, na mesma ordem.
     const chunks: CalcRequestItem[][] = [];
     for (let i = 0; i < wanted.length; i += CALC_CHUNK) chunks.push(wanted.slice(i, i + CALC_CHUNK));
     const out = (await Promise.all(chunks.map((c) => calcFn(c)))).flat();
-    return out.length === wanted.length ? applyCalc(meals, out) : meals;
+    return out.length === wanted.length ? applyCalc(meals, out) : plain();
   } catch {
-    return meals;
+    return plain();
   }
 }

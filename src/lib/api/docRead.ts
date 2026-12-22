@@ -40,6 +40,8 @@ export interface SupplementReadAnswer {
   mode: "demo" | "openai";
   read_id: string;
   result: SuppReadResult;
+  /** DOCX: texto extraído para mostrar ao lado dos campos (não é gravado). */
+  doc_text?: string;
 }
 
 /** Suplementos e manipulados: de um PDF/foto já enviado ao bucket, ou do texto colado pelo profissional (sem arquivo). */

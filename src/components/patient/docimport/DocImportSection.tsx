@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConferencePanel } from "./ConferencePanel";
 import { preloadPdfRenderer } from "./pdfRenderer";
+import { useFoodCheck } from "./useFoodCheck";
 import { GatedAction } from "../GatedAction";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
@@ -87,6 +88,13 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
   useEffect(() => {
     if (matches) setSession((cur) => (cur && cur.result === readResult ? { ...cur, state: attachMatches(cur.state, matches) } : cur));
   }, [matches, readResult]);
+  // Dieta: quais alimentos estão na biblioteca (e o parecido dos que não estão).
+  const foods = useFoodCheck(session?.readId ?? null, readResult);
+  const foodsKey = foods ? `${foods.status}` : "";
+  useEffect(() => {
+    if (foods) setSession((cur) => (cur && cur.result === readResult ? { ...cur, state: { ...cur.state, foods } } : cur));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- o objeto é recriado a cada render; muda de fato com o status
+  }, [foodsKey, readResult]);
 
   if (!gate.visible) return null;
 
@@ -109,7 +117,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
       progress.current = freshProgress();
       setSession({
         readId: answer.read_id, path, fileName: ready.name, mime: ready.type || null, size: ready.size,
-        result: answer.result, state: initConference(answer.result), previewUrl, isImage, pdfBytes, docText: answer.doc_text ?? null,
+        result: answer.result, state: { ...initConference(answer.result), ...(kind === "dieta" && answer.result.fields.length ? { foods: { status: "loading" as const, outside: {} } } : {}) }, previewUrl, isImage, pdfBytes, docText: answer.doc_text ?? null,
       });
     } catch (e) {
       if (path) void removeDocumentObject(path);
@@ -176,7 +184,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
           reason={gate.reason ?? ""}
           wrapperClassName="items-end"
           variant="outline"
-          size="sm"
+          className="h-auto min-h-10 whitespace-normal"
           onClick={() => { warmDocReader(); void preloadPdfRenderer().catch(() => undefined); fileRef.current?.click(); }}
         >
           {reading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileUp className="h-4 w-4" aria-hidden />}

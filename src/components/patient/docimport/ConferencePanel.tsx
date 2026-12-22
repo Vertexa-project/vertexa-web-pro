@@ -1,4 +1,4 @@
-import { ExternalLink, FileText, Library, Loader2 } from "lucide-react";
+import { Library, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,8 @@ import type { ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { cn } from "@/lib/utils";
 import { ChoiceBox, FieldBox, FieldExtras, SUB_LABEL } from "./ConferenceFields";
 import { MealBlock } from "./MealBlock";
-import { PdfPagesPreview, type PdfFocus } from "./PdfPagesPreview";
+import { DocPreview } from "./DocPreview";
+import type { PdfFocus } from "./PdfPagesPreview";
 
 interface Props {
   kind: DocKind;
@@ -83,7 +84,7 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
       <label htmlFor={id} className="sr-only">Exercício da biblioteca para {name}</label>
       <NativeSelect
         id={id}
-        className="h-9 text-xs"
+        className="text-xs"
         disabled={disabled}
         value={keep && !linked ? LINK_NONE : value}
         onChange={(e) => onChange(setExerciseLink(state, ek, e.target.value))}
@@ -119,11 +120,27 @@ export function ConferencePanel(p: Props) {
 
   function body() {
     if (p.kind === "bioimpedancia") {
-      return (
+      const isSegment = (f: ReadField) => f.key.startsWith("seg_");
+      const segments = p.result.fields.filter(isSegment);
+      const grid = (fields: ReadField[]) => (
         <div className="grid gap-3 sm:grid-cols-2">
-          {p.result.fields.map((f) => (
+          {fields.map((f) => (
             <FieldBox key={f.key} {...common} field={f} label={f.label} />
           ))}
+        </div>
+      );
+      const read = segments.some((f) => f.value);
+      return (
+        <div className="space-y-3">
+          {grid(p.result.fields.filter((f) => !isSegment(f)))}
+          {segments.length ? (
+            <details open={read} data-testid="conf-segmentos">
+              <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-foreground">
+                {read ? "Segmentos (braços, tronco e pernas)" : "Segmentos não vieram no documento (preencher à mão)"}
+              </summary>
+              {grid(segments)}
+            </details>
+          ) : null}
         </div>
       );
     }
@@ -256,38 +273,18 @@ export function ConferencePanel(p: Props) {
             {p.result.notice}
           </p>
         ) : null}
+        {p.state.foods?.status === "error" ? (
+          <p role="status" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning">
+            Não consegui consultar a biblioteca de alimentos. Os alimentos ficam com o nome do documento; confira no editor do plano.
+          </p>
+        ) : null}
         {p.result.warnings.map((w) => (
           <p key={w} role="alert" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning">
             {w}
           </p>
         ))}
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* documento fixo: em tela larga acompanha a rolagem dos campos (altura da janela); no celular fica empilhado */}
-          <div data-testid="conf-documento" className="min-w-0 space-y-2 lg:sticky lg:top-3 lg:self-start">
-            <h3 className="text-sm font-semibold text-foreground">Documento enviado</h3>
-            <div className="relative overflow-hidden rounded-md border bg-muted/30">
-              {p.previewUrl && p.isImage ? (
-                <img src={p.previewUrl} alt="Documento enviado" className="max-h-[480px] w-full object-contain lg:max-h-[calc(100vh-8rem)]" />
-              ) : p.docText ? (
-                <pre data-testid="conf-doc-text" className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 text-xs text-foreground lg:max-h-[calc(100vh-8rem)]">{p.docText}</pre>
-              ) : p.pdfBytes ? (
-                <PdfPagesPreview bytes={p.pdfBytes} focus={focus} className="max-h-72 lg:h-[calc(100vh-8rem)] lg:max-h-none" />
-              ) : p.previewUrl ? (
-                <iframe src={p.previewUrl} title="Documento enviado" className="h-72 w-full lg:h-[calc(100vh-8rem)]" />
-              ) : (
-                <div className="flex h-40 flex-col items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
-                  <FileText className="h-6 w-6" aria-hidden />
-                  Não consegui mostrar o documento aqui.
-                </div>
-              )}
-            </div>
-            {p.previewUrl ? (
-              <a href={p.previewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary-ink underline-offset-4 hover:underline">
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                Abrir o documento em outra aba
-              </a>
-            ) : null}
-          </div>
+          <DocPreview previewUrl={p.previewUrl} isImage={p.isImage} pdfBytes={p.pdfBytes} docText={p.docText} focus={focus} />
           <div className="min-w-0 space-y-2">
             <h3 className="text-sm font-semibold text-foreground">Campos lidos</h3>
             {p.result.fields.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum campo foi lido.</p> : body()}

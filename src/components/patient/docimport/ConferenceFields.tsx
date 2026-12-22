@@ -51,7 +51,7 @@ export function FieldExtras({ kind, result, state, field, today, label, disabled
               type="button"
               disabled={disabled}
               onClick={() => onChange(pickOption(kind, result, state, field.key, o, today))}
-              className="rounded-full border border-primary/50 px-2.5 py-0.5 text-xs font-medium text-primary-ink hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-10 min-w-10 rounded-full border border-primary/50 px-3 text-xs font-medium text-primary-ink hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {o}
             </button>
@@ -59,7 +59,7 @@ export function FieldExtras({ kind, result, state, field, today, label, disabled
         </div>
       ) : null}
       {pending ? (
-        <Button type="button" size="sm" variant="outline" aria-label={`Conferido, está certo: ${label}`} disabled={disabled || Boolean(err) || (field.required && value.trim() === "") || emptyDietItem(kind, state, field.key)} onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
+        <Button type="button" variant="outline" aria-label={`Conferido, está certo: ${label}`} disabled={disabled || Boolean(err) || (field.required && value.trim() === "") || emptyDietItem(kind, state, field.key)} onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
           Conferido, está certo
         </Button>
       ) : null}
@@ -92,13 +92,13 @@ export function ChoiceBox({ field, label, options, placeholder, common, today }:
         <label htmlFor={id} className={cn("text-xs font-medium", pending ? "text-primary-ink" : "text-foreground")}>{label}</label>
         {pending ? <span className="text-xs font-semibold text-primary-ink">conferir</span> : null}
       </div>
-      <NativeSelect id={id} className="mt-1.5 h-9 text-xs" disabled={disabled} value={value} onChange={(e) => onChange(pickOption(kind, result, state, field.key, e.target.value, today))}>
+      <NativeSelect id={id} className="mt-1.5 text-xs" disabled={disabled} value={value} onChange={(e) => onChange(pickOption(kind, result, state, field.key, e.target.value, today))}>
         {value === "" || !options.some(([v]) => v === value) ? <option value="">{placeholder}</option> : null}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </NativeSelect>
       {pending && field.reason ? <p className="mt-1 text-xs text-primary-ink">{field.reason}</p> : null}
       {pending && value !== "" && options.some(([v]) => v === value) ? (
-        <Button type="button" size="sm" variant="outline" className="mt-1.5" aria-label={`Conferido, está certo: ${label}`} disabled={disabled}
+        <Button type="button" variant="outline" className="mt-1.5" aria-label={`Conferido, está certo: ${label}`} disabled={disabled}
           onClick={() => onChange(markChecked(kind, result, state, field.key, today))}>
           Conferido, está certo
         </Button>
@@ -138,7 +138,7 @@ export function FieldBox(props: FieldBoxProps) {
         inputMode={field.options || /(time|data|note)$/.test(field.key) ? "text" : "decimal"}
         aria-invalid={err ? true : undefined}
         aria-describedby={`${id}-info`}
-        className={cn("mt-1.5 h-9", compact && "px-2", pending && "border-primary")}
+        className={cn("mt-1.5", compact && "px-2", pending && "border-primary")}
         onChange={(e) => onChange(setFieldValue(result, state, field.key, e.target.value))}
       />
       {compact ? null : <FieldExtras {...props} />}

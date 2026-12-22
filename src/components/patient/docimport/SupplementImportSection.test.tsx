@@ -75,6 +75,7 @@ async function paste(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "Ler texto" }));
   await screen.findByTestId("supplement-conference");
 }
+const keepAsWritten = () => screen.queryAllByLabelText("Manter como no documento").forEach((r) => fireEvent.click(r));
 const confirmBtn = () => screen.getByRole("button", { name: "Confirmar e criar itens" });
 
 describe("SupplementImportSection — permissões", () => {
@@ -95,9 +96,9 @@ describe("SupplementImportSection — permissões", () => {
     fireEvent.click(paste);
     expect(screen.queryByLabelText(/Cole aqui a suplementação/)).toBeNull();
   });
-  it("nutricionista vê 'Importar de PDF ou foto' e 'Colar texto' liberados", () => {
+  it("nutricionista vê 'Ler suplementos de um PDF ou foto' e 'Colar texto' liberados", () => {
     wrap(<SupplementImportSection patient={patient} existing={[]} />);
-    expect(screen.getByRole("button", { name: "Importar de PDF ou foto" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: "Ler suplementos de um PDF ou foto" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Colar texto" })).not.toHaveAttribute("aria-disabled");
   });
 });
@@ -164,12 +165,14 @@ describe("SupplementImportSection — texto colado até a lista", () => {
   it("nome já ativo na lista: avisa e, por padrão, mantém o atual; 'substituir' atualiza o item existente", async () => {
     wrap(<SupplementImportSection patient={patient} existing={[S("ex-1", "Creatina monohidratada", { dose: "5 g" })]} />);
     await paste("Creatina 6 g diariamente\nWhey 30 g");
+    keepAsWritten();
     const it0 = screen.getByTestId("supimp-item-s0");
     expect(within(it0).getByText(/Já existe «Creatina monohidratada» \(5 g\) ativo na lista/)).toBeInTheDocument();
     expect(screen.getByTestId("supimp-item-s1").textContent).not.toMatch(/Já existe/);
     expect(screen.getByText(/1 item novo\./)).toBeInTheDocument();
     fireEvent.click(within(it0).getByLabelText("Substituir pelo novo (o histórico de “tomado” continua)"));
     expect(screen.getByText(/1 item novo e 1 substituição/)).toBeInTheDocument();
+    keepAsWritten();
     fireEvent.click(confirmBtn());
     await waitFor(() => expect(h.updateSupplement).toHaveBeenCalledTimes(1));
     expect(h.updateSupplement.mock.calls[0][0]).toMatchObject({ id: "ex-1", name: "Creatina", dose: "6 g", timeLabel: "Diariamente" });
@@ -192,6 +195,7 @@ describe("SupplementImportSection — texto colado até a lista", () => {
     h.createSupplement.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("rede")).mockResolvedValue({});
     wrap(<SupplementImportSection patient={patient} existing={[]} />);
     await paste("Creatina 5 g\nWhey 30 g");
+    keepAsWritten();
     fireEvent.click(confirmBtn());
     expect(await screen.findByText(/Alguns itens já foram criados/)).toBeInTheDocument();
     fireEvent.click(confirmBtn());
@@ -221,6 +225,10 @@ describe("SupplementImportSection — PDF do plano (seção 'Suplementação org
     for (const n of ["Whey protein", "Creatina monohidratada", "Vitalift", "Omegafor Plus", "Dila Pump sem cafeína"]) expect(screen.getByDisplayValue(n)).toBeInTheDocument();
     expect(screen.getByText(/título ou aviso do documento/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir o documento em outra aba" })).toHaveAttribute("href", "https://signed.example/doc.pdf");
+    // o documento fica ao lado da lista; a sugestão do catálogo espera resposta
+    expect(screen.getByTestId("conf-documento")).toBeInTheDocument();
+    expect(confirmBtn()).toBeDisabled();
+    keepAsWritten();
     fireEvent.click(confirmBtn());
     await waitFor(() => expect(h.createSupplement).toHaveBeenCalledTimes(5));
     expect(h.createSupplement.mock.calls[2][0]).toMatchObject({ name: "Vitalift", brand: "Essential Nutrition", dose: "1 cápsula", timeLabel: "Junto ao almoço · Diariamente" });
