@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { contextSentence } from "./demo.ts";
+import { examContext, missingData } from "./facts.ts";
 import { MAX_DATA_TEXT, parseDataText } from "./edited.ts";
 import { validateJustification } from "./validate.ts";
 import { NO_DIAGNOSIS, NO_MATCH, suggestCids, type CidLookup } from "./cid.ts";
@@ -39,5 +40,16 @@ describe("dados usados ajustados pela médica", () => {
     expect(contextSentence(ctx)).toBe("Dados clínicos: Peso: 90 kg.");
     expect(validateJustification({ justification: "Paciente com 90 kg em acompanhamento." }, t, ctx)).not.toBeNull();
     expect(validateJustification({ justification: "Paciente com 81 kg em acompanhamento." }, t, ctx)).toBeNull();
+  });
+});
+
+describe("aviso de dado faltando", () => {
+  it("avisa o que falta sem inventar; idade sai da data de nascimento", () => {
+    const empty = examContext(null, { goal: null, currentWeight: null, heightCm: null });
+    expect(missingData(empty, false)).toEqual(["peso", "idade", "impressão clínica"]);
+    expect(empty.facts).toEqual([]);
+    const full = examContext(null, { goal: null, currentWeight: 80, heightCm: null, birthDate: "1990-12-23" }, [], new Date("2026-12-22T12:00:00-03:00"));
+    expect(full.facts.find((f) => f.id === "idade")?.text).toBe("35 anos");
+    expect(missingData(full, true)).toEqual([]);
   });
 });

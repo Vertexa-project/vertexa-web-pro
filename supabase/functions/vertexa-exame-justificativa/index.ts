@@ -12,7 +12,7 @@ import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { hasClinicalAccess } from "../_shared/docread/access.ts";
-import { examContext, type EncounterFields } from "../_shared/exame/facts.ts";
+import { examContext, missingData, type EncounterFields } from "../_shared/exame/facts.ts";
 import { lastValidatedWeight, type WeighingInput } from "../_shared/exame/weight.ts";
 import { justifyAll, type AskModel } from "../_shared/exame/justify.ts";
 import { openaiCid, openaiJustification } from "../_shared/exame/openai.ts";
@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
   const user = supabaseUser(req);
   // leituras (RLS do usuário) junto com a checagem de acesso; nada delas é usado antes de o acesso clínico ser confirmado
   const tplP = user.from("exam_request_templates").select("id, title, requests, base_justification").in("id", ids);
-  const patP = user.from("patients").select("id, goal, current_weight, height_cm").eq("id", patientId).maybeSingle();
+  const patP = user.from("patients").select("id, goal, current_weight, height_cm, birth_date").eq("id", patientId).maybeSingle();
   let encQ = user.from("clinical_encounters").select("id, status, started_at, finalized_at, template_snapshot, final_fields").eq("patient_id", patientId).neq("status", "cancelado");
   encQ = encounterId ? encQ.eq("id", encounterId) : encQ.order("started_at", { ascending: false }).limit(1);
   const encP = encQ.maybeSingle();
@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
   const hyp = shown.filter((h) => h.kind === "hipotese");
   const cur = await curP;
   const ctx = examContext(encFields, {
-    goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null,
+    goal: pat.goal ?? null, currentWeight: pat.current_weight != null ? Number(pat.current_weight) : null, heightCm: pat.height_cm != null ? Number(pat.height_cm) : null, birthDate: pat.birth_date ?? null,
     validatedWeight: cur.error ? lastValidatedWeight(weighings) : weightMap(cur.data).get(patientId) ? { kg: weightMap(cur.data).get(patientId)!.kg, date: String(weightMap(cur.data).get(patientId)!.at ?? "").slice(0, 10) } : null,
   }, hyp.map((h) => String(h.text)));
 
@@ -139,6 +139,7 @@ Deno.serve(async (req: Request) => {
     encounter_date: ctx.encounterDate,
     facts: ctx.facts.map((f) => ({ label: f.label, text: f.text })),
     cid,
+    missing: missingData(ctx, diagnoses.length > 0),
     items: items.map((i) => ({ template_id: i.templateId, justification: i.text, mode: i.mode, notes: i.notes })),
   });
 });

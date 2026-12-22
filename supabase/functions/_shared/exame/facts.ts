@@ -8,6 +8,7 @@ export interface PatientBasics {
   goal: string | null;
   currentWeight: number | null;
   heightCm: number | null;
+  birthDate?: string | null;
   /** Última pesagem VALIDADA (regra do guia; ver weight.ts). Quando existe, é o peso do pedido: vale mais que o do atendimento e o da ficha. */
   validatedWeight?: { kg: number; date: string } | null;
 }
@@ -67,7 +68,26 @@ function findValue(enc: EncounterFields, keys: string[]): string | null {
   return null;
 }
 
-export function examContext(enc: EncounterFields | null, patient: PatientBasics | null, visibleHypotheses: string[] = []): ExamContext {
+/** Idade em anos completos no dia de hoje (Brasília). */
+function ageOn(birth: string | null | undefined, now: Date): number | null {
+  const b = /^(\d{4})-(\d{2})-(\d{2})/.exec(birth ?? "");
+  if (!b) return null;
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now).split("-").map(Number) as [number, number, number];
+  const age = y - Number(b[1]) - (m < Number(b[2]) || (m === Number(b[2]) && d < Number(b[3])) ? 1 : 0);
+  return age >= 0 && age < 130 ? age : null;
+}
+
+/** O que falta para uma justificativa completa (#3428 C09). Só avisa: nada é preenchido no lugar. */
+export function missingData(ctx: ExamContext, hasDiagnosis: boolean): string[] {
+  const has = (ids: string[], words: RegExp) => (ctx.custom !== undefined ? words.test(ctx.custom) : ctx.facts.some((f) => ids.includes(f.id)));
+  return [
+    has(["peso"], /peso|\bkg\b/i) ? null : "peso",
+    has(["idade"], /idade|\banos\b/i) ? null : "idade",
+    has(["hipoteses", "queixa"], /impress|hip[oó]tese|diagn|queixa/i) || (ctx.custom === undefined && hasDiagnosis) ? null : "impressão clínica",
+  ].filter((x): x is string => x !== null);
+}
+
+export function examContext(enc: EncounterFields | null, patient: PatientBasics | null, visibleHypotheses: string[] = [], now = new Date()): ExamContext {
   const facts: ExamFact[] = [];
   // O pedido vai para a mão do paciente: hipótese do prontuário não entra, só a marcada "visível ao paciente" (Quadro #3428).
   const visible = visibleHypotheses.map(oneLine).filter(Boolean).join("; ");
@@ -97,5 +117,7 @@ export function examContext(enc: EncounterFields | null, patient: PatientBasics 
     if (!facts.some((f) => f.id === "peso") && patient.currentWeight != null && patient.currentWeight > 0) facts.push({ id: "peso", label: "Peso (ficha)", text: `${num(patient.currentWeight)} kg` });
     if (!facts.some((f) => f.id === "objetivo") && usable(patient.goal)) facts.push({ id: "objetivo", label: "Objetivo (ficha)", text: noTrailingPunct(clip(oneLine(patient.goal), 300)) });
   }
+  const age = ageOn(patient?.birthDate, now);
+  if (age != null) facts.push({ id: "idade", label: "Idade", text: `${age} anos` });
   return { encounterDate: enc?.date ? dateBR(enc.date) : null, facts };
 }

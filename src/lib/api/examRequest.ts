@@ -5,7 +5,7 @@ import type { ExamBlock, ExamCid, IssuedExamBlock } from "@/lib/domain/examReque
 
 export interface JustificationItem { template_id: string; justification: string; mode: "demo" | "openai"; notes: string[] }
 export interface CidSuggestion { code: string; label: string; source: string }
-export interface JustificationResult { mode: "demo" | "openai"; encounter_date: string | null; facts: Array<{ label: string; text: string }>; items: JustificationItem[]; cid?: { suggestions: CidSuggestion[]; note: string | null } }
+export interface JustificationResult { mode: "demo" | "openai"; encounter_date: string | null; facts: Array<{ label: string; text: string }>; items: JustificationItem[]; missing?: string[]; cid?: { suggestions: CidSuggestion[]; note: string | null } }
 
 /** Exame sem modelo salvo (avulso ou o conjunto de laboratoriais): `key` volta em `template_id` da resposta. */
 export interface ExtraExam { key: string; title: string; requests: string; base: string }

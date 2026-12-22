@@ -215,7 +215,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
                 <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">Ver e ajustar os dados que a IA vai usar</summary>
                 <div className="pb-3">
                   {facts.isError ? <p className="text-sm text-destructive" role="alert">Não foi possível ler o prontuário agora.</p>
-                    : <ExamDataUsed value={dataValue} date={known?.encounter_date ?? null} loading={facts.isFetching && !known} onChange={setDataText} />}
+                    : <ExamDataUsed missing={known?.missing} value={dataValue} date={known?.encounter_date ?? null} loading={facts.isFetching && !known} onChange={setDataText} />}
                 </div>
               </details>
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
@@ -238,7 +238,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
             <DialogBody className="min-w-0 space-y-4">
               <div className="min-w-0 space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
                 {context?.mode === "demo" ? <p role="note" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-xs font-medium text-warning-foreground dark:text-warning">Modo demonstração: a justificativa junta o texto do modelo com o que está registrado no atendimento. Com a IA ligada, ela é reescrita para este paciente.</p> : null}
-                <ExamDataUsed value={dataValue} date={known?.encounter_date ?? null} onChange={setDataText} />
+                <ExamDataUsed missing={known?.missing} value={dataValue} date={known?.encounter_date ?? null} onChange={setDataText} />
                 {askReplace ? <ReplaceAsk onKeep={() => void write(false)} onReplace={() => void write(true)} />
                   : <Button type="button" variant="outline" className="min-h-10" onClick={() => void write()} disabled={pending}><Sparkles className="h-4 w-4" aria-hidden /> Escrever de novo</Button>}
               </div>

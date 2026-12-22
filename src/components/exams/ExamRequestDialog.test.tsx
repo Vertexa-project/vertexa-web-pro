@@ -44,7 +44,7 @@ beforeEach(() => {
   h.rows = [tpl("t1", "MAPA de 24 horas"), tpl("t2", "Ecocardiograma"), tpl("t3", "Meu Holter", { origin: "pessoal" })];
   for (const f of [h.generate, h.issue, h.getDocument, h.download, h.clipboard]) f.mockReset();
   h.generate.mockImplementation(async (_p: string, ids: string[]) => ({
-    mode: "demo", encounter_date: "05/12/2026", facts: [{ label: "Impressão clínica", text: "Sobrepeso." }, { label: "Peso", text: "81,5 kg" }],
+    mode: "demo", missing: ["idade"], encounter_date: "05/12/2026", facts: [{ label: "Impressão clínica", text: "Sobrepeso." }, { label: "Peso", text: "81,5 kg" }],
     items: ids.map((id) => ({ template_id: id, justification: `Justificativa de ${id} com Sobrepeso.`, mode: "demo", notes: id === "t2" ? ["Aviso do exame t2."] : [] })),
   }));
   h.issue.mockResolvedValue({ document_id: "d1", order_id: "o1", already: false });
@@ -86,6 +86,7 @@ describe("pedido de exames pelos modelos", () => {
     expect(screen.getByText(/atendimento de 05\/12\/2026/)).toBeInTheDocument();
     expect((screen.getByLabelText(/Dados usados/) as HTMLTextAreaElement).value).toContain("Peso: 81,5 kg");
     expect(screen.getByText("Aviso do exame t2.")).toBeInTheDocument();
+    expect(screen.getByRole("note", { name: "Dados que faltam" }).textContent).toContain("Falta no prontuário: idade.");
     const first = screen.getAllByLabelText(/Justificativa clínica/)[0] as HTMLTextAreaElement;
     expect(first.value).toBe("Justificativa de t1 com Sobrepeso.");
     fireEvent.change(first, { target: { value: "Justificativa revisada pela médica." } });
