@@ -50,6 +50,20 @@ export function fromExisting(plan: NutritionPlanFull | null): PlanForm {
   };
 }
 
+/** Dieta modelo → formulário: refeições novas (sem id), com os valores que o modelo trouxe. */
+export function fromTemplate(t: { title: string; meals: MealInput[] }, notes: string): PlanForm {
+  return {
+    title: t.title,
+    notes,
+    meals: t.meals.map((m) => ({
+      ...emptyMeal(),
+      time: m.time ?? "", name: m.name ?? "", notes: m.notes ?? "", complement: m.kind === "complemento",
+      ...saved((m.items ?? []).join("\n"), m.calories),
+      options: (m.options ?? []).map((o) => saved(o.items.join("\n"), o.calories)),
+    })),
+  };
+}
+
 /** "450,5" → 451; "1.600" e "1.600,4" → 1600 (ponto de milhar). Não depende do idioma do navegador, que lia "450,5" como 4505. */
 export function toKcal(v: string): number | null {
   const t = v.replace(/\s|kcal/gi, "");

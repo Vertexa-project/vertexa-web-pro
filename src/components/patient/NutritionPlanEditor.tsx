@@ -14,10 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TemplateBar } from "./dietLibrary/TemplateBar";
 import { MealFields, badKcal } from "./planEditor/MealFields";
 import { usePlanCalc } from "./planEditor/usePlanCalc";
 import {
-  caloriesText, emptyComplement, emptyMeal, fromExisting, mealItems, placeNewMeals, toKcal, toMealInput,
+  caloriesText, emptyComplement, emptyMeal, fromExisting, fromTemplate, mealItems, placeNewMeals, toKcal, toMealInput,
   type MealForm, type PlanForm,
 } from "./planEditor/model";
 import { addTotals, linesOf, macrosText, missingNote, totalsOf } from "@/lib/domain/planNutrition";
@@ -173,6 +174,12 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
               placeholder="Ex.: Plano 1600 kcal"
             />
           </div>
+
+          <TemplateBar
+            title={form.title.trim()}
+            meals={() => form.meals.filter((m) => linesOf(m.items).length > 0).map((m) => toMealInput(m, src, false))}
+            onUse={(t) => { setRemovedSaved(form.meals.some((m) => m.id)); setForm((f) => fromTemplate(t, f.notes)); }}
+          />
 
           {form.meals.map((m, i) => (
             <MealFields
