@@ -90,6 +90,7 @@ export function HistoryTab({ patientId, patientName, clinicId }: Props) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [printBusy, setPrintBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [printed, setPrinted] = useState<string | null>(null);
 
   const all = useMemo(() => data?.items ?? [], [data]);
   const counts = useMemo(() => countByType(all, filter), [all, filter]);
@@ -125,6 +126,7 @@ export function HistoryTab({ patientId, patientName, clinicId }: Props) {
 
   async function printEncounters() {
     setNotice(null);
+    setPrinted(null);
     setPrintBusy(true);
     try {
       const picked = printable.slice(0, MAX_PRINT_ENCOUNTERS);
@@ -145,6 +147,7 @@ export function HistoryTab({ patientId, patientName, clinicId }: Props) {
         }),
       );
       if (printable.length > MAX_PRINT_ENCOUNTERS) setNotice(`O PDF leva os ${MAX_PRINT_ENCOUNTERS} atendimentos mais recentes do período. Escolha um período menor para imprimir os outros.`);
+      else setPrinted(printable.length === 1 ? "PDF baixado com 1 atendimento." : `PDF baixado com ${printable.length} atendimentos.`);
     } catch {
       setNotice("Não foi possível gerar o PDF. Tente novamente.");
     } finally {
@@ -167,6 +170,7 @@ export function HistoryTab({ patientId, patientName, clinicId }: Props) {
           <StartEncounterButton patientId={patientId} label="+ Novo atendimento" icon={false} />
         </div>
       </div>
+      {printed ? <p role="status" className="text-sm text-success">{printed}</p> : null}
 
       <Card>
         <CardContent className="min-w-0 space-y-4 p-4 sm:p-6">

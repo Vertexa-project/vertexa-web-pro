@@ -126,6 +126,13 @@ describe("HistoryTab", () => {
     expect(screen.getByRole("button", { name: "Imprimir atendimentos" })).toBeDisabled();
   });
 
+  it("Imprimir atendimentos avisa que o PDF foi baixado", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole("button", { name: "Imprimir atendimentos (2)" }));
+    expect(await screen.findByText("PDF baixado com 2 atendimentos.")).toBeInTheDocument();
+  });
+
   it("abre documento clínico em janela e arquivo enviado por link assinado", async () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, "open").mockReturnValue({ location: { href: "" }, close: vi.fn(), opener: null } as unknown as Window);
