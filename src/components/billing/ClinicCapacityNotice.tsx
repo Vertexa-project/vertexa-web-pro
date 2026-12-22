@@ -1,4 +1,5 @@
 import { useClinicCommercialUsage } from "@/hooks/useBillingCommercial";
+import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
 import { capacityNotice } from "@/lib/domain/billingCommercial";
 
 export function ClinicCapacityNotice({
@@ -8,7 +9,9 @@ export function ClinicCapacityNotice({
   clinicId: string | null;
   kind: "professional" | "patient";
 }) {
-  const usage = useClinicCommercialUsage(clinicId, Boolean(clinicId));
+  // get_my_clinic_commercial_usage é só do admin: os demais perfis não a chamam.
+  const { isClinicAdmin } = useIsClinicAdmin(clinicId);
+  const usage = useClinicCommercialUsage(clinicId, Boolean(clinicId) && isClinicAdmin);
   const cap = usage.data?.capacity;
   if (!cap?.enforced) return null;
   const remaining = kind === "professional" ? cap.remainingProfessionals : cap.remainingPatients;

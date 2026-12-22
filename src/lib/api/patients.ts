@@ -172,8 +172,10 @@ export async function getPatient(id: string): Promise<PatientDetail> {
        professional_patient_links ( status, professionals ( id, type, profile:profiles!professionals_profile_id_fkey ( full_name ) ) )`,
     )
     .eq("id", id)
-    .single();
+    // maybeSingle: ficha fora do alcance não vira 406 no navegador; o código de "0 linhas" continua o mesmo.
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw Object.assign(new Error("Paciente não encontrado."), { code: "PGRST116" });
 
   const row = data as unknown as RawPatientDetailRow;
   return {

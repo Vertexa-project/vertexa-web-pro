@@ -32,6 +32,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAdherenceSnapshot } from "@/hooks/useAdherenceSnapshot";
 import { useIsClinicAdmin } from "@/hooks/useIsClinicAdmin";
 import { usePatient } from "@/hooks/usePatients";
+import { PatientUnavailable } from "@/pages/PatientUnavailable";
 import { PATIENT_TABS, resolvePatientTab, type PatientSubId, type PatientTabId } from "@/lib/domain/patientTabs";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
@@ -129,13 +130,7 @@ export function PatientProfilePage() {
   if (patientQ.isLoading || snapshotQ.isLoading) return <ProfileSkeleton />;
 
   if (patientQ.isError || !patientQ.data) {
-    return (
-      <ErrorState
-        title="Paciente não encontrado"
-        description="O paciente não existe ou não pôde ser carregado."
-        onRetry={() => navigate("/pacientes")}
-      />
-    );
+    return <PatientUnavailable onBack={() => navigate("/pacientes")} />;
   }
 
   // O VRI/adesão vem de uma query própria — se ela falhar, mostramos erro com

@@ -95,7 +95,7 @@ export function PatientsPage() {
   const { isClinicAdmin } = useIsClinicAdmin(clinicId);
   const canCreatePatients = isClinicAdmin;
   // Importar = mesma regra do cadastro manual (admin da clínica). Exportar = admin ou papel Gestor; o servidor decide de novo.
-  const { access } = useFinAccess(clinicId);
+  const { access, isLoading: accessLoading } = useFinAccess(clinicId);
   const canImportPatients = isClinicAdmin;
   const canExportBase = canExportPatientBase(access) || isClinicAdmin;
   // Exportar em lote = PDFs de prontuário: só quem abre dado clínico (Recepção/Financeiro/Estoquista não).
@@ -314,10 +314,17 @@ export function PatientsPage() {
         </div>
       </div>
 
-      {isLoading ? (
+      {isLoading || (!data?.length && accessLoading) ? (
         <TableSkeleton rows={5} cols={5} />
       ) : isError ? (
         <ErrorState onRetry={() => refetch()} />
+      ) : (!data || data.length === 0) && !canBatchReport ? (
+        // Recepção/Financeiro/Estoque: a lista vem vazia pela regra de acesso, não por falta de cadastro.
+        <EmptyState
+          icon={Users}
+          title="Seu perfil não acessa a lista de pacientes"
+          description="A ficha e os dados de saúde ficam com quem acompanha o paciente e com o administrador da clínica."
+        />
       ) : !data || data.length === 0 ? (
         <EmptyState
           icon={Users}

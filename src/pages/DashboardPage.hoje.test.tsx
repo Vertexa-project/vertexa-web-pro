@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
-const hoisted = vi.hoisted(() => ({ list: [] as unknown[], queue: null as unknown, openWith: vi.fn() }));
-vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
+const hoisted = vi.hoisted(() => ({ list: [] as unknown[], queue: null as unknown, openWith: vi.fn(), admin: true, roles: [] as { role: string }[], outcomes: vi.fn() }));
+vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: hoisted.admin, roles: hoisted.roles, can: {} }, isLoading: false }) }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: hoisted.list, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({
   useCurrentProfessional: () => ({ data: { id: "pr1", clinicId: "c1" } }),
@@ -27,7 +27,7 @@ vi.mock("@/hooks/useSecretary", () => {
   };
 });
 vi.mock("@/lib/api/secretary", () => ({ findPatientCandidates: vi.fn().mockResolvedValue([]) }));
-vi.mock("@/components/dashboard/OutcomePendingCard", () => ({ OutcomePendingCard: () => null }));
+vi.mock("@/components/dashboard/OutcomePendingCard", () => ({ OutcomePendingCard: ({ clinicId }: { clinicId: string | null }) => { hoisted.outcomes(clinicId); return null; } }));
 vi.mock("@/components/dashboard/AdherenceChart", () => ({ AdherenceChart: () => null }));
 
 import { VertexaAiContext, type VertexaAiContextValue } from "@/components/vertexa-ai/vertexa-ai-context";
@@ -61,6 +61,18 @@ function renderHoje(withAi = true) {
 }
 
 describe("Hoje no formato do protótipo", () => {
+  it("Gestor sem admin não consulta 'Consultas para fechar' (403 no banco); admin consulta", () => {
+    hoisted.list = [];
+    hoisted.admin = false;
+    hoisted.roles = [{ role: "gestor" }];
+    renderHoje().unmount();
+    expect(hoisted.outcomes).toHaveBeenLastCalledWith(null);
+    hoisted.admin = true;
+    hoisted.roles = [];
+    renderHoje();
+    expect(hoisted.outcomes).toHaveBeenLastCalledWith("c1");
+  });
+
   it("saudação, data e resumo do dia; KPIs e seções reais preservados", () => {
     hoisted.list = [
       mk("11111111-1111-4111-8111-111111111111", "Mariana Teste", { snapshot: { status: "em_risco", weekly_completion_rate: 30, score: 40, level: null, calculated_at: "2026-11-15" }, lastWeightAt: old(), lastActivityAt: old() }),

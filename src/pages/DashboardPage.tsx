@@ -76,6 +76,8 @@ export function DashboardPage() {
   useSecretaryQueue(professional?.clinicId ?? null);
   // Recepção/Financeiro/Estoquista não veem dado clínico: o Hoje deles mostra só a agenda (mesma regra da Vertexa IA).
   const clinical = finLoading || hasClinicalAccess(access.isAdmin, access.roles.map((r) => r.role));
+  // Mesma regra de agenda_pending_outcomes: sem admin, papel de balcão ou gestor recebe 403 (não chamar).
+  const canCloseOutcomes = !finLoading && (access.isAdmin || !access.roles.some((r) => ["recepcao", "financeiro", "estoquista", "gestor"].includes(r.role)));
 
   const stats = useMemo(() => {
     const list = data ?? [];
@@ -123,7 +125,7 @@ export function DashboardPage() {
         <ErrorState onRetry={() => refetch()} />
       ) : (
         <>
-          <OutcomePendingCard clinicId={professional?.clinicId ?? null} />
+          <OutcomePendingCard clinicId={canCloseOutcomes ? (professional?.clinicId ?? null) : null} />
 
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
             <StatCard icon={Users} label="Pacientes ativos" value={stats.total} tone="primary" />
