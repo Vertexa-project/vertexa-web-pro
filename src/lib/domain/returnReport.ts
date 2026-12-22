@@ -1,6 +1,7 @@
 // Relatório de retorno / plano para o paciente (Quadro #2660 · E5) — regras PURAS: montagem do rascunho a partir do que já está registrado
 // (sem inventar), datas dos marcos "daqui a X semanas" e validação antes de emitir. Molde: "Plano Clínico Guiado" (ponto de partida,
 // exames, condutas, treino, alimentação, suplementação, próximos passos). Sem OpenAI o texto sai todo por regras (modo demonstração).
+import { energyLabel, planEnergy } from "./planEnergy";
 import type { CareKind } from "./careSchedule";
 import { addDaysIso } from "./careSchedule";
 import { formatNumber } from "./format";
@@ -152,8 +153,9 @@ function alimentacao(s: ReturnReportSource): Pick<ReportSection, "text" | "items
     const body = m.items.map(clean).filter(Boolean).join(", ");
     return `${head}${body ? `: ${body}` : ""}${m.calories ? ` (${num(m.calories, 0)} kcal)` : ""}`;
   });
-  const total = s.nutrition.meals.reduce((a, m) => a + (m.calories ?? 0), 0);
-  return { text: `Plano em uso: ${clean(s.nutrition.title)}.${total > 0 ? ` Total aproximado: ${num(total, 0)} kcal por dia.` : ""}`, items };
+  // mesma conta e mesmo aviso do painel e do PDF do plano
+  const energy = planEnergy(s.nutrition.meals);
+  return { text: `Plano em uso: ${clean(s.nutrition.title)}.${energy.total != null ? ` Total: ${energyLabel(energy)}.` : ""}`, items };
 }
 
 /** Suplemento em uso hoje (dentro da vigência). Medicação não entra aqui: vai nas condutas, escrita pelo profissional. */

@@ -16,7 +16,7 @@ interface RawFile { document_id: string; doc: { title: string | null; file_path:
 export async function listPreConsultaFiles(preConsultaId: string): Promise<PreConsultaFile[]> {
   const { data, error } = await supabase
     .from("pre_consulta_files")
-    .select("document_id, doc:patient_documents ( title, file_path, mime_type )")
+    .select("document_id, doc:patient_documents ( title, exam_name, exam_date, file_path, mime_type )")
     .eq("pre_consulta_id", preConsultaId)
     .order("created_at", { ascending: true });
   if (error) throw error;

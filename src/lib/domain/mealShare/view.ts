@@ -142,7 +142,7 @@ export function buildView(plan: SharePlan, foods: FoodIndex): ViewPlan {
         }
       : null,
     semCalculo: day.counted === 0,
-    fonte: sourceText(plan, foods),
+    fonte: day.skipped > 0 && day.counted > 0 ? `Total parcial: ${day.skipped} ${day.skipped === 1 ? "alimento sem valor nutricional" : "alimentos sem valor nutricional"}. ${sourceText(plan, foods)}` : sourceText(plan, foods),
     refeicoes: meals.filter((m) => !m.extra),
     extras: meals.filter((m) => m.extra),
     rotina: plan.orientacoes.filter((g) => g.refeicao_id == null || !plan.refeicoes.some((m) => m.id === g.refeicao_id)).sort((x, y) => x.ordem - y.ordem).map(guidanceView),

@@ -186,7 +186,7 @@ export function PatientsPage() {
     },
     {
       key: "adherence",
-      header: "Adesão",
+      header: "Treino (7 dias)",
       render: (p) => <span className="text-foreground">{formatPercent(p.snapshot?.weekly_completion_rate)}</span>,
     },
     {

@@ -18,6 +18,7 @@ import { openaiReply, toAiReply } from "../_shared/vertexa/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/vertexa/prompt.ts";
 import { SAFE_FALLBACK, validateReply } from "../_shared/vertexa/validate.ts";
 import type { AiReply, Fact } from "../_shared/vertexa/types.ts";
+import { weightMap } from "../_shared/currentWeight.ts";
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -126,6 +127,14 @@ Deno.serve(async (req: Request) => {
   const patients: RawPatient[] = clinical
     ? ((patientRows ?? []) as Row[]).map(toRawPatient).filter((p): p is RawPatient => p !== null)
     : [];
+  // peso atual de todos numa consulta só (mesma função do painel)
+  if (patients.length) {
+    const { data: wr, error: we } = await user.rpc("patient_current_weights", { p_ids: patients.map((p) => p.id) });
+    if (!we) {
+      const byId = weightMap(wr);
+      for (const p of patients) p.dbWeight = byId.get(p.id) ?? null;
+    }
+  }
 
   const intent = detectIntent(message);
   let facts: Fact[] = buildHojeFacts(patients, appts, now, clinical);

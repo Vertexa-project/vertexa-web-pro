@@ -81,7 +81,7 @@ export function ManagementPage() {
                     <th className="px-4 py-2 font-medium">Pacientes</th>
                     <th className="px-4 py-2 font-medium">Em risco</th>
                     <th className="px-4 py-2 font-medium">Atenção</th>
-                    <th className="px-4 py-2 font-medium">Adesão média</th>
+                    <th className="px-4 py-2 font-medium">Treino na semana (média)</th>
                     <th className="px-4 py-2 font-medium">Parados</th>
                     <th className="px-4 py-2" />
                   </tr>

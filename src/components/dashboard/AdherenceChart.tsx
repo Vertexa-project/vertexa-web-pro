@@ -19,10 +19,11 @@ function adherenceColor(rate: number): string {
 }
 
 export function AdherenceChart({ patients }: { patients: PatientListItem[] }) {
-  const data = patients.map((p) => ({
+  // sem plano ou sem registro fica fora do gráfico (não é 0%)
+  const data = patients.filter((p) => p.snapshot?.weekly_completion_rate != null).map((p) => ({
     id: p.id,
     name: (p.profile?.full_name ?? "—").split(" ")[0],
-    adesao: p.snapshot?.weekly_completion_rate ?? 0,
+    adesao: p.snapshot?.weekly_completion_rate as number,
   }));
 
   return (
@@ -46,7 +47,7 @@ export function AdherenceChart({ patients }: { patients: PatientListItem[] }) {
         />
         <Tooltip
           cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
-          formatter={(value: number) => [`${value}%`, "Adesão semanal"]}
+          formatter={(value: number) => [`${value}%`, "Treino na semana"]}
           contentStyle={{
             background: "hsl(var(--popover))",
             border: "1px solid hsl(var(--border))",

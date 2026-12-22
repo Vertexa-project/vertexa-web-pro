@@ -26,7 +26,7 @@ describe("buildExportCsv", () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const [head, line] = csv.slice(1).split("\r\n");
     expect(head).toBe(
-      "Nome;Nascimento;Sexo;Objetivo;Início do acompanhamento;Origem;E-mail;Telefone;Altura (cm);Peso inicial (kg);Peso atual (kg);Meta de peso (kg);Data da última medida;Status;Pontuação;Adesão da semana (%)",
+      "Nome;Nascimento;Sexo;Objetivo;Início do acompanhamento;Origem;E-mail;Telefone;Altura (cm);Peso inicial (kg);Peso atual (kg);Meta de peso (kg);Data da última medida;Status;Pontuação;Adesão ao treino na semana (%)",
     );
     expect(line).toBe(
       'Ana Souza;10/05/1990;Feminino;"Emagrecimento; sem glúten";02/11/2026;Importado de pacientes_dietbox.csv;ana@x.com;(17) 99812-3344;165;70,5;68,2;62;10/11/2026;Em acompanhamento;82;75',

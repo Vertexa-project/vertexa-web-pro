@@ -20,7 +20,7 @@ describe("classifyPatient", () => {
   it("em_risco do VRI tem prioridade e motivo de adesão", () => {
     const a = classifyPatient({ ...base, lastWeightAt: ago(1), lastPhotoAt: ago(1), lastWorkoutAt: ago(1), lastActivityAt: ago(1), snapshot: { score: 20, level: "x", status: "em_risco", weekly_completion_rate: 30, calculated_at: ago(0) } }, NOW);
     expect(a.level).toBe("em_risco");
-    expect(a.primary?.label).toBe("Adesão caiu (30% na semana)");
+    expect(a.primary?.label).toBe("VRI baixo (treino 30% na semana)");
   });
   it("tudo em dia => ok", () => {
     expect(classifyPatient({ ...base, lastWeightAt: ago(1), lastPhotoAt: ago(2), lastWorkoutAt: ago(1), lastActivityAt: ago(1) }, NOW).level).toBe("ok");

@@ -56,7 +56,7 @@ export function pointsReportFilename(patientName: string, now: Date): string {
 function motivationalMessage(level: string | null | undefined): string {
   switch ((level ?? "").toLowerCase()) {
     case "alta":
-      return "Parabéns! Sua adesão está excelente e a consistência aparece nos seus números. Continue nesse ritmo até o retorno, você está no caminho certo.";
+      return "Parabéns! Seu VRI está alto e a consistência aparece nos seus números. Continue nesse ritmo até o retorno, você está no caminho certo.";
     case "moderada":
       return "Bom progresso! Com mais alguns registros e treinos ao longo da semana você alcança o próximo nível. Conte com a sua equipe no retorno para ajustar o plano.";
     case "baixa":
@@ -109,6 +109,7 @@ export function buildPointsReportData(input: PointsReportInput): PointsReportDat
           status: a.status,
           streak: a.streak,
           weeklyRate: a.weekly_completion_rate,
+          calculatedAt: a.calculated_at,
           coverage: { daysWith: cov.daysWith, days: cov.days },
         }
       : null,

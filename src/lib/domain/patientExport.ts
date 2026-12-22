@@ -12,7 +12,7 @@ export const EXPORT_GROUPS: { key: ExportGroup; label: string; hint: string }[] 
   { key: "cadastro", label: "Cadastro", hint: "Nome, nascimento, sexo, objetivo, início e origem" },
   { key: "contato", label: "Contato", hint: "E-mail e telefone" },
   { key: "medidas", label: "Medidas e peso", hint: "Altura, peso inicial, peso atual, meta e data da última medida" },
-  { key: "adesao", label: "Adesão", hint: "Status, pontuação e adesão da semana" },
+  { key: "adesao", label: "Adesão", hint: "Status, VRI e adesão ao treino na semana" },
 ];
 
 export const EXPORT_NOTE = "Prontuário não entra na base: sai paciente a paciente, em PDF.";
@@ -84,7 +84,7 @@ const COLUMNS: Record<ExportGroup, ExportColumn<ExportRow>[]> = {
   adesao: [
     { header: "Status", value: (r) => (r.status ? statusLabel(r.status as PatientStatus) : "") },
     { header: "Pontuação", value: num("pontuacao"), kind: "qty" },
-    { header: "Adesão da semana (%)", value: num("adesao_semanal"), kind: "pct" },
+    { header: "Adesão ao treino na semana (%)", value: num("adesao_semanal"), kind: "pct" },
   ],
 };
 

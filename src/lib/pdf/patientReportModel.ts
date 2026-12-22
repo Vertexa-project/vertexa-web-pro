@@ -7,7 +7,8 @@ import { streakLabel } from "@/lib/domain/plural";
 import { methodLabel } from "@/lib/domain/anthropometry";
 import { vriLevelShortLabel } from "@/lib/domain/vri";
 import { lowCoverageNotice } from "@/lib/domain/reportCoverage";
-import { recordCoverage, validateWeighings, vriDisplay, type WeighingResult, type WeighingStatus } from "./dataRules";
+import { adherenceDetail, adherenceValue, AREA_LABEL, type AdherenceAreaRow } from "@/lib/domain/adherenceAreas";
+import { averageSessionMinutes, isForgottenSession, recordCoverage, validateWeighings, vriDateText, vriDisplay, type WeighingResult, type WeighingStatus } from "./dataRules";
 import { buildPatientReportView, type PatientReportView } from "./patientReportView";
 import {
   activityTypeLabel,
@@ -146,13 +147,14 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
     const fats = a.filter((x): x is { at: number; fat: number } => x.fat != null);
     const kpis: Array<{ label: string; value: string; sub?: string }> = [];
     const fora = wv.inconsistent.length + wv.duplicates.length;
+    const atual = toNum(p.current_weight) ?? wv.current?.weight ?? null;
     if (wv.delta !== null && wv.start && wv.current)
       kpis.push({
         label: "Peso",
-        value: `${dec(wv.current.weight)} kg`,
+        value: `${dec(atual ?? wv.current.weight)} kg`,
         sub: `${signed(wv.delta)} kg desde ${dec(wv.start.weight)} kg${wv.inconsistent.length ? `. ${wv.inconsistent.length === 1 ? "1 pesagem inconsistente fora" : `${wv.inconsistent.length} pesagens inconsistentes fora`} do cálculo` : ""}`,
       });
-    else if (wv.current) kpis.push({ label: "Peso", value: `${dec(wv.current.weight)} kg`, sub: "1 registro" });
+    else if (wv.current) kpis.push({ label: "Peso", value: `${dec(atual ?? wv.current.weight)} kg`, sub: wv.items.length === 1 ? "1 registro" : undefined });
     if (fats.length >= 2) kpis.push({ label: "% Gordura", value: `${dec(fats[fats.length - 1].fat)}%`, sub: `${signed(fats[fats.length - 1].fat - fats[0].fat)} p.p. desde ${dec(fats[0].fat)}%` });
     else if (fats.length === 1) kpis.push({ label: "% Gordura", value: `${dec(fats[0].fat)}%`, sub: "1 avaliação" });
     if (w.length || a.length)
@@ -208,15 +210,21 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
           ...arr(sec.timeline).map((x) => x.created_at),
         ];
     const cov = recordCoverage(recordDates.filter((d): d is string => typeof d === "string"), String(meta.from).slice(0, 10), String(meta.to).slice(0, 10));
-    const vri = a ? vriDisplay(toNum(a.score), a.level as string, cov) : null;
-    push(a
-      ? { key: "adherence", title: "Adesão (VRI)", kpis: [
-          { label: "Score", value: num(a.score), sub: [vri?.tag, vri?.coverageText].filter(Boolean).join(" · ") || undefined },
-          ...(vri?.downgraded ? [] : [{ label: "Nível", value: vriLevelShortLabel(a.level as string) }]),
-          { label: "Sequência", value: a.streak == null ? "" : streakLabel(Number(a.streak)) },
-          { label: "Conclusão semanal", value: num(a.weekly_completion_rate, "%") },
+    const score = a ? toNum(a.score) : null;
+    const vri = score != null ? vriDisplay(score, a!.level as string, cov) : null;
+    push(vri
+      ? { key: "adherence", title: "VRI", kpis: [
+          { label: "VRI", value: `${vri.scoreText} de 100`, sub: [vriDateText(a!.calculated_at as string), vri.tag, vri.coverageText].filter(Boolean).join(" · ") || undefined },
+          ...(vri.downgraded ? [] : [{ label: "Nível", value: vriLevelShortLabel(a!.level as string) }]),
+          { label: "Sequência", value: a!.streak == null ? "" : streakLabel(Number(a!.streak)) },
         ] }
-      : { key: "adherence", title: "Adesão (VRI)", emptyText: "Sem snapshot de adesão." });
+      : { key: "adherence", title: "VRI", emptyText: "VRI não registrado no período." });
+    const areas = arr(a?.areas) as unknown as AdherenceAreaRow[];
+    if (areas.length)
+      push({ key: "adherence_areas", title: "Adesão ao plano no período", table: {
+        columns: [{ key: "area", label: "Área" }, { key: "value", label: "Adesão", align: "right" }, { key: "detail", label: "Feito e cobertura", flex: 3 }],
+        rows: areas.map((r) => ({ area: AREA_LABEL[r.area] ?? r.area, value: adherenceValue(r), detail: adherenceDetail(r) })),
+      } });
   }
   // A ficha de treino (workout_plan) NÃO entra: o relatório mostra evolução, não a ficha (BUG-05).
   if ("nutrition_plan" in sec) {
@@ -256,7 +264,8 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
       const durs = list.map((e) => toNum(e.total_duration_min)).filter((n): n is number => n != null);
       const perWeek = nDays > 0 ? list.length / (nDays / 7) : null;
       const kpis: Array<{ label: string; value: string; sub?: string }> = [{ label: "Treinos concluídos", value: String(list.length) }];
-      if (durs.length) kpis.push({ label: "Duração média", value: `${Math.round(durs.reduce((a, b) => a + b, 0) / durs.length)} min` });
+      const media = averageSessionMinutes(durs);
+      if (media != null) kpis.push({ label: "Duração média", value: `${media} min` });
       if (perWeek != null) kpis.push({ label: "Frequência", value: `${dec(perWeek)}/semana`, sub: `em ${nDays} dias` });
       const recent = [...list].sort((a, b) => dayMs(String(b.performed_on)) - dayMs(String(a.performed_on))).slice(0, RECENT_SESSIONS);
       push({
@@ -265,7 +274,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
         kpis,
         table: {
           columns: [{ key: "date", label: "Data" }, { key: "name", label: "Treino" }, { key: "dur", label: "Duração", align: "right" }],
-          rows: recent.map((e) => ({ date: fmtD(e.performed_on), name: (e.workout_name as string) || "", dur: num(e.total_duration_min, " min") })),
+          rows: recent.map((e) => ({ date: fmtD(e.performed_on), name: (e.workout_name as string) || "", dur: num(e.total_duration_min, " min") + (isForgottenSession(toNum(e.total_duration_min)) ? " · esquecida aberta" : "") })),
         },
       });
     } else {
@@ -359,8 +368,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
       const kpis: Array<{ label: string; value: string; sub?: string }> = [
         possible > 0 ? { label: "Doses marcadas", value: String(taken), sub: `de ${possible} possíveis` } : { label: "Doses marcadas", value: String(taken) },
       ];
-      if (possible > 0) kpis.push({ label: "Adesão", value: `${Math.min(100, Math.round((taken / possible) * 100))}%`, sub: lowCoverageNotice(days.length, nDays) ?? undefined });
-      kpis.push({ label: "Dias com marcação", value: nDays > 0 ? `${days.length} de ${nDays}` : String(days.length) });
+      kpis.push({ label: "Dias com marcação", value: nDays > 0 ? `${days.length} de ${nDays}` : String(days.length), sub: lowCoverageNotice(days.length, nDays) ?? undefined });
       const weeks = new Map<string, { taken: number; n: number }>();
       for (const i of days) {
         const k = weekStart(i.day);
@@ -410,7 +418,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
 
   // Ordem de leitura do período: evolução → dados corporais → treino → alimentação/água → suplementos → adesão.
-  const ORDER = ["evolution", "weight", "anthropometry", "workout_execution", "nutrition_plan", "hydration", "sleep", "supplements", "supplement_intakes", "adherence", "recovery", "documents", "appointments", "achievements", "timeline"];
+  const ORDER = ["evolution", "weight", "anthropometry", "workout_execution", "nutrition_plan", "hydration", "sleep", "supplements", "supplement_intakes", "adherence_areas", "adherence", "recovery", "documents", "appointments", "achievements", "timeline"];
   const rank = (k: string) => { const i = ORDER.indexOf(k); return i === -1 ? ORDER.length : i; };
   sections.sort((a, b) => rank(a.key) - rank(b.key));
 

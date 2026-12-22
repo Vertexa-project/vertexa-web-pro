@@ -9,7 +9,7 @@ import { Image, View } from "@react-pdf/renderer";
 import { Text } from "./pdfText";
 import {
   bodyComposition, goalProgress, type GoalStatus, fmtCompact, fmtDateBR, fmtDayMonth, fmtDelta, missingPhotosNote, photoProtocolNote, present, sampleEven,
-  shortWeighingReason, validateWeighings, vriDisplay, weeklyPace, weighingQuality,
+  shortWeighingReason, validateWeighings, vriDateText, vriDisplay, weeklyPace, weighingQuality,
   type WeighingInput, type WeighingValidation,
 } from "./dataRules";
 import { Hero, MonoLabel, CurveLegend, LabeledPanel, StackedBar, WhitePanel } from "./blocks";
@@ -37,12 +37,13 @@ export interface WeightFacts {
   /** Pesos validados (e avaliações) para o degrau e a linha de sinal. */
   refs: Array<{ date: string; weight: number }>;
 }
-export function buildWeightFacts(points: ReadonlyArray<WeighingInput & { weight: number | null }>, goal: number | null | undefined, objective?: string | null): WeightFacts {
+export function buildWeightFacts(points: ReadonlyArray<WeighingInput & { weight: number | null }>, goal: number | null | undefined, objective?: string | null, reference?: number | null): WeightFacts {
   const clean = points.filter((p) => p.weight != null && Number.isFinite(Number(p.weight)) && p.date).map((p) => ({ date: p.date, weight: Number(p.weight), source: p.source }));
   const v = validateWeighings(clean);
   const refs = [...v.validated, ...v.clinical].sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({ date: r.date, weight: r.weight }));
   const start = v.start?.weight ?? null;
-  const current = v.current?.weight ?? null;
+  // peso atual = o mesmo do painel e do app; a variação segue só com as pesagens validadas
+  const current = reference ?? v.current?.weight ?? null;
   return { v, current, start, delta: v.delta, pace: weeklyPace(v), quality: weighingQuality(v), goal: goal ?? null, goalStatus: goalProgress({ objective, start, current, target: goal }), refs };
 }
 
@@ -73,15 +74,15 @@ export function WeightHero({ facts, label, title, subtitle }: { facts: WeightFac
 }
 
 // ============================================================ painéis de índice
-export function VriPanel({ score, level, coverage }: { score: number | null | undefined; level: string | null | undefined; coverage: { daysWith: number; days: number } | null | undefined }) {
+export function VriPanel({ score, level, coverage, calculatedAt }: { score: number | null | undefined; level: string | null | undefined; coverage: { daysWith: number; days: number } | null | undefined; calculatedAt?: string | null }) {
   const brand = useBrand();
   const d = vriDisplay(score, level, coverage);
   if (!d.scoreText) return null;
   return (
     <Panel tone="gray">
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Text style={{ lineHeight: 1.3, fontSize: 11 }}>Adesão · VRI</Text>
-        <MonoLabel>Índice</MonoLabel>
+        <Text style={{ lineHeight: 1.3, fontSize: 11 }}>VRI</Text>
+        <MonoLabel>0 a 100</MonoLabel>
       </View>
       <View style={{ alignItems: "center", marginTop: SP.xs }}>
         <Arc value={Number(d.scoreText)} width={92} color={brand.brand} />
@@ -91,6 +92,7 @@ export function VriPanel({ score, level, coverage }: { score: number | null | un
         <View style={{ marginTop: SP.sm }}>
           <VriBadge level={level} coverage={coverage} />
         </View>
+        {vriDateText(calculatedAt) ? <Text style={{ fontSize: 7.8, lineHeight: 1.3, color: TOKENS.muted, marginTop: 3 }}>{vriDateText(calculatedAt)}</Text> : null}
       </View>
     </Panel>
   );

@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Dumbbell, Target, Utensils } from "lucide-react";
 
+import { AdherenceByAreaCard } from "./AdherenceByAreaCard";
 import { ExportPointsButton } from "./ExportPointsButton";
 import { PatientTeamSection } from "./PatientTeamSection";
 import { PreConsultaCard } from "./PreConsultaCard";
@@ -67,8 +68,10 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
           value={`${formatWeight(latestWeight.current)} → ${formatWeight(patient.target_weight)}`}
         />
         <SummaryCard label="Sequência" value={streakLabel(snapshot?.streak)} />
-        <SummaryCard label="Adesão semanal" value={formatPercent(snapshot?.weekly_completion_rate)} />
+        <SummaryCard label="Treino na semana" value={snapshot?.weekly_completion_rate == null ? "não registrado" : formatPercent(snapshot.weekly_completion_rate)} />
       </div>
+
+      <AdherenceByAreaCard patientId={patient.id} />
 
       <PreConsultaCard patientId={patient.id} />
 

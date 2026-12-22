@@ -124,6 +124,7 @@ export async function buildEvolutionReportData(input: EvolutionReportInput): Pro
           level: input.adherence.level,
           streak: input.adherence.streak,
           weeklyRate: input.adherence.weekly_completion_rate,
+          calculatedAt: input.adherence.calculated_at,
           coverage: { daysWith: cov.daysWith, days: cov.days },
         }
       : null,

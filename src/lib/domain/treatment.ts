@@ -15,7 +15,7 @@ export interface MedVersion {
 }
 export interface MedSchedule { id: string; interval_kind: MedInterval; interval_n: number; anchor_on: string; place: MedPlace; patient_notice_days: number; pro_notice_days: number }
 export interface MedItem {
-  id: string; name: string; kind: MedKind; status: MedItemStatus; suspended_reason: string | null; suspended_at: string | null; suspended_by: string | null;
+  id: string; name: string; kind: MedKind; status: MedItemStatus; missing_last_date?: boolean; suspended_reason: string | null; suspended_at: string | null; suspended_by: string | null;
   current: MedVersion | null; versions: MedVersion[]; schedule: MedSchedule | null;
 }
 export interface MedStatement {

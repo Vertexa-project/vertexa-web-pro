@@ -86,7 +86,7 @@ describe("PatientExportDialog", () => {
     expect(dl.downloadBlob).toHaveBeenCalledTimes(1);
     const [csv, filename, mime] = dl.downloadBlob.mock.calls[0];
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain("Nome;Nascimento;Sexo;Objetivo;Início do acompanhamento;Origem;E-mail;Telefone;Status;Pontuação;Adesão da semana (%)");
+    expect(csv).toContain("Nome;Nascimento;Sexo;Objetivo;Início do acompanhamento;Origem;E-mail;Telefone;Status;Pontuação;Adesão ao treino na semana (%)");
     expect(csv).toContain("Mariana Teste;10/05/1990");
     expect(csv).not.toContain("Peso");
     expect(filename).toMatch(/^pacientes_vertexa_\d{4}-\d{2}-\d{2}\.csv$/);

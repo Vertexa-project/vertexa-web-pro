@@ -27,6 +27,9 @@ import {
 } from "@/lib/api/documents";
 import { DOCUMENT_KIND_LABELS, inferDocumentKind, isDocumentKind } from "@/lib/domain/documentKind";
 import { documentKindLabel } from "@/lib/domain/reportLabels";
+import { documentTitle } from "@/lib/domain/examLabel";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatFileSize, formatNumber } from "@/lib/domain/format";
 import { isSafeDocumentUrl } from "@/lib/domain/safeUrl";
 import type { PatientDocumentKind, PatientDocumentView } from "@/types/db";
@@ -80,7 +83,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
     setNotice(null);
     setBusyDoc(doc.id);
     sendDoc.mutate(
-      { documentId: doc.id, kind, title: doc.title?.trim() || documentKindLabel(doc.kind) },
+      { documentId: doc.id, kind, title: documentTitle(doc, documentKindLabel(doc.kind)) },
       {
         onSuccess: () => setNotice({ tone: "success", text: "Enviado ao app do paciente." }),
         onError: (e) => setNotice({ tone: "error", text: sendErrorMessage(e, kind) }),
@@ -102,6 +105,9 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
   const [kind, setKind] = useState<PatientDocumentKind | typeof AUTO_KIND>(AUTO_KIND);
   const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const [exam, setExam] = useState<{ file: File; name: string; date: string } | null>(null);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const examReady = Boolean(exam && exam.name.trim() && exam.date && exam.date <= today);
 
   function triggerPick() {
     setNotice(null);
@@ -128,11 +134,24 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
       return;
     }
 
+    const resolved = kind === AUTO_KIND ? inferDocumentKind(file.name) : kind;
+    // exame pede nome e data antes de subir: a lista nunca mostra o nome do arquivo
+    if (resolved === "exam") {
+      setExam({ file, name: "", date: "" });
+      return;
+    }
+    await send(file, resolved);
+  }
+
+  async function send(file: File, resolved: string, info?: { name: string; date: string }) {
+    if (!professional?.id) return;
     try {
       await upload.mutateAsync({
         file,
-        kind: kind === AUTO_KIND ? inferDocumentKind(file.name) : kind,
-        title: file.name,
+        kind: resolved,
+        title: info?.name ?? file.name,
+        examName: info?.name ?? null,
+        examDate: info?.date ?? null,
         uploadedByRole: "professional",
         uploadedByProfessionalId: professional.id,
       });
@@ -165,6 +184,27 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
 
   return (
     <div className="space-y-8">
+      <Dialog open={exam !== null} onOpenChange={(open) => { if (!open) setExam(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Dados do exame</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="exam-name">Nome do exame</Label>
+              <Input id="exam-name" value={exam?.name ?? ""} maxLength={120} placeholder="Ex.: Hemograma" onChange={(e) => setExam((x) => x && { ...x, name: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="exam-date">Data do exame</Label>
+              <Input id="exam-date" type="date" max={today} value={exam?.date ?? ""} onChange={(e) => setExam((x) => x && { ...x, date: e.target.value })} />
+              {exam?.date && exam.date > today ? <p className="text-xs text-destructive">A data do exame não pode ser futura.</p> : null}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setExam(null)}>Cancelar</Button>
+            <Button disabled={!examReady || upload.isPending} onClick={() => { const x = exam!; setExam(null); void send(x.file, "exam", { name: x.name.trim(), date: x.date }); }}>Enviar exame</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* ── Seção 0 (Entrega 9): documentos clínicos assinados pelo provedor (modo demonstração até a escolha do provedor) ── */}
       <ClinicalDocumentsPanel patientId={patientId} patientName={patientName} />
 
@@ -253,14 +293,14 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <CardTitle className="min-w-0 break-words text-base">
-                          {doc.title?.trim() || KIND_LABELS[doc.kind as PatientDocumentKind] || "Documento"}
+                          {documentTitle(doc, KIND_LABELS[doc.kind as PatientDocumentKind] || "Documento")}
                         </CardTitle>
                         <Badge tone="muted" className="shrink-0">
                           {documentKindLabel(doc.kind)}
                         </Badge>
                       </div>
                       <p className="break-words text-xs text-muted-foreground">
-                        {uploaderLabel(doc)} · {formatDate(doc.uploaded_at)} ·{" "}
+                        {uploaderLabel(doc)} · {doc.exam_date ? `exame de ${formatDate(doc.exam_date)} · ` : ""}enviado em {formatDate(doc.uploaded_at)} ·{" "}
                         {formatFileSize(doc.file_size_bytes)}
                       </p>
                       {doc.uploaded_by_role === "professional" ? (
@@ -282,7 +322,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
                     }
                     disabled={updateKind.isPending}
                   >
-                    <SelectTrigger className="h-8 w-32 text-xs" aria-label={`Tipo do documento ${doc.title?.trim() || ""}`.trim()}>
+                    <SelectTrigger className="h-8 w-32 text-xs" aria-label={`Tipo do documento ${documentTitle(doc, "")}`.trim()}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

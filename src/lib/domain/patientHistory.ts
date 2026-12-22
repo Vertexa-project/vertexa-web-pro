@@ -1,5 +1,6 @@
 // Histórico clínico do paciente (aba "Histórico"): junta as fontes numa linha do tempo só. Puro: sem rede, sem React.
 // Cada fonte vira um HistoryItem; aqui ficam a ordenação (mais novo em cima), o filtro por tipo e período e a paginação.
+import { documentTitle } from "./examLabel";
 import type { PdfSection } from "@/lib/clinical/pdfModel";
 import type { Addendum, EncounterListItem } from "@/lib/api/clinical";
 import type { DocRow } from "@/lib/api/clinicalDocs";
@@ -178,7 +179,7 @@ export function fileItem(f: PatientDocument & { uploaded_by_name?: string | null
     key: `file-${f.id}`,
     type: f.kind === "exam" ? "exame" : "arquivo",
     at: f.uploaded_at || f.created_at,
-    title: f.title?.trim() || "Arquivo enviado",
+    title: documentTitle(f, "Arquivo enviado"),
     summary: join([`${label} enviado`, who && `por ${who}`]),
     author: who,
     badges: [],

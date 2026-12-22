@@ -14,7 +14,7 @@ import { Text } from "./pdfText";
 import { BigNumber, Chip, Document, Mosaic, Panel, Pill, ReportShell, Ring, Section, WeightCurve, useBrand, type IdentityField, type ReportBrand } from "./primitives";
 import { ArrowDot, CheckDot, Hero, Meter, MonoLabel, ReviewNote, WhitePanel } from "./blocks";
 import { buildWeightFacts } from "./weightBlocks";
-import { cleanGenerated, fmtCompact, fmtDelta, initialsOf, periodLabelDays, present, vriDisplay, vriIncoherenceNote } from "./dataRules";
+import { cleanGenerated, fmtCompact, fmtDelta, initialsOf, periodLabelDays, present, vriDateText, vriDisplay, vriIncoherenceNote } from "./dataRules";
 import { professionalTypeLabel } from "@/lib/domain/format";
 import { CONTENT_W, FONT, RADIUS, SP, TOKENS } from "./theme";
 import type { ProfessionalType, WeightPoint } from "@/types/db";
@@ -34,6 +34,7 @@ export interface PointsReportData {
     status: string | null;
     streak: number | null;
     weeklyRate: number | null;
+    calculatedAt?: string | null;
     /** Dias com registro no período (a cobertura real do VRI). null = não apurada. */
     coverage: { daysWith: number; days: number } | null;
   } | null;
@@ -63,8 +64,8 @@ const firstName = (full: string): string => full.trim().split(/\s+/)[0] ?? full;
 export function pointsHeadline(name: string, d: ReturnType<typeof vriDisplay>): string {
   const n = firstName(name);
   const lv = (d.levelLabel ?? "").toLowerCase();
-  if (lv === "alta") return `${n}, sua adesão está alta.`;
-  if (lv === "moderada") return `${n}, sua adesão está moderada.`;
+  if (lv === "alta") return `${n}, seu VRI está alto.`;
+  if (lv === "moderada") return `${n}, seu VRI está moderado.`;
   if (lv === "baixa" || lv === "risco" || lv === "inativo") return `${n}, vamos retomar o seu ritmo.`;
   if (d.scoreText) return `${n}, seu índice ainda é indicativo.`;
   return `${n}, este é o seu relatório de pontos.`;
@@ -100,7 +101,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
 
   const facts = buildWeightFacts(data.weightPoints, data.targetWeight, data.goal);
   const start = facts.start ?? data.startWeight;
-  const current = facts.current ?? data.currentWeight;
+  const current = data.currentWeight ?? facts.current;
   const d = vriDisplay(data.vri?.score, data.vri?.level, data.vri?.coverage);
   const days = periodLabelDays(data.periodLabel);
   const statusLabel = data.vri?.status ? (STATUS_LABEL[data.vri.status] ?? null) : null;
@@ -144,6 +145,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
                     <Text style={{ fontFamily: FONT.body, fontWeight: 300, fontSize: 40, lineHeight: 1.05, color: TOKENS.white }}>{d.scoreText}</Text>
                     <Text style={{ fontFamily: FONT.mono, fontSize: 6.4, lineHeight: 1.3, color: TOKENS.white, letterSpacing: 0.5 }}>{`/ 100${d.levelLabel ? ` · ${d.levelLabel}` : ""}`}</Text>
                   </View>
+                  {vriDateText(data.vri?.calculatedAt) ? <Text style={{ fontFamily: FONT.mono, fontSize: 6.4, lineHeight: 1.3, color: TOKENS.white, marginTop: 4, textAlign: "center" }}>{vriDateText(data.vri?.calculatedAt)}</Text> : null}
                   {d.tag || d.coverageText ? (
                     <Text style={{ fontFamily: FONT.mono, fontSize: 6.4, lineHeight: 1.3, color: TOKENS.white, marginTop: 4, textAlign: "center" }}>{[d.tag ? d.tag.toUpperCase() : null, d.coverageText].filter(Boolean).join(" · ")}</Text>
                   ) : null}
@@ -156,7 +158,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
         <View style={{ marginTop: SP.lg }}>
           <Mosaic cols={3}>
             {data.vri?.weeklyRate != null ? (
-              <Panel tone="gray" title="Adesão semanal">
+              <Panel tone="gray" title="Treino na semana">
                 <View style={{ marginTop: SP.sm }}>
                   <BigNumber value={String(Math.round(data.vri.weeklyRate))} unit="%" size={28} />
                 </View>

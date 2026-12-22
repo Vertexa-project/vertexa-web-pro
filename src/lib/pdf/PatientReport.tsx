@@ -126,13 +126,13 @@ export function PatientReportDoc({
 }) {
   const view = model.view;
   const goal = model.identity.find((f) => f.label === "Objetivo")?.value ?? "";
-  const facts = buildWeightFacts(view.weightSeries, view.goalKg, goal);
+  const facts = buildWeightFacts(view.weightSeries, view.goalKg, goal, view.currentKg);
   const fatCheck = fatMethodCheckOf(model);
   const hasWeight = facts.v.items.length > 0;
   const hasVri = view.adherence?.score != null;
   const code = docCode(["Relatório do paciente", model.patientName, model.clinicName, model.emittedAt].join("|"));
   const cells = [
-    hasVri ? <VriPanel key="v" score={view.adherence?.score} level={view.adherence?.level} coverage={view.adherence?.coverage} /> : null,
+    hasVri ? <VriPanel key="v" score={view.adherence?.score} level={view.adherence?.level} coverage={view.adherence?.coverage} calculatedAt={view.adherence?.calculatedAt} /> : null,
     view.lastFat ? <FatPanel key="f" pct={view.lastFat.pct} method={view.lastFat.method} date={view.lastFat.date} count={view.fatCount} delta={fatCheck.delta} /> : null,
     view.hydration ? <HydrationPanel key="h" v={view.hydration} periodDays={view.periodDays} /> : null,
   ].filter((c) => c !== null);
@@ -141,7 +141,7 @@ export function PatientReportDoc({
   const order: Array<{ key: string; node: (index: string) => ReactNode | null; has: boolean }> = [
     { key: "peso", has: hasWeight, node: () => null },
     { key: "habitos", has: view.habits.rows.length > 0 || view.hydration != null || view.sleep != null || view.supplements.length > 0, node: (i) => <HabitsSection view={view} index={i} /> },
-    { key: "treino", has: view.executions.length > 0 || view.recovery.length > 0 || (view.adherence?.weeklyRate ?? null) != null || (view.adherence?.streak ?? null) != null, node: (i) => <TrainingSection view={view} index={i} vri={view.adherence} /> },
+    { key: "treino", has: view.executions.length > 0 || view.recovery.length > 0 || (view.areas?.length ?? 0) > 0 || (view.adherence?.streak ?? null) != null, node: (i) => <TrainingSection view={view} index={i} vri={view.adherence} /> },
     { key: "alimentacao", has: view.plan != null, node: (i) => <NutritionSection view={view} index={i} /> },
     { key: "tempo", has: view.events.length > 0 || view.sources.length > 0, node: (i) => <TimelineSection view={view} index={i} code={code} emitted={model.emittedAt} /> },
     { key: "fotos", has: photoRows.length > 0 || (photos ?? []).length > 0, node: (i) => <PhotosSection rows={photoRows} index={i} /> },

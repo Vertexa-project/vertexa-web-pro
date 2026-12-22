@@ -75,7 +75,11 @@ export function ProfileHeader({ patient, snapshot }: ProfileHeaderProps) {
                 aria-hidden
               >
                 {score ?? "—"}
+                {score != null ? <span className="text-sm font-medium text-muted-foreground">/100</span> : null}
               </p>
+              {score != null && snapshot?.calculated_at ? (
+                <p className="mt-1 text-[11px] text-muted-foreground">calculado em {new Date(snapshot.calculated_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
+              ) : null}
             </div>
             <div className="h-10 w-px bg-border" />
             <StatusBadge status={snapshot?.status} score={snapshot?.score} />

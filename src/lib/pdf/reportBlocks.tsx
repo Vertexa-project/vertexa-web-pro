@@ -2,11 +2,14 @@
  * Seções do Relatório do paciente (modelo 01 do cliente): hábitos e cobertura, treino e adesão, plano alimentar, linha do tempo e origem
  * dos dados. Só aparece o que tem dado para o paciente (guia: "só entra no PDF se o dado existe"). Dados vêm de patientReportView.
  */
+import { adherenceDetail, adherenceValue, AREA_LABEL } from "@/lib/domain/adherenceAreas";
+import { planEnergy } from "@/lib/domain/planEnergy";
+import { vriDateText } from "./dataRules";
 import { View, Svg, Circle, Line, Text as SvgText } from "@react-pdf/renderer";
 
 import { Text } from "./pdfText";
 import { averageSessionMinutes, fmtCompact, fmtDateBR, fmtDayMonth, isForgottenSession, present, vriDisplay } from "./dataRules";
-import { Arc, BigNumber, DotsRadial, Mosaic, Note, Panel, Section, Steps, Table, Tag, useBrand } from "./primitives";
+import { BigNumber, DotsRadial, Mosaic, Note, Panel, Section, Steps, Table, Tag, useBrand } from "./primitives";
 import { MonoLabel, WhitePanel } from "./blocks";
 import { mondayOf, oneDecimal, type PatientReportView } from "./patientReportView";
 import { CONTENT_W, FONT, SP, TOKENS } from "./theme";
@@ -136,30 +139,18 @@ export function HabitsSection({ view, index }: { view: PatientReportView; index:
 // ============================================================ treino e adesão
 const MAX_EXEC = 10;
 export function TrainingSection({ view, index, vri }: { view: PatientReportView; index: string; vri: { score: number | null; level: string | null; streak: number | null; weeklyRate: number | null } | null }) {
-  const brand = useBrand();
   const { executions, recovery, syncNote } = view;
-  const hasVri = vri && (vri.weeklyRate != null || vri.streak != null);
-  if (!hasVri && executions.length === 0 && recovery.length === 0) return null;
+  const hasVri = vri && vri.streak != null;
+  const areas = view.areas ?? [];
+  if (!hasVri && areas.length === 0 && executions.length === 0 && recovery.length === 0) return null;
   const dur = averageSessionMinutes(executions.map((e) => e.dur));
   const forgotten = executions.filter((e) => isForgottenSession(e.dur));
   const perWeek = view.periodDays > 0 && executions.length > 0 ? executions.length / (view.periodDays / 7) : null;
   const d = vriDisplay(vri?.score, vri?.level, view.adherence?.coverage);
   return (
     <View>
-      <Section index={index} title="Treino e adesão" desc="Execuções do período, estado de recuperação muscular e índice de adesão (VRI)." />
+      <Section index={index} title="Treino e adesão" desc="Adesão ao plano por área, execuções do período, recuperação muscular e VRI." />
       <Mosaic cols={3}>
-        {vri?.weeklyRate != null ? (
-          <Panel tone="gray">
-            <Text style={L({ fontSize: 11 }) as never}>Conclusão semanal</Text>
-            <View style={{ alignItems: "center", marginTop: SP.xs }}>
-              <Arc value={vri.weeklyRate} width={92} color={brand.brand} />
-              <View style={{ marginTop: -22 }}>
-                <BigNumber value={String(Math.round(vri.weeklyRate))} unit="%" size={26} />
-              </View>
-            </View>
-            {cap("das metas da semana concluídas")}
-          </Panel>
-        ) : null}
         {vri?.streak != null ? (
           <Panel tone="gray">
             <Text style={L({ fontSize: 11 }) as never}>Sequência ativa</Text>
@@ -171,14 +162,28 @@ export function TrainingSection({ view, index, vri }: { view: PatientReportView;
         ) : null}
         {d.scoreText ? (
           <Panel tone="gray">
-            <Text style={L({ fontSize: 11 }) as never}>Adesão (VRI)</Text>
+            <Text style={L({ fontSize: 11 }) as never}>VRI</Text>
             <View style={{ marginTop: SP.md }}>
               <BigNumber value={d.scoreText} size={28} />
             </View>
-            {cap([d.levelLabel ? `Nível ${d.levelLabel.toLowerCase()}` : null, d.tag, d.coverageText].filter(present).join(" · "))}
+            {cap(["de 100", vriDateText(view.adherence?.calculatedAt), d.levelLabel ? `Nível ${d.levelLabel.toLowerCase()}` : null, d.tag, d.coverageText].filter(present).join(" · "))}
           </Panel>
         ) : null}
       </Mosaic>
+      {areas.length > 0 ? (
+        <View style={{ marginTop: 3 }}>
+          <WhitePanel title="Adesão ao plano" right={<MonoLabel>{"Feito ÷ previsto"}</MonoLabel>}>
+            <Table
+              columns={[
+                { key: "area", label: "Área", flex: 1.2 },
+                { key: "value", label: "Adesão", flex: 1.2, align: "right", mono: true },
+                { key: "detail", label: "Feito e cobertura", flex: 4 },
+              ]}
+              rows={areas.map((r) => ({ area: AREA_LABEL[r.area] ?? r.area, value: adherenceValue(r), detail: adherenceDetail(r) }))}
+            />
+          </WhitePanel>
+        </View>
+      ) : null}
       {executions.length > 0 ? (
         <View style={{ marginTop: 3 }}>
           <WhitePanel title="Execuções de treino" right={<MonoLabel>{[`${executions.length} ${executions.length === 1 ? "sessão" : "sessões"}`, dur != null ? `média ${dur} min` : null, perWeek != null ? `${fmtCompact(Math.round(perWeek * 10) / 10, 1)}/semana` : null].filter(present).join(" · ")}</MonoLabel>}>
@@ -189,7 +194,7 @@ export function TrainingSection({ view, index, vri }: { view: PatientReportView;
                 { key: "dur", label: "Duração", flex: 1, align: "right", mono: true },
                 { key: "flag", label: "", flex: 1.6 },
               ]}
-              rows={executions.slice(0, MAX_EXEC).map((e) => ({ date: fmtDateBR(e.date) ?? "", name: e.name, dur: e.dur != null ? `${Math.round(e.dur)} min` : "", flag: isForgottenSession(e.dur) ? <Tag label="provável sessão aberta" tone="brand" /> : "" }))}
+              rows={executions.slice(0, MAX_EXEC).map((e) => ({ date: fmtDateBR(e.date) ?? "", name: e.name, dur: e.dur != null ? `${Math.round(e.dur)} min` : "", flag: isForgottenSession(e.dur) ? <Tag label="esquecida aberta" tone="brand" /> : "" }))}
             />
           </WhitePanel>
         </View>
@@ -227,19 +232,19 @@ export function NutritionSection({ view, index }: { view: PatientReportView; ind
   if (!plan) return null;
   const meals = plan.meals.filter((m) => present(m.name));
   const issues = plan.issues;
-  const partial = meals.filter((m) => m.calories != null && m.calories > 0);
-  const partialKcal = Math.round(partial.reduce((a, m) => a + (m.calories ?? 0), 0));
+  const energy = planEnergy(plan.meals.map((m) => ({ name: m.name, items: null, calories: m.calories })));
+  const complete = energy.counted === energy.meals;
   return (
     <View>
       <Section index={index} title="Plano alimentar" desc={`${plan.title ? `${plan.title}. ` : ""}Calorias conforme o plano em uso.`} />
       {meals.length > 0 ? (
         <Mosaic cols={3}>
-          <Panel tone="hero" title={issues.totalKcal != null ? "Energia diária" : "Energia parcial"}>
+          <Panel tone="hero" title={complete ? "Energia diária" : "Energia parcial"}>
             <View style={{ marginTop: SP.sm }}>
-              <BigNumber value={(issues.totalKcal ?? partialKcal).toLocaleString("pt-BR")} unit="kcal" size={30} onDark />
+              <BigNumber value={energy.total == null ? "—" : Math.round(energy.total).toLocaleString("pt-BR")} unit="kcal" size={30} onDark />
             </View>
             <Text style={L({ fontSize: 9.5, fontWeight: 500, color: TOKENS.white, marginTop: 4 }) as never}>
-              {issues.totalKcal != null ? `${meals.length} ${meals.length === 1 ? "refeição" : "refeições"} do plano` : `${partial.length} de ${meals.length} refeições com calorias`}
+              {complete ? `${energy.meals} ${energy.meals === 1 ? "refeição" : "refeições"} do plano` : `${energy.counted} de ${energy.meals} refeições com calorias`}
             </Text>
           </Panel>
           <Panel tone="gray" span={2}>

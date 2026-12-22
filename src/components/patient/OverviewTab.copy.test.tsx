@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
+vi.mock("./AdherenceByAreaCard", () => ({ AdherenceByAreaCard: () => null })); // tem teste próprio (#3428 C04)
 vi.mock("./ExportPointsButton", () => ({ ExportPointsButton: () => null }));
 vi.mock("./PatientTeamSection", () => ({ PatientTeamSection: ({ patientSex }: { patientSex?: string | null }) => <h3>{patientSex === "masculino" ? "TEAM-MASC" : "TEAM-OTHER"}</h3> }));
 vi.mock("./RiskSignalsPanel", () => ({ RiskSignalsPanel: () => null }));

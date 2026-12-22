@@ -122,7 +122,7 @@ export function DashboardPage() {
             <StatCard icon={Activity} label="Em atenção" value={stats.atencao} tone="warning" />
             <StatCard
               icon={Gauge}
-              label="Adesão média"
+              label="Adesão ao treino"
               value={stats.adesaoMedia == null ? "Sem registro" : `${stats.adesaoMedia}%`}
               tone="success"
             />
@@ -205,14 +205,14 @@ export function DashboardPage() {
 
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle>Adesão semanal por paciente</CardTitle>
+              <CardTitle>Adesão ao treino na semana por paciente</CardTitle>
               <TrendingUp className="h-5 w-5 text-muted-foreground" aria-hidden />
             </CardHeader>
             <CardContent>
               {data && data.length > 0 ? (
                 <AdherenceChart patients={data} />
               ) : (
-                <p className="py-12 text-center text-sm text-muted-foreground">Sem dados de adesão.</p>
+                <p className="py-12 text-center text-sm text-muted-foreground">Adesão ao treino ainda não registrada.</p>
               )}
             </CardContent>
           </Card>

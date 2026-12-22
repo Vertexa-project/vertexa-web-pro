@@ -20,6 +20,8 @@ export interface RawPatient {
   lastPhotoAt: string | null;
   lastWorkoutAt: string | null;
   lastActivityAt: string | null;
+  /** Peso atual pela função única do banco (patient_current_weights); quando vem, vale sobre a conta local. */
+  dbWeight?: { kg: number; at: string | null } | null;
   /** Medidas de weight_logs (a função ignora pendente/rejeitada e fora de 20–400 kg). */
   weights: Array<{ kg: number; at: string; review: string | null }>;
 }
@@ -42,6 +44,7 @@ export function dayBoundsBR(now: Date): { from: string; to: string } {
 }
 
 export function latestValidWeight(p: RawPatient): { kg: number; at: string | null } | null {
+  if (p.dbWeight !== undefined) return p.dbWeight;
   const ok = p.weights
     .filter((w) => w.kg >= 20 && w.kg <= 400 && (w.review == null || w.review === "ok" || w.review === "approved"))
     .sort((a, b) => b.at.localeCompare(a.at));
@@ -81,14 +84,14 @@ export function buildHojeFacts(patients: RawPatient[], appts: RawAppointment[], 
   const emRisco = rows.filter((r) => r.a.level === "em_risco").length;
   const atencao = rows.filter((r) => r.a.level === "atencao").length;
   const pend = rows.filter((r) => r.a.hasPendency).length;
-  const rates = patients.map((p) => p.rate ?? 0);
+  const rates = patients.map((p) => p.rate).filter((r): r is number => r != null);
   facts.push(
     { key: "total", label: "Pacientes ativos", value: patients.length, source: "Pacientes" },
     { key: "em_risco", label: "Em risco", value: emRisco, source: "Foco do dia" },
     { key: "atencao", label: "Em atenção", value: atencao, source: "Foco do dia" },
     { key: "pendencias", label: "Com pendências de registro", value: pend, source: "Pendências" },
   );
-  if (rates.length) facts.push({ key: "adesao_media", label: "Adesão média", value: Math.round(rates.reduce((a, b) => a + b, 0) / rates.length), source: "Adesão" });
+  if (rates.length) facts.push({ key: "adesao_media", label: "Adesão ao treino (média)", value: Math.round(rates.reduce((a, b) => a + b, 0) / rates.length), source: "Adesão" });
   const foco = rows
     .filter((r) => r.a.level !== "ok")
     .sort((x, y) => RANK[x.a.level] - RANK[y.a.level] || y.a.reasons.length - x.a.reasons.length);
@@ -145,8 +148,8 @@ export function buildPatientFacts(p: RawPatient, nextAppt: RawAppointment | null
   }
   f.push(
     p.rate != null
-      ? { key: "adesao", label: "Adesão na semana", value: `${Math.round(p.rate)}%`, source: "App do paciente", patientId: p.id }
-      : { key: "adesao", label: "Adesão na semana", value: "Sem dado de adesão", source: "App do paciente", uncertain: true, patientId: p.id },
+      ? { key: "adesao", label: "Adesão ao treino na semana", value: `${Math.round(p.rate)}%`, source: "App do paciente", patientId: p.id }
+      : { key: "adesao", label: "Adesão ao treino na semana", value: "não registrado", source: "App do paciente", uncertain: true, patientId: p.id },
   );
   f.push({
     key: "ultimo_registro",

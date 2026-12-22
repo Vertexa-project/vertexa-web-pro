@@ -1,4 +1,5 @@
 // Pré-consulta (A1) no Resumo da ficha: status, respostas, exames anexados e "Resumo para a consulta" (modo demonstração).
+import { examName } from "@/lib/domain/examLabel";
 import { useState } from "react";
 import { ClipboardList, FileText, Send, Sparkles, X } from "lucide-react";
 
@@ -114,7 +115,7 @@ function Details({ row }: { row: PreConsultaRow }) {
               <li key={f.document_id}>
                 <button type="button" onClick={() => openFile(f.file_path)} className="flex min-w-0 items-center gap-2 text-left text-sm text-primary-ink underline-offset-2 hover:underline">
                   <FileText className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="break-all">{f.title ?? "Exame"}</span>
+                  <span className="break-words">{examName(f)}{f.exam_date ? ` · ${f.exam_date.split("-").reverse().join("/")}` : ""}</span>
                 </button>
               </li>
             ))}

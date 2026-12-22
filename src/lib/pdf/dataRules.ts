@@ -719,3 +719,9 @@ export function labeledParagraphs(text: string): Array<{ label: string | null; t
       return m ? { label: m[1]!.trim(), text: m[2]! } : { label: null, text: p };
     });
 }
+
+/** "calculado em dd/mm/aaaa" do VRI (instante do snapshot, no dia de Brasília); null sem data. */
+export function vriDateText(calculatedAt: string | null | undefined): string | null {
+  const d = calculatedAt ? new Date(calculatedAt) : null;
+  return d && !Number.isNaN(d.getTime()) ? `calculado em ${d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : null;
+}

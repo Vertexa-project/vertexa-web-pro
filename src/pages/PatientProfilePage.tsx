@@ -143,7 +143,7 @@ export function PatientProfilePage() {
   if (snapshotQ.isError) {
     return (
       <ErrorState
-        title="Não foi possível carregar a adesão (VRI)"
+        title="Não foi possível carregar o VRI"
         description="Os indicadores deste paciente não puderam ser carregados. Tente novamente."
         onRetry={() => snapshotQ.refetch()}
       />
