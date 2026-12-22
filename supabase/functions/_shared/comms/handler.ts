@@ -45,7 +45,7 @@ export async function handleCommEmail(input: unknown, deps: HandlerDeps): Promis
     return { status: 502, body: { error: "claim_failed" } };
   }
 
-  const out = await sendEmail(deps.cfg, sender(claim), { to: claim.to, subject: claim.subject, text: claim.body }, deps.fetchImpl);
+  const out = await sendEmail(deps.cfg, sender(claim), { to: claim.to, subject: claim.subject, text: claim.body, key: claim.id }, deps.fetchImpl);
   const saved = await deps.finish(claim.id, out.status, out.providerId, out.error).catch(() => false);
   if (!saved) return { status: 502, body: { error: "finish_failed", mode: out.mode, status: out.status } };
   return { status: 200, body: out.mode === "simulated" ? { mode: "simulated", status: "simulated", reason: out.reason } : { mode: "real", status: out.status, error: out.error } };
@@ -72,7 +72,7 @@ export async function drainAutoEmails(deps: DrainDeps, limit = 20): Promise<Drai
   const out: DrainResult = { processed: 0, sent: 0, simulated: 0, failed: 0 };
   for (const c of rows) {
     out.processed += 1;
-    const r = await sendEmail(deps.cfg, sender(c), { to: c.to, subject: c.subject, text: c.body }, deps.fetchImpl);
+    const r = await sendEmail(deps.cfg, sender(c), { to: c.to, subject: c.subject, text: c.body, key: c.id }, deps.fetchImpl);
     await deps.finish(c.id, r.status, r.providerId, r.error).catch(() => false);
     if (r.status === "sent") out.sent += 1; else if (r.status === "simulated") out.simulated += 1; else out.failed += 1;
   }

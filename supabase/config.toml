@@ -123,3 +123,7 @@ verify_jwt = true
 # (a mesma do asaas-processor-cron, chave no Vault). verify_jwt=false NÃO torna a função pública: sem a chave → 401.
 [functions.vertexa-food-photo-purge]
 verify_jwt = false
+
+# Rotina dos e-mails automáticos (Quadro #2660): mesma autenticação de máquina; sem a chave → 401.
+[functions.vertexa-comm-drain]
+verify_jwt = false

@@ -16,7 +16,8 @@ export interface ClinicSender {
   replyTo: string | null;
   clinicName: string;
 }
-export interface OutgoingEmail { to: string; subject: string; text: string }
+/** `key`: identificador do envio (communication_log.id). O Resend não manda duas vezes a mesma chave em 24 h, mesmo que a tela e a rotina peçam juntas. */
+export interface OutgoingEmail { to: string; subject: string; text: string; key?: string }
 
 export type SimulatedReason = "no_key" | "no_sender" | "disabled";
 export type SendOutcome =
@@ -61,7 +62,7 @@ export async function sendEmail(cfg: EmailConfig, clinic: ClinicSender, mail: Ou
   try {
     const res = await fetchImpl(RESEND_URL, {
       method: "POST",
-      headers: { Authorization: `Bearer ${cleanKey(cfg.apiKey)}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${cleanKey(cfg.apiKey)}`, "Content-Type": "application/json", ...(mail.key ? { "Idempotency-Key": `comm-${mail.key}` } : {}) },
       body: JSON.stringify(payload),
       signal: ctl.signal,
     });

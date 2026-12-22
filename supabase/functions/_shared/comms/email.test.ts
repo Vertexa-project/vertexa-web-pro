@@ -163,3 +163,17 @@ describe("e-mails automáticos pendentes (ação drain, só chave de serviço)",
     expect(finish).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("envio sem repetição (Quadro #2660)", () => {
+  it("a tela e a rotina mandam a mesma chave de repetição para o mesmo registro", async () => {
+    const f = vi.fn<FetchLike>(async () => ({ ok: true, status: 200, json: async () => ({ id: "x" }) }));
+    await handleCommEmail({ log_id: claim.id }, deps({}, f));
+    await drainAutoEmails({ cfg, fetchImpl: f, pending: async () => [claim], finish: async () => true });
+    expect(f.mock.calls.map(([, i]) => i.headers["Idempotency-Key"])).toEqual([`comm-${claim.id}`, `comm-${claim.id}`]);
+  });
+  it("sem identificador não manda o cabeçalho", async () => {
+    const f = okFetch();
+    await sendEmail(cfg, clinic, mail, f);
+    expect(f.mock.calls[0][1].headers).not.toHaveProperty("Idempotency-Key");
+  });
+});
