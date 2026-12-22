@@ -8,7 +8,7 @@ import { DEFAULT_PATIENT_TYPES, resolvePatientTypes } from "./patientTypes";
 import { estimateEnergy, buildNutritionDraft } from "./nutrition";
 import { detectRestrictions } from "./restrictions";
 import { INSTRUCTION, TEMPLATE_EXERCISE_IDS, buildWorkoutDraft } from "./workout";
-import { validateNutrition, validateWorkout } from "./validate";
+import { repairWorkout, validateNutrition, validateWorkout } from "./validate";
 import { BASE_KEYS, type LibraryExercise, type PlanFacts } from "./types";
 
 const SQL = readFileSync(resolve(process.cwd(), "supabase/migrations/20261111140000_exercise_library.sql"), "utf8");
@@ -197,5 +197,28 @@ describe("OpenAI pronto (modelo simulado)", () => {
     const u = buildUserPrompt("dieta", { ...FACTS, clinicalText: "texto" }, type("emagrecimento"), { food: [], train: [] }, { targetKcal: 1500 });
     expect(u).not.toMatch(/nome/i); expect(u).toContain("1500");
     expect(buildSystemPrompt("dieta", null)).not.toContain("MÉTODO DA CLÍNICA");
+  });
+});
+
+describe("rascunho com cardio e mobilidade (Quadro #3428, C08)", () => {
+  const lib = [
+    { id: "a", name: "Leg press", group_key: "quadriceps", group_label: "Quadríceps", modality: "forca", has_gif: true },
+    { id: "c", name: "Caminhada", group_key: "cardio", group_label: "Cardio", modality: "cardio", has_gif: true },
+    { id: "m", name: "Gato-camelo", group_key: "mobilidade", group_label: "Mobilidade", modality: "mobilidade", has_gif: true },
+    { id: "s", name: "Círculos", group_key: "mobilidade", group_label: "Mobilidade", modality: "mobilidade", has_gif: false },
+  ];
+  const ex = (name: string) => ({ name, muscle_groups: [], sets: 3, reps: 10, load_kg: null, notes: "ok", rest_seconds: 60, duration_minutes: null, intensity: null });
+  const draft = (names: string[]) => ({ title: "t", goal: "g", basis: [], warnings: [], guidance: [], workouts: [{ letter: "A", name: "A", primary_muscle_group: "quadriceps", estimated_minutes: 40, exercises: names.map(ex) }] });
+
+  it("o tipo vem da biblioteca; cardio ganha duração e intensidade", () => {
+    const d = draft(["Leg press", "Caminhada", "Gato-camelo"]);
+    repairWorkout(d, lib);
+    expect(d.workouts[0].exercises.map((e) => [(e as { kind?: string }).kind, (e as { duration_minutes?: number | null }).duration_minutes])).toEqual([["forca", null], ["cardio", 20], ["mobilidade", 5]]);
+  });
+  it("mobilidade sem GIF sai do rascunho e a validação recusa", () => {
+    const d = draft(["Leg press", "Círculos"]);
+    expect(validateWorkout(d, lib).join()).toContain("mobilidade sem animação");
+    repairWorkout(d, lib);
+    expect(d.workouts[0].exercises.map((e) => e.name)).toEqual(["Leg press"]);
   });
 });

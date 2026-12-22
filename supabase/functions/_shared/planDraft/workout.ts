@@ -4,6 +4,7 @@
 import type { BaseKey, DraftExercise, DraftWorkout, LibraryExercise, PlanFacts, WorkoutDraft } from "./types.ts";
 import { BASE_LABEL } from "./patientTypes.ts";
 import { TRAIN_LABEL, type Restrictions, type TrainTag } from "./restrictions.ts";
+import { libraryKind } from "./validate.ts";
 
 /** Instrução curta de cada exercício (o paciente lê no app). Tempo/minutos aparecem no texto quando reps = segundos/minutos. */
 export const INSTRUCTION: Record<string, string> = {
@@ -159,11 +160,24 @@ export function buildWorkoutDraft(inp: WorkoutInput): WorkoutDraft {
       const rest = rest0 + (older ? 15 : 0);
       const instr = INSTRUCTION[finalId] ?? GROUP_FALLBACK[ex.group_key] ?? "Movimento controlado, sem dor, respirando de forma contínua.";
       work += timed === "M" ? reps : (sets * (timed === "S" ? reps : 40 + rest)) / 60;
+      const kind = libraryKind(ex);
+      if (kind === "mobilidade" && ex.has_gif === false) continue;
       exercises.push({
         name: ex.name, muscle_groups: [ex.group_key], sets, reps, load_kg: null, rest_seconds: rest,
+        kind, duration_minutes: kind === "cardio" ? reps : kind === "mobilidade" ? 5 : null, intensity: kind === "cardio" ? "PSE 4" : null,
         notes: timed === "S" ? `${instr} (${reps} segundos por série)` : timed === "M" ? `${instr} (${reps} minutos)` : instr,
       });
     }
+    // Quadro #3428 (C08): todo treino do rascunho tem um cardio leve e uma mobilidade (só com animação)
+    const addBlock = (kind: "cardio" | "mobilidade", ids: string[], min: number) => {
+      if (exercises.some((e) => e.kind === kind)) return;
+      const hit = ids.map((i) => byId.get(i)).find((x) => x && !blocked(x.id) && !(kind === "mobilidade" && x.has_gif === false));
+      if (!hit) return;
+      exercises.push({ name: hit.name, muscle_groups: [hit.group_key], sets: 1, reps: 10, load_kg: null, rest_seconds: 30, notes: INSTRUCTION[hit.id] ?? GROUP_FALLBACK[kind], kind, duration_minutes: min, intensity: kind === "cardio" ? "PSE 4" : null });
+      work += min;
+    };
+    addBlock("cardio", ["cardio_caminhada-esteira", "cardio_bicicleta"], 15);
+    addBlock("mobilidade", ["costas", "peito"].includes(day.primary) ? ["mobilidade_gato-camelo", "mobilidade_flexor-quadril"] : ["mobilidade_flexor-quadril", "mobilidade_gato-camelo"], 5);
     const minutes = Math.round(work);
     return { letter: day.letter, name: day.name, primary_muscle_group: day.primary, estimated_minutes: Math.max(20, minutes), exercises };
   }).filter((w) => w.exercises.length > 0);

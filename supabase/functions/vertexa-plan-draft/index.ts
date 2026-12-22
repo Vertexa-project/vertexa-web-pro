@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     user.from("clinical_encounters").select("finalized_at, final_fields, template_snapshot").eq("patient_id", patientId).eq("status", "finalizado").order("finalized_at", { ascending: false }).limit(1),
     user.from("patient_documents").select("exam_name").eq("patient_id", patientId).eq("kind", "exam").order("uploaded_at", { ascending: false }).limit(20),
     user.from("clinic_plan_draft_config").select("patient_types, method_dieta, method_treino").eq("clinic_id", clinicId).maybeSingle(),
-    kind === "treino" ? user.from("exercise_library").select("id, name, group_key, group_label, sort_order").eq("active", true).order("sort_order", { ascending: true }) : Promise.resolve({ data: [] as Row[] }),
+    kind === "treino" ? user.from("exercise_library").select("id, name, group_key, group_label, sort_order, modality, media_gif").eq("active", true).order("sort_order", { ascending: true }) : Promise.resolve({ data: [] as Row[] }),
     user.from("ai_plan_drafts").select("id").eq("patient_id", patientId).eq("kind", kind).eq("status", "pendente").limit(1),
     kind === "dieta"
       ? user.from("nutrition_plans").select("id").eq("patient_id", patientId).limit(1)
@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
 
   const type = resolvePatientTypes(cfg.data?.patient_types).find((t) => t.key === typeKey);
   if (!type) return jsonResponse({ error: "invalid_patient_type" }, 400);
-  const library = ((lib.data ?? []) as Row[]).map((r) => ({ id: r.id, name: r.name, group_key: r.group_key, group_label: r.group_label, sort_order: r.sort_order })) as LibraryExercise[];
+  const library = ((lib.data ?? []) as Row[]).map((r) => ({ id: r.id, name: r.name, group_key: r.group_key, group_label: r.group_label, sort_order: r.sort_order, modality: r.modality, has_gif: Boolean(r.media_gif) })) as LibraryExercise[];
   if (kind === "treino" && library.length < 10) return jsonResponse({ error: "library_unavailable" }, 409);
 
   const facts = buildFacts({ patient: pat.data as Row, assessment: (ass.data?.[0] ?? null) as Row | null, encounter: (enc.data?.[0] ?? null) as Row | null, docs: (docs.data ?? []) as Row[], notes, currentWeight: cur.error ? undefined : weightMap(cur.data).get(patientId) ?? null });
