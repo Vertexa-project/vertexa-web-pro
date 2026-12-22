@@ -104,7 +104,11 @@ describe("pedido de exames pelos modelos", () => {
     await waitFor(() => expect(h.clipboard).toHaveBeenCalledWith("1. MAPA de 24 horas\n..."));
     expect(await screen.findByText("Texto copiado.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
-    await waitFor(() => expect(h.download).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(h.download).toHaveBeenLastCalledWith(expect.anything(), "separate"));
+    fireEvent.click(screen.getByRole("radio", { name: "Tudo junto" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Baixar PDF" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
+    await waitFor(() => expect(h.download).toHaveBeenLastCalledWith(expect.anything(), "together"));
   });
 
   it("uma busca só acha modelo, laboratorial e avulso sem trocar de aba", () => {

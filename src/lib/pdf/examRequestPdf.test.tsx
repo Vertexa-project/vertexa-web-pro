@@ -49,6 +49,13 @@ describe("PDF do pedido de exames", () => {
     const long: IssuedExamBlock = { ...BLOCKS[0]!, requests: Array.from({ length: 160 }, (_, i) => `Exame laboratorial número ${i + 1};`).join(" ") };
     expect(pages(await bytesOf(<ExamRequestPdf doc={DOC} blocks={[long]} />))).toBeGreaterThan(1);
   });
+  it("tudo junto: dois exames curtos na mesma folha; muitos exames passam de folha sem sumir", async () => {
+    expect(pages(await bytesOf(<ExamRequestPdf doc={DOC} blocks={BLOCKS} layout="together" />))).toBe(1);
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...BLOCKS[0]!, position: i + 1, title: `Exame ${i + 1}` }));
+    const n = pages(await bytesOf(<ExamRequestPdf doc={DOC} blocks={many} layout="together" />));
+    expect(n).toBeGreaterThan(1);
+    expect(n).toBeLessThan(12);
+  });
   it("avisa no rodapé que não tem assinatura digital", () => {
     expect(EXAM_PDF_NOTICE).toMatch(/sem assinatura digital/);
     expect(EXAM_PDF_NOTICE).toMatch(/CFM\/Memed/);

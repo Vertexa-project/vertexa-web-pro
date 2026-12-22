@@ -6,7 +6,7 @@ import { getPdocHeader } from "@/lib/api/patientDocs";
 import { DOC_TYPE_LABEL } from "@/lib/domain/clinicalDocs";
 import { examRequestFilename } from "@/lib/domain/examRequest";
 import { ClinicalDocumentPdf } from "./ClinicalDocumentPdf";
-import { ExamRequestPdf } from "./ExamRequestPdf";
+import { ExamRequestPdf, type ExamLayout } from "./ExamRequestPdf";
 import { PatientDocumentPdf } from "./PatientDocumentPdf";
 import { registerReportFonts } from "./fonts";
 import { loadReportBrand } from "./reportBrand";
@@ -22,13 +22,13 @@ export function patientDocFilename(doc: Pick<DocFull, "title" | "signed_at"> & {
   return [slug(doc.title) || "documento", slug(doc.patient.name), doc.signed_at.slice(0, 10)].filter(Boolean).join("-");
 }
 
-/** Pedido de exames emitido pelos modelos: PDF no formato da solicitação (um exame por página). Qualquer outro documento segue o PDF comum. */
+/** Pedido de exames emitido pelos modelos: PDF no formato da solicitação (um exame por página ou tudo junto). Qualquer outro documento segue o PDF comum. */
 async function examBlocksOf(doc: DocFull) {
   if (doc.doc_type !== "exames") return [];
   try { return await getExamBlocks(doc.id); } catch { return []; }
 }
 
-export async function buildClinicalDocumentPdf(doc: DocFull): Promise<Blob> {
+export async function buildClinicalDocumentPdf(doc: DocFull, examLayout: ExamLayout = "separate"): Promise<Blob> {
   registerReportFonts();
   // Todos os documentos clínicos saem na cor (e no logo) da clínica; sem cadastro vale o laranja Vertexa.
   const brand = await loadReportBrand();
@@ -37,15 +37,15 @@ export async function buildClinicalDocumentPdf(doc: DocFull): Promise<Blob> {
     return pdf(<PatientDocumentPdf doc={doc} header={header} brand={brand} />).toBlob();
   }
   const blocks = await examBlocksOf(doc);
-  return pdf(blocks.length ? <ExamRequestPdf doc={doc} blocks={blocks} brand={brand} /> : <ClinicalDocumentPdf doc={doc} brand={brand} />).toBlob();
+  return pdf(blocks.length ? <ExamRequestPdf doc={doc} blocks={blocks} brand={brand} layout={examLayout} /> : <ClinicalDocumentPdf doc={doc} brand={brand} />).toBlob();
 }
 
 const fileNameOf = (doc: DocFull): string =>
   doc.doc_type === "exames" ? examRequestFilename(doc.signed_at, doc.patient.name) : doc.doc_type === "declaracao" ? patientDocFilename(doc) : clinicalDocFilename(doc);
 
 /** Baixa o PDF no navegador (mesmo padrão dos demais PDFs). */
-export async function downloadClinicalDocumentPdf(doc: DocFull): Promise<void> {
-  const blob = await buildClinicalDocumentPdf(doc);
+export async function downloadClinicalDocumentPdf(doc: DocFull, examLayout?: ExamLayout): Promise<void> {
+  const blob = await buildClinicalDocumentPdf(doc, examLayout);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = `${fileNameOf(doc)}.pdf`;

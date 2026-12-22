@@ -89,6 +89,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   const [docId, setDocId] = useState<string | null>(null);
   const [busy, setBusy] = useState<"pdf" | "copy" | null>(null);
   const [copied, setCopied] = useState(false);
+  const [layout, setLayout] = useState<"separate" | "together">("separate");
 
   function addLab() {
     if (labPicked.length === 0) { setLabAdded(null); setError(null); return; }
@@ -167,7 +168,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     setBusy("pdf"); setError(null);
     try {
       const [doc, { downloadClinicalDocumentPdf }] = await Promise.all([getDocument(docId), import("@/lib/pdf/generateClinicalDocumentPdf")]);
-      await downloadClinicalDocumentPdf(doc);
+      await downloadClinicalDocumentPdf(doc, layout);
     } catch (e) { setError(examErrorMessage(e)); } finally { setBusy(null); }
   }
   async function copyText() {
@@ -265,6 +266,16 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
           <>
             <DialogBody className="min-w-0 space-y-3">
               <p className="flex items-start gap-2 text-sm" role="status"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden /> Pedido emitido com {countRequestedExams(blocks)} {countRequestedExams(blocks) === 1 ? "exame" : "exames"}. Baixe o PDF para imprimir ou copie o texto para colar no CFM/Memed.</p>
+              {blocks.length > 1 ? (
+                <fieldset className="flex flex-wrap gap-x-5 text-sm">
+                  <legend className="mb-1 font-medium">No PDF</legend>
+                  {([["separate", "Uma folha por exame"], ["together", "Tudo junto"]] as const).map(([id, label]) => (
+                    <label key={id} className="flex min-h-10 cursor-pointer items-center gap-2">
+                      <input type="radio" name="exam-layout" className="h-4 w-4 accent-primary" checked={layout === id} onChange={() => setLayout(id)} /> {label}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
               <p className="text-xs text-muted-foreground">Este documento não tem assinatura digital. Para valer como pedido assinado, emita pelo CFM/Memed.</p>
               {copied ? <p className="text-sm text-success" role="status">Texto copiado.</p> : null}
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
