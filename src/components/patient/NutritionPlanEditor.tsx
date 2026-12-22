@@ -53,10 +53,13 @@ interface Props {
   draft?: AiPlanDraft | null;
   /** Chamado depois de salvar o plano com sucesso a partir do rascunho. */
   onDraftSaved?: (draft: AiPlanDraft) => void;
+  /** Formulário já conferido (texto livre): abre preenchido e só grava quando o profissional salva. */
+  prefill?: PlanForm | null;
+  onSaved?: () => void;
 }
 
-export function NutritionPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved }: Props) {
-  const [form, setForm] = useState<PlanForm>(() => initialForm(existing, draft));
+export function NutritionPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved, prefill, onSaved }: Props) {
+  const [form, setForm] = useState<PlanForm>(() => prefill ?? initialForm(existing, draft));
   const [error, setError] = useState<string | null>(null);
   const save = useSaveNutritionPlan(patient.id);
   const { perms } = useDisciplinePermissions();
@@ -75,10 +78,10 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
     if (seededFor.current === key) return;
     seededFor.current = key;
     expectedAt.current = existing?.created_at ?? null;
-    setForm(initialForm(existing, draft));
+    setForm(prefill ?? initialForm(existing, draft));
     setError(null);
     setRemovedSaved(false);
-  }, [open, existing, draft]);
+  }, [open, existing, draft, prefill]);
 
   const texts = form.meals.flatMap((m) => [m.items, ...m.options.map((o) => o.items)]);
   const calc = usePlanCalc(open, texts, form.meals.flatMap((m) => (m.id ? [m.id] : [])));
@@ -136,6 +139,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
     save.mutate(input, {
       onSuccess: () => {
         if (draft) onDraftSaved?.(draft);
+        onSaved?.();
         onOpenChange(false);
       },
       onError: (err) => {

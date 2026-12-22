@@ -13,6 +13,7 @@ import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo, readDietTable } from "../_shared/docread/demo.ts";
+import { readDietText } from "../_shared/docread/dietText.ts";
 import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
 import { betterWorkout, rulesReadIsComplete } from "../_shared/docread/workoutChoice.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
@@ -197,7 +198,8 @@ Deno.serve(async (req: Request) => {
   const isText = body.action === "read_text";
   if (body.action !== "read" && !isText) return jsonResponse({ error: "invalid_request" }, 400);
   const patientId = String(body.patient_id ?? "");
-  const kind = isText ? SUPPLEMENTS_KIND : body.kind;
+  // texto colado: suplementos (padrão) ou o plano alimentar em texto livre (Quadro #3428, C07)
+  const kind = isText ? (body.kind === "dieta" ? "dieta" : SUPPLEMENTS_KIND) : body.kind;
   const path = isText ? "" : String(body.file_path ?? "");
   const pasted = isText ? String(body.text ?? "") : "";
   if (!UUID_RE.test(patientId) || !(isDocKind(kind) || isSupplementsKind(kind))) return jsonResponse({ error: "invalid_request" }, 400);
@@ -265,6 +267,16 @@ Deno.serve(async (req: Request) => {
       if (providerDown) {
         const d = demo();
         result = { ...d, notice: d.notice ?? "A Vertexa IA não respondeu agora; li o texto pelas regras básicas. Confira tudo com atenção." };
+      }
+    }
+  } else if (isText && kind === "dieta") {
+    result = readDietText(pasted);
+    if (key) {
+      try {
+        const parsed = normalizeModelOutput(kind, await openaiRead(key, kind, null, pasted), { pages, today, patientName });
+        if (parsed) result = parsed;
+      } catch (_e) {
+        result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto pelas regras básicas. Confira tudo com atenção.";
       }
     }
   } else if (tableRead) {

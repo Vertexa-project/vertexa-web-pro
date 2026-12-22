@@ -36,6 +36,10 @@ export const warmDocReader = () => { void invokeFn({ action: "ping" }).catch(() 
 export const readDocument = (patientId: string, kind: DocKind, filePath: string) =>
   invokeFn<DocReadAnswer>({ action: "read", patient_id: patientId, kind, file_path: filePath });
 
+/** Plano alimentar em texto livre (Quadro #3428, C07): mesma Conferência da leitura de documento, sem arquivo. */
+export const readDietText = (patientId: string, text: string) =>
+  invokeFn<DocReadAnswer>({ action: "read_text", patient_id: patientId, kind: "dieta", text });
+
 export interface SupplementReadAnswer {
   mode: "demo" | "openai";
   read_id: string;
