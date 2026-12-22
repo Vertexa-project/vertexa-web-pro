@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
-const h = vi.hoisted(() => ({ access: { can_manage: false, is_admin: false, professional_id: "p1", can_config_own: true } as Record<string, unknown> | undefined, open: [] as unknown[], viaRpc: undefined as unknown }));
+const h = vi.hoisted(() => ({ access: { can_manage: false, is_admin: false, professional_id: "p1", can_config_own: true } as Record<string, unknown> | undefined, open: [] as unknown[], viaRpc: undefined as unknown, prefills: [] as unknown[] }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "p1" } }) }));
 vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: h.access }), useAgendaRequests: () => ({ data: h.open }) }));
-vi.mock("@/components/dashboard/AgendaCard", () => ({ AgendaCard: (p: { viaRpc?: boolean }) => { h.viaRpc = p.viaRpc; return <div data-testid="calendario" />; } }));
+vi.mock("@/components/dashboard/AgendaCard", () => ({ AgendaCard: (p: { viaRpc?: boolean; prefill?: unknown }) => { h.viaRpc = p.viaRpc; if (p.prefill) h.prefills.push(p.prefill); return <div data-testid="calendario" />; } }));
 import { AgendaPage } from "./AgendaPage";
 
 const view = () => render(<MemoryRouter initialEntries={["/agenda"]}><AgendaPage /></MemoryRouter>);
@@ -46,5 +46,13 @@ describe("Agenda (abas e acesso por perfil)", () => {
     h.access = undefined;
     view();
     expect(screen.getByTestId("calendario")).toBeInTheDocument();
+  });
+  it("«Novo compromisso» do Hoje abre o formulário uma vez e sai do endereço, sem mexer no resto (recarregar não reabre)", async () => {
+    h.access = { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true }; h.prefills = [];
+    const Where = () => <p data-testid="onde">{useLocation().search}</p>;
+    render(<MemoryRouter initialEntries={["/agenda?novo=1&x=2"]}><AgendaPage /><Where /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("onde")).toHaveTextContent("?x=2"));
+    expect(screen.getByTestId("onde").textContent).not.toContain("novo");
+    expect(h.prefills[0]).toEqual({ patientId: null, title: null });
   });
 });
