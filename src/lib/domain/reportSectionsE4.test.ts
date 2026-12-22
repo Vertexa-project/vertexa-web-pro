@@ -10,6 +10,7 @@ describe("relatório de evolução sem a ficha de treino", () => {
     expect(DEFAULT_REPORT_SECTIONS).not.toContain("workout_plan");
     expect(BATCH_REPORT_SECTIONS).not.toContain("workout_plan");
     expect(DEFAULT_REPORT_SECTIONS).toContain("workout_execution");
+    expect(DEFAULT_REPORT_SECTIONS).toContain("documents"); // exame no PDF (Quadro #3428, D268)
   });
 });
 

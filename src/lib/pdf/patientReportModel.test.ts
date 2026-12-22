@@ -414,7 +414,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     expect(cell("recovery").map((r) => [r.muscle, r.status])).toEqual([
       ["Abdômen", "Enfraquecido"], ["Lombar", "Fadigado"], ["Bíceps", "Em recuperação"], ["Peito", "Recuperado"], ["Dorsais", "Neutro"],
     ]);
-    expect(cell("documents")[0].kind).toBe("Exame");
+    expect(cell("documents")[0]).toEqual({ date: "01/06/2026", title: "a" });
     expect(cell("appointments")[0]).toMatchObject({ type: "Previsão de retorno", status: "Desmarcado" });
     expect(cell("timeline").map((r) => r.type)).toEqual(["Treino concluído", "Atividade registrada"]);
     const all = JSON.stringify(m.sections);

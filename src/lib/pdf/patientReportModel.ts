@@ -14,7 +14,6 @@ import {
   activityTypeLabel,
   appointmentStatusLabel,
   appointmentTypeLabel,
-  documentKindLabel,
   muscleGroupLabelSafe,
   muscleStatusLabelSafe,
   weightSourceLabel,
@@ -393,10 +392,13 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
 
   if ("documents" in sec) {
-    const rows = arr(sec.documents).map((d) => ({ date: fmtD(d.uploaded_at), kind: documentKindLabel(d.kind as string), title: (d.title as string) || "" }));
+    // Só exames: contratos e outros anexos não entram no relatório. A data é a do exame; sem ela, a do envio.
+    const rows = arr(sec.documents)
+      .filter((d) => d.kind === "exam")
+      .map((d) => ({ date: fmtD(d.exam_date || d.uploaded_at), title: (d.title as string) || "Exame sem nome" }));
     push(rows.length
-      ? { key: "documents", title: "Documentos", table: { columns: [{ key: "date", label: "Data" }, { key: "kind", label: "Tipo" }, { key: "title", label: "Título" }], rows } }
-      : { key: "documents", title: "Documentos", emptyText: "Sem documentos no período." });
+      ? { key: "documents", title: "Exames", table: { columns: [{ key: "date", label: "Data do exame" }, { key: "title", label: "Exame", flex: 3 }], rows } }
+      : { key: "documents", title: "Exames", emptyText: "Sem exames no período." });
   }
   if ("appointments" in sec) {
     const rows = arr(sec.appointments).map((a) => ({ date: fmtD(a.starts_at), title: (a.title as string) || "", type: appointmentTypeLabel(a.type as string), status: appointmentStatusLabel(a.status as string) }));
