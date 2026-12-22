@@ -23,7 +23,8 @@ export interface ReportSection {
   include: boolean;
 }
 
-export interface ReportMilestone { kind: CareKind; weeks: number }
+/** `dueOn` = prazo do fechamento da consulta: o marco cai nesse dia (não é salvo no rascunho; o banco lê do atendimento). */
+export interface ReportMilestone { kind: CareKind; weeks: number; dueOn?: string }
 
 export interface ReturnReportContent {
   version: 1;
@@ -62,13 +63,28 @@ export const milestoneDueIso = (issuedIso: string, weeks: number): string => add
 
 export const weeksLabel = (w: number): string => (w === 1 ? "Em 1 semana" : `Em ${w} semanas`);
 
+export const daysLabel = (fromIso: string, toIso: string): string => {
+  const days = Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000);
+  return days === 0 ? "Hoje" : days === 1 ? "Em 1 dia" : `Em ${days} dias`;
+};
+
+/** A primeira "Consulta de retorno" é a do fechamento: parte do prazo dele, se ainda não passou. */
+export function applyClosingReturn(ms: ReportMilestone[], dueOn: string | null | undefined, todayIso: string): ReportMilestone[] {
+  const at = dueOn && dueOn >= todayIso ? ms.findIndex((m) => m.kind === "consult") : -1;
+  return ms.map(({ kind, weeks }, i) => {
+    if (i !== at) return { kind, weeks };
+    const approx = Math.round((Date.parse(`${dueOn}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / (7 * 86_400_000));
+    return { kind, weeks: Math.min(MAX_WEEKS, Math.max(1, approx)), dueOn: dueOn! };
+  });
+}
+
 export interface MilestoneRow { when: string; date: string; what: string; dueIso: string }
 /** Linhas do cronograma do PDF/tela, em ordem de data. */
 export function milestoneRows(ms: ReportMilestone[], issuedIso: string): MilestoneRow[] {
   return [...ms]
-    .map((m) => ({ m, due: milestoneDueIso(issuedIso, m.weeks) }))
+    .map((m) => ({ m, due: m.dueOn ?? milestoneDueIso(issuedIso, m.weeks) }))
     .sort((a, b) => a.due.localeCompare(b.due) || a.m.kind.localeCompare(b.m.kind))
-    .map(({ m, due }) => ({ when: weeksLabel(m.weeks), date: isoDateBRText(due), what: MARCO_TITLE[m.kind], dueIso: due }));
+    .map(({ m, due }) => ({ when: m.dueOn ? daysLabel(issuedIso, m.dueOn) : weeksLabel(m.weeks), date: isoDateBRText(due), what: MARCO_TITLE[m.kind], dueIso: due }));
 }
 
 // ───────────────────────── fonte dos dados (o que já está registrado)
@@ -96,6 +112,10 @@ export interface ReturnReportSource {
   periodFrom: string | null;
   /** Só as hipóteses do fechamento marcadas "visível ao paciente" (Quadro #3428). */
   visibleHypotheses?: string[];
+  /** Condutas do fechamento estruturado. */
+  closingConducts?: string[];
+  /** Prazo de retorno do fechamento do atendimento usado. */
+  closingReturn?: { encounterId: string; dueOn: string } | null;
   /** Linhas de hipótese do prontuário que rascunhos antigos traziam: saem do rascunho salvo. */
   hiddenHypotheses?: string[];
 }
@@ -136,7 +156,7 @@ function exames(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
 }
 
 function condutas(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
-  const items = [...(s.facts["Plano e condutas"] ?? []), ...(s.facts.Medicações ?? [])];
+  const items = Array.from(new Set([...(s.closingConducts ?? []), ...(s.facts["Plano e condutas"] ?? []), ...(s.facts.Medicações ?? [])]));
   // Hipótese do prontuário não vai para o paciente; só a marcada como visível (Quadro #3428).
   return { text: (s.visibleHypotheses ?? []).join("\n\n"), items };
 }
@@ -204,7 +224,7 @@ export function validateForIssue(c: ReturnReportContent, ms: ReportMilestone[]):
 }
 
 export const normalizeMilestones = (ms: ReportMilestone[]): ReportMilestone[] =>
-  ms.map((m) => ({ kind: m.kind, weeks: Math.round(m.weeks) })).sort((a, b) => a.weeks - b.weeks);
+  ms.map((m) => ({ kind: m.kind, weeks: Math.round(m.weeks), ...(m.dueOn ? { dueOn: m.dueOn } : {}) })).sort((a, b) => a.weeks - b.weeks);
 
 export function returnReportTitle(issuedIso: string): string {
   return `Relatório de retorno · ${isoDateBRText(issuedIso)}`;
