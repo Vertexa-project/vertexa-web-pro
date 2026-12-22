@@ -17,6 +17,7 @@ const tpl = (id: string, title: string) => ({ id, origin: "plataforma", scope: "
 const ROWS = [tpl("t1", "MAPA de 24 horas"), tpl("t2", "Ecocardiograma")];
 vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: ROWS, isLoading: false, isError: false, refetch: vi.fn() }), useSaveExamTemplate: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("@/lib/api/examLabFavorites", () => ({ listLabFavorites: async () => [], toggleLabFavorite: async () => true }));
+vi.mock("@/lib/api/examHistory", () => ({ listPastExams: async () => ({ orders: [], results: [] }) }));
 vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => h.packs, saveExamPack: h.save, archiveExamPack: h.archive }));
 vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue }));
 import { ExamRequestButton } from "./ExamRequestButton";

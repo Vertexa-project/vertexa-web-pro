@@ -6,6 +6,7 @@ import { CheckCircle2, Copy, Loader2, Sparkles } from "lucide-react";
 
 import { ExamBlockEditor, type EditableBlock } from "@/components/exams/ExamBlockEditor";
 import { ExamDataUsed } from "@/components/exams/ExamDataUsed";
+import { ExamHistory, ExamRecentWarnings } from "@/components/exams/ExamHistory";
 import { ExamCidPanel } from "@/components/exams/ExamCidPanel";
 import { ExamLabPicker } from "@/components/exams/ExamLabPicker";
 import { ExamPackBar } from "@/components/exams/ExamPackBar";
@@ -22,7 +23,9 @@ import { generateJustifications, issueExamRequest, loadExamFacts, type Justifica
 import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 import { cidsToText, effectiveCidsText, examErrorMessage, MAX_BLOCKS, orientationsToText, parseCidsText, parseOrientationsText, validateBlocks, type ExamBlock } from "@/lib/domain/examRequest";
 import { addAllLabs, LAB_BLOCK_TITLE, labBaseJustification, labRequestsText } from "@/lib/domain/labExamCatalog";
-import type { Selection } from "@/lib/domain/examPack";
+import { applyPack, selectionFits, type Selection } from "@/lib/domain/examPack";
+import { listPastExams } from "@/lib/api/examHistory";
+import { orderItems, recentWarnings, type PastOrder } from "@/lib/domain/examHistory";
 import { factsToText, mergeRewrite } from "@/lib/domain/examRewrite";
 import { qk } from "@/lib/queryKeys";
 
@@ -72,6 +75,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
   const [dataOpen, setDataOpen] = useState(false);
   const [askReplace, setAskReplace] = useState(false);
   const facts = useQuery({ queryKey: ["exam-facts", patientId, encounterId ?? null], queryFn: () => loadExamFacts(patientId, encounterId), enabled: dataOpen, staleTime: 60_000, retry: false });
+  const past = useQuery({ queryKey: ["exam-history", patientId], queryFn: () => listPastExams(patientId), retry: false });
   const known = context ?? facts.data ?? null;
   const dataValue = dataText ?? factsToText(known?.facts ?? []);
   const [orderCids, setOrderCids] = useState("");
@@ -95,6 +99,13 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
     setSelected(s.templates); setLoose(s.loose);
     // o que o bloco trouxe entra no pedido; o que ela só marcou na aba, sem adicionar, continua marcado
     if (s.labs.length !== (labAdded?.length ?? 0)) { setLabAdded(s.labs.length ? s.labs : null); setLabPicked(addAllLabs(labPicked, s.labs)); }
+  }
+
+  function repeat(order: PastOrder) {
+    const r = applyPack(selection, orderItems(order), new Set((templates.data ?? []).map((t) => t.id)));
+    if (!selectionFits(r.next)) { setError(`O pedido passa de ${MAX_BLOCKS} exames. Tire algum ou divida em dois pedidos.`); return; }
+    applySelection(r.next);
+    setError(r.missing ? `${r.missing} ${r.missing === 1 ? "modelo não existe mais e ficou" : "modelos não existem mais e ficaram"} de fora.` : null);
   }
 
   async function write(replaceEdited?: boolean) {
@@ -165,6 +176,9 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
 
   const usedCids = blocks.flatMap((b) => parseCidsText(effectiveCidsText(b, orderCids)).cids.map((c) => c.code));
   const cidKey = [...new Set(usedCids)].sort().join(",");
+  const chosenNames = step === "review" ? blocks.flatMap((b) => (b.key === "lab" ? labAdded ?? [] : [b.title]))
+    : [...(templates.data ?? []).filter((t) => selected.includes(t.id)).map((t) => t.title), ...(labAdded ?? []), ...loose];
+  const warnings = step === "done" ? [] : recentWarnings(chosenNames, past.data?.orders ?? [], past.data?.results ?? []);
   const count = selected.length + loose.length + (labAdded?.length ?? 0);
   const title = step === "done" ? "Pedido de exames emitido" : "Novo pedido de exames";
   const description = step === "choose" ? `${patientName ? `${patientName}. ` : ""}Marque um exame só, vários, ou um bloco salvo.`
@@ -180,6 +194,8 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
           <>
             <DialogBody className="min-w-0 space-y-3">
               <ExamPackBar value={selection} titles={(templates.data ?? []).filter((t) => selected.includes(t.id)).map((t) => t.title)} available={new Set((templates.data ?? []).map((t) => t.id))} onChange={applySelection} />
+              <ExamHistory orders={past.data?.orders ?? []} onRepeat={repeat} />
+              <ExamRecentWarnings warnings={warnings} />
               <div role="tablist" aria-label="Como escolher os exames" className="flex gap-1 rounded-md bg-muted p-1">
                 {([["modelos", `Modelos${selected.length ? ` (${selected.length})` : ""}`], ["lab", `Exames laboratoriais${labAdded ? ` (${labAdded.length})` : ""}`]] as const).map(([id, label]) => (
                   <button key={id} type="button" role="tab" id={`exam-tab-${id}`} aria-selected={tab === id} aria-controls={`exam-panel-${id}`} onClick={() => setTab(id)}
@@ -219,6 +235,7 @@ export function ExamRequestDialog({ patientId, patientName, encounterId, onClose
                 {askReplace ? <ReplaceAsk onKeep={() => void write(false)} onReplace={() => void write(true)} />
                   : <Button type="button" variant="outline" className="min-h-10" onClick={() => void write()} disabled={pending}><Sparkles className="h-4 w-4" aria-hidden /> Escrever de novo</Button>}
               </div>
+              <ExamRecentWarnings warnings={warnings} />
               <ExamCidPanel value={orderCids} used={usedCids} suggestions={context?.cid?.suggestions ?? []} note={context?.cid?.note ?? null} error={cidError}
                 confirmed={cidOk === cidKey} onChange={(v) => { setOrderCids(v); setCidError(null); }} onConfirm={(on) => { setCidOk(on ? cidKey : null); setCidError(null); }} />
               {blocks.map((b, i) => (

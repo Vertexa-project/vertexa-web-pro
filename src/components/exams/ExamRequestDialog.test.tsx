@@ -9,12 +9,13 @@ import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 const h = vi.hoisted(() => ({
   access: {} as import("@/lib/api/clinicalDocs").DocAccess,
   rows: [] as unknown[],
-  generate: vi.fn(), facts: vi.fn(), known: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
+  past: vi.fn(), generate: vi.fn(), facts: vi.fn(), known: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", isLoading: false, access: { isAdmin: false, roles: [], can: {} } }) }));
 vi.mock("@/hooks/useClinicalDocs", () => ({ useDocContext: () => ({ clinicId: "c1", access: h.access, isLoading: false }), useDocMutations: () => ({ refresh: async () => undefined }) }));
 vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: h.rows, isLoading: false, isError: false, refetch: vi.fn() }), useSaveExamTemplate: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("@/lib/api/examLabFavorites", () => ({ listLabFavorites: async () => [], toggleLabFavorite: async () => true }));
+vi.mock("@/lib/api/examHistory", () => ({ listPastExams: h.past }));
 vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => [], saveExamPack: vi.fn(), archiveExamPack: vi.fn() }));
 vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: h.known, loadExamFacts: h.facts }));
 vi.mock("@/lib/api/clinicalDocs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/clinicalDocs")>()), getDocument: h.getDocument }));
@@ -47,6 +48,8 @@ beforeEach(() => {
     items: ids.map((id) => ({ template_id: id, justification: `Justificativa de ${id} com Sobrepeso.`, mode: "demo", notes: id === "t2" ? ["Aviso do exame t2."] : [] })),
   }));
   h.issue.mockResolvedValue({ document_id: "d1", order_id: "o1", already: false });
+  h.past.mockReset();
+  h.past.mockResolvedValue({ orders: [], results: [] });
   h.known.mockImplementation(async (c: string[]) => c);
   h.getDocument.mockResolvedValue({ id: "d1", content: "1. MAPA de 24 horas\n..." });
   Object.assign(navigator, { clipboard: { writeText: h.clipboard } });
@@ -223,5 +226,17 @@ describe("pedido de exames pelos modelos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Escrever de novo" }));
     fireEvent.click(screen.getByRole("button", { name: "Trocar pelo novo" }));
     await waitFor(() => expect(just().value).toBe("Justificativa de t1 com Sobrepeso."));
+  });
+
+  it("pedido anterior: repetir marca os mesmos exames e avisa a data, sem travar", async () => {
+    const date = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    h.past.mockResolvedValue({ orders: [{ id: "o1", date, title: "x", received: [], blocks: [{ templateId: "t2", title: "Ecocardiograma", requests: "x" }] }], results: [] });
+    open();
+    fireEvent.click(await screen.findByText(/Pedidos anteriores \(1\)/));
+    fireEvent.click(screen.getByRole("button", { name: /Repetir pedido de/, hidden: true }));
+    expect(screen.getByRole("checkbox", { name: "Ecocardiograma" })).toBeChecked();
+    expect(screen.getByRole("status", { name: "Pedidos há pouco" }).textContent).toMatch(/Ecocardiograma: pedido em \d{2}\/\d{2}\/\d{4}/);
+    fireEvent.click(screen.getByRole("button", { name: /Escrever as justificativas/ }));
+    expect(((await screen.findByLabelText(/Justificativa clínica/)) as HTMLTextAreaElement).value).toBe("Justificativa de t2 com Sobrepeso.");
   });
 });

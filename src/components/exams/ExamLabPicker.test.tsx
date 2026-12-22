@@ -22,6 +22,7 @@ vi.mock("@/lib/api/examLabFavorites", () => ({
   listLabFavorites: async () => [...h.favs],
   toggleLabFavorite: async (n: string) => { h.toggleFav(n); const i = h.favs.findIndex((x) => x.toLowerCase() === n.toLowerCase()); if (i >= 0) { h.favs.splice(i, 1); return false; } h.favs.push(n); return true; },
 }));
+vi.mock("@/lib/api/examHistory", () => ({ listPastExams: async () => ({ orders: [], results: [] }) }));
 vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => [], saveExamPack: vi.fn(), archiveExamPack: vi.fn() }));
 vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: async (c: string[]) => c }));
 
