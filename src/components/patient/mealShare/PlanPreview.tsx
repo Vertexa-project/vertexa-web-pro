@@ -130,7 +130,7 @@ function MealPage({ m, color }: { m: ViewMeal; color: string }) {
         {m.kcalA ? (
           <div style={{ textAlign: "right" }}>
             <b style={{ display: "block", fontSize: 30, fontWeight: 300, letterSpacing: "-.03em", lineHeight: 1 }}>{m.kcalA}</b>
-            <span style={{ fontSize: 9.5 }}>kcal na opção A</span>
+            <span style={{ fontSize: 9.5 }}>kcal na opção A{m.kcalANota ? ` · ${m.kcalANota}` : ""}</span>
           </div>
         ) : null}
       </Orange>
@@ -196,7 +196,7 @@ function CoverPage({ v, color }: { v: ViewPlan; color: string }) {
             <b style={{ fontSize: 56, fontWeight: 300, letterSpacing: "-.05em", lineHeight: 1 }} data-testid="preview-kcal">
               {v.kcalDia}
             </b>
-            <em style={{ fontStyle: "normal", fontSize: 11, marginTop: 14 }}>/ dia com as opções A</em>
+            <em style={{ fontStyle: "normal", fontSize: 11, marginTop: 14 }}>/ dia com as opções A{v.kcalNota ? ` · ${v.kcalNota}` : ""}</em>
           </div>
         ) : (
           <div style={{ fontSize: 18, fontWeight: 300, margin: "8px 0 4px" }}>Sem valores calculados</div>
@@ -221,7 +221,7 @@ function CoverPage({ v, color }: { v: ViewPlan; color: string }) {
               <span style={{ fontSize: 10, color: C.mute }}>{m.extra ? [m.horario, "livre"].filter(Boolean).join(" · ") : [m.horario, m.opcoesLabel].filter(Boolean).join(" · ")}</span>
             </div>
             <div style={{ textAlign: "right" }}>
-              {m.kcalA ? <b style={{ display: "block", fontSize: 12.5, fontWeight: 500 }}>{m.kcalA} kcal</b> : null}
+              {m.kcalA ? <b style={{ display: "block", fontSize: 12.5, fontWeight: 500 }}>{m.kcalA} kcal{m.kcalANota ? ` (${m.kcalANota})` : ""}</b> : null}
               {m.proteinaA ? <span style={{ fontSize: 10, color: C.mute }}>{m.proteinaA} g proteína</span> : null}
             </div>
           </div>
@@ -252,7 +252,7 @@ function RoutinePage({ v, color }: { v: ViewPlan; color: string }) {
             <b style={{ fontSize: 14, fontWeight: 500, flex: 1 }}>
               <Emoji value={m.emoji} /> {m.nome}
             </b>
-            {m.kcalA ? <span style={{ fontSize: 13, fontWeight: 600 }}>{m.kcalA} kcal</span> : null}
+            {m.kcalA ? <span style={{ fontSize: 13, fontWeight: 600 }}>{m.kcalA} kcal{m.kcalANota ? ` (${m.kcalANota})` : ""}</span> : null}
           </div>
           {m.opcoes
             .flatMap((o) => o.itens)

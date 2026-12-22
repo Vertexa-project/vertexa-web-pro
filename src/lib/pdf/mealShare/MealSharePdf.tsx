@@ -153,7 +153,7 @@ function Cover({ p, color, clinicName, logoUri, wordmarkSrc }: { p: MealSharePdf
           <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
             <Text style={{ fontFamily: FONT.mono, fontSize: px(9), letterSpacing: px(0.9), color: C.white, marginTop: px(12), marginRight: px(6) }}>KCAL</Text>
             <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(56), letterSpacing: -px(2.8), lineHeight: 1, color: C.white }}>{v.kcalDia}</Text>
-            <Text style={{ fontFamily: FONT.sans, fontSize: px(11), color: C.white, marginTop: px(14), marginLeft: px(6) }}>/ dia com as opções A</Text>
+            <Text style={{ fontFamily: FONT.sans, fontSize: px(11), color: C.white, marginTop: px(14), marginLeft: px(6) }}>{`/ dia com as opções A${v.kcalNota ? `\n${v.kcalNota}` : ""}`}</Text>
           </View>
         ) : (
           <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(18), color: C.white, marginTop: px(8), marginBottom: px(4) }}>Sem valores calculados</Text>
@@ -178,7 +178,7 @@ function Cover({ p, color, clinicName, logoUri, wordmarkSrc }: { p: MealSharePdf
               <Text style={{ fontFamily: FONT.sans, fontSize: px(10), color: C.mute }}>{m.extra ? [m.horario, "livre"].filter(Boolean).join(" · ") : [m.horario, m.opcoesLabel].filter(Boolean).join(" · ")}</Text>
             </View>
             <View style={{ alignItems: "flex-end" }}>
-              {m.kcalA ? <Text style={{ fontFamily: FONT.sans, fontWeight: 500, fontSize: px(12.5), color: C.ink }}>{m.kcalA} kcal</Text> : null}
+              {m.kcalA ? <Text style={{ fontFamily: FONT.sans, fontWeight: 500, fontSize: px(12.5), color: C.ink }}>{`${m.kcalA} kcal${m.kcalANota ? ` (${m.kcalANota})` : ""}`}</Text> : null}
               {m.proteinaA ? <Text style={{ fontFamily: FONT.sans, fontSize: px(10), color: C.mute }}>{m.proteinaA} g proteína</Text> : null}
             </View>
           </View>
@@ -204,7 +204,7 @@ function MealPage({ m, color, clinicName, logoUri, wordmarkSrc, rodape }: { m: V
         {m.kcalA ? (
           <View style={{ alignItems: "flex-end", marginLeft: px(8) }}>
             <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(30), letterSpacing: -px(0.9), lineHeight: 1, color: C.white }}>{m.kcalA}</Text>
-            <Text style={{ fontFamily: FONT.sans, fontSize: px(9.5), color: C.white }}>kcal na opção A</Text>
+            <Text style={{ fontFamily: FONT.sans, fontSize: px(9.5), color: C.white }}>{`kcal na opção A${m.kcalANota ? ` · ${m.kcalANota}` : ""}`}</Text>
           </View>
         ) : null}
       </OrangeBlock>
@@ -241,7 +241,7 @@ function RoutinePage({ p, color, clinicName, logoUri }: { p: MealSharePdfProps; 
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={{ fontFamily: FONT.mono, fontSize: px(8.5), letterSpacing: px(0.68), color: C.white, backgroundColor: C.ink, paddingVertical: px(3), paddingHorizontal: px(6), borderRadius: RADIUS.chip, marginRight: px(7) }}>EXTRA</Text>
             <Text style={{ fontFamily: FONT.sans, fontWeight: 500, fontSize: px(14), color: C.ink, flex: 1 }}>{`${m.emoji} ${m.nome}`.trim()}</Text>
-            {m.kcalA ? <Text style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: px(13), color: C.ink }}>{m.kcalA} kcal</Text> : null}
+            {m.kcalA ? <Text style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: px(13), color: C.ink }}>{`${m.kcalA} kcal${m.kcalANota ? ` (${m.kcalANota})` : ""}`}</Text> : null}
           </View>
           {m.opcoes.flatMap((o) => o.itens).map((it) => (
             <ItemRow key={it.id} it={it} />
