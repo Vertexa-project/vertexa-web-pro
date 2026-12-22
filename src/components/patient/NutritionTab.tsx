@@ -163,6 +163,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
               </ul>
             </div>
           ) : null}
+          {data.notes ? <p className="whitespace-pre-line break-words rounded-md border px-3 py-2 text-sm text-muted-foreground" data-testid="plan-notes">{data.notes}</p> : null}
           <div className="space-y-3">
             {data.meals.map((meal) => (
               <Card key={meal.id}>
@@ -175,6 +176,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                         </span>
                       ) : null}
                       <h3 className="font-medium text-foreground">{meal.name ?? "Refeição"}</h3>
+                      {meal.kind === "complemento" ? <span className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">Sem horário</span> : null}
                     </div>
                     {meal.items && meal.items.length > 0 && parseOptions(meal.options).length > 0 ? (
                       <p className="mt-2 text-xs font-medium text-foreground">{optionLabel(1, (meal as { code?: string | null }).code, (meal as { dish?: string | null }).dish)}</p>
@@ -200,6 +202,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                         </div>
                       </>
                     ) : null}
+                    {meal.notes ? <p className="mt-2 whitespace-pre-line break-words text-xs text-muted-foreground" data-testid="meal-notes">Observação: {meal.notes}</p> : null}
                   </div>
                   {meal.calories != null ? (
                     <span className="shrink-0 text-sm font-medium text-foreground">{formatNumber(Number(meal.calories), 1)} kcal</span>

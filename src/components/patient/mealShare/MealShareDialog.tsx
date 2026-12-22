@@ -82,8 +82,12 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
 
   // itens estruturados (meal_option_items) têm prioridade sobre o texto; sem eles (ou sem leitura), o parser lê o texto do item
   const sourceMeals = (): SourceMeal[] => source.meals.map((m) => ({ ...m, structured: itemsQ.data?.[m.id] ?? null }));
-  const fromActive = (): InitialResult =>
-    buildInitialPlan(sourceMeals(), allFoods, { patientName, professionalName: myName ?? "", registro: registry });
+  const fromActive = (): InitialResult => {
+    const r = buildInitialPlan(sourceMeals(), allFoods, { patientName, professionalName: myName ?? "", registro: registry });
+    // observação do plano (Quadro #3428, C07) entra como orientação
+    const notes = source.notes?.trim();
+    return notes ? { ...r, plan: { ...r.plan, orientacoes: [{ id: "observacoes-do-plano", emoji: "📝", titulo: "Observações", texto: notes, ordem: 0, refeicao_id: null }] } } : r;
+  };
 
   // Primeira montagem: rascunho salvo (se houver) ou separação do plano ativo.
   const started = useRef(false);
