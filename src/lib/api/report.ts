@@ -40,6 +40,7 @@ export const DEFAULT_REPORT_SECTIONS: ReportSection[] = [
   "supplement_intakes",
   "adherence",
   "recovery",
+  "documents", // só os exames vão para o PDF (nome e data do exame)
 ];
 
 /** Conjunto do relatório em LOTE (inalterado): sem fotos (o lote não as embute, por tamanho do arquivo)

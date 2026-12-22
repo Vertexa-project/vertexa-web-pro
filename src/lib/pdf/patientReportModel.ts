@@ -14,7 +14,6 @@ import {
   activityTypeLabel,
   appointmentStatusLabel,
   appointmentTypeLabel,
-  documentKindLabel,
   muscleGroupLabelSafe,
   muscleStatusLabelSafe,
   weightSourceLabel,
@@ -152,7 +151,7 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
       kpis.push({
         label: "Peso",
         value: `${dec(atual ?? wv.current.weight)} kg`,
-        sub: `${signed(wv.delta)} kg desde ${dec(wv.start.weight)} kg${wv.inconsistent.length ? `. ${wv.inconsistent.length === 1 ? "1 pesagem inconsistente fora" : `${wv.inconsistent.length} pesagens inconsistentes fora`} do cálculo` : ""}`,
+        sub: `${signed(wv.delta)} kg no período, desde ${dec(wv.start.weight)} kg em ${fmtD(wv.start.date)}${wv.inconsistent.length ? `. ${wv.inconsistent.length === 1 ? "1 pesagem inconsistente fora" : `${wv.inconsistent.length} pesagens inconsistentes fora`} do cálculo` : ""}`,
       });
     else if (wv.current) kpis.push({ label: "Peso", value: `${dec(atual ?? wv.current.weight)} kg`, sub: wv.items.length === 1 ? "1 registro" : undefined });
     if (fats.length >= 2) kpis.push({ label: "% Gordura", value: `${dec(fats[fats.length - 1].fat)}%`, sub: `${signed(fats[fats.length - 1].fat - fats[0].fat)} p.p. desde ${dec(fats[0].fat)}%` });
@@ -393,10 +392,13 @@ export function buildPatientReportModel(rpc: ReportExportResponse, now: Date = n
   }
 
   if ("documents" in sec) {
-    const rows = arr(sec.documents).map((d) => ({ date: fmtD(d.uploaded_at), kind: documentKindLabel(d.kind as string), title: (d.title as string) || "" }));
+    // Só exames: contratos e outros anexos não entram no relatório. A data é a do exame; sem ela, a do envio.
+    const rows = arr(sec.documents)
+      .filter((d) => d.kind === "exam")
+      .map((d) => ({ date: fmtD(d.exam_date || d.uploaded_at), title: (d.title as string) || "Exame sem nome" }));
     push(rows.length
-      ? { key: "documents", title: "Documentos", table: { columns: [{ key: "date", label: "Data" }, { key: "kind", label: "Tipo" }, { key: "title", label: "Título" }], rows } }
-      : { key: "documents", title: "Documentos", emptyText: "Sem documentos no período." });
+      ? { key: "documents", title: "Exames", table: { columns: [{ key: "date", label: "Data do exame" }, { key: "title", label: "Exame", flex: 3 }], rows } }
+      : { key: "documents", title: "Exames", emptyText: "Sem exames no período." });
   }
   if ("appointments" in sec) {
     const rows = arr(sec.appointments).map((a) => ({ date: fmtD(a.starts_at), title: (a.title as string) || "", type: appointmentTypeLabel(a.type as string), status: appointmentStatusLabel(a.status as string) }));

@@ -5,6 +5,8 @@
  */
 import { pdf } from "@react-pdf/renderer";
 
+import { windowStart } from "@/lib/domain/reportPeriod";
+
 import { EvolutionReportDoc, type EvolutionReportData } from "./EvolutionReport";
 import { getRecordDates } from "@/lib/api/activityDays";
 import { brtDay, recordCoverage } from "./dataRules";
@@ -55,7 +57,7 @@ export function evolutionReportFilename(patientName: string, now: Date): string 
 /** Monta o modelo do relatório (assíncrono por causa do pré-fetch das fotos). */
 export async function buildEvolutionReportData(input: EvolutionReportInput): Promise<EvolutionReportData> {
   const now = input.now ?? new Date();
-  const from = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000) : null;
+  const from = input.periodDays != null ? windowStart(now, input.periodDays) : null;
   // Período por DIA (hora de Brasília), como o relatório completo: a pesagem do 1º dia do período entra.
   const fromKey = from ? brtDay(from.toISOString()) : null;
   const toKey = brtDay(new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString());
@@ -144,7 +146,7 @@ export async function generateEvolutionReportBlob(data: EvolutionReportData): Pr
 /** Fluxo completo: monta → gera → dispara download no navegador. */
 export async function downloadEvolutionReport(input: EvolutionReportInput): Promise<void> {
   const now = input.now ?? new Date();
-  const since = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000).toISOString() : null;
+  const since = input.periodDays != null ? windowStart(now, input.periodDays).toISOString() : null;
   const recordDates = input.recordDates ?? (await getRecordDates(input.patient.id, since));
   const data = await buildEvolutionReportData({ ...input, recordDates, now });
   const blob = await generateEvolutionReportBlob(data);

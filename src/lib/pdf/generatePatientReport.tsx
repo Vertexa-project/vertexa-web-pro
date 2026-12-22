@@ -17,6 +17,7 @@ import { buildPairs, POSE_LABEL } from "@/lib/domain/photoPose";
 import { exportPatientReport, type ReportExportInput, type ReportExportResponse } from "@/lib/api/report";
 import { supabase } from "@/lib/supabase";
 import { formatDate } from "@/lib/domain/format";
+import { windowStart } from "@/lib/domain/reportPeriod";
 
 const PROGRESS_PHOTOS_BUCKET = "progress-photos";
 const SIGNED_URL_TTL_SECONDS = 600;
@@ -76,7 +77,7 @@ function resolvePhotoUri(storagePath: string | null, photoUrl: string | null, cr
  */
 export async function prefetchReportPhotos(patientId: string, days = 90, now: Date = new Date()): Promise<void> {
   try {
-    const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const since = windowStart(now, days).toISOString().slice(0, 10);
     const { data } = await supabase
       .from("progress_photos")
       .select("taken_at, pose, storage_path, photo_url, crop_x, crop_y, crop_zoom")

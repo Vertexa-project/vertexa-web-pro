@@ -8,6 +8,8 @@
  */
 import { pdf } from "@react-pdf/renderer";
 
+import { windowStart } from "@/lib/domain/reportPeriod";
+
 import { PointsReportDoc, type PointsReportData } from "./PointsReport";
 import { getRecordDates } from "@/lib/api/activityDays";
 import { brtDay, recordCoverage } from "./dataRules";
@@ -71,7 +73,7 @@ function motivationalMessage(level: string | null | undefined): string {
 /** Monta o modelo do relatório de pontos (síncrono — não há imagens a pré-baixar). */
 export function buildPointsReportData(input: PointsReportInput): PointsReportData {
   const now = input.now ?? new Date();
-  const from = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000) : null;
+  const from = input.periodDays != null ? windowStart(now, input.periodDays) : null;
   // Período por DIA (hora de Brasília), como o relatório completo: a pesagem do 1º dia do período entra.
   const fromKey = from ? brtDay(from.toISOString()) : null;
   const toKey = brtDay(new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString());
@@ -133,7 +135,7 @@ export async function generatePointsReportBlob(data: PointsReportData): Promise<
 /** Fluxo completo: monta → gera → dispara download no navegador. */
 export async function downloadPointsReport(input: PointsReportInput): Promise<void> {
   const now = input.now ?? new Date();
-  const since = input.periodDays != null ? new Date(now.getTime() - input.periodDays * 24 * 60 * 60 * 1000).toISOString() : null;
+  const since = input.periodDays != null ? windowStart(now, input.periodDays).toISOString() : null;
   const recordDates = input.recordDates ?? (await getRecordDates(input.patient.id, since));
   const data = buildPointsReportData({ ...input, recordDates, now });
   const blob = await generatePointsReportBlob(data);

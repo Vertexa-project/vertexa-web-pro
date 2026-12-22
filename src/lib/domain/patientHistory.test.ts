@@ -170,7 +170,7 @@ describe("ordenação, filtros e paginação", () => {
     expect(periodText(EMPTY_FILTER)).toBe("Todo o período");
     expect(periodText({ types: [], period: "custom", from: "2026-12-02", to: "2026-12-05" })).toBe("02/12/2026 a 05/12/2026");
     expect(periodText({ types: [], period: "custom", from: "2026-12-02" })).toBe("A partir de 02/12/2026");
-    expect(periodText({ types: [], period: "30d" }, NOW)).toBe("A partir de 09/11/2026");
+    expect(periodText({ types: [], period: "30d" }, NOW)).toBe("A partir de 10/11/2026"); // 30 dias contando hoje (D268)
     expect(monthLabel("2026-12-09T15:00:00Z")).toBe("dezembro de 2026");
   });
   it("paginação: 30 por vez, 'carregar mais' soma páginas", () => {

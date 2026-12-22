@@ -24,6 +24,14 @@ export const closingPayload = (c: ClosingData) => ({
   return_in_days: c.returnDays, return_on: c.returnOn || null,
 });
 
+/** O que o servidor vai exigir para finalizar (RETURN_REQUIRED / EXAMS_REQUIRED). `exams` null = pedidos ainda não lidos. */
+export function closingMissing(c: ClosingData, exams: number | null, todayIso: string): Array<"RETURN_REQUIRED" | "EXAMS_REQUIRED"> {
+  const out: Array<"RETURN_REQUIRED" | "EXAMS_REQUIRED"> = [];
+  if (c.returnOn ? c.returnOn < todayIso : !c.returnDays) out.push("RETURN_REQUIRED");
+  if (exams === 0 && !c.noExams) out.push("EXAMS_REQUIRED");
+  return out;
+}
+
 const brDate = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 export function returnLabel(c: ClosingData): string {

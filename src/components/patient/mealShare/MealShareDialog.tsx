@@ -125,8 +125,8 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const color = ctxQ.data?.brand.color ?? null;
 
   const deferred = useDeferredValue(plan);
-  const view = useMemo(() => (deferred ? buildView(deferred, index) : null), [deferred, index]);
-  const checks = useMemo(() => (plan ? runChecks(plan, index) : []), [plan, index]);
+  const view = useMemo(() => (deferred ? buildView(deferred, index, source.meals) : null), [deferred, index, source.meals]);
+  const checks = useMemo(() => (plan ? runChecks(plan, index, source.meals) : []), [plan, index, source.meals]);
   const dirty = plan != null && JSON.stringify(plan) !== savedJson;
 
   const update = (fn: (p: SharePlan) => SharePlan) => setPlan((p) => (p ? fn(p) : p));
@@ -169,7 +169,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     setBusy(kind);
     try {
       const { buildMealSharePdf } = await import("@/lib/pdf/mealShare/generateMealSharePdf");
-      const blob = await buildMealSharePdf({ plan, foods: allFoods, patientName: plan.paciente_nome || patientName, professionalName: myName ?? null });
+      const blob = await buildMealSharePdf({ plan, foods: allFoods, patientName: plan.paciente_nome || patientName, professionalName: myName ?? null, savedMeals: source.meals });
       const fileName = mealShareFileName(plan.paciente_nome || patientName);
       const res = kind === "download" ? downloadPdf(blob, fileName) : await shareOnWhatsapp(blob, fileName, { patientName: plan.paciente_nome || patientName, phone: phone || null });
       if ("cancelled" in res && res.cancelled) {
@@ -250,7 +250,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
                   </Field>
                 </div>
                 <p className="text-sm text-muted-foreground" data-testid="share-day-total">
-                  {view.kcalDia ? `Soma do dia com as opções A: ${view.kcalDia} kcal.` : "Sem valores calculados ainda."}
+                  {view.kcalDia ? `Soma do dia com as opções A: ${view.kcalDia} kcal${view.kcalNota ? ` (${view.kcalNota})` : ""}.` : "Sem valores calculados ainda."}
                 </p>
               </section>
 

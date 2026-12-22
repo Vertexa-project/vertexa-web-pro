@@ -84,6 +84,7 @@ export function toKcal(v: string): number | null {
 /** Ao sair do campo mostra o número que será gravado; o que não é número fica à vista para corrigir. */
 const kcalText = (v: string) => toKcal(v)?.toString() ?? v.trim();
 const badKcal = (v: string) => Boolean(v.trim()) && toKcal(v) === null;
+const kcalId = (meal: number, option: number | null) => `np-kcal-${meal}-${option ?? "base"}`;
 const linesOf = (text: string) => text.split("\n").map((s) => s.trim()).filter(Boolean);
 
 function mealInput(m: MealForm): MealInput {
@@ -120,6 +121,14 @@ const initialForm = (existing: NutritionPlanFull | null, draft: AiPlanDraft | nu
 export function NutritionPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved }: Props) {
   const [form, setForm] = useState<PlanForm>(() => initialForm(existing, draft));
   const [error, setError] = useState<string | null>(null);
+  // Campo de calorias que impediu o salvar: o aviso fica junto dele, com foco e rolagem (a janela é alta e o rodapé some).
+  const [kcalError, setKcalError] = useState<{ meal: number; option: number | null; message: string } | null>(null);
+  useEffect(() => {
+    if (!kcalError) return;
+    const el = document.getElementById(kcalId(kcalError.meal, kcalError.option));
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView?.({ block: "center" });
+  }, [kcalError]);
   const save = useSaveNutritionPlan(patient.id);
   const { perms } = useDisciplinePermissions();
   const canEdit = perms.canEditNutrition;
@@ -139,6 +148,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
     expectedAt.current = existing?.created_at ?? null;
     setForm(initialForm(existing, draft));
     setError(null);
+    setKcalError(null);
     setRemovedSaved(false);
   }, [open, existing, draft]);
 
@@ -150,7 +160,16 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
     patchMeal(i, { options: form.meals[i].options.map((o, k) => (k === j ? { ...o, ...patch } : o)) });
   }
 
+  const kcalMessage = (i: number, j: number | null, value: string) =>
+    kcalError && kcalError.meal === i && kcalError.option === j && badKcal(value) ? (
+      <p id={`${kcalId(i, j)}-erro`} className="text-sm text-destructive" role="alert">
+        {kcalError.message}
+      </p>
+    ) : null;
+
   function handleSave() {
+    setError(null);
+    setKcalError(null);
     if (!canEdit) {
       setError(DISCIPLINE_REASON.nutrition);
       return;
@@ -164,9 +183,12 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
       setError("Adicione ao menos uma refeição.");
       return;
     }
-    const bad = meals.find((m) => badKcal(m.calories) || m.options.some((o) => badKcal(o.calories)));
-    if (bad) {
-      setError(`Confira as calorias de "${bad.name.trim() || "refeição sem nome"}": use só o número, por exemplo 450.`);
+    for (const [i, m] of form.meals.entries()) {
+      if (!m.name.trim() && !m.items.trim()) continue;
+      const option = badKcal(m.calories) ? null : m.options.findIndex((o) => badKcal(o.calories));
+      if (option === -1) continue;
+      const where = `"${m.name.trim() || "refeição sem nome"}"${option === null ? "" : ` (Opção ${option + 2})`}`;
+      setKcalError({ meal: i, option, message: `Confira as calorias de ${where}: use só o número, por exemplo 450.` });
       return;
     }
     const input: SaveNutritionPlanInput = {
@@ -219,7 +241,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
           </div>
 
           {form.meals.map((m, i) => (
-            <div key={m.id ?? `new-${i}`} className="space-y-3 rounded-lg border p-4">
+            <div key={m.id ?? `new-${i}`} className="space-y-3 rounded-lg border p-4" data-testid="meal-card">
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <Input
                   className="w-24"
@@ -236,6 +258,8 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                   aria-label="Nome da refeição"
                 />
                 <Input
+                  id={kcalId(i, null)}
+                  aria-describedby={kcalError?.meal === i && kcalError.option === null && badKcal(m.calories) ? `${kcalId(i, null)}-erro` : undefined}
                   inputMode="decimal"
                   className="w-28"
                   value={m.calories}
@@ -259,6 +283,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
+              {kcalMessage(i, null, m.calories)}
               <Textarea
                 value={m.items}
                 onChange={(e) => patchMeal(i, { items: e.target.value })}
@@ -273,6 +298,8 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                     <div className="flex items-center gap-2">
                       <span className="shrink-0 text-xs font-semibold text-muted-foreground">Opção {j + 2}</span>
                       <Input
+                        id={kcalId(i, j)}
+                        aria-describedby={kcalError?.meal === i && kcalError.option === j && badKcal(o.calories) ? `${kcalId(i, j)}-erro` : undefined}
                         inputMode="decimal"
                         className="w-28"
                         value={o.calories}
@@ -292,6 +319,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
+                    {kcalMessage(i, j, o.calories)}
                     <Textarea
                       value={o.items}
                       onChange={(e) => patchOption(i, j, { items: e.target.value })}

@@ -156,12 +156,12 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
   const np = (sec.nutrition_plan && typeof sec.nutrition_plan === "object" ? sec.nutrition_plan : null) as Record<string, unknown> | null;
   const meals: PlanMeal[] = arr(np?.meals).map((m) => ({ time: (m.time as string) || "", name: (m.name as string) || "", calories: toNum(m.calories) }));
 
-  const docs = arr(sec.documents);
+  const docs = arr(sec.documents).filter((d) => d.kind === "exam");
   const appts = arr(sec.appointments);
   const events: PatientReportView["events"] = [
     ...weightPoints.map((w) => ({ date: w.date, label: "Pesagem", kind: "peso" as const })),
     ...hydDays.map((h) => ({ date: h.day, label: "Hábitos", kind: "habitos" as const })),
-    ...docs.map((d) => ({ date: day(d.uploaded_at), label: "Documento", kind: "docs" as const })),
+    ...docs.map((d) => ({ date: day(d.exam_date || d.uploaded_at), label: "Exame", kind: "docs" as const })),
     ...appts.map((p) => ({ date: day(p.starts_at), label: "Atendimento", kind: "consulta" as const })),
   ].filter((e) => e.date);
 
@@ -172,7 +172,7 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
     execs.length ? { label: "Treino", source: "App do paciente", count: n(execs.length, "sessão", "sessões") } : null,
     meals.length ? { label: "Dieta", source: "Plano ativo", count: n(meals.length, "refeição", "refeições") } : null,
     recovery.length ? { label: "Recuperação", source: "Mapa muscular do app", count: n(recovery.length, "grupo", "grupos") } : null,
-    docs.length ? { label: "Documentos", source: "Documentos do paciente", count: String(docs.length) } : null,
+    docs.length ? { label: "Exames", source: "Documentos do paciente", count: String(docs.length) } : null,
   ].filter((x): x is SourceRow => x !== null);
 
   return {

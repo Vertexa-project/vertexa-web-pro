@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ExternalLink, FileText, Loader2, Send, Undo2, Upload } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Pencil, Send, Undo2, Upload } from "lucide-react";
 
 import { AsyncSection } from "./AsyncSection";
 import { ClinicalDocumentsPanel } from "@/components/documents/ClinicalDocumentsPanel";
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { usePatientDocuments } from "@/hooks/useBodyAssessments";
-import { usePatientExams, useUpdateDocumentKind, useUploadPatientDocument } from "@/hooks/useDocuments";
+import { usePatientExams, useUpdateDocumentExam, useUpdateDocumentKind, useUploadPatientDocument } from "@/hooks/useDocuments";
 import { useDeliveries, useRevokeDelivery, useSendDocument } from "@/hooks/useDeliveries";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { canSendKind, deliveryStatus, deliveryStatusText, sendErrorMessage, type DeliveryKind } from "@/lib/domain/deliveries";
@@ -70,6 +70,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
   const legacy = usePatientDocuments(patientId);
   const upload = useUploadPatientDocument(patientId);
   const updateKind = useUpdateDocumentKind(patientId);
+  const updateExam = useUpdateDocumentExam(patientId);
   const { data: professional } = useCurrentProfessional();
   const deliveries = useDeliveries(patientId);
   const sendDoc = useSendDocument(patientId);
@@ -105,7 +106,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
   const [kind, setKind] = useState<PatientDocumentKind | typeof AUTO_KIND>(AUTO_KIND);
   const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
-  const [exam, setExam] = useState<{ file: File; name: string; date: string } | null>(null);
+  const [exam, setExam] = useState<{ file?: File; docId?: string; toExam?: boolean; name: string; date: string } | null>(null);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const examReady = Boolean(exam && exam.name.trim() && exam.date && exam.date <= today);
 
@@ -161,6 +162,23 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
     }
   }
 
+  function saveExam() {
+    const x = exam!;
+    const info = { name: x.name.trim(), date: x.date };
+    setExam(null);
+    if (x.file) {
+      void send(x.file, "exam", info);
+      return;
+    }
+    updateExam.mutate(
+      { id: x.docId!, ...info, ...(x.toExam ? { kind: "exam" as const } : {}) },
+      {
+        onSuccess: () => setNotice({ tone: "success", text: "Exame atualizado." }),
+        onError: () => setNotice({ tone: "error", text: "Não foi possível salvar o nome e a data do exame." }),
+      },
+    );
+  }
+
   // Abre o documento via URL assinada. Abre a aba ANTES do await (senão o pop-up blocker
   // bloqueia a janela aberta após uma promise). Fecha a aba se a assinatura falhar.
   async function openDocument(doc: PatientDocumentView) {
@@ -200,7 +218,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setExam(null)}>Cancelar</Button>
-            <Button disabled={!examReady || upload.isPending} onClick={() => { const x = exam!; setExam(null); void send(x.file, "exam", { name: x.name.trim(), date: x.date }); }}>Enviar exame</Button>
+            <Button disabled={!examReady || upload.isPending || updateExam.isPending} onClick={saveExam}>{exam?.file ? "Enviar exame" : "Salvar"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -314,12 +332,17 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
                   <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2" data-testid="doc-actions">
                   <Select
                     value={isDocumentKind(doc.kind) ? doc.kind : "other"}
-                    onValueChange={(v) =>
+                    onValueChange={(v) => {
+                      // virar exame pede nome e data antes de gravar: a lista nunca mostra o nome do arquivo
+                      if (v === "exam") {
+                        setExam({ docId: doc.id, toExam: true, name: doc.exam_name ?? "", date: doc.exam_date ?? "" });
+                        return;
+                      }
                       updateKind.mutate(
                         { id: doc.id, kind: v },
                         { onError: () => setNotice({ tone: "error", text: "Não foi possível trocar o tipo do documento." }) },
-                      )
-                    }
+                      );
+                    }}
                     disabled={updateKind.isPending}
                   >
                     <SelectTrigger className="h-8 w-32 text-xs" aria-label={`Tipo do documento ${documentTitle(doc, "")}`.trim()}>
@@ -333,6 +356,12 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
                       ))}
                     </SelectContent>
                   </Select>
+                  {doc.kind === "exam" ? (
+                    <Button variant="outline" size="sm" className="shrink-0" onClick={() => setExam({ docId: doc.id, name: doc.exam_name ?? "", date: doc.exam_date ?? "" })}>
+                      <Pencil className="h-4 w-4" />
+                      {doc.exam_name && doc.exam_date ? "Editar nome e data" : "Informar nome e data"}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="outline"
                     size="sm"
