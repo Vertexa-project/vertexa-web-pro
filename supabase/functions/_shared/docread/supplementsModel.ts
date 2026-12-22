@@ -55,7 +55,7 @@ const hasNumber = (nums: Set<number>, raw: string): boolean => { const n = parse
 const tokensIn = (s: string, folded: string): boolean => fold(s).split(/[^\p{L}\d]+/u).filter((t) => t.length >= 4).every((t) => folded.includes(t));
 
 const TITLE_RE = /^(?:(?:prescricao|receita|receituario|plano|protocolo|orientacoes|lista)(?: de| para)? )?(?:suplementacao|suplementos?|manipulados|receituario|prescricao|receita)(?: (?:alimentar(?:es)?|nutricional|manipulad[oa]s|prescrit[oa]s|e manipulados))?$/;
-const CRM_RE = /^crm\b[\s\-/]*[a-z]{0,2}[\s:.\-]*\d/;
+const CRM_RE = /^crm\b[\s/-]*[a-z]{0,2}[\s:.-]*\d/;
 /** Quadro #3428 (D268): título, cabeçalho de tabela ou identificação da receita. Com quantidade na linha, nunca: aí é dúvida e fica na tela. */
 function isHeadingLine(line: string): boolean {
   const t = line.replace(/^[\s*_#>•|-]+|[\s*_#:.|-]+$/g, "");
