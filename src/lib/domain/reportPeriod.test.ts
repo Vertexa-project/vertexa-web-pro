@@ -37,11 +37,11 @@ describe("presets de período (Quadro #2114 · E4)", () => {
     expect(PERIOD_PRESETS.map((p) => p.days)).toEqual([7, 30, 60, 90, 180, 365]);
   });
   it.each([
-    ["7", "2026-10-09"],
-    ["30", "2026-09-16"],
-    ["60", "2026-08-17"],
-    ["90", "2026-07-18"],
-  ])("preset %s dias termina hoje e começa N dias antes", (value, from) => {
+    ["7", "2026-10-10"],
+    ["30", "2026-09-17"],
+    ["60", "2026-08-18"],
+    ["90", "2026-07-19"],
+  ])("preset %s dias cobre N dias contando hoje (D268)", (value, from) => {
     expect(resolveReportPeriod(value, NOW)).toEqual({ ok: true, from, to: "2026-10-16" });
   });
   it("todos os presets cabem no limite da RPC (366 dias)", () => {
