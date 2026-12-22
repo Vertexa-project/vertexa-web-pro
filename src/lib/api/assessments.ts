@@ -59,12 +59,20 @@ export async function resolveProgressPhotoDisplayUrl(
   return photo.photo_url ?? null;
 }
 
+/** Assina todas as fotos num pedido só (antes era um por foto). O que o lote não devolver tenta de novo uma a uma. */
+async function withDisplayUrls(rows: ProgressPhoto[]): Promise<ProgressPhotoWithUrl[]> {
+  const paths = [...new Set(rows.map((r) => r.storage_path).filter((p): p is string => Boolean(p)))];
+  const signed = new Map<string, string>();
+  if (paths.length > 1) {
+    const res = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrls(paths, PROGRESS_PHOTO_SIGNED_URL_TTL_SECONDS).catch(() => null);
+    for (const d of res?.data ?? []) if (d.path && d.signedUrl && !d.error) signed.set(d.path, d.signedUrl);
+  }
+  return Promise.all(rows.map(async (p) => ({ ...p, display_url: (p.storage_path && signed.get(p.storage_path)) || (await resolveProgressPhotoDisplayUrl(p)) })));
+}
+
 /** Fotos de progresso com a `display_url` já resolvida (signed URL ou fallback legado). */
 export async function getProgressPhotosWithUrls(patientId: string): Promise<ProgressPhotoWithUrl[]> {
-  const rows = await getProgressPhotos(patientId);
-  return Promise.all(
-    rows.map(async (p) => ({ ...p, display_url: await resolveProgressPhotoDisplayUrl(p) })),
-  );
+  return withDisplayUrls(await getProgressPhotos(patientId));
 }
 
 /**
@@ -181,8 +189,7 @@ export async function replaceProgressPhotoFile(patientId: string, photoId: strin
 export async function getDeletedProgressPhotos(patientId: string): Promise<ProgressPhotoWithUrl[]> {
   const { data, error } = await supabase.from("progress_photos_trash").select("data").eq("patient_id", patientId).order("deleted_at", { ascending: false });
   if (error) throw error;
-  const rows = ((data ?? []) as Array<{ data: ProgressPhoto }>).map((r) => r.data);
-  return Promise.all(rows.map(async (p) => ({ ...p, display_url: await resolveProgressPhotoDisplayUrl(p) })));
+  return withDisplayUrls(((data ?? []) as Array<{ data: ProgressPhoto }>).map((r) => r.data));
 }
 
 /** Classifica / reclassifica a posição de uma foto (null = sem posição). */

@@ -74,7 +74,16 @@ interface Props {
   onDraftSaved?: (draft: AiPlanDraft) => void;
 }
 
-const toKcal = (v: string): number | null => (v.trim() && Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
+/** "450,5" → 451; "1.600" e "1.600,4" → 1600 (ponto de milhar). Não depende do idioma do navegador, que lia "450,5" como 4505. */
+export function toKcal(v: string): number | null {
+  const t = v.replace(/\s|kcal/gi, "");
+  if (!t) return null;
+  const n = Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+/** Ao sair do campo mostra o número que será gravado; o que não é número fica à vista para corrigir. */
+const kcalText = (v: string) => toKcal(v)?.toString() ?? v.trim();
+const badKcal = (v: string) => Boolean(v.trim()) && toKcal(v) === null;
 const linesOf = (text: string) => text.split("\n").map((s) => s.trim()).filter(Boolean);
 
 function mealInput(m: MealForm): MealInput {
@@ -155,6 +164,11 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
       setError("Adicione ao menos uma refeição.");
       return;
     }
+    const bad = meals.find((m) => badKcal(m.calories) || m.options.some((o) => badKcal(o.calories)));
+    if (bad) {
+      setError(`Confira as calorias de "${bad.name.trim() || "refeição sem nome"}": use só o número, por exemplo 450.`);
+      return;
+    }
     const input: SaveNutritionPlanInput = {
       patientId: patient.id,
       professionalId: patient.professionals[0]?.id ?? null,
@@ -222,9 +236,11 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
                   aria-label="Nome da refeição"
                 />
                 <Input
-                  type="number"
+                  inputMode="decimal"
                   className="w-28"
                   value={m.calories}
+                  aria-invalid={badKcal(m.calories) || undefined}
+                  onBlur={(e) => patchMeal(i, { calories: kcalText(e.target.value) })}
                   onChange={(e) => patchMeal(i, { calories: e.target.value })}
                   placeholder="kcal"
                   aria-label="Calorias"
@@ -251,15 +267,17 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
               />
 
               {m.options.map((o, j) => {
-                const warn = kcalWarning(m.calories ? Number(m.calories) : null, o.calories ? Number(o.calories) : null);
+                const warn = kcalWarning(toKcal(m.calories), toKcal(o.calories));
                 return (
                   <div key={j} className="space-y-2 rounded-md border border-dashed p-3" data-testid="meal-option">
                     <div className="flex items-center gap-2">
                       <span className="shrink-0 text-xs font-semibold text-muted-foreground">Opção {j + 2}</span>
                       <Input
-                        type="number"
+                        inputMode="decimal"
                         className="w-28"
                         value={o.calories}
+                        aria-invalid={badKcal(o.calories) || undefined}
+                        onBlur={(e) => patchOption(i, j, { calories: kcalText(e.target.value) })}
                         onChange={(e) => patchOption(i, j, { calories: e.target.value })}
                         placeholder="kcal"
                         aria-label={`Calorias da opção ${j + 2}`}

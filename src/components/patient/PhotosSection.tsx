@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ImageIcon, Plus } from "lucide-react";
+import { ImageIcon, Loader2, Plus } from "lucide-react";
 
 import { AsyncSection } from "./AsyncSection";
 import { DeletedPhotos } from "./DeletedPhotos";
@@ -116,6 +116,11 @@ export function PhotosSection({ patientId }: { patientId: string }) {
           {notice ? (
             <p role="alert" className="text-sm text-destructive">
               {notice}
+            </p>
+          ) : null}
+          {photos.isFetching && !photos.isLoading ? (
+            <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Atualizando as fotos…
             </p>
           ) : null}
           <AsyncSection
