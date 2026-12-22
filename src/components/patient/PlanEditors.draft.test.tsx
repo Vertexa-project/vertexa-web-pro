@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const m = vi.hoisted(() => ({ nutri: vi.fn(), work: vi.fn() }));
+vi.mock("@/lib/api/foodCalc", () => ({ calcFoods: async (items: unknown[]) => ({ items: items.map(() => undefined) }) }));
+vi.mock("@/lib/api/planItems", () => ({ getStoredItems: async () => ({}) }));
 vi.mock("@/hooks/usePlanMutations", () => ({
   useSaveNutritionPlan: () => ({ mutate: (i: unknown, o: { onSuccess?: () => void }) => { m.nutri(i); o.onSuccess?.(); }, isPending: false }),
   useSaveWorkoutPlan: () => ({ mutate: (i: unknown, o: { onSuccess?: () => void }) => { m.work(i); o.onSuccess?.(); }, isPending: false }),
@@ -33,7 +35,7 @@ const treino: AiPlanDraft = { id: "d2", kind: "treino", patient_type: "emagrecim
 beforeEach(() => { m.nutri.mockClear(); m.work.mockClear(); });
 
 describe("editores com rascunho da Vertexa IA (A8)", () => {
-  it("dieta: pré-preenche, mostra o selo, 'Publicar plano' salva e avisa o rascunho; sem rascunho nada muda", () => {
+  it("dieta: pré-preenche, mostra o selo, 'Publicar plano' salva e avisa o rascunho; sem rascunho nada muda", async () => {
     const saved = vi.fn();
     const { rerender } = render(<NutritionPlanEditor patient={patient} existing={null} open onOpenChange={() => {}} draft={dieta} onDraftSaved={saved} />);
     expect(screen.getByText(SEAL)).toBeInTheDocument();
@@ -41,7 +43,7 @@ describe("editores com rascunho da Vertexa IA (A8)", () => {
     expect(screen.getByLabelText("Itens da opção 2")).toHaveValue("Iogurte");
     expect(screen.getByText("Sem prontuário/anamnese finalizado")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Publicar plano" }));
-    expect(m.nutri).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(m.nutri).toHaveBeenCalledTimes(1));
     expect(m.nutri.mock.calls[0][0]).toMatchObject({ patientId: "p1", title: "Plano alimentar 1.600 kcal · Emagrecimento", meals: [{ time: "07:00", name: "Café da manhã", items: ["2 ovos", "Mamão"], calories: 400 }] });
     expect(saved).toHaveBeenCalledWith(dieta);
     rerender(<NutritionPlanEditor patient={patient} existing={null} open onOpenChange={() => {}} />);

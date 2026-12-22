@@ -142,6 +142,8 @@ export interface NutritionPlan {
   created_at: string;
   /** Quadro #3428: nome de quem gravou a versão atual (plano alimentar). */
   saved_by_name?: string | null;
+  /** Quadro #3428 (C07): observação do plano. */
+  notes?: string | null;
 }
 
 export interface Meal {
@@ -154,6 +156,9 @@ export interface Meal {
   order_index: number | null;
   /** Alternativas à refeição (a "Opção 1" é a própria refeição): [{ items, calories }] */
   options?: { items: string[]; calories: number | null }[];
+  /** Quadro #3428 (C07): observação da refeição; 'complemento' = complemento diário, sem horário. */
+  notes?: string | null;
+  kind?: "refeicao" | "complemento";
 }
 
 export interface BodyAssessment {

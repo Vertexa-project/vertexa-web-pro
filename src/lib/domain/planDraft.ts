@@ -58,7 +58,7 @@ export function typeKeyFromLabel(label: string, taken: readonly string[]): strin
 
 // ───────── rascunho
 
-export interface DraftMeal { time: string; name: string; items: string[]; calories: number; options: { items: string[]; calories: number | null }[] }
+export interface DraftMeal { time: string; name: string; items: string[]; calories: number | null; options: { items: string[]; calories: number | null }[] }
 export interface DraftExercise { name: string; muscle_groups: string[]; sets: number; reps: number; load_kg: number | null; notes: string; rest_seconds: number }
 export interface DraftWorkout { letter: string; name: string; primary_muscle_group: string; estimated_minutes: number; exercises: DraftExercise[] }
 interface PayloadCommon { patientType?: { key: string; label: string; base: PlanBaseKey }; guidance?: string[]; basis?: string[]; warnings?: string[] }
@@ -99,7 +99,7 @@ export function nutritionFormFromPayload(p: NutritionPayload): NutritionFormShap
   return {
     title: p.title,
     meals: p.meals.map((m) => ({
-      time: m.time, name: m.name, items: m.items.join("\n"), calories: String(m.calories),
+      time: m.time, name: m.name, items: m.items.join("\n"), calories: m.calories != null ? String(m.calories) : "",
       options: (m.options ?? []).map((o) => ({ items: o.items.join("\n"), calories: o.calories != null ? String(o.calories) : "" })),
     })),
   };

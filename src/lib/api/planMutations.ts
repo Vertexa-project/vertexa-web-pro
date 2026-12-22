@@ -124,6 +124,8 @@ export interface MealOptionItemInput {
   protein_100g?: number | null;
   carb_100g?: number | null;
   fat_100g?: number | null;
+  fiber_100g?: number | null;
+  optional?: boolean;
   source?: string | null;
 }
 export interface MealOptionItemsInput { option_index: number; items: MealOptionItemInput[] }
@@ -140,6 +142,9 @@ export interface MealInput {
   /** Plano em tabela (Quadro #3429): código ("B1") e nome do prato da opção 1. Ausente = a RPC mantém o do plano anterior (mesma refeição). */
   code?: string | null;
   dish?: string | null;
+  /** Observação da refeição e complemento diário (Quadro #3428, C07). Ausente = a RPC mantém o que havia. */
+  notes?: string | null;
+  kind?: "refeicao" | "complemento";
   options?: { items: string[]; calories: number | null; code?: string | null; name?: string | null }[];
   /** Itens estruturados de TODAS as opções (option_index 1..N) → meal_option_items. Ausente = a RPC mantém os do plano anterior. */
   optionItems?: MealOptionItemsInput[];
@@ -150,6 +155,8 @@ export interface SaveNutritionPlanInput {
   professionalId: string | null;
   title: string;
   meals: MealInput[];
+  /** Observação do plano; ausente = mantém. */
+  notes?: string;
   /** `created_at` do plano aberto no editor: recusa gravar por cima de uma versão que mudou. */
   expectedAt?: string | null;
 }
@@ -162,6 +169,7 @@ export async function saveNutritionPlan(input: SaveNutritionPlanInput): Promise<
   const { error } = await supabase.rpc("save_nutrition_plan", {
     p_patient_id: input.patientId,
     p_title: input.title,
+    ...(input.notes !== undefined ? { p_notes: input.notes } : {}),
     ...(input.expectedAt ? { p_expected_at: input.expectedAt } : {}),
     p_meals: input.meals.map((m) => ({
       ...(m.id ? { id: m.id } : {}),
@@ -173,6 +181,8 @@ export async function saveNutritionPlan(input: SaveNutritionPlanInput): Promise<
       options: (m.options ?? []).map((o) => ({ items: o.items, calories: o.calories, ...(o.code ? { code: o.code } : {}), ...(o.name ? { name: o.name } : {}) })),
       ...(m.code !== undefined ? { code: m.code } : {}),
       ...(m.dish !== undefined ? { dish: m.dish } : {}),
+      ...(m.notes !== undefined ? { notes: m.notes } : {}),
+      ...(m.kind ? { kind: m.kind } : {}),
       ...(m.optionItems?.length ? { option_items: m.optionItems } : {}),
     })),
   });
