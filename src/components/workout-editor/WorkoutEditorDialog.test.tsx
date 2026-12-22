@@ -12,6 +12,7 @@ const KW: Keyword[] = [{ keyword: "costas", groups: ["Costas"] }, { keyword: "bi
 const h = vi.hoisted(() => ({
   save: vi.fn(), draftSave: vi.fn(), discard: vi.fn(), stored: null as unknown, canEdit: true, saveError: null as unknown,
   suggest: false, history: new Map<string, number>(), events: vi.fn(), addClinic: vi.fn(),
+  mobility: { rows: [] as { muscle: string; library_id: string; position: number }[], reviews: [] }, disciplines: [] as string[], approve: vi.fn(),
 }));
 vi.mock("@/lib/api/exerciseLibraryEditor", () => ({ addClinicExercises: (i: unknown) => h.addClinic(i) }));
 vi.mock("@/hooks/useEditorLibrary", () => ({
@@ -33,7 +34,8 @@ vi.mock("@/hooks/useWorkoutPlanDraft", () => ({
   useSaveWorkoutPlanDraft: () => ({ mutate: (i: unknown, o: Opts) => { h.draftSave(i); o.onSuccess?.(); }, isPending: false }),
   useDiscardWorkoutPlanDraft: () => ({ mutate: (_: unknown, o: Opts) => { h.discard(); o.onSuccess?.(); }, isPending: false }),
 }));
-vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditWorkout: h.canEdit } }) }));
+vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditWorkout: h.canEdit }, disciplines: h.disciplines }) }));
+vi.mock("@/hooks/useMobilityMap", () => ({ useMobilityMap: () => h.mobility, useApproveMobility: () => ({ mutate: h.approve, isPending: false, isError: false }) }));
 vi.mock("@/lib/observability/sentry", () => ({ captureException: vi.fn() }));
 
 import { WorkoutEditorDialog } from "./WorkoutEditorDialog";
@@ -49,7 +51,7 @@ const item = (name: string) => within(screen.getByRole("list", { name: "Exercíc
 const cards = () => screen.queryAllByTestId("exercise-card");
 const type = (label: string, value: string, i = 0) => fireEvent.change(screen.getAllByLabelText(label)[i], { target: { value } });
 
-beforeEach(() => { for (const f of [h.save, h.draftSave, h.discard, h.events, h.addClinic]) f.mockClear(); h.addClinic.mockReset(); h.suggest = false; h.history = new Map(); h.stored = null; h.canEdit = true; h.saveError = null; });
+beforeEach(() => { for (const f of [h.save, h.draftSave, h.discard, h.events, h.addClinic]) f.mockClear(); h.addClinic.mockReset(); h.suggest = false; h.history = new Map(); h.mobility = { rows: [], reviews: [] }; h.disciplines = []; h.approve.mockClear(); h.stored = null; h.canEdit = true; h.saveError = null; });
 
 describe("editor de treino em duas colunas", () => {
   it("clicar adiciona com os padrões e ✓; clicar de novo remove; avisa 'Adicionado ao treino A'", () => {
@@ -237,7 +239,7 @@ describe("editor de treino em duas colunas", () => {
     expect(within(free).getByLabelText("Nome do exercício")).toHaveValue("Exercício que ninguém conhece");
     expect(within(free).getByLabelText("Carga (kg)")).toHaveValue("10");
     expect(screen.getByTestId("workout-groups")).toHaveTextContent(/Peito.*Costas/);
-    expect(screen.getByTestId("blocos-semana-aviso")).toHaveTextContent("1 bloco da semana toda");
+    expect(screen.getAllByTestId("week-block")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
     const saved = (h.save.mock.calls[0][0] as { weekBlocks: unknown[] });
     expect(saved.weekBlocks).toHaveLength(1);
@@ -543,5 +545,36 @@ describe("exercício livre digitado (#2705)", () => {
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
     expect(h.save.mock.calls[0][0].workouts[0].exercises[0]).toMatchObject({ name: "Exercício novo da clínica", library_id: null });
     expect(onSaved.mock.calls[0][0]).toMatch(/biblioteca da clínica/);
+  });
+});
+
+describe("cardio, mobilidade, PSE e observação (Quadro #3428, C08)", () => {
+  it("sugere só mobilidade da tabela e com GIF, avisa que não foi revisada e só o médico aprova", () => {
+    const mob = lib.filter((i) => i.modality === "mobilidade");
+    expect(mob.length).toBeGreaterThan(0);
+    mob[0].gifUrl = "g";
+    h.mobility = { rows: [{ muscle: "Quadríceps", library_id: mob[0].id, position: 1 }], reviews: [] };
+    open();
+    fireEvent.click(item("Leg press 45°"));
+    const box = screen.getByTestId("mobilidade-sugerida");
+    expect(box).toHaveTextContent("ainda não revisada pela médica");
+    expect(within(box).queryByRole("button", { name: /Revisei/ })).toBeNull();
+    fireEvent.click(within(box).getByRole("button", { name: `Adicionar ${mob[0].name}` }));
+    expect(screen.getAllByTestId("block-row")).toHaveLength(1);
+    expect(screen.queryByTestId("mobilidade-sugerida")).toBeNull();
+  });
+
+  it("salva PSE, dias e intensidade do cardio e a observação geral", () => {
+    open(published);
+    fireEvent.change(screen.getByLabelText("Medida de esforço"), { target: { value: "pse" } });
+    type("PSE", "7");
+    fireEvent.change(screen.getByLabelText("Tipo de intensidade de Caminhada"), { target: { value: "fala" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Dias de Caminhada" })).getByRole("button", { name: "Seg" }));
+    type("Observação geral do treino", "Beba água.");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+    const input = h.save.mock.calls[0][0];
+    expect(input.notes).toBe("Beba água.");
+    expect(input.workouts[0].exercises[0].rir).toBe("PSE 7");
+    expect(input.weekBlocks[0]).toMatchObject({ intensity: "Fala: conversa normal", days: ["seg"] });
   });
 });

@@ -129,7 +129,7 @@ function SessionPanel({ d, i }: { d: WorkoutPdfDay; i: number }) {
   );
 }
 
-export function WorkoutPlanPdf({ ctx, title, goal, days }: { ctx: PlanPdfContext; title: string; goal: string | null; days: WorkoutPdfDay[] }) {
+export function WorkoutPlanPdf({ ctx, title, goal, days, notes }: { ctx: PlanPdfContext; title: string; goal: string | null; days: WorkoutPdfDay[]; notes?: string | null }) {
   const n = days.length;
   const exercises = days.reduce((a, d) => a + d.exercises.length, 0);
   const sets = days.reduce((a, d) => a + d.exercises.reduce((s, e) => s + setsOf(e), 0), 0);
@@ -183,6 +183,14 @@ export function WorkoutPlanPdf({ ctx, title, goal, days }: { ctx: PlanPdfContext
         }
       >
         {n === 0 ? <EmptyState text="Plano sem treinos." /> : null}
+        {notes?.trim() ? (
+          <View style={{ marginTop: SP.lg }}>
+            <Panel tone="gray">
+              <MonoLabel>Observação do treino</MonoLabel>
+              <Text style={L({ fontSize: 9, marginTop: 3 })}>{notes.trim()}</Text>
+            </Panel>
+          </View>
+        ) : null}
         {n > 0 ? (
           <View style={{ marginTop: SP.lg }}>
             <Section index="01 · Estrutura" title="Divisão semanal" desc="Cada letra é uma sessão. A ordem importa mais que o dia exato." />

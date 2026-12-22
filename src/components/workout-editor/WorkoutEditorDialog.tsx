@@ -6,6 +6,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { AiDraftBanner } from "@/components/patient/AiDraftBanner";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { useEditorLibrary } from "@/hooks/useEditorLibrary";
@@ -20,11 +21,15 @@ import { captureException } from "@/lib/observability/sentry";
 import { workoutFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
 import {
   addExercise, duplicateExercise, exerciseFromItem, hasLibraryItem, emptyPlan, emptyWorkout, filterLibrary, inputsFromPlan, libraryIdsIn, moveExercise,
-  patchExercise, payloadFromLegacyForm, planFromInputs, removeExercise, toDraftPayload, toSaveInput, toggleLibraryItem, validatePlan, workoutSummary,
+  patchExercise, payloadFromLegacyForm, planFromInputs, removeExercise, toDraftPayload, toSaveInput, toggleLibraryItem, validatePlan, workoutGroups, workoutSummary,
   type EditorExercise, type EditorItem, type EditorPlan, type EditorWorkout,
 } from "@/lib/domain/workoutEditor";
 import type { PatientDetail, WorkoutPlanFull } from "@/types/db";
 import { alternativesFor, detectGroups, suggestExercises, withoutInWorkout } from "@/lib/domain/workoutSuggest";
+import { useApproveMobility, useMobilityMap } from "@/hooks/useMobilityMap";
+import { suggestMobility } from "@/lib/domain/mobilitySuggest";
+import { MobilityBox } from "./MobilityBox";
+import { WeekBlocksEditor } from "./WeekBlocksEditor";
 import { LibraryPanel, type LibraryFilters } from "./LibraryPanel";
 import { SuggestionBox } from "./SuggestionBox";
 import { WorkoutPanel } from "./WorkoutPanel";
@@ -79,7 +84,9 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
   const save = useSaveWorkoutPlan(patient.id);
   const saveDraft = useSaveWorkoutPlanDraft(patient.id);
   const discard = useDiscardWorkoutPlanDraft(patient.id);
-  const { perms } = useDisciplinePermissions();
+  const { perms, disciplines } = useDisciplinePermissions();
+  const mobilityData = useMobilityMap(open);
+  const approve = useApproveMobility();
   const canEdit = perms.canEditWorkout;
   const publishedFlow = existing != null && existing.is_draft !== true && !draft;
   const replacesPublished = existing != null && existing.is_draft !== true && !!draft;
@@ -146,6 +153,13 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
     record({ kind: "shown", n: baseSuggestion.length });
   }, [open, canEdit, detected.length, baseSuggestion.length, sig, record]);
 
+  // Quadro #3428 (C08): as sugestões completam 2 mobilidades no treino aberto; saem só da tabela fixa, com animação.
+  const mobility = useMemo(() => {
+    if (!w) return [];
+    const have = w.exercises.filter((e) => e.block?.kind === "mobilidade").length;
+    const muscles = workoutGroups(w);
+    return have >= 2 ? [] : suggestMobility(muscles.length ? muscles : detected, mobilityData, lib.items, inWorkout, 2 - have);
+  }, [w, detected, mobilityData, lib.items, inWorkout]);
   const updateWorkout = (fn: (x: EditorWorkout) => EditorWorkout) => setPlan((p) => ({ ...p, workouts: p.workouts.map((x, i) => (i === wi ? fn(x) : x)) }));
 
   function onToggle(item: EditorItem) {
@@ -359,21 +373,25 @@ export function WorkoutEditorDialog({ patient, existing, open, onOpenChange, dra
                 onDuplicate={(key) => updateWorkout((x) => duplicateExercise(x, key))}
                 onRemoveExercise={(key) => updateWorkout((x) => removeExercise(x, key))}
                 onMove={(from, to) => updateWorkout((x) => moveExercise(x, from, to))}
-                suggestion={detected.length > 0 ? (
-                  <SuggestionBox
+                suggestion={detected.length > 0 || mobility.length > 0 ? (<>
+                  {mobility.length > 0 ? (
+                    <MobilityBox items={mobility} disabled={!canEdit} onAdd={(s) => { const it = lib.byId.get(s.item.id); if (it) updateWorkout((x) => addExercise(x, exerciseFromItem(it))); }}
+                      onApprove={disciplines?.includes("medico") ? (m) => approve.mutate(m) : undefined} approving={approve.isPending} approveError={approve.isError} />
+                  ) : null}
+                  {detected.length > 0 ? <SuggestionBox
                     groups={detected} items={suggestion} allInWorkout={baseSuggestion.length > 0 && suggestion.length === 0} fromHistory={suggestion.some((x) => x.fromHistory)} disabled={!canEdit}
                     alternatives={(it) => alternativesFor(it, lib.items, { inWorkout, shown: new Set([...baseSuggestion.map((b) => b.item.id), ...Object.values(swaps).map((x) => x.id)]), history })}
                     onAdd={(it) => addSuggested([it], "added")} onAddAll={() => addSuggested(suggestion.map((x) => x.item), "added_all")} onSwap={swapSuggested}
-                  />
-                ) : null}
+                  /> : null}
+                </>) : null}
                 byId={lib.byId} emptyMessage={emptyAt?.wi === wi ? emptyAt.message : null} disabled={!canEdit}
                 nameRef={(key, el) => { freeNameRef.current.set(key, el); }}
               />
-              {plan.weekBlocks.length > 0 ? (
-                <p data-testid="blocos-semana-aviso" className="mx-4 mb-4 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:mx-5">
-                  {plan.weekBlocks.length} {plan.weekBlocks.length === 1 ? "bloco da semana toda" : "blocos da semana toda"} (cardio, mobilidade ou aquecimento sem dia) {plan.weekBlocks.length === 1 ? "fica guardado" : "ficam guardados"} como estão.
-                </p>
-              ) : null}
+              <WeekBlocksEditor blocks={plan.weekBlocks} items={lib.items} onChange={(weekBlocks) => setPlan((p) => ({ ...p, weekBlocks }))} />
+              <div className="mx-4 mb-4 space-y-1.5 lg:mx-5">
+                <Label htmlFor="wp-notes">Observação geral do treino</Label>
+                <Textarea id="wp-notes" rows={3} maxLength={1000} value={plan.notes ?? ""} onChange={(e) => setPlan((p) => ({ ...p, notes: e.target.value }))} placeholder="Opcional. Aparece no PDF e no app do paciente." />
+              </div>
               {!canEdit ? <p className="mx-4 mb-3 text-sm text-muted-foreground lg:mx-5" role="note">{DISCIPLINE_REASON.workout}</p> : null}
               {error ? <p className="mx-4 mb-3 text-sm text-destructive lg:mx-5" role="alert">{error}</p> : null}
             </div>

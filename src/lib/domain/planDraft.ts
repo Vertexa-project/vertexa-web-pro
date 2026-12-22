@@ -59,7 +59,7 @@ export function typeKeyFromLabel(label: string, taken: readonly string[]): strin
 // ───────── rascunho
 
 export interface DraftMeal { time: string; name: string; items: string[]; calories: number | null; options: { items: string[]; calories: number | null }[] }
-export interface DraftExercise { name: string; muscle_groups: string[]; sets: number; reps: number; load_kg: number | null; notes: string; rest_seconds: number }
+export interface DraftExercise { name: string; muscle_groups: string[]; sets: number; reps: number; load_kg: number | null; notes: string; rest_seconds: number; kind?: "forca" | "cardio" | "mobilidade"; duration_minutes?: number | null; intensity?: string | null }
 export interface DraftWorkout { letter: string; name: string; primary_muscle_group: string; estimated_minutes: number; exercises: DraftExercise[] }
 interface PayloadCommon { patientType?: { key: string; label: string; base: PlanBaseKey }; guidance?: string[]; basis?: string[]; warnings?: string[] }
 export interface NutritionPayload extends PayloadCommon { kind: "dieta"; title: string; meals: DraftMeal[]; totalKcal: number }
@@ -92,7 +92,7 @@ export function summarizeDraft(d: AiPlanDraft): string {
 export interface NutritionFormShape { title: string; meals: { time: string; name: string; items: string; calories: string; options: { items: string; calories: string }[] }[] }
 export interface WorkoutFormShape {
   title: string; goal: string;
-  workouts: { letter: string; name: string; muscle: string; minutes: string; exercises: { name: string; muscleGroups: string; sets: string; reps: string; load: string; notes: string; rest: string }[] }[];
+  workouts: { letter: string; name: string; muscle: string; minutes: string; exercises: { name: string; muscleGroups: string; sets: string; reps: string; load: string; notes: string; rest: string; block?: { kind: "cardio" | "mobilidade"; minutes: number | null; intensity: string | null } }[] }[];
 }
 
 export function nutritionFormFromPayload(p: NutritionPayload): NutritionFormShape {
@@ -113,6 +113,7 @@ export function workoutFormFromPayload(p: WorkoutPayload): WorkoutFormShape {
       exercises: w.exercises.map((e) => ({
         name: e.name, muscleGroups: e.muscle_groups.join(", "), sets: String(e.sets), reps: String(e.reps),
         load: e.load_kg != null ? String(e.load_kg) : "", notes: e.notes, rest: String(e.rest_seconds),
+        ...(e.kind === "cardio" || e.kind === "mobilidade" ? { block: { kind: e.kind, minutes: e.duration_minutes ?? null, intensity: e.intensity ?? null } } : {}),
       })),
     })),
   };

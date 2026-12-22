@@ -73,6 +73,7 @@ export function ruleFor(kind: DocKind, key: string): Rule | null {
     case "repsmax": return week ? null : { type: "num", lo: 1, hi: 100, unit: "", integer: true };
     case "restmax": return week ? null : { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
     case "rir": case "rirmax": return week ? null : { type: "num", lo: 0, hi: 10, unit: "", integer: true };
+    case "pse": return week ? null : { type: "num", lo: 0, hi: 10, unit: "", integer: true };
     case "load": return { type: "num", lo: 0, hi: 500, unit: "kg" };
     case "rest": return week ? null : { type: "num", lo: 5, hi: 900, unit: "s", integer: true };
     case "note": return { type: "text", max: 200 };

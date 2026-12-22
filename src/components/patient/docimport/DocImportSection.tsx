@@ -3,6 +3,7 @@ import { FileUp, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConferencePanel } from "./ConferencePanel";
+import { WorkoutTextBox } from "./WorkoutTextBox";
 import { preloadPdfRenderer } from "./pdfRenderer";
 import { useFoodCheck } from "./useFoodCheck";
 import { GatedAction } from "../GatedAction";
@@ -10,7 +11,8 @@ import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useC
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { useExerciseLibrary } from "@/hooks/useExerciseLibrary";
 import { useFinAccess } from "@/hooks/useFin";
-import { friendlyDocReadError, readDocument, warmDocReader } from "@/lib/api/docRead";
+import { useMobilityMap } from "@/hooks/useMobilityMap";
+import { friendlyDocReadError, readDocument, readWorkoutText, warmDocReader } from "@/lib/api/docRead";
 import { confirmImport, ConferenceBlockedError, discardImport, freshProgress, ImportValidationError, type ConfirmProgress } from "@/lib/api/docImportConfirm";
 import { getDocumentSignedUrl, removeDocumentObject, uploadPatientDocumentObject } from "@/lib/api/documents";
 import { assessmentErrorMessage } from "@/lib/api/assessments";
@@ -19,6 +21,8 @@ import {
   attachMatches, DOC_KIND_SURFACE, IMPORT_BUTTON_LABEL, importAccess, initConference, matchWorkout,
   type ConferenceState, type DocKind, type DocReadResult,
 } from "@/lib/domain/docImport";
+import { appendMobility } from "@/lib/domain/mobilitySuggest";
+import { dayMuscles } from "@/lib/domain/workoutTextDay";
 import { IMPORT_ACCEPT, prepareImportFile } from "@/lib/domain/docImportFile";
 import { qk } from "@/lib/queryKeys";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
@@ -96,7 +100,26 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
     // eslint-disable-next-line react-hooks/exhaustive-deps -- o objeto é recriado a cada render; muda de fato com o status
   }, [foodsKey, readResult]);
 
+  // Quadro #3428 (C08): as 2 mobilidades da tabela fixa entram no treino ditado, "a conferir"
+  const mobility = useMobilityMap(kind === "treino" && gate.visible);
+
   if (!gate.visible) return null;
+
+  async function onText(text: string) {
+    setError(null);
+    setDone(null);
+    setReading("texto");
+    try {
+      const answer = await readWorkoutText(patient.id, text);
+      const result = appendMobility(answer.result, (gid) => dayMuscles(answer.result, gid, library.items), mobility, library.items);
+      progress.current = freshProgress();
+      setSession({ readId: answer.read_id, path: "", fileName: "Texto digitado", mime: null, size: null, result, state: initConference(result), previewUrl: null, isImage: false, pdfBytes: null, docText: text });
+    } catch (e) {
+      setError(friendlyDocReadError(e instanceof Error ? e.message : ""));
+    } finally {
+      setReading(null);
+    }
+  }
 
   async function onPick(file: File | undefined) {
     if (!file) return;
@@ -148,9 +171,10 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
         qc.invalidateQueries({ queryKey: qk.patientExams(patient.id) }),
         qc.invalidateQueries({ queryKey: qk.patientTimeline(patient.id) }),
       ]);
-      setDone(DONE_MESSAGE[kind]);
+      const message = session.path ? DONE_MESSAGE[kind] : "Treino salvo como você conferiu. Publique para o paciente ver, se ainda não estiver publicado.";
+      setDone(message);
       setSession(null);
-      void out.traced.then((ok) => { if (!ok) setDone(DONE_MESSAGE[kind] + " O registro de quem confirmou não chegou; avise o suporte."); });
+      void out.traced.then((ok) => { if (!ok) setDone(message + " O registro de quem confirmou não chegou; avise o suporte."); });
     } catch (e) {
       if (e instanceof ConferenceBlockedError || e instanceof ImportValidationError) setError(e.message);
       else if (isDisciplineDenied(e)) setError(writeDeniedMessage(e, DOC_KIND_SURFACE[kind]));
@@ -192,7 +216,8 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
         </GatedAction>
         <input ref={fileRef} type="file" accept={IMPORT_ACCEPT} className="sr-only" aria-label={IMPORT_BUTTON_LABEL[kind]} data-testid={`import-file-${kind}`} onChange={(e) => void onPick(e.target.files?.[0])} />
       </div>
-      {reading ? (
+      {kind === "treino" && !session ? <WorkoutTextBox disabled={!gate.canWrite || Boolean(reading)} busy={reading === "texto"} onSubmit={(t) => void onText(t)} /> : null}
+      {reading && reading !== "texto" ? (
         <p role="status" className="text-sm text-muted-foreground">
           Lendo o arquivo {reading}… {kind === "dieta" ? "Montando refeições." : kind === "treino" ? "Montando os dias de treino." : "Extraindo medidas."} Pode levar até 1 minuto; deixe esta tela aberta.
         </p>
@@ -202,7 +227,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
       {session ? (
         <ConferencePanel
           kind={kind} result={session.result} state={session.state} onChange={(s) => setSession((cur) => (cur ? { ...cur, state: s } : cur))}
-          today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText} reviewerName={reviewerName}
+          today={today} fileName={session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText} typed={!session.path} reviewerName={reviewerName}
           library={kind === "treino" ? library.items : undefined}
           busy={busy} error={error} replaceWarning={replaceWarning} confirmLabel={CONFIRM_LABEL[kind]}
           onConfirm={() => void onConfirm()} onDiscard={() => void onDiscard()}

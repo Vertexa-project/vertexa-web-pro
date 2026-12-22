@@ -36,6 +36,7 @@ import { isoDateBRText } from "@/lib/domain/patientReminders";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
 import type { PatientDetail } from "@/types/db";
 import { setPlanText, type SetEntry } from "@/lib/domain/workoutEditor";
+import { effortText } from "@/lib/domain/effort";
 
 export function WorkoutTab({ patient }: { patient: PatientDetail }) {
   const { data, isLoading, isError, refetch } = useWorkoutPlan(patient.id);
@@ -169,6 +170,9 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
               </GatedAction>
             </div>
           ) : null}
+          {data.notes?.trim() ? (
+            <p data-testid="observacao-treino" className="whitespace-pre-line break-words rounded-lg border bg-muted/30 px-3 py-2 text-sm text-foreground"><span className="font-semibold">Observação do treino: </span>{data.notes.trim()}</p>
+          ) : null}
           {(data.week_blocks ?? []).length > 0 ? (
             <Card data-testid="blocos-semana">
               <CardHeader className="space-y-0">
@@ -254,7 +258,7 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
                             </span>
                           ) : (
                             ex.set_plan && ex.set_plan.length > 0 ? (
-                            <span data-testid="series-por-tipo" className="break-words">{[setPlanText(ex.set_plan as SetEntry[]), ex.rir ? `RIR ${ex.rir}` : ""].filter(Boolean).join(" · ")}</span>
+                            <span data-testid="series-por-tipo" className="break-words">{[setPlanText(ex.set_plan as SetEntry[]), effortText(ex.rir)].filter(Boolean).join(" · ")}</span>
                           ) : (
                             <>{ex.sets != null ? formatNumber(Number(ex.sets), 1) : "—"} × {formatReps(ex.reps) ?? "—"}</>
                           )

@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const SUB_LABEL: Record<string, string> = {
-  sets: "Séries", reps: "Repetições", repsmax: "Repetições até", rir: "RIR", rirmax: "RIR até", restmax: "Descanso até (s)", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação",
+  sets: "Séries", reps: "Repetições", repsmax: "Repetições até", rir: "RIR", pse: "PSE", rirmax: "RIR até", restmax: "Descanso até (s)", load: "Carga (kg)", rest: "Descanso (s)", note: "Observação",
   tipo: "Tipo", min: "Tempo (min)", sec: "Tempo (s)", km: "Distância (km)", intensity: "Intensidade", hr: "Freq. cardíaca (bpm)", region: "Região do corpo",
   freq: "Vezes por semana", name: "Texto do documento",
 };

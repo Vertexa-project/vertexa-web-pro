@@ -38,8 +38,10 @@ export interface NutritionDraft extends DraftBasics { title: string; meals: Draf
 
 export interface DraftExercise {
   name: string; muscle_groups: string[]; sets: number; reps: number; load_kg: number | null; notes: string; rest_seconds: number;
+  /** Quadro #3428 (C08): cardio e mobilidade entram no rascunho; ausente = musculação. */
+  kind?: "forca" | "cardio" | "mobilidade"; duration_minutes?: number | null; intensity?: string | null;
 }
 export interface DraftWorkout { letter: string; name: string; primary_muscle_group: string; estimated_minutes: number; exercises: DraftExercise[] }
 export interface WorkoutDraft extends DraftBasics { title: string; goal: string; workouts: DraftWorkout[] }
 
-export interface LibraryExercise { id: string; name: string; group_key: string; group_label: string; sort_order?: number }
+export interface LibraryExercise { id: string; name: string; group_key: string; group_label: string; sort_order?: number; modality?: string | null; has_gif?: boolean }

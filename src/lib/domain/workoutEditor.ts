@@ -158,9 +158,9 @@ export interface EditorExercise {
   /** Aquecimento, cardio ou mobilidade (Quadro #2660): não é força, não soma série de força. */
   block?: BlockData;
 }
-export type BlockData = Pick<WorkoutExerciseInput, "kind" | "duration_seconds" | "distance_m" | "intensity" | "hr_min" | "hr_max" | "mobility_region" | "library_id" | "sets" | "reps">;
+export type BlockData = Pick<WorkoutExerciseInput, "kind" | "duration_seconds" | "distance_m" | "intensity" | "hr_min" | "hr_max" | "mobility_region" | "library_id" | "sets" | "reps" | "days">;
 export interface EditorWorkout { key: string; letter: string; name: string; minutes: string; exercises: EditorExercise[] }
-export interface EditorPlan { title: string; goal: string; workouts: EditorWorkout[]; weekBlocks: WeekBlock[] }
+export interface EditorPlan { title: string; goal: string; workouts: EditorWorkout[]; weekBlocks: WeekBlock[]; /** Observação geral do treino (Quadro #3428, C08). */ notes?: string }
 
 let counter = 0;
 export const newKey = (): string => `k${++counter}${Math.random().toString(36).slice(2, 6)}`;
@@ -219,6 +219,17 @@ export function moveExercise(w: EditorWorkout, from: number, to: number): Editor
   list.splice(to, 0, m);
   return { ...w, exercises: list };
 }
+
+/** Itens da biblioteca que servem de troca: mesmo tipo; na musculação, o mesmo grupo (mesmo padrão de movimento primeiro). */
+export function variationsFor(kind: BlockKind, current: { libraryId: string | null; group: MuscleGroupPt | null } | null, items: EditorItem[]): EditorItem[] {
+  if (kind !== "forca") return items.filter((i) => blockKindOf(i) === (kind === "aquecimento" ? "cardio" : kind));
+  const pattern = items.find((i) => i.id === current?.libraryId)?.swapPattern ?? null;
+  return items.filter((i) => blockKindOf(i) === "forca" && i.group != null && i.group === current?.group)
+    .sort((a, b) => Number(pattern != null && b.swapPattern === pattern) - Number(pattern != null && a.swapPattern === pattern) || a.name.localeCompare(b.name, "pt-BR"));
+}
+/** Troca a máquina/variação mantendo séries, carga, esforço, descanso e observação. */
+export const swapVariation = (e: EditorExercise, item: EditorItem): EditorExercise =>
+  ({ ...e, libraryId: item.id, name: item.name, group: item.group, equipment: item.equipmentPt, muscleKeys: item.muscleGroups });
 
 // séries do card
 export const addSetRow = (e: EditorExercise, type: SetType): EditorExercise =>
@@ -297,19 +308,19 @@ export const weekBlockInputs = (blocks: WeekBlock[]): WeekBlockInput[] =>
 
 /** Mesmo formato do rascunho guardado do #2693 (RPC workout_plan_draft_save). */
 export type DraftPayload = WorkoutPlanDraftPayload;
-export const toDraftPayload = (plan: EditorPlan): DraftPayload => ({ title: plan.title.trim(), goal: plan.goal.trim() || null, workouts: workoutInputs(plan.workouts), weekBlocks: weekBlockInputs(plan.weekBlocks) });
+export const toDraftPayload = (plan: EditorPlan): DraftPayload => ({ title: plan.title.trim(), goal: plan.goal.trim() || null, workouts: workoutInputs(plan.workouts), weekBlocks: weekBlockInputs(plan.weekBlocks), ...(plan.notes?.trim() ? { notes: plan.notes.trim() } : {}) });
 export const toSaveInput = (plan: EditorPlan, patientId: string, professionalId: string | null): SaveWorkoutPlanInput => ({ patientId, professionalId, ...toDraftPayload(plan) });
 
 /** Linhas do plano salvo → o mesmo formato do que o editor grava (um só caminho para plano salvo, rascunho guardado e rascunho da IA). */
 export function inputsFromPlan(plan: WorkoutPlanFull): DraftPayload {
   return {
-    title: plan.title, goal: plan.goal ?? null, weekBlocks: (plan.week_blocks ?? []) as unknown as WeekBlockInput[],
+    title: plan.title, goal: plan.goal ?? null, ...(plan.notes ? { notes: plan.notes } : {}), weekBlocks: (plan.week_blocks ?? []) as unknown as WeekBlockInput[],
     workouts: plan.workouts.map((w) => ({
       letter: w.letter ?? null, name: w.name, primary_muscle_group: w.primary_muscle_group ?? null, estimated_minutes: w.estimated_minutes ?? null,
       exercises: w.workout_exercises.map((ex): WorkoutExerciseInput => ({
         name: ex.name, muscle_groups: ex.muscle_groups ?? [], sets: ex.sets, reps: ex.reps, load_kg: ex.load_kg, notes: ex.notes, rest_seconds: ex.rest_seconds,
         kind: kindOf(ex), duration_seconds: ex.duration_seconds ?? null, distance_m: ex.distance_m ?? null, intensity: ex.intensity ?? null, hr_min: ex.hr_min ?? null,
-        hr_max: ex.hr_max ?? null, mobility_region: ex.mobility_region ?? null, library_id: ex.library_id ?? null, set_plan: (ex.set_plan as SetPlanEntry[] | null | undefined) ?? null, rir: ex.rir ?? null,
+        hr_max: ex.hr_max ?? null, mobility_region: ex.mobility_region ?? null, library_id: ex.library_id ?? null, set_plan: (ex.set_plan as SetPlanEntry[] | null | undefined) ?? null, rir: ex.rir ?? null, ...(ex.days?.length ? { days: ex.days } : {}),
       })),
     })),
   };
@@ -317,7 +328,7 @@ export function inputsFromPlan(plan: WorkoutPlanFull): DraftPayload {
 
 const extraOf = (x: WorkoutExerciseInput): BlockData => ({
   kind: kindOf(x), duration_seconds: x.duration_seconds ?? null, distance_m: x.distance_m ?? null, intensity: x.intensity ?? null, hr_min: x.hr_min ?? null, hr_max: x.hr_max ?? null,
-  mobility_region: x.mobility_region ?? null, library_id: x.library_id ?? null, sets: x.sets ?? null, reps: x.reps ?? null,
+  mobility_region: x.mobility_region ?? null, library_id: x.library_id ?? null, sets: x.sets ?? null, reps: x.reps ?? null, ...(x.days?.length ? { days: x.days } : {}),
 });
 
 /**
@@ -341,17 +352,20 @@ export function planFromInputs(p: DraftPayload, index: Map<string, EditorItem>, 
       };
     }),
   }));
-  return { title: p.title, goal: p.goal ?? "", workouts: workouts.length ? workouts : [emptyWorkout("A")], weekBlocks: (p.weekBlocks ?? []) as unknown as WeekBlock[] };
+  return { title: p.title, goal: p.goal ?? "", workouts: workouts.length ? workouts : [emptyWorkout("A")], weekBlocks: (p.weekBlocks ?? []) as unknown as WeekBlock[], ...(p.notes ? { notes: p.notes } : {}) };
 }
 
 /** Rascunho da IA (formulário de textos do editor antigo) → mesmo caminho. */
-export interface LegacyForm { title: string; goal: string; workouts: { letter: string; name: string; muscle: string; minutes: string; exercises: { name: string; muscleGroups: string; sets: string; reps: string; load: string; notes: string; rest: string }[] }[] }
+export interface LegacyForm { title: string; goal: string; workouts: { letter: string; name: string; muscle: string; minutes: string; exercises: { name: string; muscleGroups: string; sets: string; reps: string; load: string; notes: string; rest: string; block?: { kind: "cardio" | "mobilidade"; minutes: number | null; intensity: string | null } }[] }[] }
 export function payloadFromLegacyForm(f: LegacyForm): DraftPayload {
   return {
     title: f.title, goal: f.goal || null,
     workouts: f.workouts.map((w) => ({
       letter: w.letter || null, name: w.name, primary_muscle_group: w.muscle || null, estimated_minutes: toNum(w.minutes),
-      exercises: w.exercises.map((e) => ({
+      exercises: w.exercises.map((e) => (e.block ? {
+        name: e.name, muscle_groups: [], sets: null, reps: null, load_kg: null, notes: e.notes || null, rest_seconds: null,
+        kind: e.block.kind, duration_seconds: e.block.minutes ? e.block.minutes * 60 : null, intensity: e.block.intensity,
+      } : {
         name: e.name, muscle_groups: e.muscleGroups.split(",").map((s) => s.trim()).filter(Boolean), sets: toNum(e.sets), reps: toNum(e.reps), load_kg: toNum(e.load), notes: e.notes || null, rest_seconds: toNum(e.rest),
       })),
     })),

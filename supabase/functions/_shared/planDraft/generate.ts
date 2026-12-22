@@ -36,8 +36,8 @@ export const WORKOUT_SCHEMA = {
           exercises: {
             type: "array",
             items: {
-              type: "object", additionalProperties: false, required: ["name", "sets", "reps", "rest_seconds", "notes"],
-              properties: { name: { type: "string" }, sets: { type: "integer" }, reps: { type: "integer" }, rest_seconds: { type: "integer" }, notes: { type: "string" } },
+              type: "object", additionalProperties: false, required: ["name", "sets", "reps", "rest_seconds", "notes", "duration_minutes", "intensity"],
+              properties: { name: { type: "string" }, sets: { type: "integer" }, reps: { type: "integer" }, rest_seconds: { type: "integer" }, notes: { type: "string" }, duration_minutes: { type: ["integer", "null"] }, intensity: { type: ["string", "null"] } },
             },
           },
         },
@@ -56,7 +56,7 @@ export function buildSystemPrompt(kind: PlanKind, method: string | null): string
     "Responda somente com o JSON do formato pedido, sem texto fora dele.",
     kind === "dieta"
       ? "A soma das calorias das refeições deve ficar a menos de 5% da meta calórica informada (a meta foi calculada pelo sistema; não a mude). Quantidades em gramas ou medidas caseiras, itens simples e brasileiros."
-      : "Use SOMENTE exercícios da lista da biblioteca, com o nome idêntico. Cada exercício tem séries, repetições inteiras, intervalo em segundos e uma instrução curta de execução (até 200 caracteres). Não prescreva carga.",
+      : "Use SOMENTE exercícios da lista da biblioteca, com o nome idêntico. Cada exercício tem séries, repetições inteiras, intervalo em segundos e uma instrução curta de execução (até 200 caracteres). Não prescreva carga. Cada treino traz também um cardio e uma ou duas mobilidades da lista (grupos cardio e mobilidade): neles, duration_minutes em minutos e, no cardio, intensity como \"PSE 4\", \"Zona 2\" ou \"Fala: conversa normal\"; na musculação os dois são null.",
     "Respeite as restrições e limitações informadas. Nunca dê diagnóstico nem oriente suspender medicação.",
   ];
   if (method && method.trim()) base.push(`MÉTODO DA CLÍNICA (siga como prioridade, sem violar as regras acima):\n${method.trim().slice(0, 4000)}`);
@@ -118,7 +118,7 @@ function modelWorkout(raw: unknown, demo: WorkoutDraft): WorkoutDraft | null {
     const exercises = [];
     for (const e of w.exercises) {
       if (!isObj(e) || typeof e.name !== "string") return null;
-      exercises.push({ name: e.name, muscle_groups: [] as string[], sets: Number(e.sets), reps: Number(e.reps), load_kg: null, notes: String(e.notes ?? ""), rest_seconds: Number(e.rest_seconds) });
+      exercises.push({ name: e.name, muscle_groups: [] as string[], sets: Number(e.sets), reps: Number(e.reps), load_kg: null, notes: String(e.notes ?? ""), rest_seconds: Number(e.rest_seconds), duration_minutes: typeof e.duration_minutes === "number" ? e.duration_minutes : null, intensity: typeof e.intensity === "string" ? e.intensity : null });
     }
     workouts.push({ letter: String(w.letter ?? ""), name: w.name, primary_muscle_group: String(w.primary_muscle_group ?? ""), estimated_minutes: Number(w.estimated_minutes) || 45, exercises });
   }

@@ -21,7 +21,8 @@ import { openaiRead } from "../_shared/docread/openai.ts";
 import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, type DocKind, type DocReadResult } from "../_shared/docread/types.ts";
 import { isSupplementsKind, MAX_PASTED_TEXT, readSupplementsDemo, SUPPLEMENTS_KIND, type SuppReadResult, type SupplementsKind } from "../_shared/docread/supplements.ts";
 import { normalizeSupplementsOutput, unreadableSupplements } from "../_shared/docread/supplementsModel.ts";
-import { openaiReadSupplements } from "../_shared/docread/openai.ts";
+import { openaiReadSupplements, openaiReadWorkoutText } from "../_shared/docread/openai.ts";
+import { MAX_WORKOUT_TEXT, normalizeTextModel, parseWorkoutText, textReadResult, WORKOUT_TEXT_SCHEMA, workoutTextPrompt, type TextLibraryItem } from "../_shared/docread/workoutText.ts";
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -192,6 +193,42 @@ Deno.serve(async (req: Request) => {
     // Descartar não deixa arquivo solto no bucket (o usuário não tem DELETE; quem apaga é o serviço).
     if (decision === "descartado" && orig.doc_path) background(admin.storage.from(BUCKET).remove([String(orig.doc_path)]));
     return jsonResponse({ ok: true, traced: true });
+  }
+
+  // ---- treino ditado ou escrito (Quadro #3428, C08): mesmo rascunho da Conferência, sem arquivo
+  if (body.action === "workout_text") {
+    const pid = String(body.patient_id ?? "");
+    const text = String(body.text ?? "").trim();
+    if (!UUID_RE.test(pid)) return jsonResponse({ error: "invalid_request" }, 400);
+    if (text.length < 3) return jsonResponse({ error: "empty_text" }, 400);
+    if (text.length > MAX_WORKOUT_TEXT) return jsonResponse({ error: "text_too_long" }, 413);
+    const libP = user.from("exercise_library").select("id, name, aliases, muscle_primary_pt, modality, media_gif, suggest_rank, sort_order").eq("active", true).then((r) => r);
+    const me = await mePromise;
+    if (!me) return jsonResponse({ error: "forbidden" }, 403);
+    const [denied, lib] = await Promise.all([authorize(me, pid, "treino"), libP]);
+    if (denied) return denied;
+    if (lib.error || !lib.data?.length) return jsonResponse({ error: "library_unavailable" }, 409);
+    const library: TextLibraryItem[] = (lib.data as Row[]).map((r) => ({
+      id: r.id, name: r.name, aliases: r.aliases ?? [], muscle: r.muscle_primary_pt, modality: r.modality, hasGif: Boolean(r.media_gif), rank: r.suggest_rank ?? 1000 + (r.sort_order ?? 0),
+    }));
+    let days = null;
+    let mode: "demo" | "openai" = "demo";
+    const key = aiKey();
+    if (key) {
+      try {
+        days = normalizeTextModel(await openaiReadWorkoutText(key, workoutTextPrompt(), text, library.map((l) => l.name), WORKOUT_TEXT_SCHEMA), text, library);
+        if (days?.length) mode = "openai";
+      } catch (_e) {
+        days = null; // IA fora do ar: segue pelas regras
+      }
+    }
+    const result = textReadResult(days?.length ? days : parseWorkoutText(text), library, mode);
+    const readId = crypto.randomUUID();
+    background(admin.from("vertexa_doc_reads").insert({
+      id: readId, clinic_id: me.clinic_id, patient_id: pid, kind: "treino", mode: result.mode, status: "lido", uploaded_by: me.profile_id, doc_path: null,
+      fields_total: result.fields.length, fields_uncertain: result.fields.filter((f) => f.uncertain).length,
+    }).then(({ error }) => { if (error) throw new Error(error.code ?? "insert"); }));
+    return jsonResponse({ mode: result.mode, read_id: readId, result });
   }
 
   // ---- leitura

@@ -4,8 +4,9 @@ import { CSS } from "@dnd-kit/utilities";
 
 import { ExerciseMedia } from "@/components/exercise/ExerciseMedia";
 import { cn } from "@/lib/utils";
+import { effortParts, effortValue, type EffortKind } from "@/lib/domain/effort";
 import {
-  EQUIPMENT_CHIPS, MUSCLE_GROUPS, SET_TYPE_LABEL, TECHNIQUE_LABEL, addSetRow, muscleKeyOfGroup, patchSetRow, removeSetRow, type EditorExercise, type EditorItem, type EquipmentPt, type MuscleGroupPt, type SetType, type Technique,
+  EQUIPMENT_CHIPS, MUSCLE_GROUPS, SET_TYPE_LABEL, TECHNIQUE_LABEL, addSetRow, muscleKeyOfGroup, patchSetRow, removeSetRow, swapVariation, type EditorExercise, type EditorItem, type EquipmentPt, type MuscleGroupPt, type SetType, type Technique,
 } from "@/lib/domain/workoutEditor";
 
 const TONE: Record<SetType, string> = {
@@ -19,6 +20,8 @@ const numberInput = "h-6 rounded bg-foreground/10 text-center text-xs font-semib
 interface Props {
   ex: EditorExercise;
   item: EditorItem | null;
+  /** Máquinas/variações do mesmo grupo na biblioteca. */
+  variations?: EditorItem[];
   onChange: (next: EditorExercise) => void;
   onDuplicate: () => void;
   onRemove: () => void;
@@ -26,10 +29,11 @@ interface Props {
   nameRef?: (el: HTMLInputElement | null) => void;
 }
 
-export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invalid, nameRef }: Props) {
+export function ExerciseCard({ ex, item, variations = [], onChange, onDuplicate, onRemove, invalid, nameRef }: Props) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: ex.key });
   const free = ex.libraryId == null;
   const label = ex.name.trim() || "exercício";
+  const effort = effortParts(ex.rir);
   return (
     <div
       ref={setNodeRef}
@@ -93,6 +97,15 @@ export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invali
         </label>
       ) : null}
 
+      {!free && variations.length > 1 ? (
+        <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">Máquina ou variação
+          <select aria-label={`Máquina ou variação de ${label}`} value={ex.libraryId ?? ""} onChange={(e) => { const it = variations.find((v) => v.id === e.target.value); if (it) onChange(swapVariation(ex, it)); }} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground sm:max-w-sm">
+            {variations.some((v) => v.id === ex.libraryId) ? null : <option value={ex.libraryId ?? ""}>{ex.name}</option>}
+            {variations.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        </label>
+      ) : null}
+
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Séries por tipo">
         {ex.setPlan.map((s) => (
           <span key={s.type} data-testid={`set-${s.type}`} className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg pl-2.5 pr-1 text-xs", TONE[s.type])}>
@@ -116,18 +129,24 @@ export function ExerciseCard({ ex, item, onChange, onDuplicate, onRemove, invali
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[6rem_5rem_6.5rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[6rem_10rem_6.5rem_minmax(0,1fr)]">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Carga (kg)
-          <input inputMode="decimal" value={ex.load} onChange={(e) => onChange({ ...ex, load: e.target.value })} placeholder="ex.: 40" aria-label="Carga (kg)" className="h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <input inputMode="decimal" value={ex.load} onChange={(e) => onChange({ ...ex, load: e.target.value })} placeholder="ex.: 40" aria-label="Carga (kg)" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">RIR
-          <input value={ex.rir} maxLength={12} onChange={(e) => onChange({ ...ex, rir: e.target.value })} placeholder="1-2" aria-label="RIR" className="h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-        </label>
+        <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">Esforço
+          <div className="flex min-w-0 gap-1">
+            <select aria-label="Medida de esforço" value={effort.kind} onChange={(e) => onChange({ ...ex, rir: effortValue(e.target.value as EffortKind, effort.value) })} className="h-10 rounded-md border border-input bg-background px-1 text-sm text-foreground">
+              <option value="rir">RIR</option>
+              <option value="pse">PSE</option>
+            </select>
+            <input value={effort.value} maxLength={8} onChange={(e) => onChange({ ...ex, rir: effortValue(effort.kind, e.target.value) })} placeholder={effort.kind === "pse" ? "7" : "1-2"} aria-label={effort.kind === "pse" ? "PSE" : "RIR"} className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          </div>
+        </div>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Intervalo (s)
-          <input type="number" min={0} max={1800} value={ex.rest} onChange={(e) => onChange({ ...ex, rest: e.target.value })} placeholder="90" aria-label="Intervalo em segundos" className="h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <input type="number" min={0} max={1800} value={ex.rest} onChange={(e) => onChange({ ...ex, rest: e.target.value })} placeholder="90" aria-label="Intervalo em segundos" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </label>
         <label className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground sm:col-span-1">Instrução para o paciente
-          <input value={ex.notes} maxLength={500} onChange={(e) => onChange({ ...ex, notes: e.target.value })} placeholder="Opcional" aria-label="Instrução do exercício" className="h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <input value={ex.notes} maxLength={500} onChange={(e) => onChange({ ...ex, notes: e.target.value })} placeholder="Opcional" aria-label="Instrução do exercício" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </label>
       </div>
     </div>

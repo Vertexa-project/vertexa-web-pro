@@ -54,6 +54,8 @@ export interface DocReadResult {
   warnings: string[];
   /** Linhas do documento que não foram entendidas (máx. 10). */
   unrecognized: string[];
+  /** Treino ditado (Quadro #3428): exercício que não existe na biblioteca ("d0.e1") → ids parecidos para o profissional confirmar. */
+  suggestions?: Record<string, string[]>;
   /** false = nada foi lido (foto sem IA, arquivo vazio): todos os campos nascem vazios e incertos. */
   legible: boolean;
 }

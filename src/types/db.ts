@@ -95,6 +95,8 @@ export interface WorkoutPlan {
   published_by?: string | null;
   /** Quadro #2660: blocos da semana toda (cardio/mobilidade sem dia). */
   week_blocks?: WeekBlock[] | null;
+  /** Quadro #3428 (C08): observação geral do treino. */
+  notes?: string | null;
 }
 
 export interface Workout {
@@ -131,6 +133,7 @@ export interface WorkoutExercise {
   /** Quadro #2694: séries por tipo ([{type: warmup|working|last, count, reps, technique?}]) e RIR; planos antigos vêm sem. */
   set_plan?: { type: "warmup" | "working" | "last"; count: number; reps?: string | null; technique?: string | null }[] | null;
   rir?: string | null;
+  days?: string[] | null;
 }
 
 export interface NutritionPlan {

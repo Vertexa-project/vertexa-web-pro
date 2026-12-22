@@ -83,7 +83,7 @@ export function nutritionMeals(plan: NutritionPlanFull): NutritionPdfMeal[] {
 export async function buildWorkoutPdf(plan: WorkoutPlanFull, i: PlanPdfInput): Promise<Blob> {
   const ctx = await loadContext(i);
   registerReportFonts();
-  return pdf(<WorkoutPlanPdf ctx={ctx} title={plan.title} goal={plan.goal} days={workoutDays(plan)} />).toBlob();
+  return pdf(<WorkoutPlanPdf ctx={ctx} title={plan.title} goal={plan.goal} days={workoutDays(plan)} notes={plan.notes} />).toBlob();
 }
 
 export async function buildNutritionPdf(plan: NutritionPlanFull, i: PlanPdfInput): Promise<Blob> {

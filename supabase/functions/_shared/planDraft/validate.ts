@@ -31,6 +31,11 @@ export function canonicalizeWorkout(d: WorkoutDraft, library: readonly LibraryEx
   }
 }
 
+/** Tipo do item pela BIBLIOTECA (nunca pelo que o modelo disse): cardio e mobilidade/equilíbrio são blocos próprios. */
+export const libraryKind = (x: LibraryExercise): "forca" | "cardio" | "mobilidade" => {
+  const m = x.modality ?? x.group_key;
+  return m === "mobilidade" || m === "equilibrio" ? "mobilidade" : m === "cardio" ? "cardio" : "forca";
+};
 const DEFAULT_NOTE = "Execute com controle, amplitude confortável e boa postura.";
 const clampInt = (v: unknown, min: number, max: number, dflt: number): number => {
   const n = Math.round(Number(v));
@@ -42,15 +47,18 @@ const clampInt = (v: unknown, min: number, max: number, dflt: number): number =>
  * instrução vazia ganha uma padrão e treino que ficou sem exercício sai. Devolve quantos exercícios tirou.
  */
 export function repairWorkout(d: WorkoutDraft, library: readonly LibraryExercise[]): number {
-  const names = new Set(library.map((x) => key(x.name)));
+  const names = new Map(library.map((x) => [key(x.name), x]));
   let dropped = 0;
   d.workouts = (d.workouts ?? []).map((w) => {
     const kept = (w.exercises ?? []).filter((ex) => {
-      const ok = typeof ex.name === "string" && names.has(key(ex.name));
+      const hit = typeof ex.name === "string" ? names.get(key(ex.name)) : undefined;
+      // mobilidade sem animação não entra no rascunho (critério do C08)
+      const ok = !!hit && !(libraryKind(hit) === "mobilidade" && hit.has_gif === false);
       if (!ok) dropped++;
       return ok;
     }).slice(0, 14).map((ex) => ({
       ...ex,
+      ...blockFields(ex, libraryKind(names.get(key(ex.name))!)),
       sets: clampInt(ex.sets, 1, 8, 3),
       reps: clampInt(ex.reps, 1, 100, 12),
       rest_seconds: clampInt(ex.rest_seconds, 0, 1800, 60),
@@ -61,9 +69,15 @@ export function repairWorkout(d: WorkoutDraft, library: readonly LibraryExercise
   return dropped;
 }
 
+function blockFields(ex: { duration_minutes?: number | null; intensity?: string | null }, kind: "forca" | "cardio" | "mobilidade") {
+  if (kind === "forca") return { kind, duration_minutes: null, intensity: null };
+  return { kind, duration_minutes: clampInt(ex.duration_minutes || undefined, 1, 180, kind === "cardio" ? 20 : 5), intensity: kind === "cardio" ? String(ex.intensity ?? "").trim().slice(0, 40) || "PSE 4" : null };
+}
+
 export function validateWorkout(d: WorkoutDraft, library: readonly LibraryExercise[]): string[] {
   const e: string[] = [];
   const names = new Set(library.map((x) => key(x.name)));
+  const noGif = new Set(library.filter((x) => libraryKind(x) === "mobilidade" && x.has_gif === false).map((x) => key(x.name)));
   if (!d.title?.trim()) e.push("título vazio");
   if (!Array.isArray(d.workouts) || d.workouts.length < 1 || d.workouts.length > 7) e.push("quantidade de treinos inválida");
   for (const w of d.workouts ?? []) {
@@ -71,6 +85,7 @@ export function validateWorkout(d: WorkoutDraft, library: readonly LibraryExerci
     if (!Array.isArray(w.exercises) || w.exercises.length < 1 || w.exercises.length > 14) e.push(`exercícios inválidos em ${w.name}`);
     for (const ex of w.exercises ?? []) {
       if (!names.has(key(ex.name))) e.push(`exercício fora da biblioteca: ${ex.name}`);
+      if (noGif.has(key(ex.name))) e.push(`mobilidade sem animação: ${ex.name}`);
       if (!Number.isInteger(ex.sets) || ex.sets < 1 || ex.sets > 8) e.push(`séries inválidas em ${ex.name}`);
       if (!Number.isInteger(ex.reps) || ex.reps < 1 || ex.reps > 100) e.push(`repetições inválidas em ${ex.name}`);
       if (!Number.isInteger(ex.rest_seconds) || ex.rest_seconds < 0 || ex.rest_seconds > 1800) e.push(`intervalo inválido em ${ex.name}`);

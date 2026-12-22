@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 import type { SaveWorkoutPlanInput } from "@/lib/api/planMutations";
 
 /** Rascunho do plano JÁ PUBLICADO (Quadro #2693): o mesmo conteúdo que o salvar manda, sem paciente nem autor. */
-export type WorkoutPlanDraftPayload = Pick<SaveWorkoutPlanInput, "title" | "goal" | "workouts" | "weekBlocks">;
+export type WorkoutPlanDraftPayload = Pick<SaveWorkoutPlanInput, "title" | "goal" | "workouts" | "weekBlocks" | "notes">;
 
 export interface WorkoutPlanDraft {
   payload: WorkoutPlanDraftPayload;

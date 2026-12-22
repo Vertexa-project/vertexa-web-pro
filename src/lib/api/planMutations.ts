@@ -23,6 +23,8 @@ export interface WorkoutExerciseInput {
   /** Quadro #2694: séries por tipo e RIR (o editor novo preenche; sets/reps continuam preenchidos para o app atual). */
   set_plan?: SetPlanEntry[] | null;
   rir?: string | null;
+  /** Quadro #3428 (C08): dias da semana do bloco ("seg".."dom"). */
+  days?: string[] | null;
 }
 
 export interface SetPlanEntry {
@@ -54,6 +56,8 @@ export interface SaveWorkoutPlanInput {
   workouts: WorkoutInput[];
   /** Blocos da semana toda (cardio/mobilidade sem dia). */
   weekBlocks?: WeekBlockInput[];
+  /** Observação geral do treino (Quadro #3428, C08). */
+  notes?: string | null;
   /** true = já salva publicada. Padrão: rascunho até a 1ª publicação; plano que o paciente já vê continua visível. */
   publish?: boolean;
 }
@@ -93,9 +97,15 @@ export async function saveWorkoutPlan(input: SaveWorkoutPlanInput): Promise<void
       })),
     })),
   };
-  const { error } = extra
-    ? await supabase.rpc("save_workout_plan_v3", { ...args, p_week_blocks: weekBlocks.map((b) => ({ ...blockPayload(b), name: b.name, sets: b.sets ?? null, reps: b.reps ?? null, times_per_week: b.times_per_week ?? null, notes: b.notes ?? null })) })
-    : await supabase.rpc("save_workout_plan_v2", args);
+  const blocks = () => weekBlocks.map((b) => ({ ...blockPayload(b), name: b.name, sets: b.sets ?? null, reps: b.reps ?? null, times_per_week: b.times_per_week ?? null, notes: b.notes ?? null, ...(b.days?.length ? { days: b.days } : {}) }));
+  // Observação geral e dias dos blocos (Quadro #3428) só existem na v4; sem eles, tudo grava como antes.
+  const notes = input.notes?.trim() || null;
+  const v4 = notes != null || weekBlocks.some((b) => b.days?.length) || input.workouts.some((w) => w.exercises.some((ex) => ex.days?.length));
+  const { error } = v4
+    ? await supabase.rpc("save_workout_plan_v4", { ...args, p_workouts: args.p_workouts.map((w, i) => ({ ...w, exercises: w.exercises.map((ex, j) => ({ ...ex, ...blockPayload(input.workouts[i].exercises[j]), days: input.workouts[i].exercises[j].days ?? null })) })), p_week_blocks: blocks(), p_notes: notes })
+    : extra
+      ? await supabase.rpc("save_workout_plan_v3", { ...args, p_week_blocks: blocks() })
+      : await supabase.rpc("save_workout_plan_v2", args);
   if (error) throw error;
 }
 
