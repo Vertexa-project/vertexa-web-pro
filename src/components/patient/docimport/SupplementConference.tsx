@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DocPreview } from "./DocPreview";
 import { DEMO_BADGE } from "@/lib/domain/docImport";
 import {
-  importStatus, setConfItem, setStartsOn, type ImportState, type PlannedItem, type SuppReadResult,
+  chooseLibrary, importStatus, setConfItem, setStartsOn, type ImportState, type PlannedItem, type SuppReadResult,
 } from "@/lib/domain/supplementImport";
 import { NOTES_MAX } from "@/lib/domain/supplementForm";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,10 @@ interface Props {
   /** Texto colado (sem arquivo): muda os rótulos de origem e o aviso do modo demonstração. */
   pasted?: boolean;
   previewUrl: string | null;
+  isImage?: boolean;
+  pdfBytes?: ArrayBuffer | null;
+  /** DOCX ou texto colado: aparece ao lado, no lugar do arquivo. */
+  docText?: string | null;
   busy: boolean;
   error: string | null;
   onConfirm: () => void;
@@ -84,6 +89,22 @@ function ItemCard({ p, state, onChange, disabled, pasted }: { p: PlannedItem; st
             </div>
           </div>
 
+          {p.suggestion ? (
+            <fieldset className={cn("min-w-0 space-y-1 rounded-md border p-2.5", conf.libraryChoice ? "" : "border-primary bg-primary/5")} disabled={disabled} data-testid={`supimp-library-${p.id}`}>
+              <legend className="max-w-full break-words px-1 text-xs font-semibold text-foreground">
+                «{source.name}» não está no catálogo. Parecido: {p.suggestion.name}
+              </legend>
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
+                <input type="radio" name={`${id}-lib`} className="h-5 w-5 shrink-0" checked={conf.libraryChoice === "document"} onChange={() => onChange(chooseLibrary(state, source, "document"))} />
+                Manter como no documento
+              </label>
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
+                <input type="radio" name={`${id}-lib`} className="h-5 w-5 shrink-0" checked={conf.libraryChoice === "catalog"} onChange={() => onChange(chooseLibrary(state, source, "catalog"))} />
+                Usar o nome «{p.suggestion.name}» (dose e horário continuam os do documento)
+              </label>
+            </fieldset>
+          ) : null}
+
           {source.source ? (
             <p className="break-words rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground">
               <span className="font-medium">{pasted ? "Texto colado" : `Texto do documento${source.page ? ` (página ${source.page})` : ""}`}:</span> «{source.source}»
@@ -142,38 +163,38 @@ export function SupplementConference(p: Props) {
           Leitura {p.sourceLabel}. Confira cada item com o documento, corrija o que for preciso e confirme: os itens entram na aba Suplementos, com lembrete no app do paciente. A Vertexa IA não diagnostica nem prescreve.
         </p>
         {p.result.mode === "demo" ? <p className="text-xs text-muted-foreground">{p.pasted ? "Modo demonstração: leio o texto por regras simples até a Vertexa IA ser ativada neste ambiente." : DEMO_BADGE}</p> : null}
-        {p.previewUrl ? (
-          <a href={p.previewUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary-ink underline-offset-4 hover:underline">
-            Abrir o documento em outra aba
-          </a>
-        ) : null}
       </CardHeader>
       <CardContent className="space-y-4">
         {p.result.notice ? <p role="status" className={WARN}>{p.result.notice}</p> : null}
         {p.result.warnings.map((w) => <p key={w} role="alert" className={WARN}>{w}</p>)}
 
-        {p.result.items.length > 0 ? (
-          <>
-            <div className="max-w-xs space-y-1.5">
-              <Label htmlFor="supimp-starts">Itens com duração começam em</Label>
-              <Input id="supimp-starts" type="date" value={p.state.startsOn} disabled={p.busy} onChange={(e) => p.onChange(setStartsOn(p.state, e.target.value))} />
-            </div>
-            <ul className="space-y-3">
-              {p.planned.map((it) => <ItemCard key={it.id} p={it} state={p.state} onChange={p.onChange} disabled={p.busy} pasted={Boolean(p.pasted)} />)}
-            </ul>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Nenhum item foi lido.</p>
-        )}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <DocPreview previewUrl={p.previewUrl} isImage={Boolean(p.isImage)} pdfBytes={p.pdfBytes} docText={p.docText} title={p.pasted ? "Texto colado" : "Documento enviado"} />
+          <div className="min-w-0 space-y-4">
+            {p.result.items.length > 0 ? (
+              <>
+                <div className="max-w-xs space-y-1.5">
+                  <Label htmlFor="supimp-starts">Itens com duração começam em</Label>
+                  <Input id="supimp-starts" type="date" value={p.state.startsOn} disabled={p.busy} onChange={(e) => p.onChange(setStartsOn(p.state, e.target.value))} />
+                </div>
+                <ul className="space-y-3">
+                  {p.planned.map((it) => <ItemCard key={it.id} p={it} state={p.state} onChange={p.onChange} disabled={p.busy} pasted={Boolean(p.pasted)} />)}
+                </ul>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhum item foi lido.</p>
+            )}
 
-        {p.result.skipped.length > 0 ? (
-          <details className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer">{p.result.skipped.length} {p.result.skipped.length === 1 ? "título ou aviso do documento" : "títulos e avisos do documento"} que não {p.result.skipped.length === 1 ? "virou" : "viraram"} item</summary>
-            <ul className="mt-1 list-inside list-disc break-words">
-              {p.result.skipped.map((l) => <li key={l}>{l}</li>)}
-            </ul>
-          </details>
-        ) : null}
+            {p.result.skipped.length > 0 ? (
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">{p.result.skipped.length} {p.result.skipped.length === 1 ? "título ou aviso do documento" : "títulos e avisos do documento"} que não {p.result.skipped.length === 1 ? "virou" : "viraram"} item</summary>
+                <ul className="mt-1 list-inside list-disc break-words">
+                  {p.result.skipped.map((l) => <li key={l}>{l}</li>)}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        </div>
 
         {p.error ? <p role="alert" className="text-sm text-destructive">{p.error}</p> : null}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
