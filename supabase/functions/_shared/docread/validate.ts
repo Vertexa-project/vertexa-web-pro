@@ -1,7 +1,7 @@
 // Validação PURA dos campos lidos: faixas fisiológicas, formato, conta de conferência e verificação contra o texto.
 // Usada na função (lado servidor) e na tela de Conferência (cada edição do profissional passa de novo por aqui).
 import { CONFIDENCE_MIN, type DocKind, type ReadField } from "./types.ts";
-import { parseDateBR, parseNumberBR, stripAccents } from "./numbers.ts";
+import { datesInText, fmtNumberBR, parseDateBR, parseNumberBR, stripAccents } from "./numbers.ts";
 import { BLOCK_REGIONS, ITEM_TYPES } from "./blocks.ts";
 
 export type Rule =
@@ -14,6 +14,25 @@ export type Rule =
   | { type: "hr" };
 
 const FAT_PCT: [number, number] = [2, 70];
+
+/** Segmentos da bioimpedância (braços, tronco, pernas). */
+export const SEGMENTS = [
+  { id: "braco_dir", label: "Braço direito" },
+  { id: "braco_esq", label: "Braço esquerdo" },
+  { id: "tronco", label: "Tronco" },
+  { id: "perna_dir", label: "Perna direita" },
+  { id: "perna_esq", label: "Perna esquerda" },
+] as const;
+
+/** Diferença de IMC (laudo × peso e altura) que já pede conferência. */
+export const IMC_TOLERANCE = 0.5;
+
+/** IMC calculado quando o do laudo diverge dele; null = bate (ou falta dado). Nunca substitui o número lido. */
+export function imcDivergence(imc: number | null, peso: number | null, alturaCm: number | null): number | null {
+  if (imc == null || peso == null || alturaCm == null || alturaCm <= 0) return null;
+  const calc = peso / (alturaCm / 100) ** 2;
+  return Math.abs(calc - imc) > IMC_TOLERANCE ? Math.round(calc * 10) / 10 : null;
+}
 export const BIO_RULES: Record<string, Rule> = {
   data: { type: "date" },
   peso: { type: "num", lo: 20, hi: 400, unit: "kg" },
@@ -26,6 +45,13 @@ export const BIO_RULES: Record<string, Rule> = {
   cintura: { type: "num", lo: 30, hi: 250, unit: "cm" },
   quadril: { type: "num", lo: 30, hi: 250, unit: "cm" },
   abdomen: { type: "num", lo: 30, hi: 250, unit: "cm" },
+  altura: { type: "num", lo: 50, hi: 250, unit: "cm" },
+  imc: { type: "num", lo: 8, hi: 90, unit: "" },
+  massa_gorda: { type: "num", lo: 1, hi: 250, unit: "kg" },
+  ...Object.fromEntries(SEGMENTS.flatMap((s) => [
+    [`seg_magra_${s.id}`, { type: "num", lo: 0.3, hi: 100, unit: "kg" } as Rule],
+    [`seg_gord_${s.id}`, { type: "num", lo: 0.05, hi: 100, unit: "kg" } as Rule],
+  ])),
 };
 
 /** Regra de um campo pela chave. Chaves desconhecidas → null (o campo é descartado). */
@@ -123,18 +149,21 @@ export function applyRules(kind: DocKind, fields: ReadField[], today?: string): 
   return out;
 }
 
-/** Massa magra + massa de gordura deve bater com o peso (tolerância de 5% do peso). Senão marca para conferir. */
+/** Contas de conferência do laudo: massa magra × % de gordura × peso; massa gorda × % × peso; IMC × peso e altura. Só marca, não muda valor. */
 export function crossCheckBio(fields: ReadField[]): ReadField[] {
   const get = (k: string) => parseNumberBR(fields.find((f) => f.key === k)?.value ?? null);
-  const peso = get("peso"), fat = get("gordura_pct"), magra = get("massa_magra");
-  if (peso == null || fat == null || magra == null) return fields;
-  const esperado = peso * (1 - fat / 100);
-  if (Math.abs(esperado - magra) <= peso * 0.05) return fields;
-  return fields.map((f) =>
-    f.key === "massa_magra" || f.key === "gordura_pct"
-      ? { ...f, uncertain: true, reason: "Massa magra, % de gordura e peso não batem entre si. Confira os três no documento." }
-      : f,
-  );
+  const peso = get("peso"), fat = get("gordura_pct"), magra = get("massa_magra"), gorda = get("massa_gorda"), imc = get("imc");
+  const reasons: Record<string, string> = {};
+  const flag = (keys: string[], reason: string) => { for (const k of keys) reasons[k] ??= reason; };
+  if (peso != null && fat != null && magra != null && Math.abs(peso * (1 - fat / 100) - magra) > peso * 0.05) {
+    flag(["massa_magra", "gordura_pct"], "Massa magra, % de gordura e peso não batem entre si. Confira os três no documento.");
+  }
+  if (peso != null && fat != null && gorda != null && Math.abs((peso * fat) / 100 - gorda) > peso * 0.05) {
+    flag(["massa_gorda"], "Massa gorda, % de gordura e peso não batem entre si. Confira no documento.");
+  }
+  const calc = imcDivergence(imc, peso, get("altura"));
+  if (calc != null) flag(["imc"], `O IMC do laudo não bate com o calculado por peso e altura (${fmtNumberBR(calc, 1)}). Confira.`);
+  return fields.map((f) => (reasons[f.key] ? { ...f, uncertain: true, reason: reasons[f.key] } : f));
 }
 
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -146,9 +175,13 @@ const digits = (s: string) => s.replace(/\D/g, "");
 export function verifyAgainstText(fields: ReadField[], pages: string[]): ReadField[] {
   const hay = stripAccents(pages.join("\n"));
   const compact = hay.replace(/[\s.,]/g, "");
+  const dates = new Set(datesInText(hay));
   return fields.map((f) => {
     if (f.value == null || f.value.trim() === "") return f;
     const v = f.value.trim();
+    // data: compara o VALOR (o laudo pode escrever 2026.12.08 e a tela mostra 08/12/2026)
+    const iso = f.key === "data" ? parseDateBR(v) : null;
+    if (iso && dates.size > 0) return dates.has(iso) ? f : { ...f, uncertain: true, reason: "Esta data não aparece no texto do documento. Confira." };
     const d = digits(v);
     if (d === "") return f; // texto (nome de item) — sem número para conferir
     const present = hay.includes(stripAccents(v)) || compact.includes(d) || (f.key.endsWith(".hr") && (v.match(/\d+/g) ?? []).every((n) => hay.includes(n)));
