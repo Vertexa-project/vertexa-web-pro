@@ -180,6 +180,25 @@ export async function listChannelProfessionals(
 }
 
 /**
+ * Mesma condição de chat_messages_insert: só escreve quem está em chat_participants. O admin sem vínculo
+ * lê a conversa e não escreve. Se a checagem falhar, não trava: o envio avisa se for recusado.
+ */
+async function canWriteToChannel(channelId: string, profileId: string | null): Promise<boolean> {
+  if (!profileId) return true;
+  try {
+    const { data, error } = await supabase
+      .from("chat_participants")
+      .select("profile_id")
+      .eq("channel_id", channelId)
+      .eq("profile_id", profileId)
+      .limit(1);
+    return error || !data ? true : data.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Tudo que a tela de Mensagens precisa para um paciente em uma única query. O `actingProfileId`
  * (remetente) vem da identidade resolvida (real: profile do usuário logado; demo: pin) — o
  * chamador o injeta; esta camada não conhece mais o pin de env.
@@ -194,8 +213,11 @@ export async function getChatThread(
   // Etapa 2 — carregar o histórico. Falha AQUI significa que a conversa existe e está
   // acessível, mas o histórico não veio: mensagem de erro (e scope no Sentry) diferentes.
   try {
-    const messages = await listChatMessages(channelId);
-    return { channelId, actingProfileId, messages };
+    const [messages, canWrite] = await Promise.all([
+      listChatMessages(channelId),
+      canWriteToChannel(channelId, actingProfileId),
+    ]);
+    return { channelId, actingProfileId, messages, canWrite };
   } catch (err) {
     throw new ChatThreadError(
       "messages",
