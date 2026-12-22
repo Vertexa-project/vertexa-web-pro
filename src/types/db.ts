@@ -538,6 +538,8 @@ export interface ChannelProfessional {
 export interface ChatThread {
   channelId: string;
   actingProfileId: string | null;
+  /** false = a pessoa lê a conversa mas não está nela (regra chat_messages_insert). */
+  canWrite?: boolean;
   messages: ChatMessageView[];
 }
 

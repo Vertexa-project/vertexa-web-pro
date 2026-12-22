@@ -135,8 +135,11 @@ export function applyDraftAction(view: DraftView, action: DraftAction): { view: 
   if (action === "descartar") return { view: { ...view, status: "descartado" }, effect: { type: "nenhum" } };
   const { draft, text } = view;
   const used: DraftView = { ...view, status: "usado" };
-  if (draft.kind === "mensagem" && draft.patientId) {
-    return { view: used, effect: { type: "preencher_mensagem", patientId: draft.patientId, text, to: `/mensagens?patient=${draft.patientId}` } };
+  if (draft.kind === "mensagem") {
+    // Sem paciente no rascunho (pedido fora da ficha): abre Mensagens e a pessoa escolhe a conversa.
+    const patientId = draft.patientId ?? DRAFT_SEM_PACIENTE;
+    const to = draft.patientId ? `/mensagens?patient=${draft.patientId}` : "/mensagens";
+    return { view: used, effect: { type: "preencher_mensagem", patientId, text, to } };
   }
   const to = draft.kind === "resumo_retorno" && draft.patientId ? `/pacientes/${draft.patientId}` : null;
   return { view: used, effect: { type: "copiar_e_abrir", text, to } };
@@ -184,6 +187,8 @@ export function patchDraft(list: ChatMessage[], id: string, view: DraftView): Ch
 // ---------------------------------------------------------------- entrega do rascunho de mensagem
 
 const KEY_PREFIX = "vertexa-ai:draft:";
+/** Rascunho ainda sem conversa escolhida. */
+export const DRAFT_SEM_PACIENTE = "sem-paciente";
 /** Guarda o texto para o campo de resposta da conversa daquele paciente. */
 export function stashMessageDraft(patientId: string, text: string, storage: Pick<Storage, "setItem"> = sessionStorage): void {
   storage.setItem(KEY_PREFIX + patientId, text);

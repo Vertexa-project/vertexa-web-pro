@@ -96,6 +96,26 @@ describe("painel Vertexa IA", () => {
     expect(api.resolve).toHaveBeenCalledWith("req-1", "usado");
   });
 
+  it("rascunho sem paciente: abre Mensagens com o texto guardado para a conversa escolhida (D270)", async () => {
+    api.ask.mockResolvedValue({ ...msgReply, reply: { ...msgReply.reply, actions: [], draft: { ...msgReply.reply.draft, patientId: null, patientName: null } } });
+    setup("/");
+    fireEvent.click(screen.getByRole("button", { name: "Abrir a Vertexa IA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quem eu devo ligar hoje?" }));
+    await screen.findByText("Mensagem para Mariana Teste");
+    fireEvent.click(screen.getByRole("button", { name: "Usar em Mensagens" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/mensagens"));
+    expect(sessionStorage.getItem("vertexa-ai:draft:sem-paciente")).toBe("Oi, Mariana! Faz alguns dias.");
+  });
+
+  it("título do rascunho não divide a linha com o selo (D270)", async () => {
+    api.ask.mockResolvedValue(msgReply);
+    setup("/");
+    fireEvent.click(screen.getByRole("button", { name: "Abrir a Vertexa IA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quem eu devo ligar hoje?" }));
+    const title = await screen.findByText("Mensagem para Mariana Teste");
+    expect(title.parentElement?.textContent).toBe("Mensagem para Mariana Teste");
+  });
+
   it("Descartar não guarda nada nem navega", async () => {
     api.ask.mockResolvedValue(msgReply);
     setup("/");
