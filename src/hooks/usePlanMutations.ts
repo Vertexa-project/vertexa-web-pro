@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/planMutations";
 import { useWriteGuard } from "@/hooks/useDisciplines";
 import { qk } from "@/lib/queryKeys";
+import { simulationRoot } from "@/hooks/useNutritionSimulation";
 
 // Guard de disciplina no MUTATION HOOK (defesa em profundidade): mesmo que um botão/editor não gateie,
 // a escrita é barrada no cliente (WriteForbiddenError) antes de tocar o banco — que também nega. (WP-DISC B3)
@@ -38,7 +39,10 @@ export function useSaveNutritionPlan(patientId: string) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.nutritionPlan(patientId) });
+      qc.invalidateQueries({ queryKey: simulationRoot(patientId) });
       qc.invalidateQueries({ queryKey: qk.allPlans });
     },
+    // gravação recusada porque o plano mudou: buscar a versão atual para o próximo "Editar"
+    onError: () => qc.invalidateQueries({ queryKey: qk.nutritionPlan(patientId) }),
   });
 }

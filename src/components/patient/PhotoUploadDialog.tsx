@@ -1,18 +1,15 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 
+import { PhotoFrameEditor } from "./PhotoFrameEditor";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { progressPhotoErrorMessage } from "@/lib/api/assessments";
 import { useUploadProgressPhoto } from "@/hooks/useBodyAssessments";
-import { isPhotoPose, PHOTO_POSES, POSE_LABEL, validatePhotoDate, validatePhotoFile, type PhotoPose } from "@/lib/domain/photoPose";
-
-function todayYmd(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+import { storedCrop, WHOLE_PHOTO } from "@/lib/domain/photoFrame";
+import { isPhotoPose, PHOTO_POSES, POSE_LABEL, todayYmd, validatePhotoDate, validatePhotoFile, type PhotoPose } from "@/lib/domain/photoPose";
 
 const NO_POSE = "none";
 
@@ -25,11 +22,13 @@ export function PhotoUploadDialog({
   open,
   onOpenChange,
   defaultPose,
+  onNotice,
 }: {
   patientId: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   defaultPose?: PhotoPose | null;
+  onNotice?: (message: string) => void;
 }) {
   const upload = useUploadProgressPhoto(patientId);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +36,18 @@ export function PhotoUploadDialog({
   const [day, setDay] = useState(todayYmd());
   const [pose, setPose] = useState<string>(defaultPose ?? NO_POSE);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [frame, setFrame] = useState(WHOLE_PHOTO);
+  const [ratio, setRatio] = useState<number | null>(null);
+
+  useEffect(() => {
+    setFrame(WHOLE_PHOTO);
+    setRatio(null);
+    if (!file || validatePhotoFile(file) || typeof URL.createObjectURL !== "function") return setPreview(null);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL?.(url);
+  }, [file]);
 
   function reset() {
     setFile(null);
@@ -60,7 +71,7 @@ export function PhotoUploadDialog({
     const dateErr = validatePhotoDate(day, todayYmd());
     if (dateErr) return setError(dateErr);
     try {
-      await upload.mutateAsync({ file, takenOn: day, pose: isPhotoPose(pose) ? pose : null });
+      await upload.mutateAsync({ file, takenOn: day, pose: isPhotoPose(pose) ? pose : null, crop: ratio ? storedCrop(frame, ratio) : null, onCropFailed: () => onNotice?.("A foto foi enviada, mas o enquadramento não foi salvo. Use o menu da foto para enquadrar.") });
       reset();
       onOpenChange(false);
     } catch (err) {
@@ -78,7 +89,7 @@ export function PhotoUploadDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="photo-file">Foto</Label>
             <input
@@ -96,6 +107,8 @@ export function PhotoUploadDialog({
             <p className="text-xs text-muted-foreground">JPG, PNG ou WebP, até 10 MB.</p>
           </div>
 
+          {preview ? <PhotoFrameEditor key={preview} src={preview} value={frame} onChange={setFrame} onRatio={setRatio} /> : null}
+
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="photo-day">Data da foto</Label>
@@ -106,13 +119,13 @@ export function PhotoUploadDialog({
                 max={todayYmd()}
                 disabled={upload.isPending}
                 onChange={(e) => setDay(e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="photo-pose">Posição</Label>
               <Select value={pose} onValueChange={setPose} disabled={upload.isPending}>
-                <SelectTrigger id="photo-pose" className="h-9">
+                <SelectTrigger id="photo-pose" className="h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -132,13 +145,13 @@ export function PhotoUploadDialog({
               {error}
             </p>
           ) : null}
-        </div>
+        </DialogBody>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)} disabled={upload.isPending}>
+          <Button variant="outline" className="h-10" onClick={() => close(false)} disabled={upload.isPending}>
             Cancelar
           </Button>
-          <Button onClick={submit} disabled={upload.isPending}>
+          <Button className="h-10" onClick={submit} disabled={upload.isPending}>
             {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {upload.isPending ? "Enviando…" : "Enviar foto"}
           </Button>

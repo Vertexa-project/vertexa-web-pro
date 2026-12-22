@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { captureException } from "@/lib/observability/sentry";
 import type { BodyAssessment, ProgressPhoto } from "@/types/db";
+import type { Crop } from "@/lib/domain/photoFrame";
 import { photoStorageKey, validatePhotoFile, type PhotoPose } from "@/lib/domain/photoPose";
 import type { AssessmentPayload } from "@/lib/domain/anthropometry";
 
@@ -93,7 +94,7 @@ export class ProgressPhotoError extends Error {
 }
 
 const PHOTO_HINT_MESSAGES: Record<string, string> = {
-  PHOTO_NOT_AUTHORIZED: "Você não tem permissão para enviar fotos deste paciente.",
+  PHOTO_NOT_AUTHORIZED: "Você não tem permissão para alterar as fotos deste paciente.",
   CLINIC_NOT_OPERATIONAL: "A clínica está sem acesso ativo no momento.",
   PHOTO_INVALID_DATE: "Data inválida. A foto não pode ter data futura.",
   PHOTO_INVALID_POSE: "Posição inválida.",
@@ -101,6 +102,7 @@ const PHOTO_HINT_MESSAGES: Record<string, string> = {
   PHOTO_FILE_MISSING: "O arquivo não chegou ao servidor. Tente de novo.",
   PHOTO_ALREADY_REGISTERED: "Esta foto já foi registrada.",
   PHOTO_NOT_FOUND: "Foto não encontrada.",
+  PHOTO_INVALID_CROP: "Enquadramento inválido. Tente de novo.",
 };
 export function progressPhotoErrorMessage(err: unknown): string {
   if (err instanceof ProgressPhotoError) return err.message;
@@ -115,6 +117,10 @@ export interface UploadPatientPhotoInput {
   /** YYYY-MM-DD (dia em que a foto foi tirada; pode ser retroativo) */
   takenOn: string;
   pose: PhotoPose | null;
+  /** Enquadramento escolhido ao inserir (nulo = foto inteira). */
+  crop?: Crop | null;
+  /** A foto entrou, mas o enquadramento não foi gravado. */
+  onCropFailed?: () => void;
 }
 
 /**
@@ -123,17 +129,20 @@ export interface UploadPatientPhotoInput {
  * add_progress_photo_for_patient (que revalida autorização, data, pose, path e existência do arquivo).
  * Se o registro falhar, tenta remover o arquivo órfão (melhor esforço).
  */
-export async function uploadProgressPhotoForPatient(input: UploadPatientPhotoInput): Promise<string> {
-  const invalid = validatePhotoFile(input.file);
+async function uploadPhotoObject(patientId: string, file: File): Promise<string> {
+  const invalid = validatePhotoFile(file);
   if (invalid) throw new ProgressPhotoError(invalid);
-  const path = photoStorageKey(input.patientId, crypto.randomUUID(), input.file.type);
-  const { error: upErr } = await supabase.storage
-    .from(PROGRESS_PHOTOS_BUCKET)
-    .upload(path, input.file, { contentType: input.file.type, upsert: false });
-  if (upErr) {
-    captureException(upErr, { source: "storage", scope: "upload-progress-photo-pro" });
+  const path = photoStorageKey(patientId, crypto.randomUUID(), file.type);
+  const { error } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (error) {
+    captureException(error, { source: "storage", scope: "upload-progress-photo-pro" });
     throw new ProgressPhotoError("Não foi possível enviar a foto. Verifique sua permissão e tente de novo.");
   }
+  return path;
+}
+
+export async function uploadProgressPhotoForPatient(input: UploadPatientPhotoInput): Promise<string> {
+  const path = await uploadPhotoObject(input.patientId, input.file);
   const { data, error } = await supabase.rpc("add_progress_photo_for_patient", {
     p_patient_id: input.patientId,
     p_storage_path: path,
@@ -144,7 +153,36 @@ export async function uploadProgressPhotoForPatient(input: UploadPatientPhotoInp
     await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).remove([path]).catch(() => undefined);
     throw error;
   }
+  if (input.crop) {
+    // a foto já está registrada: falha aqui não pode virar "tente de novo" (duplicaria a foto)
+    await setProgressPhotoCrop(data as string, input.crop).catch(() => input.onCropFailed?.());
+  }
   return data as string;
+}
+
+async function photoRpc(name: string, args: Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.rpc(name, args);
+  if (error) throw error;
+}
+
+export const setProgressPhotoCrop = (photoId: string, crop: Crop | null) =>
+  photoRpc("set_progress_photo_crop", { p_photo_id: photoId, p_x: crop?.x ?? null, p_y: crop?.y ?? null, p_zoom: crop?.zoom ?? null });
+export const setProgressPhotoDate = (photoId: string, takenOn: string) => photoRpc("set_progress_photo_date", { p_photo_id: photoId, p_taken_on: takenOn });
+export const deleteProgressPhoto = (photoId: string) => photoRpc("delete_progress_photo", { p_photo_id: photoId });
+export const restoreProgressPhoto = (photoId: string) => photoRpc("restore_progress_photo", { p_photo_id: photoId });
+
+/** Troca o arquivo mantendo data e posição; o caminho anterior fica guardado no banco. */
+export async function replaceProgressPhotoFile(patientId: string, photoId: string, file: File): Promise<void> {
+  const path = await uploadPhotoObject(patientId, file);
+  await photoRpc("replace_progress_photo_file", { p_photo_id: photoId, p_storage_path: path });
+}
+
+/** Lixeira (fotos apagadas), da exclusão mais recente para a mais antiga. */
+export async function getDeletedProgressPhotos(patientId: string): Promise<ProgressPhotoWithUrl[]> {
+  const { data, error } = await supabase.from("progress_photos_trash").select("data").eq("patient_id", patientId).order("deleted_at", { ascending: false });
+  if (error) throw error;
+  const rows = ((data ?? []) as Array<{ data: ProgressPhoto }>).map((r) => r.data);
+  return Promise.all(rows.map(async (p) => ({ ...p, display_url: await resolveProgressPhotoDisplayUrl(p) })));
 }
 
 /** Classifica / reclassifica a posição de uma foto (null = sem posição). */

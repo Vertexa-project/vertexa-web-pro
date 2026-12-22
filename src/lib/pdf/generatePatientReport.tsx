@@ -12,6 +12,7 @@ import { buildPatientReportModel } from "./patientReportModel";
 import { registerReportFonts } from "./fonts";
 import { urlToDataUri } from "./images";
 import { loadReportBrand } from "./reportBrand";
+import { cropOf, type Crop } from "@/lib/domain/photoFrame";
 import { buildPairs, POSE_LABEL } from "@/lib/domain/photoPose";
 import { exportPatientReport, type ReportExportInput, type ReportExportResponse } from "@/lib/api/report";
 import { supabase } from "@/lib/supabase";
@@ -37,17 +38,17 @@ export function patientReportFilename(patientName: string, now: Date): string {
 }
 
 /** Resolve a URL assinada de uma foto do bucket privado (fallback ao photo_url legado). */
-async function resolvePhotoUriUncached(storagePath: string | null, photoUrl: string | null): Promise<string | null> {
+async function resolvePhotoUriUncached(storagePath: string | null, photoUrl: string | null, crop: Crop | null): Promise<string | null> {
   if (storagePath) {
     try {
       const { data } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
-      const signed = data?.signedUrl ? await urlToDataUri(data.signedUrl) : null;
+      const signed = data?.signedUrl ? await urlToDataUri(data.signedUrl, { crop }) : null;
       if (signed) return signed;
     } catch {
       /* cai para a URL legada */
     }
   }
-  return urlToDataUri(photoUrl);
+  return urlToDataUri(photoUrl, { crop });
 }
 
 // Foto já reduzida para o PDF, por caminho (D236: baixar e reduzir as fotos levava ~1 s depois do clique). O pré-carregamento
@@ -55,12 +56,13 @@ async function resolvePhotoUriUncached(storagePath: string | null, photoUrl: str
 const photoCache = new Map<string, { at: number; p: Promise<string | null> }>();
 const PHOTO_CACHE_MS = 10 * 60_000;
 
-function resolvePhotoUri(storagePath: string | null, photoUrl: string | null): Promise<string | null> {
-  const key = storagePath ?? photoUrl ?? "";
-  if (!key) return Promise.resolve(null);
+function resolvePhotoUri(storagePath: string | null, photoUrl: string | null, crop: Crop | null = null): Promise<string | null> {
+  const file = storagePath ?? photoUrl;
+  if (!file) return Promise.resolve(null);
+  const key = crop ? `${file}#${crop.x},${crop.y},${crop.zoom}` : file;
   const hit = photoCache.get(key);
   if (hit && Date.now() - hit.at < PHOTO_CACHE_MS) return hit.p;
-  const p = resolvePhotoUriUncached(storagePath, photoUrl).then((uri) => {
+  const p = resolvePhotoUriUncached(storagePath, photoUrl, crop).then((uri) => {
     if (!uri) photoCache.delete(key);
     return uri;
   });
@@ -77,14 +79,14 @@ export async function prefetchReportPhotos(patientId: string, days = 90, now: Da
     const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const { data } = await supabase
       .from("progress_photos")
-      .select("taken_at, pose, storage_path, photo_url")
+      .select("taken_at, pose, storage_path, photo_url, crop_x, crop_y, crop_zoom")
       .eq("patient_id", patientId)
       .gte("taken_at", since)
       .order("taken_at", { ascending: true })
       .limit(200);
-    const rows = ((data ?? []) as Array<{ taken_at: string | null; pose: string | null; storage_path: string | null; photo_url: string | null }>).filter((r) => r.taken_at);
+    const rows = ((data ?? []) as Array<{ taken_at: string | null; pose: string | null; storage_path: string | null; photo_url: string | null; crop_x?: number | null; crop_y?: number | null; crop_zoom?: number | null }>).filter((r) => r.taken_at);
     const pairs = buildPairs(rows);
-    await Promise.all(pairs.flatMap((pair) => [pair.before, pair.after].filter(Boolean).map((r) => resolvePhotoUri(r!.storage_path, r!.photo_url))));
+    await Promise.all(pairs.flatMap((pair) => [pair.before, pair.after].filter(Boolean).map((r) => resolvePhotoUri(r!.storage_path, r!.photo_url, cropOf(r)))));
   } catch {
     /* pré-carga é só ganho de tempo */
   }
@@ -95,16 +97,35 @@ export async function prefetchReportPhotos(patientId: string, days = 90, now: Da
  * no período — nunca frente × costas. Fotos antigas sem posição formam o grupo "Sem posição" (comportamento
  * anterior). Só rotula por posição quando há alguma foto classificada.
  */
-async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>): Promise<PatientReportPhotos | null> {
+/** O relatório (RPC) não traz o enquadramento: lê das próprias fotos, por arquivo. */
+async function loadCrops(patientId: string | null | undefined): Promise<Map<string, Crop>> {
+  const out = new Map<string, Crop>();
+  if (!patientId) return out;
+  try {
+    const { data } = await supabase.from("progress_photos").select("storage_path, photo_url, crop_x, crop_y, crop_zoom").eq("patient_id", patientId).not("crop_zoom", "is", null);
+    for (const r of (data ?? []) as Array<{ storage_path: string | null; photo_url: string | null; crop_x: number; crop_y: number; crop_zoom: number }>) {
+      const file = r.storage_path ?? r.photo_url;
+      const crop = cropOf(r);
+      if (file && crop) out.set(file, crop);
+    }
+  } catch {
+    /* sem o enquadramento a foto sai inteira */
+  }
+  return out;
+}
+
+async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>, patientId?: string | null): Promise<PatientReportPhotos | null> {
   const dated = model.photos.filter((p) => p.takenAt).map((p) => ({ ...p, taken_at: p.takenAt }));
   const pairs = buildPairs(dated);
   if (pairs.length === 0) return null;
   const labelled = pairs.some((p) => p.pose !== "none");
+  const crops = await loadCrops(patientId);
+  const cropFor = (p: { storagePath: string | null; photoUrl: string | null }) => crops.get(p.storagePath ?? p.photoUrl ?? "") ?? null;
   const out = await Promise.all(
     pairs.map(async (pair) => {
       const [beforeUri, afterUri] = await Promise.all([
-        pair.before ? resolvePhotoUri(pair.before.storagePath, pair.before.photoUrl) : Promise.resolve(null),
-        resolvePhotoUri(pair.after.storagePath, pair.after.photoUrl),
+        pair.before ? resolvePhotoUri(pair.before.storagePath, pair.before.photoUrl, cropFor(pair.before)) : Promise.resolve(null),
+        resolvePhotoUri(pair.after.storagePath, pair.after.photoUrl, cropFor(pair.after)),
       ]);
       return {
         label: labelled ? POSE_LABEL[pair.pose] : null,
@@ -123,7 +144,7 @@ export async function generatePatientReportBlob(rpc: ReportExportResponse, now: 
   registerReportFonts();
   const [activity, photos, brand] = await Promise.all([
     rpc.meta.patient_id ? getActivityDates(rpc.meta.patient_id, since) : Promise.resolve(undefined),
-    buildPhotoPairs(buildPatientReportModel(rpc, now, undefined)),
+    buildPhotoPairs(buildPatientReportModel(rpc, now, undefined), rpc.meta.patient_id),
     loadReportBrand(),
   ]);
   const model = buildPatientReportModel(rpc, now, activity);

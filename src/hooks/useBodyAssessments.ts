@@ -9,11 +9,18 @@ import {
   getBodyAssessments,
   getPatientDocuments,
   getProgressPhotosWithUrls,
+  getDeletedProgressPhotos,
+  deleteProgressPhoto,
+  replaceProgressPhotoFile,
+  restoreProgressPhoto,
+  setProgressPhotoCrop,
+  setProgressPhotoDate,
   setProgressPhotoPose,
   uploadProgressPhotoForPatient,
   type UploadPatientPhotoInput,
 } from "@/lib/api/assessments";
 import type { PhotoPose } from "@/lib/domain/photoPose";
+import type { Crop } from "@/lib/domain/photoFrame";
 import { getPendingWeights, getWeightSeries, reviewWeightLog } from "@/lib/api/weight";
 import { summarizeWeight } from "@/lib/domain/bodyMetrics";
 import { qk } from "@/lib/queryKeys";
@@ -79,6 +86,24 @@ export const useSetProgressPhotoPose = (patientId: string) => {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.progressPhotos(patientId) }),
   });
 };
+
+const deletedPhotosKey = (patientId: string) => [...qk.progressPhotos(patientId), "deleted"] as const;
+
+export const useDeletedProgressPhotos = (patientId: string) =>
+  useQuery({ queryKey: deletedPhotosKey(patientId), queryFn: () => getDeletedProgressPhotos(patientId), enabled: Boolean(patientId), retry: false });
+
+/** Enquadrar, trocar arquivo, mudar data, apagar e restaurar. A chave das fotos cobre também a lixeira. */
+export function useProgressPhotoActions(patientId: string) {
+  const qc = useQueryClient();
+  const onSuccess = () => qc.invalidateQueries({ queryKey: qk.progressPhotos(patientId) });
+  return {
+    crop: useMutation({ mutationFn: (v: { photoId: string; crop: Crop | null }) => setProgressPhotoCrop(v.photoId, v.crop), onSuccess }),
+    date: useMutation({ mutationFn: (v: { photoId: string; takenOn: string }) => setProgressPhotoDate(v.photoId, v.takenOn), onSuccess }),
+    replace: useMutation({ mutationFn: (v: { photoId: string; file: File }) => replaceProgressPhotoFile(patientId, v.photoId, v.file), onSuccess }),
+    remove: useMutation({ mutationFn: (photoId: string) => deleteProgressPhoto(photoId), onSuccess }),
+    restore: useMutation({ mutationFn: (photoId: string) => restoreProgressPhoto(photoId), onSuccess }),
+  };
+}
 
 const invalidateBody = (qc: ReturnType<typeof useQueryClient>, patientId: string) =>
   Promise.all([

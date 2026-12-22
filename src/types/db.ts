@@ -140,6 +140,8 @@ export interface NutritionPlan {
   title: string;
   status: string;
   created_at: string;
+  /** Quadro #3428: nome de quem gravou a versão atual (plano alimentar). */
+  saved_by_name?: string | null;
 }
 
 export interface Meal {
@@ -183,6 +185,10 @@ export interface ProgressPhoto {
   pose?: "front" | "side" | "back" | null;
   /** WP-PHOTOS-A: quem enviou quando foi o profissional (null = paciente, pelo app). */
   uploaded_by_profile_id?: string | null;
+  /** Quadro #3428: enquadramento (nulos = foto inteira). */
+  crop_x?: number | null;
+  crop_y?: number | null;
+  crop_zoom?: number | null;
 }
 
 // Suplemento do paciente (tabela `supplements`, criada pela S3 do app). AUTORIA do profissional:

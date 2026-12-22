@@ -1,4 +1,5 @@
 import { compressImageForPdf, shrinkLogoForPdf } from "./dataRules";
+import { sourceRect, type Crop } from "@/lib/domain/photoFrame";
 
 /**
  * Converte uma URL de imagem em data URI para embutir no PDF. Desde WP-STORAGE P2 recebe a
@@ -50,7 +51,26 @@ async function fetchBlob(url: string): Promise<Blob | null> {
   return null;
 }
 
-export async function urlToDataUri(url: string | null | undefined, opts: { compress?: boolean } = {}): Promise<string | null> {
+/** Recorta a foto no enquadramento guardado (só a cópia do PDF; o arquivo não muda). Sem canvas, vai a foto inteira. */
+export async function cropImage(blob: Blob, crop: Crop): Promise<Blob> {
+  try {
+    if (typeof document === "undefined" || typeof createImageBitmap !== "function") return blob;
+    const bmp = await createImageBitmap(blob);
+    const r = sourceRect(crop, bmp.width, bmp.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = r.sw;
+    canvas.height = r.sh;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return blob;
+    ctx.drawImage(bmp, r.sx, r.sy, r.sw, r.sh, 0, 0, r.sw, r.sh);
+    bmp.close?.();
+    return (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85))) ?? blob;
+  } catch {
+    return blob;
+  }
+}
+
+export async function urlToDataUri(url: string | null | undefined, opts: { compress?: boolean; crop?: Crop | null } = {}): Promise<string | null> {
   if (!url) return null;
   if (url.startsWith("data:")) return url;
   try {
@@ -65,6 +85,7 @@ export async function urlToDataUri(url: string | null | undefined, opts: { compr
         blob = original;
       }
     } else blob = await shrinkLogoForPdf(original);
+    if (opts.crop) blob = await cropImage(blob, opts.crop);
     return await blobToDataUri(blob);
   } catch {
     return null;
