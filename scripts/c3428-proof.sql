@@ -123,7 +123,8 @@ begin
      and (select name = 'Desjejum' and code = 'B1' and options->0->>'code' = 'B3' and options->0->>'name' = 'Tapioca' from public.meals where id = cafe) and (select count(*) from public.meals where nutrition_plan_id = pl) = 2);
   perform pg_temp.chk('P4 marcações do paciente preservadas e a opção acompanha', (select count(*) from public.meal_logs where meal_id = cafe) = 2
      and (select option_index is null from public.meal_logs where meal_id = cafe and consumed_on = d) and (select option_index = 2 from public.meal_logs where meal_id = cafe and consumed_on = d - 1));
-  perform pg_temp.chk('P5 itens calculados acompanham a opção', (select string_agg(option_index || ':' || name, ',' order by option_index) from public.meal_option_items where meal_id = cafe) = '1:Banana,2:Tapioca');
+  -- #3428 C07: opção com o texto trocado (Banana 100 → 120 g) não herda os números velhos; a que não mudou acompanha
+  perform pg_temp.chk('P5 itens calculados acompanham a opção que não mudou', (select string_agg(option_index || ':' || name, ',' order by option_index) from public.meal_option_items where meal_id = cafe) in ('2:Tapioca', case when not exists (select 1 from information_schema.columns where table_name = 'meals' and column_name = 'kind') then '1:Banana,2:Tapioca' end));
   perform pg_temp.chk('P6 meta do simulador fica', (select target_kcal = 1800 and title = 'Plano 2' and saved_by_name = 'Nutri A' from public.nutrition_plans where id = pl));
   select id into v1 from public.nutrition_plan_versions where patient_id = e1 and version = 1;
   perform pg_temp.chk('P7 versão 1 guardada: título, autor, data e cópia completa', (select title = 'Plano 1' and saved_by_name = 'Nutri A' and saved_at = stamp and jsonb_array_length(snapshot->'meals') = 2

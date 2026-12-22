@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,54 +14,35 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TemplateBar } from "./dietLibrary/TemplateBar";
+import { MealFields, badKcal } from "./planEditor/MealFields";
+import { usePlanCalc } from "./planEditor/usePlanCalc";
+import {
+  caloriesText, emptyComplement, emptyMeal, fromExisting, fromTemplate, mealItems, placeNewMeals, toKcal, toMealInput,
+  type MealForm, type PlanForm,
+} from "./planEditor/model";
+import { addTotals, linesOf, macrosText, missingNote, totalsOf } from "@/lib/domain/planNutrition";
 import { useSaveNutritionPlan } from "@/hooks/usePlanMutations";
 import { useDisciplinePermissions } from "@/hooks/useDisciplines";
 import { DISCIPLINE_REASON, isDisciplineDenied, writeDeniedMessage } from "@/lib/domain/disciplines";
 import { captureException } from "@/lib/observability/sentry";
-import type { MealInput, SaveNutritionPlanInput } from "@/lib/api/planMutations";
-import { MAX_ALTERNATIVES, kcalWarning, parseOptions } from "@/lib/domain/mealOptions";
+import type { SaveNutritionPlanInput } from "@/lib/api/planMutations";
 import { AiDraftBanner } from "./AiDraftBanner";
 import { nutritionFormFromPayload, type AiPlanDraft } from "@/lib/domain/planDraft";
 import type { NutritionPlanFull, PatientDetail } from "@/types/db";
 
-interface OptionForm {
-  items: string;
-  calories: string;
-  /** Posição desta opção no plano gravado (2..6); os itens calculados e as marcações a acompanham. */
-  source?: number;
-}
-interface MealForm {
-  /** Id da refeição no plano gravado: mantê-lo preserva as marcações "Comi esta" do paciente. */
-  id?: string;
-  time: string;
-  name: string;
-  items: string;
-  calories: string;
-  options: OptionForm[];
-}
-interface PlanForm {
-  title: string;
-  meals: MealForm[];
-}
+export { toKcal, placeNewMeals };
 
-const emptyMeal = (): MealForm => ({ time: "", name: "", items: "", calories: "", options: [] });
-
-function fromExisting(plan: NutritionPlanFull | null): PlanForm {
-  if (!plan) return { title: "", meals: [emptyMeal()] };
+const initialForm = (existing: NutritionPlanFull | null, draft: AiPlanDraft | null | undefined): PlanForm => {
+  if (!draft || draft.payload.kind !== "dieta") return fromExisting(existing);
+  const f = nutritionFormFromPayload(draft.payload);
   return {
-    title: plan.title,
-    meals: plan.meals.length
-      ? plan.meals.map((m) => ({
-          id: m.id,
-          time: m.time ?? "",
-          name: m.name ?? "",
-          items: (m.items ?? []).join("\n"),
-          calories: m.calories?.toString() ?? "",
-          options: parseOptions(m.options).map((o, k) => ({ items: o.items.join("\n"), calories: o.calories?.toString() ?? "", source: k + 2 })),
-        }))
-      : [emptyMeal()],
+    title: f.title,
+    notes: existing?.notes ?? "",
+    // o número já vem calculado pela base no servidor; vale enquanto os itens forem os mesmos
+    meals: f.meals.map((m) => ({ ...emptyMeal(), time: m.time, name: m.name, items: m.items, orig: { items: m.items, calories: m.calories }, options: m.options.map((o) => ({ items: o.items, calories: null, orig: { items: o.items, calories: o.calories } })) })),
   };
-}
+};
 
 interface Props {
   patient: PatientDetail;
@@ -72,53 +53,13 @@ interface Props {
   draft?: AiPlanDraft | null;
   /** Chamado depois de salvar o plano com sucesso a partir do rascunho. */
   onDraftSaved?: (draft: AiPlanDraft) => void;
+  /** Formulário já conferido (texto livre): abre preenchido e só grava quando o profissional salva. */
+  prefill?: PlanForm | null;
+  onSaved?: () => void;
 }
 
-/** "450,5" → 451; "1.600" e "1.600,4" → 1600 (ponto de milhar). Não depende do idioma do navegador, que lia "450,5" como 4505. */
-export function toKcal(v: string): number | null {
-  const t = v.replace(/\s|kcal/gi, "");
-  if (!t) return null;
-  const n = Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(",", "."));
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
-}
-/** Ao sair do campo mostra o número que será gravado; o que não é número fica à vista para corrigir. */
-const kcalText = (v: string) => toKcal(v)?.toString() ?? v.trim();
-const badKcal = (v: string) => Boolean(v.trim()) && toKcal(v) === null;
-const linesOf = (text: string) => text.split("\n").map((s) => s.trim()).filter(Boolean);
-
-function mealInput(m: MealForm): MealInput {
-  const options = m.options.map((o) => ({ items: linesOf(o.items), calories: toKcal(o.calories), source: o.source })).filter((o) => o.items.length > 0);
-  return {
-    ...(m.id ? { id: m.id, optionSources: [1, ...options.map((o) => o.source ?? null)] } : {}),
-    time: m.time.trim() || null,
-    name: m.name.trim() || null,
-    items: linesOf(m.items),
-    calories: toKcal(m.calories),
-    options: options.map(({ items, calories }) => ({ items, calories })),
-  };
-}
-
-const minutesOf = (t: string): number | null => {
-  const m = /^(\d{1,2})(?::|h)(\d{2})?/i.exec(t.trim());
-  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : null;
-};
-
-/** Refeição nova com horário entra no lugar certo do dia (almoço antes do jantar); as que já existiam mantêm a ordem do profissional. */
-export function placeNewMeals<T extends { id?: string | null; time: string }>(meals: T[]): T[] {
-  if (!meals.some((m) => m.id)) return meals;
-  const out = meals.filter((m) => m.id || minutesOf(m.time) === null);
-  for (const m of meals.filter((x) => !x.id && minutesOf(x.time) !== null)) {
-    const at = out.findIndex((x) => (minutesOf(x.time) ?? -1) > (minutesOf(m.time) as number));
-    out.splice(at < 0 ? out.length : at, 0, m);
-  }
-  return out;
-}
-
-const initialForm = (existing: NutritionPlanFull | null, draft: AiPlanDraft | null | undefined): PlanForm =>
-  draft && draft.payload.kind === "dieta" ? nutritionFormFromPayload(draft.payload) : fromExisting(existing);
-
-export function NutritionPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved }: Props) {
-  const [form, setForm] = useState<PlanForm>(() => initialForm(existing, draft));
+export function NutritionPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved, prefill, onSaved }: Props) {
+  const [form, setForm] = useState<PlanForm>(() => prefill ?? initialForm(existing, draft));
   const [error, setError] = useState<string | null>(null);
   const save = useSaveNutritionPlan(patient.id);
   const { perms } = useDisciplinePermissions();
@@ -137,20 +78,27 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
     if (seededFor.current === key) return;
     seededFor.current = key;
     expectedAt.current = existing?.created_at ?? null;
-    setForm(initialForm(existing, draft));
+    setForm(prefill ?? initialForm(existing, draft));
     setError(null);
     setRemovedSaved(false);
-  }, [open, existing, draft]);
+  }, [open, existing, draft, prefill]);
+
+  const texts = form.meals.flatMap((m) => [m.items, ...m.options.map((o) => o.items)]);
+  const calc = usePlanCalc(open, texts, form.meals.flatMap((m) => (m.id ? [m.id] : [])));
+  const src = { cache: calc.cache, stored: calc.stored };
+  const [preparing, setPreparing] = useState(false);
+  const saving = preparing || save.isPending;
+  // dia = opção 1 de cada refeição + complemento
+  const dayParts = form.meals.map((m) => ({ totals: totalsOf(mealItems(m, src)), meal: m })).filter((p) => linesOf(p.meal.items).length > 0);
+  const day = addTotals(dayParts.map((p) => p.totals));
+  const dayKcal = dayParts.reduce((a, p) => a + (toKcal(caloriesText(p.meal, p.totals)) ?? Math.round(p.totals.kcal)), 0);
+  const dayPartial = dayParts.some((p) => toKcal(caloriesText(p.meal, p.totals)) === null);
 
   function patchMeal(i: number, patch: Partial<MealForm>) {
     setForm((f) => ({ ...f, meals: f.meals.map((m, idx) => (idx === i ? { ...m, ...patch } : m)) }));
   }
 
-  function patchOption(i: number, j: number, patch: Partial<OptionForm>) {
-    patchMeal(i, { options: form.meals[i].options.map((o, k) => (k === j ? { ...o, ...patch } : o)) });
-  }
-
-  function handleSave() {
+  async function handleSave() {
     if (!canEdit) {
       setError(DISCIPLINE_REASON.nutrition);
       return;
@@ -159,26 +107,39 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
       setError("Dê um título ao plano.");
       return;
     }
-    const meals = placeNewMeals(form.meals.filter((m) => m.name.trim() || m.items.trim()));
+    const meals = placeNewMeals(form.meals.filter((m) => linesOf(m.items).length > 0 || (!m.complement && m.name.trim())));
     if (meals.length === 0) {
       setError("Adicione ao menos uma refeição.");
       return;
     }
-    const bad = meals.find((m) => badKcal(m.calories) || m.options.some((o) => badKcal(o.calories)));
+    const bad = meals.find((m) => badKcal(m.calories ?? "") || m.options.some((o) => badKcal(o.calories ?? "")));
     if (bad) {
       setError(`Confira as calorias de "${bad.name.trim() || "refeição sem nome"}": use só o número, por exemplo 450.`);
       return;
     }
+    setError(null);
+    setPreparing(true);
+    // o que ainda não foi calculado é calculado antes de gravar; sem a calculadora, o item vai "sem dado"
+    // limite de 3 s: salvar não pode ficar preso numa calculadora lenta
+    const late = new Promise<null>((done) => setTimeout(() => done(null), 3000));
+    const [, stored] = await Promise.all([
+      Promise.race([calc.ensure(meals.flatMap((m) => [m.items, ...m.options.map((o) => o.items)])), late]),
+      Promise.race([calc.loadStored(), late]),
+    ]);
+    setPreparing(false);
     const input: SaveNutritionPlanInput = {
       patientId: patient.id,
       professionalId: patient.professionals[0]?.id ?? null,
       title: form.title.trim(),
-      meals: meals.map(mealInput),
+      notes: form.notes.trim(),
+      // sem a leitura dos itens gravados, a RPC mantém os das opções que não mudaram
+      meals: meals.map((m) => toMealInput(m, { cache: calc.cache, stored }, stored !== null)),
       expectedAt: expectedAt.current,
     };
     save.mutate(input, {
       onSuccess: () => {
         if (draft) onDraftSaved?.(draft);
+        onSaved?.();
         onOpenChange(false);
       },
       onError: (err) => {
@@ -218,103 +179,53 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
             />
           </div>
 
-          {form.meals.map((m, i) => (
-            <div key={m.id ?? `new-${i}`} className="space-y-3 rounded-lg border p-4">
-              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                <Input
-                  className="w-24"
-                  value={m.time}
-                  onChange={(e) => patchMeal(i, { time: e.target.value })}
-                  placeholder="07:00"
-                  aria-label="Horário"
-                />
-                <Input
-                  className="order-first min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1"
-                  value={m.name}
-                  onChange={(e) => patchMeal(i, { name: e.target.value })}
-                  placeholder="Nome da refeição (ex.: Café da manhã)"
-                  aria-label="Nome da refeição"
-                />
-                <Input
-                  inputMode="decimal"
-                  className="w-28"
-                  value={m.calories}
-                  aria-invalid={badKcal(m.calories) || undefined}
-                  onBlur={(e) => patchMeal(i, { calories: kcalText(e.target.value) })}
-                  onChange={(e) => patchMeal(i, { calories: e.target.value })}
-                  placeholder="kcal"
-                  aria-label="Calorias"
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 text-muted-foreground hover:text-destructive"
-                  aria-label="Remover refeição"
-                  disabled={form.meals.length === 1}
-                  onClick={() => {
-                    if (m.id) setRemovedSaved(true);
-                    setForm((f) => ({ ...f, meals: f.meals.filter((_, idx) => idx !== i) }));
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-              <Textarea
-                value={m.items}
-                onChange={(e) => patchMeal(i, { items: e.target.value })}
-                placeholder={"Itens (um por linha)\n2 ovos\n1 fatia de pão integral"}
-                aria-label="Itens da refeição"
-              />
+          <TemplateBar
+            title={form.title.trim()}
+            meals={() => form.meals.filter((m) => linesOf(m.items).length > 0).map((m) => toMealInput(m, src, false))}
+            onUse={(t) => { setRemovedSaved(form.meals.some((m) => m.id)); setForm((f) => fromTemplate(t, f.notes)); }}
+          />
 
-              {m.options.map((o, j) => {
-                const warn = kcalWarning(toKcal(m.calories), toKcal(o.calories));
-                return (
-                  <div key={j} className="space-y-2 rounded-md border border-dashed p-3" data-testid="meal-option">
-                    <div className="flex items-center gap-2">
-                      <span className="shrink-0 text-xs font-semibold text-muted-foreground">Opção {j + 2}</span>
-                      <Input
-                        inputMode="decimal"
-                        className="w-28"
-                        value={o.calories}
-                        aria-invalid={badKcal(o.calories) || undefined}
-                        onBlur={(e) => patchOption(i, j, { calories: kcalText(e.target.value) })}
-                        onChange={(e) => patchOption(i, j, { calories: e.target.value })}
-                        placeholder="kcal"
-                        aria-label={`Calorias da opção ${j + 2}`}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="ml-auto shrink-0 text-muted-foreground hover:text-destructive"
-                        aria-label={`Remover opção ${j + 2}`}
-                        onClick={() => patchMeal(i, { options: m.options.filter((_, k) => k !== j) })}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <Textarea
-                      value={o.items}
-                      onChange={(e) => patchOption(i, j, { items: e.target.value })}
-                      placeholder={"Itens da opção (um por linha)"}
-                      aria-label={`Itens da opção ${j + 2}`}
-                    />
-                    {warn ? <p className="text-xs text-diet" role="note">{warn}</p> : null}
-                  </div>
-                );
-              })}
-              {m.options.length < MAX_ALTERNATIVES ? (
-                <Button variant="ghost" size="sm" className="h-10 sm:h-9" onClick={() => patchMeal(i, { options: [...m.options, { items: "", calories: "" }] })}>
-                  <Plus className="h-4 w-4" />
-                  Adicionar opção de troca
-                </Button>
-              ) : null}
-            </div>
+          {form.meals.map((m, i) => (
+            <MealFields
+              key={m.id ?? `new-${i}`}
+              meal={m}
+              src={src}
+              canRemove={form.meals.length > 1}
+              onChange={(patch) => patchMeal(i, patch)}
+              onRemove={() => {
+                if (m.id) setRemovedSaved(true);
+                setForm((f) => ({ ...f, meals: f.meals.filter((_, idx) => idx !== i) }));
+              }}
+            />
           ))}
 
-          <Button variant="outline" onClick={() => setForm((f) => ({ ...f, meals: [...f.meals, emptyMeal()] }))}>
-            <Plus className="h-4 w-4" />
-            Adicionar refeição
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setForm((f) => ({ ...f, meals: [...f.meals, emptyMeal()] }))}>
+              <Plus className="h-4 w-4" />
+              Adicionar refeição
+            </Button>
+            {form.meals.some((m) => m.complement) ? null : (
+              <Button variant="outline" onClick={() => setForm((f) => ({ ...f, meals: [...f.meals, emptyComplement()] }))}>
+                <Plus className="h-4 w-4" />
+                Complemento diário
+              </Button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="np-notes">Observações do plano (o paciente lê)</Label>
+            <Textarea id="np-notes" value={form.notes} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+          </div>
+
+          {day.items > 0 ? (
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm" data-testid="plan-day-total">
+              <p className="font-semibold text-foreground">Total do dia: {dayKcal.toLocaleString("pt-BR")} kcal{dayPartial ? " (parcial)" : ""}</p>
+              <p className="text-muted-foreground">{macrosText(day)}</p>
+              {missingNote(day) ? <p className="break-words text-xs text-warning-foreground dark:text-warning">{missingNote(day)}</p> : null}
+              <p className="text-xs text-muted-foreground">Soma a opção 1 de cada refeição e o complemento.</p>
+            </div>
+          ) : null}
+          {calc.failed ? <p role="status" className="text-sm text-muted-foreground">Não consegui calcular agora. Os itens ficam sem dado; você pode digitar as calorias.</p> : null}
 
           {removedSaved ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -335,12 +246,12 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
         </DialogBody>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={save.isPending}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={handleSave} disabled={!canEdit || save.isPending} aria-busy={save.isPending}>
-            {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            {save.isPending ? "Salvando…" : draft ? "Publicar plano" : "Salvar plano"}
+          <Button onClick={() => void handleSave()} disabled={!canEdit || saving} aria-busy={saving}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {saving ? "Salvando…" : draft ? "Publicar plano" : "Salvar plano"}
           </Button>
         </DialogFooter>
       </DialogContent>

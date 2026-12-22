@@ -1,6 +1,6 @@
 import { parseOptions, optionLabel } from "@/lib/domain/mealOptions";
 import { lazy, Suspense, useState } from "react";
-import { FileText, History, Pencil, Plus, Send, Utensils } from "lucide-react";
+import { BookOpen, FileText, History, Pencil, Plus, Send, Type, Utensils } from "lucide-react";
 
 import { AiFirstDraftSection } from "./AiFirstDraftSection";
 import { AsyncSection } from "./AsyncSection";
@@ -9,6 +9,8 @@ import { FoodDiaryCard } from "./FoodDiaryCard";
 import { GatedAction } from "./GatedAction";
 import { NutritionHistoryDialog } from "./NutritionHistoryDialog";
 import { NutritionPlanEditor } from "./NutritionPlanEditor";
+import { MyFoodsDialog } from "./dietLibrary/MyFoodsDialog";
+import { TextDietSection } from "./TextDietSection";
 import { NutritionSimulatorCard } from "./NutritionSimulatorCard";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
@@ -32,6 +34,8 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [history, setHistory] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [myFoods, setMyFoods] = useState(false);
   const [sentNotice, showSentNotice] = useSentNotice();
   const { perms } = useDisciplinePermissions();
   const { data: professional } = useCurrentProfessional();
@@ -56,9 +60,28 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
       <div className="mb-4">
         <DocImportSection patient={patient} kind="dieta" />
       </div>
-      <div className="mb-4">
+      {/* três modos de montar: com IA, manual e texto livre (Quadro #3428, C07) */}
+      <div className="mb-4 space-y-3">
         <AiFirstDraftSection patient={patient} kind="dieta" existing={data ?? null} />
+        {canEdit ? (
+          <div className="flex flex-wrap gap-2" data-testid="plan-modes">
+            <Button variant="outline" className="h-10" onClick={() => setEditing(true)}>
+              <Pencil className="h-4 w-4" aria-hidden />
+              Montar manualmente
+            </Button>
+            <Button variant="outline" className="h-10" aria-pressed={writing} onClick={() => setWriting((v) => !v)}>
+              <Type className="h-4 w-4" aria-hidden />
+              Escrever em texto livre
+            </Button>
+            <Button variant="ghost" className="h-10" onClick={() => setMyFoods(true)}>
+              <BookOpen className="h-4 w-4" aria-hidden />
+              Meus alimentos
+            </Button>
+          </div>
+        ) : null}
+        <TextDietSection patient={patient} existing={data ?? null} open={writing && canEdit} onClose={() => setWriting(false)} />
       </div>
+      {myFoods ? <MyFoodsDialog open={myFoods} onOpenChange={setMyFoods} /> : null}
       <AsyncSection
         isLoading={isLoading}
         isError={isError}
@@ -140,6 +163,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
               </ul>
             </div>
           ) : null}
+          {data.notes ? <p className="whitespace-pre-line break-words rounded-md border px-3 py-2 text-sm text-muted-foreground" data-testid="plan-notes">{data.notes}</p> : null}
           <div className="space-y-3">
             {data.meals.map((meal) => (
               <Card key={meal.id}>
@@ -152,6 +176,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                         </span>
                       ) : null}
                       <h3 className="font-medium text-foreground">{meal.name ?? "Refeição"}</h3>
+                      {meal.kind === "complemento" ? <span className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">Sem horário</span> : null}
                     </div>
                     {meal.items && meal.items.length > 0 && parseOptions(meal.options).length > 0 ? (
                       <p className="mt-2 text-xs font-medium text-foreground">{optionLabel(1, (meal as { code?: string | null }).code, (meal as { dish?: string | null }).dish)}</p>
@@ -177,6 +202,7 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                         </div>
                       </>
                     ) : null}
+                    {meal.notes ? <p className="mt-2 whitespace-pre-line break-words text-xs text-muted-foreground" data-testid="meal-notes">Observação: {meal.notes}</p> : null}
                   </div>
                   {meal.calories != null ? (
                     <span className="shrink-0 text-sm font-medium text-foreground">{formatNumber(Number(meal.calories), 1)} kcal</span>

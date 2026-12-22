@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const m = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock("@/lib/api/foodCalc", () => ({ calcFoods: async (items: unknown[]) => ({ items: items.map(() => undefined) }) }));
+vi.mock("@/lib/api/planItems", () => ({ getStoredItems: async () => ({}) }));
 vi.mock("@/hooks/usePlanMutations", () => ({ useSaveNutritionPlan: () => ({ mutate: m.mutate, isPending: false }) }));
 vi.mock("@/hooks/useDisciplines", () => ({ useDisciplinePermissions: () => ({ perms: { canEditNutrition: true } }) }));
 vi.mock("@/lib/observability/sentry", () => ({ captureException: vi.fn() }));

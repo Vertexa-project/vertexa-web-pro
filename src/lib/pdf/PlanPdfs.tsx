@@ -232,11 +232,14 @@ export interface NutritionPdfMeal {
   items: string[];
   calories: number | null;
   options: Array<{ items: string[]; calories: number | null }>;
+  notes?: string | null;
+  complement?: boolean;
 }
 
 const kcalRange = (r: { min: number; max: number } | null): string => (r ? (Math.round(r.min) === Math.round(r.max) ? `${formatNumber(r.min, 0)} kcal` : `${formatNumber(r.min, 0)} a ${formatNumber(r.max, 0)} kcal`) : "");
 
-export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; title: string; meals: NutritionPdfMeal[] }) {
+export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfContext; title: string; meals: NutritionPdfMeal[]; notes?: string | null }) {
+  const timed = meals.filter((m) => !m.complement).length;
   const energy = planEnergy(meals);
   const range = mealEnergyRange(meals);
   const codes = optionCodes(meals.map((m) => m.name));
@@ -259,7 +262,7 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
         identity={[
           { label: "Profissional", value: ctx.professionalName ?? "" },
           { label: "Clínica", value: ctx.clinicName },
-          { label: "Refeições", value: meals.length > 0 ? `${meals.length} por dia` : "" },
+          { label: "Refeições", value: timed > 0 ? `${timed} por dia` : "" },
           { label: "Emitido em", value: emitted },
         ]}
         clinicName={ctx.clinicName}
@@ -269,7 +272,7 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
         heroNode={
           <Hero
             variant="plain"
-            chip={`Plano alimentar · ${meals.length} ${meals.length === 1 ? "refeição" : "refeições"}`}
+            chip={`Plano alimentar · ${timed} ${timed === 1 ? "refeição" : "refeições"}`}
             title={ctx.patientName}
             subtitle={hasOptions ? `${title}. Escolha uma opção por refeição. As opções de cada refeição são equivalentes, então dá para variar sem sair do plano.` : `${title}. Siga as refeições do plano nos horários indicados.`}
             side={
@@ -291,6 +294,11 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
         }
       >
         {meals.length === 0 ? <EmptyState text="Plano sem refeições." /> : null}
+        {notes?.trim() ? (
+          <View style={{ marginTop: SP.md }}>
+            <Note>{`Observações: ${notes.trim()}`}</Note>
+          </View>
+        ) : null}
         {meals.length > 0 ? (
           <View style={{ marginTop: SP.lg }}>
             <Mosaic cols={3}>
@@ -301,7 +309,7 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
                 </Panel>
               ) : null}
               <Panel tone="gray" label="Refeições">
-                <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, marginTop: 4 })}>{String(meals.length)}</Text>
+                <Text style={L({ fontFamily: FONT.body, fontWeight: 300, fontSize: 26, marginTop: 4 })}>{String(timed)}</Text>
                 {hasOptions ? <Text style={L({ fontSize: 7.8, color: TOKENS.muted })}>{`${optionCount} opções no total`}</Text> : null}
               </Panel>
             </Mosaic>
@@ -369,6 +377,7 @@ export function NutritionPlanPdf({ ctx, title, meals }: { ctx: PlanPdfContext; t
                         {o.calories != null && o.calories > 0 ? <Text style={L({ width: 60, textAlign: "right", fontFamily: FONT.mono, fontSize: 8 })}>{`${formatNumber(o.calories, 0)} kcal`}</Text> : null}
                       </View>
                     ))}
+                    {m.notes?.trim() ? <Text style={L({ fontSize: 7.8, color: TOKENS.muted, marginTop: 4 })}>{`Observação: ${m.notes.trim()}`}</Text> : null}
                   </WhitePanel>
                 </View>
               );

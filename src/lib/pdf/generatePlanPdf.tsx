@@ -77,7 +77,7 @@ export function workoutDays(plan: WorkoutPlanFull): WorkoutPdfDay[] {
 }
 
 export function nutritionMeals(plan: NutritionPlanFull): NutritionPdfMeal[] {
-  return plan.meals.map((m) => ({ time: m.time, name: m.name, items: m.items ?? [], calories: m.calories, options: m.options ?? [] }));
+  return plan.meals.map((m) => ({ time: m.time, name: m.name, items: m.items ?? [], calories: m.calories, options: m.options ?? [], notes: m.notes ?? null, complement: m.kind === "complemento" }));
 }
 
 export async function buildWorkoutPdf(plan: WorkoutPlanFull, i: PlanPdfInput): Promise<Blob> {
@@ -89,5 +89,5 @@ export async function buildWorkoutPdf(plan: WorkoutPlanFull, i: PlanPdfInput): P
 export async function buildNutritionPdf(plan: NutritionPlanFull, i: PlanPdfInput): Promise<Blob> {
   const ctx = await loadContext(i);
   registerReportFonts();
-  return pdf(<NutritionPlanPdf ctx={ctx} title={plan.title} meals={nutritionMeals(plan)} />).toBlob();
+  return pdf(<NutritionPlanPdf ctx={ctx} title={plan.title} meals={nutritionMeals(plan)} notes={plan.notes} />).toBlob();
 }

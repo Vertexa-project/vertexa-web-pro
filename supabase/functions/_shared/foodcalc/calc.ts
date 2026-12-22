@@ -9,6 +9,8 @@ export const BAND = 0.12;
 export interface CatalogFood {
   id: string; name: string; taco_name: string | null; source: string;
   kcal_100: number | null; protein_100: number | null; carb_100: number | null; fat_100: number | null;
+  /** Fibra por 100 g (TACO); ausente/nula = sem dado, nunca zero. */
+  fiber_100?: number | null;
   grams_per_unit: number | null; household_default: string | null; base_unit?: string | null;
 }
 export interface AliasRow { food_id: string; alias_norm: string }
@@ -41,6 +43,8 @@ export function buildIndex(ctx: CalcContext): Index {
   }
   const alias = new Map<string, string>();
   for (const a of ctx.aliases) if (byId.has(a.food_id)) alias.set(wordsKey(a.alias_norm), a.food_id);
+  // alimento da própria clínica (rótulo / Meus alimentos) vence o nome igual da base padrão
+  for (const f of ctx.foods) if (f.source === "rotulo") alias.set(wordsKey(f.name), f.id);
   const unitsBy = new Map<string, number>();
   for (const u of ctx.units) unitsBy.set(`${u.food_id ?? "*"}|${u.unit_norm}`, Number(u.grams));
   return { byId, alias, names, toks, unitsBy, foods: ctx.foods };
@@ -66,7 +70,8 @@ export function gramsFor(ix: Index, food: CatalogFood, qty: number, unit: UnitKe
   const w = weightGrams(u, qty);
   // ml e l viram "gramas por unidade" (1 e 1000) para o simulador, que só converte unidade por grams_per_unit
   if (w != null) return { grams: w, perUnit: u === "ml" ? 1 : u === "l" ? 1000 : null };
-  const per = ix.unitsBy.get(`${food.id}|${u}`) ?? householdGrams(food.household_default, u) ?? ix.unitsBy.get(`*|${u}`) ?? null;
+  const own = food.source === "rotulo" && u === "un" ? num(food.grams_per_unit) : null;
+  const per = ix.unitsBy.get(`${food.id}|${u}`) ?? householdGrams(food.household_default, u) ?? own ?? ix.unitsBy.get(`*|${u}`) ?? null;
   return per != null && per > 0 ? { grams: qty * per, perUnit: per } : { grams: null, perUnit: null };
 }
 
@@ -75,9 +80,12 @@ export interface CalcItemOut {
   name: string; food_id: string | null; food_name: string | null; grams: number | null; grams_per_unit: number | null;
   kcal_100g: number | null; protein_100g: number | null; carb_100g: number | null; fat_100g: number | null;
   kcal: number | null; protein_g: number | null; carb_g: number | null; fat_g: number | null; matched: boolean;
+  /** Nulos = a fonte não traz fibra para o alimento. */
+  fiber_100g?: number | null; fiber_g?: number | null;
 }
 export interface CalcOut {
   items: CalcItemOut[]; kcal: number; protein_g: number; carb_g: number; fat_g: number; unmatched: number;
+  fiber_g?: number; fiber_missing?: number;
   kcal_min?: number; kcal_max?: number;
 }
 
@@ -85,13 +93,14 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function calcItem(ix: Index, it: CalcItemIn): CalcItemOut {
   const food = findFood(ix, it.name, it.food_id);
-  const none: CalcItemOut = { name: it.name, food_id: food?.id ?? null, food_name: food?.name ?? null, grams: null, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, kcal: null, protein_g: null, carb_g: null, fat_g: null, matched: false };
+  const none: CalcItemOut = { name: it.name, food_id: food?.id ?? null, food_name: food?.name ?? null, grams: null, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, kcal: null, protein_g: null, carb_g: null, fat_g: null, fiber_100g: null, fiber_g: null, matched: false };
   if (!food) return none;
   const k100 = num(food.kcal_100);
   // macros ausentes na base (óleos, azeite) valem 0 quando há kcal; sem kcal o alimento não calcula
   const p100 = num(food.protein_100) ?? 0, c100 = num(food.carb_100) ?? 0, f100 = num(food.fat_100) ?? 0;
   if (k100 == null) return none;
-  const base = { ...none, kcal_100g: k100, protein_100g: p100, carb_100g: c100, fat_100g: f100 };
+  const fib = num(food.fiber_100);
+  const base = { ...none, kcal_100g: k100, protein_100g: p100, carb_100g: c100, fat_100g: f100, fiber_100g: fib };
   if (it.qty == null || !(it.qty > 0)) return base;
   const unit = parseUnit(it.unit);
   if (it.unit && it.unit.trim() && !unit) return base; // unidade que não conhecemos: não chuta gramas
@@ -99,14 +108,18 @@ export function calcItem(ix: Index, it: CalcItemIn): CalcItemOut {
   if (grams == null) return { ...base, grams_per_unit: null };
   return {
     ...base, grams: r1(grams), grams_per_unit: perUnit != null ? r1(perUnit) : null,
-    kcal: r1((grams * k100) / 100), protein_g: r1((grams * p100) / 100), carb_g: r1((grams * c100) / 100), fat_g: r1((grams * f100) / 100), matched: true,
+    kcal: r1((grams * k100) / 100), protein_g: r1((grams * p100) / 100), carb_g: r1((grams * c100) / 100), fat_g: r1((grams * f100) / 100), fiber_g: fib == null ? null : r1((grams * fib) / 100), matched: true,
   };
 }
 
-export function sumItems(items: Array<Pick<CalcItemOut, "kcal" | "protein_g" | "carb_g" | "fat_g" | "matched">>): { kcal: number; protein_g: number; carb_g: number; fat_g: number } {
-  const s = { kcal: 0, protein_g: 0, carb_g: 0, fat_g: 0 };
-  for (const i of items) if (i.matched) { s.kcal += i.kcal ?? 0; s.protein_g += i.protein_g ?? 0; s.carb_g += i.carb_g ?? 0; s.fat_g += i.fat_g ?? 0; }
-  return { kcal: Math.round(s.kcal), protein_g: r1(s.protein_g), carb_g: r1(s.carb_g), fat_g: r1(s.fat_g) };
+export function sumItems(items: Array<Pick<CalcItemOut, "kcal" | "protein_g" | "carb_g" | "fat_g" | "matched" | "fiber_g">>): { kcal: number; protein_g: number; carb_g: number; fat_g: number; fiber_g: number; fiber_missing: number } {
+  const s = { kcal: 0, protein_g: 0, carb_g: 0, fat_g: 0, fiber_g: 0 };
+  let fiberMissing = 0;
+  for (const i of items) {
+    if (i.fiber_g == null) fiberMissing++; else s.fiber_g += i.fiber_g;
+    if (i.matched) { s.kcal += i.kcal ?? 0; s.protein_g += i.protein_g ?? 0; s.carb_g += i.carb_g ?? 0; s.fat_g += i.fat_g ?? 0; }
+  }
+  return { kcal: Math.round(s.kcal), protein_g: r1(s.protein_g), carb_g: r1(s.carb_g), fat_g: r1(s.fat_g), fiber_g: r1(s.fiber_g), fiber_missing: fiberMissing };
 }
 
 /** Faixa de ±12% do total (foto: o prato não é pesado). */

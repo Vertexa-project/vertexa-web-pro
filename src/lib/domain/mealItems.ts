@@ -30,8 +30,8 @@ export function applyCalc(meals: MealInput[], results: CalcItemOut[]): MealInput
         items: o.items.map(({ food_id: _chosen, ...i }: Linked): MealOptionItemInput => {
           const r = results[k++];
           // sem par (ou sem medida para a unidade): valores nulos; achou o alimento mas não os gramas: ainda guarda os valores por 100 g
-          if (!r || r.kcal_100g == null) return { ...i, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, source: null };
-          return { ...i, grams_per_unit: r.grams_per_unit, kcal_100g: r.kcal_100g, protein_100g: r.protein_100g, carb_100g: r.carb_100g, fat_100g: r.fat_100g, source: r.food_name ? `${NUTRITION_SOURCE}: ${r.food_name}`.slice(0, 80) : NUTRITION_SOURCE };
+          if (!r || r.kcal_100g == null) return { ...i, grams_per_unit: null, kcal_100g: null, protein_100g: null, carb_100g: null, fat_100g: null, fiber_100g: null, source: null };
+          return { ...i, grams_per_unit: r.grams_per_unit, kcal_100g: r.kcal_100g, protein_100g: r.protein_100g, carb_100g: r.carb_100g, fat_100g: r.fat_100g, fiber_100g: r.fiber_100g ?? null, source: r.food_name ? `${NUTRITION_SOURCE}: ${r.food_name}`.slice(0, 80) : NUTRITION_SOURCE };
         }),
       })),
     };

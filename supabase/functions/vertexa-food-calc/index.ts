@@ -8,7 +8,8 @@ import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { calc, search } from "../_shared/foodcalc/calc.ts";
 import { parseCalcRequest } from "../_shared/foodcalc/input.ts";
-import { loadIndex } from "../_shared/foodcalc/load.ts";
+import { loadIndexFor } from "../_shared/foodcalc/load.ts";
+import { supabaseUser } from "../_shared/supabaseUser.ts";
 
 /** verify_jwt=true: o gateway já validou a assinatura; aqui só lemos o `sub`. */
 function jwtSub(token: string): string | null {
@@ -35,7 +36,7 @@ Deno.serve(async (req: Request) => {
   if (!parsed.ok) return jsonResponse({ error: parsed.error }, parsed.error === "too_many_items" ? 413 : 400);
   let ix;
   try {
-    ix = await loadIndex(supabaseAdmin());
+    ix = await loadIndexFor(supabaseAdmin(), supabaseUser(req));
   } catch (_e) {
     return jsonResponse({ error: "catalog_unavailable" }, 503);
   }

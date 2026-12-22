@@ -12,6 +12,8 @@ import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { hasClinicalAccess } from "../_shared/vertexa/access.ts";
 import { buildFacts } from "../_shared/planDraft/facts.ts";
 import { generateDraft, openaiModelCall } from "../_shared/planDraft/generate.ts";
+import { dietContext, priceDraft } from "../_shared/planDraft/diet.ts";
+import { loadIndexFor } from "../_shared/foodcalc/load.ts";
 import { resolvePatientTypes } from "../_shared/planDraft/patientTypes.ts";
 import type { LibraryExercise, PlanKind } from "../_shared/planDraft/types.ts";
 
@@ -78,9 +80,9 @@ Deno.serve(async (req: Request) => {
   if (!hasClinicalAccess(Boolean(acc?.is_admin), roles) || access !== true) return jsonResponse({ error: "forbidden" }, 403);
   if (can !== true) return jsonResponse({ error: "no_discipline" }, 403);
 
-  const [pat, ass, enc, docs, cfg, lib, pending, published, cur] = await Promise.all([
+  const [pat, ass, enc, docs, cfg, lib, pending, published, cur, pre, foodIx] = await Promise.all([
     user.from("patients").select("id, clinic_id, birth_date, sex, height_cm, goal, current_weight, target_weight").eq("id", patientId).maybeSingle(),
-    user.from("body_assessments").select("assessed_at, weight, body_fat_pct").eq("patient_id", patientId).order("assessed_at", { ascending: false }).limit(1),
+    user.from("body_assessments").select("assessed_at, weight, body_fat_pct, measurements").eq("patient_id", patientId).order("assessed_at", { ascending: false }).limit(1),
     user.from("clinical_encounters").select("finalized_at, final_fields, template_snapshot").eq("patient_id", patientId).eq("status", "finalizado").order("finalized_at", { ascending: false }).limit(1),
     user.from("patient_documents").select("exam_name").eq("patient_id", patientId).eq("kind", "exam").order("uploaded_at", { ascending: false }).limit(20),
     user.from("clinic_plan_draft_config").select("patient_types, method_dieta, method_treino").eq("clinic_id", clinicId).maybeSingle(),
@@ -90,6 +92,9 @@ Deno.serve(async (req: Request) => {
       ? user.from("nutrition_plans").select("id").eq("patient_id", patientId).limit(1)
       : user.from("workout_plans").select("id, is_draft").eq("patient_id", patientId).eq("is_draft", false).limit(1),
     user.rpc("patient_current_weights", { p_ids: [patientId] }),
+    // dieta (Quadro #3428, C07): rotina da pré-consulta e a base que faz a conta
+    kind === "dieta" ? user.from("pre_consultas").select("questions, answers").eq("patient_id", patientId).not("answered_at", "is", null).order("answered_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] as Row[] }),
+    kind === "dieta" ? loadIndexFor(admin, user).catch(() => null) : Promise.resolve(null),
   ]);
   if (!pat.data || pat.data.clinic_id !== clinicId) return jsonResponse({ error: "forbidden" }, 403);
 
@@ -99,6 +104,8 @@ Deno.serve(async (req: Request) => {
   if (kind === "treino" && library.length < 10) return jsonResponse({ error: "library_unavailable" }, 409);
 
   const facts = buildFacts({ patient: pat.data as Row, assessment: (ass.data?.[0] ?? null) as Row | null, encounter: (enc.data?.[0] ?? null) as Row | null, docs: (docs.data ?? []) as Row[], notes, currentWeight: cur.error ? undefined : weightMap(cur.data).get(patientId) ?? null });
+  const extra = kind === "dieta" ? dietContext((ass.data?.[0] ?? null) as Row | null, (pre.data?.[0] ?? null) as Row | null) : null;
+  if (extra?.text) facts.promptText = [facts.promptText, extra.text].filter(Boolean).join("\n");
   const key = aiKey();
   let result;
   try {
@@ -108,6 +115,11 @@ Deno.serve(async (req: Request) => {
     });
   } catch (_e) {
     return jsonResponse({ error: "generation_failed" }, 500);
+  }
+  if (extra) {
+    // sem a base não há rascunho: o número do modelo não pode ir adiante
+    if (!foodIx) return jsonResponse({ error: "generation_failed" }, 503);
+    result.payload = priceDraft({ ...result.payload, basis: [...((result.payload.basis as string[]) ?? []), ...extra.basis], warnings: [...((result.payload.warnings as string[]) ?? []), ...extra.warnings] }, foodIx);
   }
 
   // O rascunho anterior ainda pendente é substituído (um pendente por paciente e tipo); o novo nasce com o mesmo id do rastro.

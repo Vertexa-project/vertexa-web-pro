@@ -16,6 +16,9 @@ export interface SourceMeal {
   calories: number | null;
   order_index?: number | null;
   options?: Array<{ items: string[]; calories: number | null }> | null;
+  /** Observação da refeição e complemento diário (Quadro #3428, C07). */
+  notes?: string | null;
+  kind?: "refeicao" | "complemento";
   /** Itens estruturados (meal_option_items) por option_index (1 = a própria refeição; 2.. = options[0..]). Têm prioridade sobre o texto. */
   structured?: Record<number, StructuredItem[]> | null;
 }
@@ -207,7 +210,9 @@ export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory 
       ordem: idx,
       itens_comuns: comuns,
       opcoes,
-      ...(EXTRA_NAME.test(nome) ? { extra: true } : {}),
+      ...(src.notes?.trim() ? { aviso: src.notes.trim() } : {}),
+      // complemento diário: sem página própria, vai em "Na sua rotina" e entra no total do dia
+      ...(EXTRA_NAME.test(nome) || src.kind === "complemento" ? { extra: true } : {}),
     };
   });
 
