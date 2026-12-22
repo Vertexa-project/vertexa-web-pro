@@ -67,7 +67,7 @@ function LibraryLink({ ek, name, state, library, disabled, onChange }: {
           <span className="text-xs font-semibold text-primary-ink">conferir</span>
         )}
         {linked && match.status === "linked" && match.via && match.via !== "nome" && !choice ? (
-          <span className="text-xs text-muted-foreground">reconhecido por {match.via}</span>
+          <span className="text-xs text-muted-foreground">reconhecido por {match.via === "sinonimo" ? "sinônimo" : match.via}</span>
         ) : null}
       </div>
       {unresolved ? (
