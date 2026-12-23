@@ -3,12 +3,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useClinicFeatures, useSetClinicFeature } from "@/hooks/useClinicFeatures";
 import { STRUCTURED_CLOSING } from "@/lib/domain/closing";
+import { AGREEMENTS_CHANNELS } from "../../../supabase/functions/_shared/comms/channels";
+import { INTERPRETED_TRANSCRIPTION } from "../../../supabase/functions/_shared/clinical/transcript";
 
 const FEATURES = [
   {
     key: STRUCTURED_CLOSING,
     title: "Fechamento estruturado da consulta",
     text: "Diagnósticos, hipóteses, condutas, exames e prazo de retorno em campos. A consulta só fecha com retorno e exames (ou “Nenhum exame”). Consultas passadas sem desfecho aparecem no Hoje.",
+  },
+  {
+    key: INTERPRETED_TRANSCRIPTION,
+    title: "Transcrição que separa quem fala",
+    text: "A transcrição separa as vozes para você dizer quem é quem, usa os nomes de remédios e suplementos do paciente, marca o que não foi entendido e sugere itens do fechamento.",
+  },
+  {
+    key: AGREEMENTS_CHANNELS,
+    title: "Combinados pelo canal certo",
+    text: "Os combinados ficam no app. Quem não usa o app recebe um aviso sem dado clínico pelo WhatsApp da clínica ou por e-mail, quando ligados.",
   },
 ];
 

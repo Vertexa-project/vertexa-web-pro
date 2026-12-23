@@ -3,6 +3,8 @@
 import { firstName, isoDateBRText } from "./patientReminders";
 
 export type CommChannel = "app" | "email";
+/** Quadro #3428 C11: a caixa do paciente também mostra o aviso mandado pelo WhatsApp. */
+export type TimelineChannel = CommChannel | "whatsapp";
 export type CommSource = "manual" | "care" | "secretary" | "reminder";
 export type CommStatus = "pending" | "sent" | "simulated" | "failed" | "received";
 
@@ -110,7 +112,7 @@ export function summarizeSend(raw: SendResultRaw, emailOutcome: { status: "sent"
   return { lines, ok };
 }
 
-export const CHANNEL_LABEL: Record<CommChannel, string> = { app: "App", email: "E-mail" };
+export const CHANNEL_LABEL: Record<TimelineChannel, string> = { app: "App", email: "E-mail", whatsapp: "WhatsApp" };
 export const STATUS_LABEL: Record<CommStatus, string> = { pending: "Aguardando envio", sent: "Enviado", simulated: "Simulado", failed: "Falhou", received: "Recebida" };
 export const STATUS_TONE: Record<CommStatus, "muted" | "success" | "warning" | "destructive" | "info"> = {
   pending: "warning", sent: "success", simulated: "info", failed: "destructive", received: "muted",
@@ -121,7 +123,7 @@ export interface TimelineItem {
   id: string;
   at: string;
   kind: "message" | "reminder";
-  channel: CommChannel;
+  channel: TimelineChannel;
   direction: "in" | "out";
   status: CommStatus;
   subject: string | null;
@@ -142,7 +144,7 @@ export function normalizeTimeline(raw: unknown): TimelineItem[] {
       id: r.id as string,
       at: r.at as string,
       kind: r.kind === "message" ? "message" : "reminder",
-      channel: r.channel === "email" ? "email" : "app",
+      channel: r.channel === "email" || r.channel === "whatsapp" ? r.channel : "app",
       direction: r.direction === "in" ? "in" : "out",
       status: r.status as CommStatus,
       subject: typeof r.subject === "string" ? r.subject : null,

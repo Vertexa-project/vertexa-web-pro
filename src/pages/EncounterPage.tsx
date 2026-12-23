@@ -39,6 +39,7 @@ import {
   finalizeEncounter,
   recordConsent,
   saveField,
+  setSpeaker,
   unlockField,
 } from "@/lib/api/clinical";
 import { resolveChunkMs } from "@/lib/clinical/chunking";
@@ -47,6 +48,7 @@ import { listEncounterExams } from "@/lib/api/closing";
 import { closingMissing, STRUCTURED_CLOSING } from "@/lib/domain/closing";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
 import { DEMO_BANNER } from "../../supabase/functions/_shared/clinical/demoScript";
+import { INTERPRETED_TRANSCRIPTION, unidentifiedCount } from "../../supabase/functions/_shared/clinical/transcript";
 
 const STATUS_LABEL: Record<EncounterStatus, { label: string; tone: "muted" | "destructive" | "warning" | "success" | "info" }> = {
   rascunho: { label: "Rascunho", tone: "info" },
@@ -83,6 +85,7 @@ export function EncounterPage() {
   const peopleQ = usePeople(encounterId, enc?.status);
   const structured = useClinicFeature(enc?.clinic_id, STRUCTURED_CLOSING);
   const closing = useClosing(encounterId, structured);
+  const interpreted = useClinicFeature(enc?.clinic_id, INTERPRETED_TRANSCRIPTION);
   // mesma consulta do bloco de fechamento (mesma chave): um pedido novo atualiza os dois
   const examsQ = useQuery({ queryKey: ["clinical", "closing-exams", encounterId], queryFn: () => listEncounterExams(encounterId), enabled: structured && Boolean(encounterId), retry: false });
 
@@ -126,6 +129,18 @@ export function EncounterPage() {
   const st = STATUS_LABEL[enc.status];
   // Pedaço de áudio ainda sem transcrição: finalizar agora congelaria um prontuário incompleto.
   const pendingChunks = chunks.some((c) => c.status === "uploaded" || c.status === "transcribing");
+  const lost = interpreted ? unidentifiedCount(segments, chunks) : 0;
+  const speakers = interpreted
+    ? {
+        chunks,
+        onSetSpeaker: editable
+          ? async (segmentId: string, role: string | null, onlyOne: boolean) => {
+              await setSpeaker(enc.id, segmentId, role, onlyOne);
+              await qc.invalidateQueries({ queryKey: ["clinical"] });
+            }
+          : undefined,
+      }
+    : undefined;
   const refresh = () => qc.invalidateQueries({ queryKey: ["clinical"] });
   const missing = structured && closing.data ? closingMissing(closing.data, examsQ.data?.length ?? null, todayIsoBR()) : [];
   const shownMissing = triedFinalize && editable ? missing : [];
@@ -194,11 +209,17 @@ export function EncounterPage() {
           {enc.status !== "cancelado" ? <ClinicalDocumentsPanel patientId={patientId} patientName={patientName} encounterId={enc.id} heading="Documentos deste atendimento" /> : null}
           </div>
           <div className="order-3 lg:order-none">
-            <TranscriptPanel segments={segments} loading={segQ.isLoading} highlightOrd={highlight} live={live || consent} />
+            <TranscriptPanel segments={segments} loading={segQ.isLoading} highlightOrd={highlight} live={live || consent} interpreted={speakers} />
           </div>
         </div>
 
         <div className="order-2 space-y-4 lg:order-none lg:col-start-2 lg:row-start-1">
+          {lost > 0 && enc.status !== "cancelado" ? (
+            <p role="status" data-testid="unidentified-warning" className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {lost === 1 ? "1 trecho não identificado" : `${lost} trechos não identificados`} na transcrição. O rascunho pode estar incompleto: confira antes de finalizar.
+            </p>
+          ) : null}
           {recordQ.isLoading ? (
             <PageSkeleton />
           ) : recordQ.isError ? (
@@ -224,7 +245,7 @@ export function EncounterPage() {
           )}
 
           {structured && enc.status !== "cancelado" ? (
-            <ClosingBlock closing={closing} encounterId={enc.id} patientId={patientId} patientName={patientName} readOnly={!editable} missing={shownMissing} />
+            <ClosingBlock closing={closing} encounterId={enc.id} patientId={patientId} patientName={patientName} readOnly={!editable} missing={shownMissing} suggestFrom={interpreted && editable ? fields : undefined} />
           ) : null}
 
           {editable ? (

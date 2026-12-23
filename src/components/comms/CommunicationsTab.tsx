@@ -13,7 +13,7 @@ import { CHANNEL_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE, type TimelineIt
 import { formatRelative } from "@/lib/domain/format";
 
 function Item({ it, onResend, resending }: { it: TimelineItem; onResend: (id: string) => void; resending: boolean }) {
-  const Icon = it.channel === "email" ? Mail : it.kind === "message" ? MessageSquare : Smartphone;
+  const Icon = it.channel === "email" ? Mail : it.kind === "message" || it.channel === "whatsapp" ? MessageSquare : Smartphone;
   const head = it.kind === "message" ? (it.direction === "in" ? "Mensagem do paciente" : "Mensagem para o paciente") : (it.subject ?? "Lembrete");
   return (
     <li className="min-w-0 space-y-1 py-3" data-testid="comunicacao-item" data-channel={it.channel} data-status={it.status}>
@@ -30,7 +30,7 @@ function Item({ it, onResend, resending }: { it: TimelineItem; onResend: (id: st
       {it.status === "failed" ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {it.error ? <span className="min-w-0 break-words text-xs text-destructive">{it.error}</span> : null}
-          <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={resending} onClick={() => onResend(it.id)}>Reenviar e-mail</Button>
+          {it.channel === "email" ? <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={resending} onClick={() => onResend(it.id)}>Reenviar e-mail</Button> : null}
         </div>
       ) : null}
       {it.status === "pending" ? (

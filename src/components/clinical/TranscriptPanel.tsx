@@ -3,17 +3,21 @@ import { useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { TranscriptSegment } from "@/lib/api/clinical";
 import { cn } from "@/lib/utils";
+import { InterpretedTranscript, type SpeakerEditor } from "@/components/clinical/InterpretedTranscript";
 
 export function TranscriptPanel({
   segments,
   loading,
   highlightOrd,
   live,
+  interpreted,
 }: {
   segments: TranscriptSegment[];
   loading: boolean;
   highlightOrd: number | null;
   live: boolean;
+  /** Quadro #3428 C10, só com a opção da clínica ligada. */
+  interpreted?: SpeakerEditor;
 }) {
   const refs = useRef(new Map<number, HTMLLIElement>());
   useEffect(() => {
@@ -28,6 +32,8 @@ export function TranscriptPanel({
       <CardContent>
         {loading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : interpreted && (segments.length > 0 || interpreted.chunks.length > 0) ? (
+          <InterpretedTranscript {...interpreted} segments={segments} highlightOrd={highlightOrd} itemRef={(ord, el) => { if (el) refs.current.set(ord, el); }} />
         ) : segments.length === 0 ? (
           <p className="text-sm text-muted-foreground" data-testid="transcript-empty">
             {live ? "Os trechos aparecem aqui poucos minutos depois de cada pedaço gravado." : "Nenhum trecho transcrito neste atendimento."}

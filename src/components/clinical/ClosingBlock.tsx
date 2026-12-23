@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 
+import { ClosingSuggestions } from "@/components/clinical/ClosingSuggestions";
 import { ExamRequestButton } from "@/components/exams/ExamRequestButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import type { useClosing } from "@/hooks/useClosing";
 import { listEncounterExams } from "@/lib/api/closing";
 import { closingAsRecord, EMPTY_CLOSING, RETURN_OPTIONS, type ClosingData } from "@/lib/domain/closing";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
+import type { RecordFields } from "../../../supabase/functions/_shared/clinical/record";
 
 interface Props {
   closing: ReturnType<typeof useClosing>;
@@ -19,6 +21,8 @@ interface Props {
   readOnly: boolean;
   /** O que faltou na última tentativa de finalizar: marcado junto do campo. */
   missing?: string[];
+  /** Quadro #3428 C10: rascunho da transcrição, só com a opção ligada. */
+  suggestFrom?: RecordFields;
 }
 
 function ExamList({ exams }: { exams: Array<{ id: string; title: string; items: string[] }> }) {
@@ -59,7 +63,7 @@ function ItemRows<T extends { text: string }>({ title, add, items, blank, onChan
   );
 }
 
-export function ClosingBlock({ closing, encounterId, patientId, patientName, readOnly, missing = [] }: Props) {
+export function ClosingBlock({ closing, encounterId, patientId, patientName, readOnly, missing = [], suggestFrom }: Props) {
   const examsQ = useQuery({ queryKey: ["clinical", "closing-exams", encounterId], queryFn: () => listEncounterExams(encounterId), retry: false });
   const exams = examsQ.data ?? [];
   const c: ClosingData = closing.data ?? EMPTY_CLOSING;
@@ -99,6 +103,7 @@ export function ClosingBlock({ closing, encounterId, patientId, patientName, rea
           </>
         ) : (
           <>
+            {suggestFrom ? <ClosingSuggestions fields={suggestFrom} closing={c} onChange={set} /> : null}
             <ItemRows title="Diagnósticos" add="Adicionar diagnóstico" items={c.diagnoses} blank={{ text: "", cid: "" }} onChange={(diagnoses) => set({ diagnoses })}
               extra={(item, patch, n) => <Input aria-label={`CID do diagnóstico ${n}`} placeholder="CID (se quiser informar)" className="max-w-[14rem]" maxLength={12} value={item.cid} onChange={(e) => patch({ cid: e.target.value })} />} />
             <ItemRows title="Hipóteses" add="Adicionar hipótese" items={c.hypotheses} blank={{ text: "", visible: false }} onChange={(hypotheses) => set({ hypotheses })}

@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileDown, History, Loader2, Send, Trash2 } from "lucide-react";
 
+import { ChannelPreview, DeliveryHistory } from "@/components/clinical/AgreementChannels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { clinicalKeys, useAgreementSends, useVersions } from "@/hooks/useClinical";
+import { useClinicFeature } from "@/hooks/useClinicFeatures";
+import { sendAgreementsByChannels } from "@/lib/api/agreementChannels";
 import { addAddendum, clinicalErrorMessage, type Encounter, type EncounterPeople, purgeAudio, sendAgreements } from "@/lib/api/clinical";
 import { getClosing } from "@/lib/api/closing";
 import { closingAsRecord } from "@/lib/domain/closing";
@@ -15,6 +18,7 @@ import { agreementsDraft } from "@/lib/clinical/agreements";
 import { formatDateTimeBr } from "@/lib/clinical/display";
 import { buildEncounterPdfData } from "@/lib/clinical/pdfModel";
 import type { RecordFields } from "../../../supabase/functions/_shared/clinical/record";
+import { AGREEMENTS_CHANNELS } from "../../../supabase/functions/_shared/comms/channels";
 
 interface Props {
   encounter: Encounter;
@@ -27,6 +31,7 @@ interface Props {
 export function FinalizedActions({ encounter, fields, people, patientName, clinicName }: Props) {
   const qc = useQueryClient();
   const sends = useAgreementSends(encounter.id);
+  const byChannels = useClinicFeature(encounter.clinic_id, AGREEMENTS_CHANNELS);
   const [showHistory, setShowHistory] = useState(false);
   const versions = useVersions(encounter.id, showHistory);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -71,13 +76,15 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
     setSendBusy(true);
     setMsg(null);
     try {
-      await sendAgreements(encounter.id, sendText);
+      if (byChannels) await sendAgreementsByChannels(encounter.id, sendText);
+      else await sendAgreements(encounter.id, sendText);
       setSendOpen(false);
-      setMsg({ kind: "ok", text: "Combinados enviados ao app do paciente." });
+      setMsg({ kind: "ok", text: byChannels ? "Combinados salvos no app do paciente. Veja abaixo por onde o aviso foi." : "Combinados enviados ao app do paciente." });
       await Promise.all([
         qc.invalidateQueries({ queryKey: clinicalKeys.sends(encounter.id) }),
         qc.invalidateQueries({ queryKey: clinicalKeys.encounter(encounter.id) }),
         qc.invalidateQueries({ queryKey: clinicalKeys.versions(encounter.id) }),
+        qc.invalidateQueries({ queryKey: ["clinical", "deliveries"] }),
       ]);
     } catch (e) {
       setMsg({ kind: "err", text: clinicalErrorMessage(e) });
@@ -149,6 +156,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
             Combinados enviados ao paciente em {formatDateTimeBr(lastSend.sent_at)}.
           </p>
         ) : null}
+        {byChannels && lastSend ? <DeliveryHistory patientId={encounter.patient_id} sendIds={(sends.data ?? []).map((s) => s.id)} /> : null}
         {msg ? (
           <p role={msg.kind === "err" ? "alert" : "status"} className={msg.kind === "err" ? "text-sm text-destructive" : "text-sm text-success"}>
             {msg.text}
@@ -208,8 +216,9 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
             <DialogTitle>Enviar combinados ao paciente</DialogTitle>
             <DialogDescription>O texto abaixo chega como notificação no app do paciente. Revise antes de enviar.</DialogDescription>
           </DialogHeader>
-          <DialogBody>
+          <DialogBody className={byChannels ? "space-y-3" : undefined}>
             <Textarea value={sendText} onChange={(e) => setSendText(e.target.value)} rows={8} aria-label="Texto dos combinados" />
+            {byChannels ? <ChannelPreview patientId={encounter.patient_id} /> : null}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSendOpen(false)}>

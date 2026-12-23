@@ -53,6 +53,8 @@ export interface TranscriptSegment {
   text: string;
   start_ms: number;
   is_demo: boolean;
+  chunk_id?: string | null;
+  voice?: string | null;
 }
 
 export interface ChunkRow {
@@ -147,13 +149,13 @@ export async function getRecord(encounterId: string): Promise<RecordState | null
 }
 
 export async function listSegments(encounterId: string): Promise<TranscriptSegment[]> {
-  const { data, error } = await supabase
-    .from("clinical_transcript_segments")
-    .select("id,ord,speaker,text,start_ms,is_demo")
-    .eq("encounter_id", encounterId)
-    .order("ord", { ascending: true });
+  const read = (columns: string) =>
+    supabase.from("clinical_transcript_segments").select(columns).eq("encounter_id", encounterId).order("ord", { ascending: true });
+  let { data, error } = await read("id,ord,speaker,text,start_ms,is_demo,chunk_id,voice");
+  // Banco ainda sem a coluna de voz (Quadro #3428 C10): a transcrição continua aparecendo.
+  if (error?.code === "42703") ({ data, error } = await read("id,ord,speaker,text,start_ms,is_demo,chunk_id"));
   if (error) throw error;
-  return (data ?? []) as TranscriptSegment[];
+  return (data ?? []) as unknown as TranscriptSegment[];
 }
 
 export async function listChunks(encounterId: string): Promise<ChunkRow[]> {
@@ -165,6 +167,10 @@ export async function listChunks(encounterId: string): Promise<ChunkRow[]> {
   if (error) throw error;
   return (data ?? []) as ChunkRow[];
 }
+
+/** Quadro #3428 C10: a pessoa diz quem fala (null = não identificado). */
+export const setSpeaker = (encounterId: string, segmentId: string, role: string | null, onlyOne: boolean) =>
+  rpc<number>("clinical_set_speaker", { p_encounter: encounterId, p_segment: segmentId, p_role: role, p_only_one: onlyOne });
 
 export const getPeople = (encounterId: string) => rpc<EncounterPeople | null>("clinical_encounter_people", { p_encounter: encounterId });
 

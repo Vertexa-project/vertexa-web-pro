@@ -6,7 +6,8 @@ import { corsHeaders, jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { aiKey, canAccessEncounter, requireUser, UUID_RE } from "../_shared/clinical/caller.ts";
 import { demoSegmentsForChunk } from "../_shared/clinical/demoScript.ts";
-import { openaiTranscribe, type TranscribedSegment } from "../_shared/clinical/openai.ts";
+import { openaiTranscribe, openaiTranscribeInterpreted, type TranscribedSegment } from "../_shared/clinical/openai.ts";
+import { interpretedContext } from "../_shared/clinical/context.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
@@ -43,11 +44,16 @@ Deno.serve(async (req: Request) => {
   if (!claimed) return jsonResponse({ mode, segments: 0, in_progress: true });
 
   try {
-    let segments: TranscribedSegment[];
+    let segments: Array<TranscribedSegment & { voice?: string | null }>;
     if (key) {
       const { data: file, error: dlErr } = await admin.storage.from("clinical-audio").download(chunk.storage_path);
       if (dlErr || !file) throw new Error("audio_download_failed");
-      segments = await openaiTranscribe(key, file, chunk.storage_path.split("/").pop() ?? "audio.webm", chunk.seq, chunk.duration_ms);
+      const name = chunk.storage_path.split("/").pop() ?? "audio.webm";
+      // Quadro #3428 C10: só com a opção da clínica ligada; desligada, segue como antes.
+      const ctx = await interpretedContext(admin, chunk.encounter_id, chunk.clinic_id);
+      segments = ctx
+        ? await openaiTranscribeInterpreted(key, file, name, chunk.seq, chunk.duration_ms, ctx.vocabulary, { model: Deno.env.get("CLINICAL_DIARIZE_MODEL") })
+        : await openaiTranscribe(key, file, name, chunk.seq, chunk.duration_ms);
     } else {
       segments = demoSegmentsForChunk(chunk.seq);
     }
@@ -59,6 +65,7 @@ Deno.serve(async (req: Request) => {
         ord: s.ord,
         start_ms: s.start_ms,
         speaker: s.speaker,
+        ...(s.voice !== undefined ? { voice: s.voice } : {}),
         text: s.text,
         is_demo: !key,
       }));

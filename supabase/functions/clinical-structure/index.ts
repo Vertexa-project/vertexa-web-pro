@@ -12,6 +12,7 @@ import { openaiStructure } from "../_shared/clinical/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/clinical/prompt.ts";
 import { listFieldKeys, type TemplateSection } from "../_shared/clinical/template.ts";
 import type { AiFields, RecordFields } from "../_shared/clinical/record.ts";
+import { interpretedContext } from "../_shared/clinical/context.ts";
 
 const WARNING = "A organização automática não deu certo desta vez; o rascunho anterior foi mantido. Tente reprocessar.";
 
@@ -28,7 +29,7 @@ Deno.serve(async (req: Request) => {
   if (!(await canAccessEncounter(auth.user, encId))) return jsonResponse({ error: "forbidden" }, 403);
 
   const admin = supabaseAdmin();
-  const { data: enc } = await admin.from("clinical_encounters").select("id,status,template_snapshot").eq("id", encId).maybeSingle();
+  const { data: enc } = await admin.from("clinical_encounters").select("id,status,template_snapshot,clinic_id").eq("id", encId).maybeSingle();
   if (!enc) return jsonResponse({ error: "not_found" }, 404);
   if (enc.status === "finalizado" || enc.status === "cancelado") return jsonResponse({ error: "encounter_closed" }, 409);
 
@@ -36,10 +37,10 @@ Deno.serve(async (req: Request) => {
   const validKeys = new Set(listFieldKeys(sections));
   const { data: segs } = await admin
     .from("clinical_transcript_segments")
-    .select("ord,speaker,text")
+    .select("ord,speaker,text,chunk_id")
     .eq("encounter_id", encId)
     .order("ord", { ascending: true });
-  const segments = (segs ?? []) as Array<{ ord: number; speaker: string | null; text: string }>;
+  const segments = (segs ?? []) as Array<{ ord: number; speaker: string | null; text: string; chunk_id: string | null }>;
   const key = aiKey();
   const mode = key ? "openai" : "demo";
   if (segments.length === 0) return jsonResponse({ mode, applied: 0, skipped: 0, warning: null, empty: true });
@@ -55,8 +56,11 @@ Deno.serve(async (req: Request) => {
     proposal = v.ok ? v.fields : {};
   } else {
     const schema = buildJsonSchema(sections);
-    const system = buildSystemPrompt();
-    const user = buildUserPrompt(sections, segments, current);
+    // Quadro #3428 C10: nomes em uso e pedaços sem texto entram no pedido, só com a opção ligada.
+    const ctx = await interpretedContext(admin, encId, enc.clinic_id);
+    const chunks = ctx ? (await admin.from("clinical_audio_chunks").select("id,seq,status").eq("encounter_id", encId).order("seq")).data ?? [] : [];
+    const system = buildSystemPrompt(Boolean(ctx));
+    const user = buildUserPrompt(sections, segments, current, ctx ? { vocabulary: ctx.vocabulary, chunks } : undefined);
     let ok = false;
     for (let attempt = 0; attempt < 2 && !ok; attempt++) {
       try {
