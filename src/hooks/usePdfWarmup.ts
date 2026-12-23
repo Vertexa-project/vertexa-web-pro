@@ -12,17 +12,16 @@ export function usePdfWarmup(enabled = true): void {
       if (!cancelled) void import("@/lib/pdf/warmup").then((m) => m.warmPdfAssets()).catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(run, { timeout: 4000 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(id);
-      };
-    }
-    const t = window.setTimeout(run, 1500);
+    // Espera a tela terminar de carregar: interpretar o gerador de PDF disputava o processador com a abertura da ficha (D282).
+    let idle: number | undefined;
+    const t = window.setTimeout(() => {
+      if (w.requestIdleCallback) idle = w.requestIdleCallback(run, { timeout: 4000 });
+      else run();
+    }, 1500);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
+      if (idle !== undefined) w.cancelIdleCallback?.(idle);
     };
   }, [enabled]);
 }

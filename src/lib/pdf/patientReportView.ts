@@ -152,6 +152,11 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
   const taken = intakeDays.reduce((s, i) => s + i.taken, 0);
   const hasPossible = intakeDays.some((i) => i.possible != null);
   const possible = hasPossible ? Math.max(0, ...intakeDays.map((i) => i.possible ?? 0)) : Math.max(0, ...intakeDays.map((i) => i.total ?? 0)) * nDays;
+  // Período sem nenhuma marcação: a RPC não devolve linha de dose, então o previsto vem da adesão por área do mesmo pacote
+  // (suplementos + remédios), o mesmo número da tela: "0 de 35", em vez de a linha sumir (D282).
+  const plannedDoses = (arr(a?.areas) as unknown as AdherenceAreaRow[])
+    .filter((r) => r.area === "suplementos" || r.area === "remedios")
+    .reduce((s, r) => s + Math.max(0, Number(r.previsto) || 0), 0);
 
   const np = (sec.nutrition_plan && typeof sec.nutrition_plan === "object" ? sec.nutrition_plan : null) as Record<string, unknown> | null;
   const meals: PlanMeal[] = arr(np?.meals).map((m) => ({ time: (m.time as string) || "", name: (m.name as string) || "", calories: toNum(m.calories) }));
@@ -198,7 +203,7 @@ export function buildPatientReportView(rpc: ReportExportResponse, activityDates?
     habits,
     overall,
     supplements: arr(sec.supplements).map((x) => ({ name: (x.name as string) || "", kind: x.kind === "medication" ? "Medicamento" : "Suplemento", dose: (x.dose as string) || "", frequency: (x.time_label as string) || "", taken: null })),
-    intakes: intakeDays.length ? { taken, possible, days: intakeDays.filter((i) => i.taken > 0).length } : null,
+    intakes: intakeDays.length ? { taken, possible, days: intakeDays.filter((i) => i.taken > 0).length } : plannedDoses > 0 ? { taken: 0, possible: plannedDoses, days: 0 } : null,
     recovery,
     recoveryDates,
     executions: execs,

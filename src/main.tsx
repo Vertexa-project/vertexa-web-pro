@@ -6,6 +6,7 @@ import { Providers } from "@/providers";
 import { router } from "@/app/router";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import { EnvConfigError } from "@/app/EnvConfigError";
+import { preloadPatientPage } from "@/app/preloadPatientPage";
 import { assertAuthMode } from "@/lib/auth/authMode";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { initObservability } from "@/lib/observability/sentry";
@@ -16,6 +17,7 @@ import "@/index.css";
 initObservability();
 // Fail-closed: VITE_AUTH_MODE=demo (ou qualquer valor que não seja real/vazio) não sobe o painel.
 assertAuthMode();
+void preloadPatientPage(window.location.pathname);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
