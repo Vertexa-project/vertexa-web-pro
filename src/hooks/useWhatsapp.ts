@@ -57,7 +57,7 @@ export function useSaveWaConnection(clinicId: string) {
 }
 export function useCompleteWaEs(clinicId: string) {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (i: { code: string; wabaId: string; phoneNumberId: string }) => api.completeWaEs({ clinicId, ...i }), onSettled: inv });
+  return useMutation({ mutationFn: (i: { code: string; wabaId: string; phoneNumberId: string | null }) => api.completeWaEs({ clinicId, ...i }), onSettled: inv });
 }
 export function useDisconnectWa(clinicId: string) {
   const inv = useInvalidate();

@@ -2,7 +2,7 @@
 // rodam com o JWT da pessoa); aqui só se fala com a Meta e se despacha a fila. Dependências injetadas: testável sem rede nem banco.
 import { dispatchMany, type ClaimedRow, type DispatchDeps, type DispatchOutcome, type Secrets } from "./dispatch.ts";
 import {
-  buildTemplatePayload, buildTextPayload, exchangeCode, friendlyGraphError, GraphError, getPhoneNumber, listApprovedTemplates, renderTemplate, subscribeApp, wabaHasPhone,
+  buildTemplatePayload, buildTextPayload, exchangeCode, findWabaPhone, friendlyGraphError, GraphError, getPhoneNumber, listApprovedTemplates, renderTemplate, requestAppSync, subscribeApp, wabaHasPhone,
   type FetchLike, type TemplateVar, type WaTemplate,
 } from "./graph.ts";
 import { MEDIA_BUCKET, storeInboundMedia, type MediaDeps } from "./media.ts";
@@ -114,10 +114,12 @@ export async function handleAdmin(input: unknown, d: AdminDeps): Promise<AdminRe
       await d.checkAccess(clinicId, true);
       const e = d.esEnv();
       if (!e.appId || !e.appSecret || !e.configId) return fail(409, "feature_disabled", "A conexão rápida ainda não foi liberada para o app Vertexa na Meta.");
-      const code = str(i.code, 2048), wabaId = str(i.waba_id, 30), pid = str(i.phone_number_id, 30);
+      const code = str(i.code, 2048), wabaId = str(i.waba_id, 30);
+      // Na coexistência a Meta devolve só a conta; o número vem depois, pela lista da própria conta.
+      const given = i.phone_number_id === undefined || i.phone_number_id === null ? null : str(i.phone_number_id, 30) ?? "";
       if (!code || !/^[A-Za-z0-9._~-]{10,2048}$/.test(code)) return fail(422, "bad_code");
       if (!wabaId || !DIGITS.test(wabaId)) return fail(422, "bad_waba_id");
-      if (!pid || !DIGITS.test(pid)) return fail(422, "bad_phone_number_id");
+      if (given !== null && !DIGITS.test(given)) return fail(422, "bad_phone_number_id");
       try {
         let token: string;
         try { token = await exchangeCode(d.fetchImpl, e.appId, e.appSecret, code); } catch (x) {
@@ -125,11 +127,23 @@ export async function handleAdmin(input: unknown, d: AdminDeps): Promise<AdminRe
           return fail(422, "META_CODE_REJECTED", "A Meta recusou a conexão (o código venceu ou já foi usado). Clique em Conectar com a Meta e tente de novo.");
         }
         await subscribeApp(d.fetchImpl, wabaId, token);
+        let pid = given;
+        if (pid === null) {
+          const found = await findWabaPhone(d.fetchImpl, wabaId, token);
+          if ("error" in found) {
+            return found.error === "none"
+              ? fail(422, "WA_NO_PHONE", "A conta foi reconhecida, mas a Meta ainda não mostra nenhum número nela. Espere alguns minutos e conecte de novo.")
+              : fail(422, "WA_MANY_PHONES", "Esta conta do WhatsApp tem mais de um número. Conecte de novo e escolha, na janela da Meta, a conta que tem só o número da clínica.");
+          }
+          pid = found.id;
+        }
         const info = await getPhoneNumber(d.fetchImpl, pid, token);
-        if (!(await wabaHasPhone(d.fetchImpl, wabaId, pid, token))) return fail(422, "WA_PHONE_NOT_IN_WABA", "Este número não pertence à conta do WhatsApp Business informada.");
+        if (given !== null && !(await wabaHasPhone(d.fetchImpl, wabaId, pid, token))) return fail(422, "WA_PHONE_NOT_IN_WABA", "Este número não pertence à conta do WhatsApp Business informada.");
         // Mesma gravação da tela manual (confere admin e plano com o JWT da pessoa); App Secret = o da plataforma.
         await d.saveConnection({ clinicId, phoneNumberId: pid, wabaId, appSecret: e.appSecret, accessToken: token });
         await d.applyCheck(clinicId, true, info.displayPhone, info.verifiedName, info.quality, null);
+        // Falha aqui não desfaz a conexão: o número já está gravado e recebendo.
+        if (info.isOnBizApp === true) await requestAppSync(d.fetchImpl, pid, token).catch((x) => console.warn("wa_app_sync", x instanceof GraphError ? x.code : "erro"));
         return ok({ connected: true, display_phone: info.displayPhone, verified_name: info.verifiedName, coexistence: info.isOnBizApp === true });
       } catch (err) {
         if (err instanceof GraphError) return fail(err.kind === "network" || err.kind === "server" ? 502 : 422, `META_${err.kind.toUpperCase()}`, friendlyGraphError(err));

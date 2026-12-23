@@ -99,6 +99,41 @@ describe("es_complete", () => {
     expect((await handleAdmin(COMPLETE, m.d)).body).toMatchObject({ error: "WA_PHONE_NOT_IN_WABA" });
     expect(m.saveConnection).not.toHaveBeenCalled();
   });
+  describe("a Meta devolve só a conta (evento documentado da coexistência)", () => {
+    const only = { ...COMPLETE, phone_number_id: null };
+    const list = (data: unknown[], syncStatus = 200) => {
+      const posts: string[] = [];
+      const f: FetchLike = async (u, init) => {
+        if (u.includes("oauth")) return res(200, { access_token: "TOKEN_DE_NEGOCIO_DA_CLINICA_123456" });
+        if (u.includes("subscribed_apps")) return res(200, { success: true });
+        if (u.includes("/phone_numbers")) return res(200, { data });
+        if (u.includes("/smb_app_data")) { posts.push(`${u.split("/").at(-2)}:${JSON.parse(String(init?.body)).sync_type}`); return res(syncStatus, syncStatus === 200 ? { request_id: "1" } : { error: { code: 100 } }); }
+        return res(200, { display_phone_number: "+55 92 98634-2828", verified_name: "Clínica", quality_rating: "GREEN", is_on_biz_app: true });
+      };
+      return { ...make({}, f), posts };
+    };
+    it("um número só: conecta com ele e pede a sincronização da Meta", async () => {
+      const m = list([{ id: "257700000000001" }]);
+      expect(await handleAdmin(only, m.d)).toMatchObject({ status: 200, body: { connected: true, coexistence: true } });
+      expect(m.saveConnection).toHaveBeenCalledWith(expect.objectContaining({ phoneNumberId: "257700000000001", wabaId: "257700000009999" }));
+      expect(m.posts).toEqual(["257700000000001:smb_app_state_sync", "257700000000001:history"]);
+    });
+    it("dois números: escolhe o que está no app do celular", async () => {
+      const m = list([{ id: "257700000000002", is_on_biz_app: false }, { id: "257700000000003", is_on_biz_app: true }]);
+      expect((await handleAdmin(only, m.d)).status).toBe(200);
+      expect(m.saveConnection).toHaveBeenCalledWith(expect.objectContaining({ phoneNumberId: "257700000000003" }));
+    });
+    it("nenhum ou vários sem distinção: explica e não grava", async () => {
+      for (const [data, error] of [[[], "WA_NO_PHONE"], [[{ id: "257700000000002" }, { id: "257700000000003" }], "WA_MANY_PHONES"]] as const) {
+        const m = list([...data]);
+        expect(await handleAdmin(only, m.d)).toMatchObject({ status: 422, body: { error } });
+        expect(m.saveConnection).not.toHaveBeenCalled();
+      }
+    });
+    it("sincronização recusada não derruba a conexão", async () => {
+      expect((await handleAdmin(only, list([{ id: "257700000000001" }], 400).d)).body).toMatchObject({ connected: true });
+    });
+  });
   it("env ausente: 409 feature_disabled, sem falar com a Meta", async () => {
     const m = make({ esEnv: () => ({ ...ENV, configId: null }) });
     const r = await handleAdmin(COMPLETE, m.d);
@@ -119,7 +154,7 @@ describe("es_complete", () => {
     expect(m.applyCheck).not.toHaveBeenCalled();
   });
   it("formato inválido: 422 sem chamar a Meta", async () => {
-    for (const bad of [{ code: "" }, { code: "curto" }, { code: "x y z 1234567890" }, { waba_id: "abc" }, { waba_id: "12" }, { phone_number_id: "1; drop" }, { phone_number_id: undefined }, { code: 123 }]) {
+    for (const bad of [{ code: "" }, { code: "curto" }, { code: "x y z 1234567890" }, { waba_id: "abc" }, { waba_id: "12" }, { phone_number_id: "1; drop" }, { phone_number_id: "" }, { code: 123 }]) {
       const m = make();
       const r = await handleAdmin({ ...COMPLETE, ...bad }, m.d);
       expect(r.status).toBe(422);

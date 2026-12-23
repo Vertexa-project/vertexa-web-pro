@@ -52,7 +52,7 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
   contextRef.current = contextText;
   const busy = useRef(false);
   // Pedido que espera o nome do paciente: a resposta "Mariana" completa o "Preparar retorno" (achado D290).
-  const awaiting = useRef<"resumo_retorno" | null>(null);
+  const awaiting = useRef<"resumo_retorno" | "rascunho_mensagem" | null>(null);
 
   const ask = useCallback(async (text: string) => {
     const t = text.trim();
