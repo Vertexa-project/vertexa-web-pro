@@ -29,6 +29,11 @@ const people = vi.hoisted(() =>
 );
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: people, isLoading: false, isError: false, refetch: vi.fn() }) }));
 
+vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "me", clinicId: "cli-1" } }) }));
+vi.mock("@/components/comms/SendReminderDialog", () => ({
+  SendReminderDialog: (p: { patientName: string; clinicId: string | null; onClose: () => void }) => <div role="dialog">{`Lembrete para ${p.patientName} em ${p.clinicId}`}<button onClick={p.onClose}>fechar</button></div>,
+}));
+
 const { MessagesPage } = await import("./MessagesPage");
 
 function Go({ to }: { to: string }) {
@@ -47,6 +52,16 @@ describe("Mensagens · achados D270", () => {
     state.sendError = null;
     state.mutate.mockReset();
     sessionStorage.clear();
+  });
+
+  it("fora da equipe, o lembrete oferecido no Foco do dia pode ser enviado (D293)", () => {
+    state.canWrite = false;
+    show("/mensagens?patient=pac-2");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar lembrete" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Lembrete para Camila Teste em cli-1");
+    fireEvent.click(screen.getByRole("button", { name: "fechar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("quem não está na conversa vê o motivo antes e não consegue escrever nem anexar", () => {

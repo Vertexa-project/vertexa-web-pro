@@ -17,6 +17,8 @@ export interface DemoInput {
   /** Paciente pedido mas bloqueado pelo acesso. */
   patientDenied: boolean;
   clinical: boolean;
+  /** De que dia é a agenda dos fatos; sem isto, hoje. */
+  when?: string;
 }
 
 /** Texto do rascunho de mensagem, pelo motivo de atenção. Sem número e sem conselho clínico. */
@@ -67,10 +69,13 @@ export function buildDemoReply(i: DemoInput): AiReply {
 
   if (intent === "agenda_hoje") {
     const ap = byPrefix(facts, "agenda:");
+    const total = Number(get(facts, "agenda_total")?.value ?? ap.length);
+    const quando = i.when ?? "hoje";
+    const mais = total > ap.length ? ` Listei os ${ap.length} primeiros; veja todos na Agenda.` : "";
     return reply({
-      text: ap.length ? `Você tem ${ap.length} ${ap.length === 1 ? "compromisso" : "compromissos"} hoje.` : "Nenhum compromisso na agenda de hoje.",
+      text: total ? `Você ${/^(ante)?ontem/.test(quando) ? "teve" : "tem"} ${total} ${total === 1 ? "compromisso" : "compromissos"} ${quando}.${mais}` : quando === "hoje" ? "Nenhum compromisso na agenda de hoje." : `Nenhum compromisso ${quando}.`,
       items: ap.map((f) => ({ text: `${f.label} · ${f.value}`, source: f.source })),
-      actions: [{ label: "Ver semana", to: "/agenda" }],
+      actions: [{ label: quando === "hoje" ? "Ver semana" : "Abrir Agenda", to: "/agenda" }],
     });
   }
 
