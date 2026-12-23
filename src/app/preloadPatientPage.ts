@@ -17,9 +17,12 @@ export async function preloadPatientPage(pathname: string): Promise<void> {
   try {
     const { data } = await supabase.auth.getSession();
     if (!isProfileConfirmed(data.session?.user.id)) return;
+    const overview = import("./patientPrefetch").catch(() => null);
     await Promise.all([
       import("@/pages/PatientProfilePage").catch(() => undefined),
-      queryClient.prefetchQuery({ queryKey: qk.patient(id), queryFn: () => getPatient(id), retry: false }),
+      queryClient.prefetchQuery({ queryKey: qk.patient(id), queryFn: () => getPatient(id), retry: false }).then(async () => {
+        if (queryClient.getQueryData(qk.patient(id))) await (await overview)?.prefetchPatientOverview(id);
+      }),
     ]);
   } catch {
     /* adiantar é só ganho de tempo: a ficha busca de novo sozinha */

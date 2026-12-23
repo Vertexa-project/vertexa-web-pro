@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ getSession: vi.fn(), getPatient: vi.fn(), confirmed: vi.fn() }));
+const h = vi.hoisted(() => ({ getSession: vi.fn(), getPatient: vi.fn(), confirmed: vi.fn(), overview: vi.fn() }));
+vi.mock("./patientPrefetch", () => ({ prefetchPatientOverview: h.overview }));
 vi.mock("@/lib/supabase", () => ({ isSupabaseConfigured: true, supabase: { auth: { getSession: h.getSession } } }));
 vi.mock("@/lib/api/patients", () => ({ getPatient: h.getPatient }));
 vi.mock("@/lib/auth/profileConfirmed", () => ({ isProfileConfirmed: h.confirmed }));
@@ -30,6 +31,7 @@ describe("ficha aberta pelo endereço (D282)", () => {
   it("adianta o paciente na mesma chave que a ficha usa", async () => {
     await preloadPatientPage(`/pacientes/${ID}`);
     expect(queryClient.getQueryData(qk.patient(ID))).toEqual({ id: ID });
+    expect(h.overview).toHaveBeenCalledWith(ID);
   });
 
   it("sem sessão confirmada não busca nada; recusa do banco não lança", async () => {
@@ -40,5 +42,6 @@ describe("ficha aberta pelo endereço (D282)", () => {
     h.getPatient.mockRejectedValue(new Error("negado"));
     await expect(preloadPatientPage(`/pacientes/${ID}`)).resolves.toBeUndefined();
     expect(queryClient.getQueryData(qk.patient(ID))).toBeUndefined();
+    expect(h.overview).not.toHaveBeenCalled(); // sem acesso ao paciente, nada mais é lido
   });
 });
