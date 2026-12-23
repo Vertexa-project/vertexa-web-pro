@@ -173,6 +173,25 @@ export function buildPatientFacts(p: RawPatient, nextAppt: RawAppointment | null
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/**
+ * Fatos para um texto que vai a UM paciente (mensagem, resumo): só os dele. Sem paciente definido, nenhum
+ * dado de paciente nem contagem da clínica (achado D274: o rascunho citava outros pacientes).
+ */
+export function factsForOnePatient(facts: Fact[], focusId: string | null): Fact[] {
+  return focusId === null ? [] : facts.filter((f) => f.key === "hoje" || f.patientId === focusId);
+}
+
+/** O texto cita, pelo primeiro nome, algum paciente que não é o destinatário? */
+export function citesOtherPatient(text: string, patients: Array<{ id: string; name: string | null }>, focusId: string | null): boolean {
+  const first = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] ?? "";
+  const own = norm(first(patients.find((p) => p.id === focusId)?.name ?? null));
+  const words = new Set((text.match(/\p{Lu}[\p{L}'-]*/gu) ?? []).map(norm));
+  return patients.some((p) => {
+    const n = norm(first(p.name));
+    return p.id !== focusId && n.length > 1 && n !== own && words.has(n);
+  });
+}
+
 /** Paciente citado pelo primeiro nome na mensagem (entre os já permitidos). */
 export function findPatientByName(message: string, names: Array<{ id: string; name: string | null }>): string | null {
   const n = norm(message);

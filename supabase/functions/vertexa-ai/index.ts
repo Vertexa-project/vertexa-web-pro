@@ -9,14 +9,14 @@ import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { cleanMessage, hasClinicalAccess } from "../_shared/vertexa/access.ts";
 import {
-  buildHojeFacts, buildPatientFacts, dayBoundsBR, findPatientByName, sanitizeScreen,
+  buildHojeFacts, buildPatientFacts, citesOtherPatient, dayBoundsBR, factsForOnePatient, findPatientByName, sanitizeScreen,
   type RawAppointment, type RawPatient,
 } from "../_shared/vertexa/context.ts";
 import { buildDemoReply } from "../_shared/vertexa/demo.ts";
 import { detectIntent } from "../_shared/vertexa/intent.ts";
 import { openaiReply, toAiReply } from "../_shared/vertexa/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/vertexa/prompt.ts";
-import { SAFE_FALLBACK, validateReply } from "../_shared/vertexa/validate.ts";
+import { ONE_PATIENT_ONLY, SAFE_FALLBACK, validateReply } from "../_shared/vertexa/validate.ts";
 import type { AiReply, Fact } from "../_shared/vertexa/types.ts";
 import { weightMap } from "../_shared/currentWeight.ts";
 
@@ -164,6 +164,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (intent === "rascunho_mensagem" || intent === "resumo_retorno") facts = factsForOnePatient(facts, patientFacts ? focusId : null);
+
   const key = aiKey();
   const mode = key ? "openai" : "demo";
   let reply: AiReply;
@@ -177,6 +179,12 @@ Deno.serve(async (req: Request) => {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const parsed = toAiReply(await openaiReply(key, buildSystemPrompt(), buildUserPrompt(screen, message, facts)));
+        // Texto para um paciente não pode citar outro, nem quando o pedido citou mais de um.
+        if (parsed?.draft && parsed.draft.kind !== "lista_ligacoes" &&
+          citesOtherPatient(`${parsed.draft.title}\n${parsed.draft.body}`, patients, patientFacts ? focusId : null)) {
+          reply = ONE_PATIENT_ONLY;
+          continue;
+        }
         if (parsed && validateReply(parsed, facts).ok) {
           if (parsed.draft && patientFacts) {
             parsed.draft.patientId = patientFacts[0]?.patientId ?? null;

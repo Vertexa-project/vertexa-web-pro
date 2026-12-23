@@ -17,6 +17,7 @@ import {
   setProgressPhotoDate,
   setProgressPhotoPose,
   uploadProgressPhotoForPatient,
+  type ProgressPhotoWithUrl,
   type UploadPatientPhotoInput,
 } from "@/lib/api/assessments";
 import type { PhotoPose } from "@/lib/domain/photoPose";
@@ -100,7 +101,17 @@ export function useProgressPhotoActions(patientId: string) {
   return {
     crop: useMutation({ mutationFn: (v: { photoId: string; crop: Crop | null }) => setProgressPhotoCrop(v.photoId, v.crop), onSuccess }),
     date: useMutation({ mutationFn: (v: { photoId: string; takenOn: string }) => setProgressPhotoDate(v.photoId, v.takenOn), onSuccess }),
-    replace: useMutation({ mutationFn: (v: { photoId: string; file: File }) => replaceProgressPhotoFile(patientId, v.photoId, v.file), onSuccess }),
+    replace: useMutation({
+      mutationFn: (v: { photoId: string; file: File }) => replaceProgressPhotoFile(patientId, v.photoId, v.file),
+      // Já trocou no servidor: mostra o arquivo que está no aparelho, sem esperar baixar de volta, e atualiza a lista por trás.
+      onSuccess: (_r, v) => {
+        const local = URL.createObjectURL(v.file);
+        qc.setQueryData<ProgressPhotoWithUrl[]>(qk.progressPhotos(patientId), (old) =>
+          old?.map((p) => (p.id === v.photoId ? { ...p, display_url: local, crop_x: null, crop_y: null, crop_zoom: null } : p)),
+        );
+        void onSuccess();
+      },
+    }),
     remove: useMutation({ mutationFn: (photoId: string) => deleteProgressPhoto(photoId), onSuccess }),
     restore: useMutation({ mutationFn: (photoId: string) => restoreProgressPhoto(photoId), onSuccess }),
   };

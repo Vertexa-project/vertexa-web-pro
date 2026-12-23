@@ -108,11 +108,14 @@ export function useChannelProfessionals(
 }
 
 /** Envia mensagem (texto e/ou anexo, com marcação e citação opcionais) e revalida a thread. */
-export function useSendChatMessage(patientId: string) {
+export function useSendChatMessage(patientId: string, onSent?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
+    // Sem rede o envio falha na hora e avisa. No modo padrão ele ficaria em espera e sairia sozinho quando a rede voltasse.
+    networkMode: "always",
     mutationFn: (vars: SendChatMessageInput) => sendChatMessage(vars),
     onSuccess: () => {
+      onSent?.(); // roda mesmo se a pessoa já trocou de conversa
       queryClient.invalidateQueries({ queryKey: qk.chatThread(patientId) });
     },
     onError: (_err, vars) => {

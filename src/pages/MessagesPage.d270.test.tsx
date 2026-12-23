@@ -3,12 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 
 /** Achados D270 (Quadro #2660): envio recusado sem aviso e rascunho da Vertexa IA que não chegava ao campo. */
-const state = vi.hoisted(() => ({ canWrite: true, sendError: null as unknown, mutate: vi.fn() }));
+const state = vi.hoisted(() => ({ canWrite: true, readOnlyIds: [] as string[], sendError: null as unknown, mutate: vi.fn() }));
 
 vi.mock("@/hooks/useChat", () => ({
   useChannelProfessionals: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useChatThread: (id: string) => ({
-    data: { channelId: `ch-${id}`, actingProfileId: "me", messages: [], canWrite: state.canWrite },
+    data: { channelId: `ch-${id}`, actingProfileId: "me", messages: [], canWrite: state.canWrite && !state.readOnlyIds.includes(id) },
     isLoading: false, isError: false, error: null, refetch: vi.fn(),
   }),
   useSendChatMessage: () => ({ mutate: state.mutate, isPending: false, isError: state.sendError !== null, error: state.sendError }),
@@ -43,6 +43,7 @@ const convo = (name: string) => screen.getByRole("button", { name: `Conversa com
 describe("Mensagens · achados D270", () => {
   beforeEach(() => {
     state.canWrite = true;
+    state.readOnlyIds = [];
     state.sendError = null;
     state.mutate.mockReset();
     sessionStorage.clear();
@@ -94,5 +95,27 @@ describe("Mensagens · achados D270", () => {
     fireEvent.click(convo("Camila Teste"));
     expect(convo("Camila Teste")).toHaveAttribute("aria-pressed", "true");
     expect(field().value).toBe("");
+  });
+
+  it("D274: conversa só de leitura não recebe o texto da IA; ele espera a próxima conversa", () => {
+    state.readOnlyIds = ["pac-2"];
+    sessionStorage.setItem("vertexa-ai:draft:sem-paciente", "Oi! Tudo bem?");
+    show("/mensagens");
+    fireEvent.click(convo("Camila Teste"));
+    expect(field().value).toBe("");
+    expect(screen.getByText(/Escolha a conversa/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Descartar texto" })).toBeTruthy();
+    fireEvent.click(convo("Mariana Teste"));
+    expect(field().value).toBe("Oi! Tudo bem?");
+    expect(screen.queryByText(/Escolha a conversa/)).toBeNull();
+  });
+
+  it("D274: o texto não enviado continua na conversa dele quando a pessoa troca e volta", () => {
+    show("/mensagens?patient=pac-1");
+    fireEvent.change(field(), { target: { value: "só para Mariana" } });
+    fireEvent.click(convo("Camila Teste"));
+    expect(field().value).toBe("");
+    fireEvent.click(convo("Mariana Teste"));
+    expect(field().value).toBe("só para Mariana");
   });
 });
