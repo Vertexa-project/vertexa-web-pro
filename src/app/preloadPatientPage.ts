@@ -21,7 +21,8 @@ export async function preloadPatientPage(pathname: string): Promise<void> {
     await Promise.all([
       import("@/pages/PatientProfilePage").catch(() => undefined),
       queryClient.prefetchQuery({ queryKey: qk.patient(id), queryFn: () => getPatient(id), retry: false }).then(async () => {
-        if (queryClient.getQueryData(qk.patient(id))) await (await overview)?.prefetchPatientOverview(id);
+        const patient = queryClient.getQueryData<{ clinic_id?: string | null }>(qk.patient(id));
+        if (patient) await (await overview)?.prefetchPatientOverview(id, patient.clinic_id ?? null);
       }),
     ]);
   } catch {
