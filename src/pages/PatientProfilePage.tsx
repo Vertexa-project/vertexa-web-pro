@@ -130,7 +130,7 @@ export function PatientProfilePage() {
   if (patientQ.isLoading || snapshotQ.isLoading) return <ProfileSkeleton />;
 
   if (patientQ.isError || !patientQ.data) {
-    return <PatientUnavailable onBack={() => navigate("/pacientes")} />;
+    return <PatientUnavailable onBack={(to) => navigate(to)} />;
   }
 
   // O VRI/adesão vem de uma query própria — se ela falhar, mostramos erro com

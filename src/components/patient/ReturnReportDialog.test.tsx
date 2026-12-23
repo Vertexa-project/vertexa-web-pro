@@ -120,7 +120,9 @@ describe("ReturnReportDialog", () => {
     expect(screen.getByText("Em 2 semanas · 23/12/2026")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     await waitFor(() => expect(h.save).toHaveBeenCalled());
-    expect(await screen.findByRole("status")).toHaveTextContent("Rascunho salvo");
+    const saved = await screen.findByRole("status");
+    expect(saved).toHaveTextContent("Rascunho salvo");
+    expect(saved.closest(".overflow-y-auto")).toBeNull(); // D283: fora da área que rola, senão ninguém vê
   });
   it("não conseguiu ler a ficha: mostra aviso, não tela vazia", async () => {
     h.source.data = null; h.source.isError = true;

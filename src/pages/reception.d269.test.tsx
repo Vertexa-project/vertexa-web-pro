@@ -47,14 +47,18 @@ describe("Recepção · Pacientes", () => {
   });
 
   it("ficha: perfil sem acesso é dito como tal; profissional segue com 'não encontrado'", () => {
-    const view = render(<PatientUnavailable onBack={vi.fn()} />);
+    const back = vi.fn();
+    const view = render(<PatientUnavailable onBack={back} />);
     expect(screen.getByText("Seu perfil não acessa esta ficha")).toBeTruthy();
-    // D280: o botão leva à lista, então não diz "Tentar novamente".
-    expect(screen.getByRole("button", { name: "Voltar para Pacientes" })).toBeTruthy();
+    // D280 e D283: o botão não diz "Tentar novamente" nem leva à lista, que este perfil também não acessa.
+    screen.getByRole("button", { name: "Voltar para Hoje" }).click();
+    expect(back).toHaveBeenCalledWith("/");
     expect(screen.queryByText("Tentar novamente")).toBeNull();
     view.unmount();
     state.roles = [];
-    render(<PatientUnavailable onBack={vi.fn()} />);
+    render(<PatientUnavailable onBack={back} />);
     expect(screen.getByText("Paciente não encontrado")).toBeTruthy();
+    screen.getByRole("button", { name: "Voltar para Pacientes" }).click();
+    expect(back).toHaveBeenLastCalledWith("/pacientes");
   });
 });
