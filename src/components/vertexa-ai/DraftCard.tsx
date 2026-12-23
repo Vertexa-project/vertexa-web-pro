@@ -4,7 +4,7 @@ import { Check, FileText, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { DraftAction, DraftView } from "@/lib/domain/vertexaAi";
-import { draftUseLabel } from "@/lib/domain/vertexaAi";
+import { draftText, draftUseLabel } from "@/lib/domain/vertexaAi";
 import { cn } from "@/lib/utils";
 
 const STATUS_TEXT: Record<DraftView["status"], string> = {
@@ -32,7 +32,7 @@ export function DraftCard({
   const isMessage = draft.kind === "mensagem";
   const editing = status === "em_revisao";
   // Resumo e lista mostram os campos com a fonte; em revisão, ou depois de mudar o texto, mostram o texto que será copiado.
-  const showText = isMessage || editing || view.text !== draft.body;
+  const showText = isMessage || editing || view.text !== draftText(draft);
   const copiedRef = useRef<HTMLParagraphElement>(null);
   const copied = status === "usado" && draft.kind !== "mensagem";
   useEffect(() => {

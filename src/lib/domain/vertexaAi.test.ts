@@ -50,6 +50,20 @@ describe("contexto por tela", () => {
   });
 });
 
+describe("texto que Revisar abre e Copiar leva (D287)", () => {
+  const f = (label: string, value: string, uncertain = false) => ({ label, value, source: "Foco do dia", uncertain });
+  it("lista leva todos os pacientes com o motivo, sem repetir quem o texto já citava", () => {
+    const d: AiDraft = { ...lista, body: "Ligar hoje para:\n- Camila Teste", fields: [f("Camila Teste", "Sem registro há 9 dias"), f("Paulo Teste", "Nunca registrou", true)] };
+    const text = "Ligar hoje para:\n\nCamila Teste: Sem registro há 9 dias\nPaulo Teste: Nunca registrou (conferir)";
+    expect(newDraftView(d).text).toBe(text);
+    expect(applyDraftAction(newDraftView(d), "usar").effect).toEqual({ type: "copiar_e_abrir", text, to: null });
+  });
+  it("resumo ganha só as linhas que faltam no texto; mensagem ao paciente nunca muda", () => {
+    expect(newDraftView({ ...resumo, body: "Peso: 70 kg.", fields: [f("Peso", "70 kg"), f("Meta", "68 kg")] }).text).toBe("Peso: 70 kg.\n\nMeta: 68 kg");
+    expect(newDraftView({ ...msgDraft, fields: [f("Motivo", "Sem registro")] }).text).toBe("Oi, Mariana!");
+  });
+});
+
 describe("rascunho: nada é salvo sem confirmação", () => {
   it("nasce como rascunho; revisar não tem efeito", () => {
     const v = newDraftView(msgDraft);
