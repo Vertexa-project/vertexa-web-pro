@@ -22,8 +22,10 @@ import { refreshDraftMeasures, stripHiddenHypotheses,
 import type { CareKind } from "@/lib/domain/careSchedule";
 import { isoDateBRText } from "@/lib/domain/patientReminders";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
-import { buildReturnReportPdf } from "@/lib/pdf/generateReturnReportPdf";
 import { captureException } from "@/lib/observability/sentry";
+
+// O gerador de PDF só entra quando a janela abre: junto da ficha, ele atrasava a abertura do paciente (D282).
+const loadReportPdf = () => import("@/lib/pdf/generateReturnReportPdf");
 
 interface Props {
   open: boolean;
@@ -37,6 +39,9 @@ interface Props {
 
 export function ReturnReportDialog({ open, onOpenChange, patientId, patientName, encounterId = null, onIssued }: Props) {
   const stateQ = useReturnReportState(patientId);
+  useEffect(() => {
+    if (open) void loadReportPdf().catch(() => undefined);
+  }, [open]);
   const draft = stateQ.data?.draft ?? null;
   const today = todayIsoBR();
   const sourceQ = useReturnReportSource({ patientId, patientName, encounterId: encounterId ?? draft?.encounterId ?? null, periodFrom: stateQ.data?.lastIssuedOn ?? null, enabled: open && stateQ.isSuccess });
@@ -123,6 +128,7 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
     if (!(await persist())) return;
     setBuilding(true);
     try {
+      const { buildReturnReportPdf } = await loadReportPdf();
       const b = await buildReturnReportPdf({ patientName, professionalName: professionalName ?? null, content: clean, milestones: normalizeMilestones(milestones) });
       setBytes(await b.arrayBuffer());
       setBlob(b);

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { isProfileConfirmed } from "@/lib/auth/profileConfirmed";
 import { resolveIdentity, type ResolvedIdentity } from "@/lib/auth/identity";
 import { listMyClinicMemberships } from "@/lib/api/professionalStatus";
 import { chooseActingProfessional, getProfileByAuthUserId, listProfessionalRows } from "@/lib/api/profile";
@@ -35,7 +36,9 @@ export function useIdentity(): ResolvedIdentity {
   const membershipsQuery = useQuery({
     queryKey: qk.myClinicMemberships,
     queryFn: listMyClinicMemberships,
-    enabled: Boolean(actingProfileId),
+    // Conta que já entrou neste navegador não espera o profile: a RPC resolve quem é pelo próprio login (D282).
+    // No primeiro acesso espera, porque o perfil ainda pode estar sendo criado.
+    enabled: Boolean(actingProfileId) || isProfileConfirmed(authUserId),
     staleTime: 15_000,
     retry: false,
   });

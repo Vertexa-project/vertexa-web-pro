@@ -112,7 +112,8 @@ export function HabitsSection({ view, index }: { view: PatientReportView; index:
             <Panel tone="gray" span={2}>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Text style={L({ fontSize: 11 }) as never}>Suplementação</Text>
-                {intakes && intakes.possible > 0 ? <MonoLabel>{`${Math.min(100, Math.round((intakes.taken / intakes.possible) * 100))}% marcadas`}</MonoLabel> : null}
+                {/* Sem marcação não é 0% de adesão: mostra só a contagem. */}
+                {intakes && intakes.possible > 0 && intakes.days > 0 ? <MonoLabel>{`${Math.min(100, Math.round((intakes.taken / intakes.possible) * 100))}% marcadas`}</MonoLabel> : null}
               </View>
               {intakes ? cap(intakes.possible > 0 ? `${intakes.taken} de ${intakes.possible} doses marcadas · ${intakes.days} de ${view.periodDays} dias` : `${intakes.taken} doses marcadas`) : null}
               {supplements.length > 0 ? (

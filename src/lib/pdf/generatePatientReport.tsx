@@ -115,12 +115,12 @@ async function loadCrops(patientId: string | null | undefined): Promise<Map<stri
   return out;
 }
 
-async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>, patientId?: string | null): Promise<PatientReportPhotos | null> {
+async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>, cropsP: Promise<Map<string, Crop>>): Promise<PatientReportPhotos | null> {
   const dated = model.photos.filter((p) => p.takenAt).map((p) => ({ ...p, taken_at: p.takenAt }));
   const pairs = buildPairs(dated);
   if (pairs.length === 0) return null;
   const labelled = pairs.some((p) => p.pose !== "none");
-  const crops = await loadCrops(patientId);
+  const crops = await cropsP;
   const cropFor = (p: { storagePath: string | null; photoUrl: string | null }) => crops.get(p.storagePath ?? p.photoUrl ?? "") ?? null;
   const out = await Promise.all(
     pairs.map(async (pair) => {
@@ -138,14 +138,23 @@ async function buildPhotoPairs(model: ReturnType<typeof buildPatientReportModel>
   return out;
 }
 
-export async function generatePatientReportBlob(rpc: ReportExportResponse, now: Date): Promise<{ blob: Blob; patientName: string }> {
+/** Leituras que não dependem do pacote da RPC (só do paciente e do início do período): podem sair junto com ela. */
+interface ReportSideReads {
+  activity: Promise<string[] | undefined>;
+  crops: Promise<Map<string, Crop>>;
+}
+function startSideReads(patientId: string | null | undefined, from: string): ReportSideReads {
   // Cobertura do VRI da mesma fonte e da mesma janela do Relatório de Pontos: atividade no app desde o início do período.
-  const since = /^\d{4}-\d{2}-\d{2}/.test(String(rpc.meta.from)) ? new Date(`${String(rpc.meta.from).slice(0, 10)}T00:00:00-03:00`).toISOString() : null;
+  const since = /^\d{4}-\d{2}-\d{2}/.test(from) ? new Date(`${from.slice(0, 10)}T00:00:00-03:00`).toISOString() : null;
+  return { activity: patientId ? getActivityDates(patientId, since) : Promise.resolve(undefined), crops: loadCrops(patientId) };
+}
+
+export async function generatePatientReportBlob(rpc: ReportExportResponse, now: Date, reads: ReportSideReads = startSideReads(rpc.meta.patient_id, String(rpc.meta.from))): Promise<{ blob: Blob; patientName: string }> {
   // Leituras independentes em paralelo (D235: o relatório passava de 3 s): atividade, fotos e marca. As fotos só dependem do RPC.
   registerReportFonts();
   const [activity, photos, brand] = await Promise.all([
-    rpc.meta.patient_id ? getActivityDates(rpc.meta.patient_id, since) : Promise.resolve(undefined),
-    buildPhotoPairs(buildPatientReportModel(rpc, now, undefined), rpc.meta.patient_id),
+    reads.activity,
+    buildPhotoPairs(buildPatientReportModel(rpc, now, undefined), reads.crops),
     loadReportBrand(),
   ]);
   const model = buildPatientReportModel(rpc, now, activity);
@@ -155,8 +164,10 @@ export async function generatePatientReportBlob(rpc: ReportExportResponse, now: 
 
 /** Fluxo completo: RPC (autoriza+audita) → modelo → PDF → download. Erros propagam ao chamador. */
 export async function downloadPatientReport(input: ReportExportInput, now: Date = new Date()): Promise<void> {
+  // As duas leituras auxiliares saem junto com a RPC (nenhuma das duas lança): eram ~0,2 s em fila depois dela (D282).
+  const reads = startSideReads(input.patientId, input.from);
   const rpc = await exportPatientReport(input);
-  const { blob, patientName } = await generatePatientReportBlob(rpc, now);
+  const { blob, patientName } = await generatePatientReportBlob(rpc, now, reads);
   const url = URL.createObjectURL(blob);
   try {
     const a = document.createElement("a");

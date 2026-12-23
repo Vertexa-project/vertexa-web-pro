@@ -4,6 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
+import { pngSyncPlugin } from "./scripts/vite-png-sync";
+
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 /** SHA curto do git como fallback de release quando o CI não injeta VITE_APP_RELEASE. */
@@ -30,7 +32,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react()],
+    plugins: [react(), pngSyncPlugin()],
     resolve: {
       alias: {
         "@": path.resolve(projectRoot, "src"),
