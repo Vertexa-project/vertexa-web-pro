@@ -22,10 +22,11 @@ const t = {
   label: { fontFamily: FONT.mono, fontSize: px(9), letterSpacing: px(0.9), color: C.mute },
 } as const;
 
-function Header({ clinicName, logoUri }: { clinicName: string; logoUri: string | null }): ReactElement {
+function Header({ clinicName, logoUri, cover = false }: { clinicName: string; logoUri: string | null; cover?: boolean }): ReactElement {
+  const side = px(cover ? 44 : 28); // Quadro #3428 C12: logo maior na capa
   return (
     <View fixed style={{ flexDirection: "row", alignItems: "center", marginBottom: px(12) }}>
-      {logoUri ? <Image src={logoUri} style={{ width: px(28), height: px(28), borderRadius: RADIUS.card, backgroundColor: C.white, objectFit: "contain", marginRight: px(8) }} /> : null}
+      {logoUri ? <Image src={logoUri} style={{ width: side, height: side, borderRadius: RADIUS.card, backgroundColor: C.white, objectFit: "contain", marginRight: px(8) }} /> : null}
       <Text style={{ fontFamily: FONT.sans, fontWeight: 500, fontSize: px(12), color: C.ink, flex: 1 }}>{clinicName}</Text>
       <Text style={{ ...t.mono, fontSize: px(8.5), letterSpacing: px(0.85), color: C.mute }}>PLANO ALIMENTAR</Text>
     </View>
@@ -143,7 +144,7 @@ function Cover({ p, color, clinicName, logoUri, wordmarkSrc }: { p: MealSharePdf
   const intro = `${faixa}${multi ? "Siga a opção A ou troque por outra da mesma refeição." : "Siga as refeições nos horários indicados."}`;
   return (
     <Page size={[PAGE_PT.width, PAGE_PT.height]} style={pageStyle}>
-      <Header clinicName={clinicName} logoUri={logoUri} />
+      <Header clinicName={clinicName} logoUri={logoUri} cover />
       <View style={{ backgroundColor: color, borderTopLeftRadius: RADIUS.block, borderTopRightRadius: RADIUS.block, paddingTop: px(16), paddingHorizontal: px(16), paddingBottom: px(6) }}>
         <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(26), letterSpacing: -px(0.78), color: C.white }}>{v.saudacao || "Seu plano alimentar"}</Text>
         <Text style={{ fontFamily: FONT.sans, fontSize: px(12), lineHeight: 1.45, color: C.white, marginTop: px(6) }}>{intro}</Text>

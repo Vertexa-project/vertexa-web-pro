@@ -2,7 +2,7 @@
 // ativos do paciente (só os nomes saem do banco para a IA). null = opção desligada (ou não deu para ler): tudo como antes.
 import { INTERPRETED_TRANSCRIPTION, vocabularyFromNames } from "./transcript.ts";
 
-// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- serve o cliente do Deno e o falso do teste
 type Db = { from: (table: string) => any };
 
 export async function interpretedContext(admin: Db, encounterId: string, clinicId: string, today = new Date()): Promise<{ vocabulary: string[] } | null> {

@@ -1,6 +1,5 @@
 import { useContext } from "react";
-import { Sparkles } from "lucide-react";
-
+import { VertexaAiAvatar } from "./VertexaAiAvatar";
 import { VertexaAiContext } from "./vertexa-ai-context";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +16,7 @@ export function VertexaAiButton({ variant }: { variant: "menu" | "topbar" }) {
         aria-haspopup="dialog"
         className="group relative flex w-full items-center gap-3 rounded-[10px] bg-foreground px-[11px] py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Sparkles className="h-[18px] w-[18px] shrink-0 text-brand" aria-hidden />
+        <VertexaAiAvatar className="h-[18px] w-[18px]" />
         <span>Vertexa IA</span>
         <kbd className="ml-auto rounded bg-background/15 px-1.5 text-[10px] font-medium">⌘K</kbd>
       </button>
@@ -34,7 +33,7 @@ export function VertexaAiButton({ variant }: { variant: "menu" | "topbar" }) {
         "inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
-      <Sparkles className="h-4 w-4 text-brand" aria-hidden />
+      <VertexaAiAvatar className="h-4 w-4" />
       <span className="hidden sm:inline">Vertexa IA</span>
     </button>
   );

@@ -2,7 +2,7 @@
 // função whatsapp-admin e o e-mail pela comm-email (que só envia com o envio ligado na clínica).
 import { supabase } from "@/lib/supabase";
 import { invokeFn } from "@/lib/api/clinical";
-import { noticeText, PATIENT_APP_LINK, WHATSAPP_TEMPLATE, type Channel, type ChannelFacts } from "../../../supabase/functions/_shared/comms/channels";
+import { CHANNEL_NAME, noticeText, PATIENT_APP_LINK, WHATSAPP_TEMPLATE, type Channel, type ChannelFacts } from "../../../supabase/functions/_shared/comms/channels";
 
 export interface Facts extends ChannelFacts { clinic_id: string; clinic_name: string }
 export interface Delivery { id: string; ref_id: string; channel: Channel; status: "pending" | "sent" | "simulated" | "failed"; error: string | null; created_at: string }
@@ -51,4 +51,11 @@ export async function sendAgreementsByChannels(encounterId: string, text: string
     emailLog = result.email_log_id;
   }
   if (emailLog) await sendEmailLog(emailLog);
+}
+
+const STATUS: Record<Delivery["status"], string> = { sent: "enviado", pending: "aguardando envio", simulated: "simulado, nada saiu", failed: "não foi" };
+
+export function deliveryText(d: Delivery, hasApp: boolean | undefined): string {
+  if (d.channel === "app") return hasApp === false ? "App: salvo; o paciente ainda não usa o app" : "App: enviado";
+  return `${CHANNEL_NAME[d.channel]}: ${STATUS[d.status]}${d.error ? `. ${d.error}` : ""}`;
 }

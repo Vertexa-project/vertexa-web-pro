@@ -1,7 +1,7 @@
 // Quadro #3428 C11: por onde os combinados vão e por onde foram.
 import { useQuery } from "@tanstack/react-query";
 
-import { getChannelFacts, listDeliveries, type Delivery } from "@/lib/api/agreementChannels";
+import { deliveryText, getChannelFacts, listDeliveries } from "@/lib/api/agreementChannels";
 import { formatDateTimeBr } from "@/lib/clinical/display";
 import { CHANNEL_NAME, planChannels } from "../../../supabase/functions/_shared/comms/channels";
 
@@ -22,13 +22,6 @@ export function ChannelPreview({ patientId }: { patientId: string }) {
       ) : null}
     </div>
   );
-}
-
-const STATUS: Record<Delivery["status"], string> = { sent: "enviado", pending: "aguardando envio", simulated: "simulado, nada saiu", failed: "não foi" };
-
-export function deliveryText(d: Delivery, hasApp: boolean | undefined): string {
-  if (d.channel === "app") return hasApp === false ? "App: salvo; o paciente ainda não usa o app" : "App: enviado";
-  return `${CHANNEL_NAME[d.channel]}: ${STATUS[d.status]}${d.error ? `. ${d.error}` : ""}`;
 }
 
 export function DeliveryHistory({ patientId, sendIds }: { patientId: string; sendIds: string[] }) {

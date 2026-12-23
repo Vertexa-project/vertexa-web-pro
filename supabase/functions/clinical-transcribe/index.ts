@@ -6,7 +6,8 @@ import { corsHeaders, jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { aiKey, canAccessEncounter, requireUser, UUID_RE } from "../_shared/clinical/caller.ts";
 import { demoSegmentsForChunk } from "../_shared/clinical/demoScript.ts";
-import { openaiTranscribe, openaiTranscribeInterpreted, type TranscribedSegment } from "../_shared/clinical/openai.ts";
+import { openaiTranscribe, type TranscribedSegment } from "../_shared/clinical/openai.ts";
+import { openaiTranscribeInterpreted } from "../_shared/clinical/interpreted.ts";
 import { interpretedContext } from "../_shared/clinical/context.ts";
 
 Deno.serve(async (req: Request) => {

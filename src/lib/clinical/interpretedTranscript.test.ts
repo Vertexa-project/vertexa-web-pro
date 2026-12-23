@@ -1,7 +1,7 @@
 // Quadro #3428 C10: quem fala, trecho não identificado, vocabulário e o pedido à OpenAI. Sem rede.
 import { describe, expect, it, vi } from "vitest";
 
-import { interpretedForm, openaiTranscribeInterpreted } from "../../../supabase/functions/_shared/clinical/openai";
+import { interpretedForm, openaiTranscribeInterpreted } from "../../../supabase/functions/_shared/clinical/interpreted";
 import { interpretedContext } from "../../../supabase/functions/_shared/clinical/context";
 import { buildSystemPrompt, buildUserPrompt } from "../../../supabase/functions/_shared/clinical/prompt";
 import { buildTimeline, diarizedSegments, unidentifiedCount, vocabularyFromNames } from "../../../supabase/functions/_shared/clinical/transcript";

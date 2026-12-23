@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: h.rpc } }));
 vi.mock("@/lib/api/clinical", () => ({ invokeFn: h.invoke }));
 
-import { sendAgreementsByChannels } from "./agreementChannels";
+import { deliveryText, sendAgreementsByChannels } from "./agreementChannels";
 import { noticeText, planChannels, type ChannelFacts } from "../../../supabase/functions/_shared/comms/channels";
 
 const none: ChannelFacts = { has_app: false, has_phone: true, has_email: true, accepts_email: true, email_enabled: false, whatsapp_connected: false, whatsapp_allowed: true };
@@ -30,6 +30,15 @@ describe("escolha do canal", () => {
   });
   it("o aviso leva só o nome da clínica e o link", () => {
     expect(noticeText("Clínica Teste")).toEqual({ subject: "Aviso da Clínica Teste", body: "Olá! Há uma novidade da Clínica Teste para você no app: https://paciente.vertexa.app.br" });
+  });
+});
+
+describe("por onde foi", () => {
+  const d = { id: "1", ref_id: "s", created_at: "2026-12-23T12:00:00Z", error: null };
+  it("diz o canal, o estado e o motivo", () => {
+    expect(deliveryText({ ...d, channel: "app", status: "sent" }, false)).toBe("App: salvo; o paciente ainda não usa o app");
+    expect(deliveryText({ ...d, channel: "whatsapp", status: "failed", error: "Recusado." }, false)).toBe("WhatsApp: não foi. Recusado.");
+    expect(deliveryText({ ...d, channel: "email", status: "simulated" }, false)).toBe("E-mail: simulado, nada saiu");
   });
 });
 

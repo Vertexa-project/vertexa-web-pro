@@ -201,8 +201,9 @@ export function Header({ clinicName, specialty, logoUri, code, typeLabel, dateLa
   return (
     <View fixed style={s.hd}>
       <View style={s.hdLeft}>
+        {/* Quadro #3428 C12: logo maior; só a altura fixa, para logo deitada não encolher. */}
         {logoUri ? (
-          <Image src={logoUri} style={{ width: 19.5, height: 19.5, objectFit: "contain", marginRight: SP.md }} />
+          <Image src={logoUri} style={{ height: 30, maxWidth: 96, objectFit: "contain", marginRight: SP.md }} />
         ) : (
           <View style={[s.square, { backgroundColor: brand.brandBg }]}>
             <Text style={s.squareText}>{initialsOf(clinicName)}</Text>
