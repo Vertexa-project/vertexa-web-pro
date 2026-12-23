@@ -129,16 +129,15 @@ describe("texto corrido", () => {
   });
   it("todo caractere que o fontSafe deixa passar existe no Geist e no Geist Mono (cmap das fontes embutidas)", async () => {
     const { readFileSync } = await import("node:fs");
-    const { inflateSync } = await import("node:zlib");
     const cmapOf = (file: string): Set<number> => {
-      // WOFF 1.0: tabela de tabelas (44 bytes de cabeçalho + 20 por tabela), cada uma zlib ou crua. Lê o cmap formato 4 (3,1) e 12.
+      // TTF: tabela de tabelas (12 bytes de cabeçalho + 16 por tabela). Lê o cmap formato 4 (3,1) e 12.
       const b = readFileSync(`src/assets/fonts/${file}`);
-      const n = b.readUInt16BE(12);
+      const n = b.readUInt16BE(4);
       for (let i = 0; i < n; i++) {
-        const o = 44 + 20 * i;
+        const o = 12 + 16 * i;
         if (b.toString("latin1", o, o + 4) !== "cmap") continue;
-        const off = b.readUInt32BE(o + 4), cl = b.readUInt32BE(o + 8), ol = b.readUInt32BE(o + 12);
-        const raw = cl < ol ? inflateSync(b.subarray(off, off + cl)) : b.subarray(off, off + cl);
+        const off = b.readUInt32BE(o + 8);
+        const raw = b.subarray(off, off + b.readUInt32BE(o + 12));
         const set = new Set<number>();
         const nt = raw.readUInt16BE(2);
         for (let t = 0; t < nt; t++) {
@@ -155,7 +154,7 @@ describe("texto corrido", () => {
       }
       return new Set();
     };
-    const sets = ["geist-latin-400-normal.woff", "geist-latin-600-normal.woff", "geist-mono-latin-400-normal.woff"].map(cmapOf);
+    const sets = ["geist-latin-400-normal.ttf", "geist-latin-600-normal.ttf", "geist-mono-latin-400-normal.ttf"].map(cmapOf);
     let probe = "";
     for (let c = 0; c < 0x3000; c++) probe += String.fromCodePoint(c);
     probe += "😀✓≈→—€™ﬁ½²Ａ";

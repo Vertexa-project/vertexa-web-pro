@@ -87,10 +87,25 @@ function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadP
   // A conversa abre na última mensagem, e a que acabou de ser enviada fica à vista.
   const listRef = useRef<HTMLDivElement>(null);
   const lastMessageId = data?.messages?.[data.messages.length - 1]?.id;
-  useEffect(() => {
+  const atEnd = useRef(true);
+  const toEnd = () => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
+  };
+  useEffect(() => {
+    atEnd.current = true;
+    toEnd();
   }, [lastMessageId, isLoading]);
+  // O campo cresce com o texto e os avisos ocupam espaço: quem estava no fim continua vendo a última mensagem.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => {
+      if (atEnd.current) toEnd();
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [isLoading, isError]);
   const [file, setFile] = useState<File | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -258,7 +273,13 @@ function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadP
         </div>
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5" data-testid="chat-mensagens">
+      <div
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        }}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5" data-testid="chat-mensagens">
         {messages.length === 0 ? (
           <p className="py-12 text-center text-sm text-muted-foreground">
             Nenhuma mensagem nesta conversa ainda.
@@ -416,7 +437,7 @@ function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadP
           <p className="mb-2 rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-2 text-xs text-destructive" role="alert">
             {isDenied(sendMessage.error)
               ? "A mensagem não foi enviada: você não tem permissão para escrever nesta conversa. O texto continua no campo."
-              : "A mensagem não foi enviada. O texto continua no campo. Verifique a conexão ou o arquivo e tente novamente."}
+              : `A mensagem não foi enviada. O texto continua no campo. Verifique a conexão${file ? " ou o arquivo" : ""} e tente novamente.`}
           </p>
         ) : null}
 

@@ -192,6 +192,14 @@ export function citesOtherPatient(text: string, patients: Array<{ id: string; na
   });
 }
 
+/** Texto sem destinatário definido que afirma a situação de quem recebe ("você está parado", "seu retorno está agendado"). */
+export function affirmsSituation(text: string): boolean {
+  const n = norm(text);
+  return /\b(notamos|notei|percebemos|percebi|vimos que|vi que|identificamos)\b/.test(n) ||
+    /\bvoce (que )?(esta|anda|ficou|continua|possui|tem|nao)\b[^.!?]*\b(sem registr|parad|pendenc|atrasad|ausente|registrou)/.test(n) ||
+    /\b(consulta|retorno|exame|acompanhamento)\b[^.!?]* (esta|foi|ficou) (agendad|marcad|confirmad|parad|atrasad)/.test(n);
+}
+
 /** Paciente citado pelo primeiro nome na mensagem (entre os já permitidos). */
 export function findPatientByName(message: string, names: Array<{ id: string; name: string | null }>): string | null {
   const n = norm(message);

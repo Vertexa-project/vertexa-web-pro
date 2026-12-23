@@ -5,7 +5,7 @@ Uso: python3 scripts/pdf-browser/fonts-add-newline.py   (precisa de fonttools; i
 import glob
 from fontTools.ttLib import TTFont
 
-for f in sorted(glob.glob("src/assets/fonts/*.woff")):
+for f in sorted(glob.glob("src/assets/fonts/*.ttf")):
     t = TTFont(f)
     space = t.getBestCmap()[0x20]
     changed = False

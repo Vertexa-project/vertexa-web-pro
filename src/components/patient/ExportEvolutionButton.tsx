@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -44,23 +44,34 @@ export function ExportEvolutionButton({ patient }: { patient: PatientDetail }) {
   // Espera os dados que preenchem o corpo do relatório (cabeçalho degrada sozinho).
   const dataLoading = series.isLoading || assessments.isLoading || photos.isLoading;
 
+  const reportInput = () => ({
+    patient,
+    weightSeries: series.data ?? [],
+    assessments: assessments.data ?? [],
+    photos: photos.data ?? [],
+    adherence: adherence.data ?? null,
+    professional: professional.data ? { fullName: professional.data.fullName, type: professional.data.type } : null,
+    clinicName: clinic.data?.name ?? null,
+    periodDays: (PERIODS.find((p) => p.value === periodValue) ?? PERIODS[0]).days,
+  });
+
+  // Com os dados na tela, baixa e reduz as fotos do período antes do clique (só leitura).
+  useEffect(() => {
+    if (dataLoading || import.meta.env.MODE === "test") return;
+    const t = window.setTimeout(() => {
+      void import("@/lib/pdf/generateEvolutionReport").then((m) => m.prefetchEvolutionReport(reportInput())).catch(() => undefined);
+    }, 600);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reaquece só quando o paciente, as fotos ou o período mudam
+  }, [dataLoading, patient.id, periodValue, photos.data]);
+
   async function handleExport() {
     setError(null);
     setGenerating(true);
     try {
-      const period = PERIODS.find((p) => p.value === periodValue) ?? PERIODS[0];
       // Lazy: @react-pdf (~pesado) só entra no bundle quando o profissional exporta de fato.
       const { downloadEvolutionReport } = await import("@/lib/pdf/generateEvolutionReport");
-      await downloadEvolutionReport({
-        patient,
-        weightSeries: series.data ?? [],
-        assessments: assessments.data ?? [],
-        photos: photos.data ?? [],
-        adherence: adherence.data ?? null,
-        professional: professional.data ? { fullName: professional.data.fullName, type: professional.data.type } : null,
-        clinicName: clinic.data?.name ?? null,
-        periodDays: period.days,
-      });
+      await downloadEvolutionReport(reportInput());
     } catch (err) {
       // Não logar dados sensíveis; só a falha técnica.
       console.error("[VERTEXA] Falha ao gerar PDF de evolução:", err);
