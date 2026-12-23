@@ -87,13 +87,13 @@ describe("rascunho por regras (só o que está registrado)", () => {
   });
   it("só a hipótese marcada como visível ao paciente entra", () => {
     const c = buildReturnReportDraft(base({ facts: { Hipóteses: ["Oculta"] }, visibleHypotheses: ["Resistência à insulina"] }), TODAY);
-    expect(c.sections[2].text).toBe("Resistência à insulina");
+    expect(c.sections[2].text).toBe("Hipótese em avaliação: Resistência à insulina"); // D280: dita como hipótese
     expect(JSON.stringify(c)).not.toContain("Oculta");
   });
   it("rascunho antigo perde o parágrafo de hipótese e mantém o que o profissional escreveu", () => {
     const old = buildReturnReportDraft(base({ visibleHypotheses: ["Hipóteses diagnósticas: Sobrepeso", "Volte com o diário."] }), TODAY);
     const out = stripHiddenHypotheses(old, ["Hipóteses diagnósticas:  Sobrepeso"]);
-    expect(out.sections[2].text).toBe("Volte com o diário.");
+    expect(out.sections[2].text).toBe("Hipótese em avaliação: Volte com o diário.");
     expect(stripHiddenHypotheses(out, ["outra"])).toBe(out);
   });
   it("treino, alimentação e suplementação atuais; suplemento fora da vigência e medicação não entram", () => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
@@ -72,7 +72,7 @@ export function AssessmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => (!pending ? onOpenChange(v) : undefined)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{assessment ? "Editar avaliação" : "Adicionar avaliação"}</DialogTitle>
           <DialogDescription>
@@ -80,7 +80,7 @@ export function AssessmentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="as-day">Data da avaliação</Label>
@@ -151,7 +151,7 @@ export function AssessmentDialog({
               {error}
             </p>
           ) : null}
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>

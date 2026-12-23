@@ -8,6 +8,7 @@ import { DOSE_RE, formatDose, LABEL_RE, SUPPLEMENTS_KIND, TABLE_HEAD_RE, type Su
 export const SUPP_SYSTEM_PROMPT = [
   "Você lê uma prescrição de suplementação (PDF, foto ou texto colado) e devolve SÓ o que está escrito nela, um item por suplemento.",
   "Regras: copie, nunca calcule, estime ou complete; campo ausente = null; não diagnostique, não prescreva e não sugira nada.",
+  "actives SÓ para manipulado (o documento diz manipulado, fórmula ou aviar, ou junta dois ou mais ativos numa cápsula). Suplemento comum em lista ou tabela (Creatina 5 g, Vitamina D3 2.000 UI) tem actives = null e a quantidade em dose_amount e dose_unit.",
   "Manipulado = UM item com a fórmula em actives (ativo e quantidade como escritos) e a posologia (dose, frequência, duração); 'Aviar N cápsulas' vai em dispense.",
   "dose_amount e dose_unit são a quantidade por tomada (6 + g, 1 + cápsula, 2 + cápsulas). moment é quando tomar (almoço, 20–30 min antes do treino); frequency é a frequência escrita (diariamente, 2x ao dia, inclusive sem treino); duration_days só se o documento disser a duração (por 60 dias = 60).",
   "optional = true só se o documento disser opcional. note = observação do documento (ex.: se desconforto, dividir 3 g + 3 g). Linha que não é um suplemento nem entendida vai em unrecognized, copiada.",
@@ -64,6 +65,9 @@ function isHeadingLine(line: string): boolean {
   return TITLE_RE.test(f) || CRM_RE.test(f) || LABEL_RE.test(t) || TABLE_HEAD_RE.test(t);
 }
 
+const COMPOUND_WORD_RE = /\b(?:manipulad|formula|composicao|aviar)/;
+const sameName = (a: string, b: string): boolean => { const x = fold(a), y = fold(b); return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `); };
+
 export interface SuppModelCtx { sourceText: string | null }
 
 /** Saída crua do modelo → resultado validado, ou null se o formato está errado (a função tenta de novo uma vez). */
@@ -113,6 +117,15 @@ export function normalizeSupplementsOutput(raw: unknown, ctx: SuppModelCtx): Sup
       }
     }
     if (conf < CONFIDENCE_MIN) reasons.push("Leitura com pouca certeza.");
+    // Quadro #3428 (D272): na mesma lista, o modelo às vezes repete o próprio suplemento como "fórmula" (Creatina = Creatina 5 g). Um ativo só,
+    // com o nome do item e sem "manipulado", "fórmula" ou "aviar" escrito, é suplemento comum: a quantidade vira a dose.
+    let strength: string | null = null;
+    if (actives.length === 1 && name && !str(it.dispense) && sameName(name, actives[0].name) && !COMPOUND_WORD_RE.test(fold(`${name} ${src ?? ""}`))) {
+      const am = actives[0].amount;
+      if (!dose) { const m = DOSE_RE.exec(am); if (m) { const f = formatDose(m[1].replace(/\s+/g, ""), m[2]); dose = f.text; form = f.form; } }
+      if (dose && !fold(`${name} ${dose}`).includes(fold(am))) strength = `${actives[0].name} ${am}`; // "1 cápsula" de 2.000 UI: a força não se perde
+      if (dose) actives.length = 0;
+    }
     const isCompounded = actives.length > 0;
     if (!name && !isCompounded) name = null;
     const uncertain = reasons.length > 0 || !name || (!dose && !isCompounded) || (isCompounded && !dose);
@@ -121,7 +134,7 @@ export function normalizeSupplementsOutput(raw: unknown, ctx: SuppModelCtx): Sup
     items.push({
       id: `s${n++}`, name, brand: str(it.brand, 80), dose, form, moment: moment ? moment.charAt(0).toUpperCase() + moment.slice(1) : null,
       frequency: frequency ? frequency.charAt(0).toUpperCase() + frequency.slice(1) : null, durationDays, durationText: durationDays ? `${durationDays} dias` : null,
-      optional: it.optional === true, note: str(it.note, 300), actives: isCompounded ? actives : null, dispense: str(it.dispense, 40), isCompounded,
+      optional: it.optional === true, note: [strength, str(it.note, 300)].filter(Boolean).join(". ") || null, actives: isCompounded ? actives : null, dispense: str(it.dispense, 40), isCompounded,
       source: str(it.source, 400) ?? name ?? "", page: typeof it.page === "number" && it.page >= 1 && it.page <= 200 ? Math.trunc(it.page) : null,
       confidence: conf, uncertain, reason: uncertain ? [...new Set(reasons)].join(" ") : null,
     });

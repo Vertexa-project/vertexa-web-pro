@@ -7,6 +7,8 @@ interface ErrorStateProps {
   title?: string;
   description?: string;
   onRetry?: () => void;
+  /** Texto do botão quando a ação não é tentar de novo (ex.: "Voltar para Pacientes"). */
+  actionLabel?: string;
   className?: string;
 }
 
@@ -15,6 +17,7 @@ export function ErrorState({
   title = "Não foi possível carregar",
   description = "Ocorreu um erro ao buscar os dados. Tente novamente.",
   onRetry,
+  actionLabel = "Tentar novamente",
   className,
 }: ErrorStateProps) {
   return (
@@ -32,7 +35,7 @@ export function ErrorState({
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
       {onRetry ? (
         <Button variant="outline" className="mt-5" onClick={onRetry}>
-          Tentar novamente
+          {actionLabel}
         </Button>
       ) : null}
     </div>

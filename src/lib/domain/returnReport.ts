@@ -112,6 +112,8 @@ export interface ReturnReportSource {
   periodFrom: string | null;
   /** Só as hipóteses do fechamento marcadas "visível ao paciente" (Quadro #3428). */
   visibleHypotheses?: string[];
+  /** Atendimento de demonstração: a anotação simulada não entra; o fechamento preenchido à mão, sim. */
+  demoEncounter?: boolean;
   /** Condutas do fechamento estruturado. */
   closingConducts?: string[];
   /** Prazo de retorno do fechamento do atendimento usado. */
@@ -158,7 +160,8 @@ function exames(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
 function condutas(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {
   const items = Array.from(new Set([...(s.closingConducts ?? []), ...(s.facts["Plano e condutas"] ?? []), ...(s.facts.Medicações ?? [])]));
   // Hipótese do prontuário não vai para o paciente; só a marcada como visível (Quadro #3428).
-  return { text: (s.visibleHypotheses ?? []).join("\n\n"), items };
+  // Dita como hipótese: sob "condutas combinadas" ela parecia uma decisão (D280).
+  return { text: (s.visibleHypotheses ?? []).map((h) => (/^hip[oó]tese/i.test(h.trim()) ? h : `Hipótese em avaliação: ${h.trim()}`)).join("\n\n"), items };
 }
 
 function treino(s: ReturnReportSource): Pick<ReportSection, "text" | "items"> {

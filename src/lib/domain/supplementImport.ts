@@ -204,7 +204,7 @@ export function importStatus(planned: readonly PlannedItem[]): ImportStatus {
   const create = planned.filter((p) => p.action === "create").length;
   const replace = planned.filter((p) => p.action === "replace").length;
   const keep = included.length - create - replace;
-  const pendingLibrary = included.filter((p) => p.suggestion && !p.conf.libraryChoice).map((p) => p.id);
+  const pendingLibrary = included.filter((p) => p.action !== "skip" && p.suggestion && !p.conf.libraryChoice).map((p) => p.id);
   let hint: string;
   if (planned.length === 0) hint = "Nada foi lido. Cancele e cadastre à mão.";
   else if (included.length === 0) hint = "Nenhum item marcado para entrar na lista.";

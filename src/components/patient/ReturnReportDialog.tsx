@@ -198,6 +198,7 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
             )
           ) : content ? (
             <>
+              {sourceQ.data?.demoEncounter ? <p role="status" className="rounded-md border border-warning/40 bg-warning/15 p-2 text-xs text-warning-foreground dark:text-warning">Atendimento de demonstração: entram as condutas, a hipótese visível e a data de retorno do fechamento. A anotação simulada fica fora.</p> : null}
               <p className="rounded-md border bg-muted/30 p-2 text-xs text-muted-foreground">
                 Texto montado pelo sistema só com o que está registrado (modo demonstração, sem IA). Seção sem dado fica vazia para você escrever. Nada é enviado antes de você emitir.
               </p>

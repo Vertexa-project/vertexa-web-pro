@@ -49,6 +49,9 @@ describe("Recepção · Pacientes", () => {
   it("ficha: perfil sem acesso é dito como tal; profissional segue com 'não encontrado'", () => {
     const view = render(<PatientUnavailable onBack={vi.fn()} />);
     expect(screen.getByText("Seu perfil não acessa esta ficha")).toBeTruthy();
+    // D280: o botão leva à lista, então não diz "Tentar novamente".
+    expect(screen.getByRole("button", { name: "Voltar para Pacientes" })).toBeTruthy();
+    expect(screen.queryByText("Tentar novamente")).toBeNull();
     view.unmount();
     state.roles = [];
     render(<PatientUnavailable onBack={vi.fn()} />);

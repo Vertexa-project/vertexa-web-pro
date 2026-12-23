@@ -94,7 +94,7 @@ function ItemCard({ p, repeat, state, onChange, disabled, pasted }: { p: Planned
             </div>
           </div>
 
-          {p.suggestion ? (
+          {p.suggestion && p.action !== "skip" ? (
             <fieldset className={cn("min-w-0 space-y-1 rounded-md border p-2.5", conf.libraryChoice ? "" : "border-primary bg-primary/5")} disabled={disabled} data-testid={`supimp-library-${p.id}`}>
               <legend className="max-w-full break-words px-1 text-xs font-semibold text-foreground">
                 «{source.name}» não está no catálogo. Parecido: {p.suggestion.name}
