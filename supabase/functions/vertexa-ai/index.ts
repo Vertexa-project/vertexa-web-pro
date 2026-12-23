@@ -23,7 +23,7 @@ import type { AiReply, Fact } from "../_shared/vertexa/types.ts";
 import { weightMap } from "../_shared/currentWeight.ts";
 
 // deno-lint-ignore no-explicit-any
-type Row = Record<string, any>;
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- linhas do PostgREST sem tipo gerado
 
 const PATIENT_SELECT = `id, goal, current_weight, target_weight, height_cm,
   profile:profiles ( full_name, status ),
@@ -239,8 +239,7 @@ Deno.serve(async (req: Request) => {
     id: requestId, clinic_id: clinicId, profile_id: prof.id, kind: "pedido", screen: screen.screen, patient_id: patientFacts?.[0]?.patientId ?? null,
     mode, intent, draft_kind: reply.draft?.kind ?? null, blocked: reply.blocked,
   }).then(({ error }) => { if (error) console.error("vertexa-ai: rastro não gravado", error.code); });
-  // deno-lint-ignore no-explicit-any
-  const rt = (globalThis as any).EdgeRuntime;
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: PromiseLike<unknown>) => void } }).EdgeRuntime;
   if (rt?.waitUntil) rt.waitUntil(trace); else await trace;
 
   return jsonResponse({ mode, reply, request_id: requestId, traced: true });
