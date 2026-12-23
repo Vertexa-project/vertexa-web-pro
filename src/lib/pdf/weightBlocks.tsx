@@ -55,7 +55,7 @@ export function WeightHero({ facts, label, title, subtitle }: { facts: WeightFac
   const sample = sampleEven(refs, 6);
   const caption =
     delta !== null && v.start && v.current
-      ? `Variação validada · ${kgTxt(v.start.weight)} kg (${fmtDayMonth(v.start.date)}) > ${kgTxt(v.current.weight)} kg (${fmtDayMonth(v.current.date)})${pace ? ` · ritmo ${fmtDelta(pace.perWeek, 2)} kg/sem` : ""}`
+      ? `No período, desde ${fmtDateBR(v.start.date)} · variação validada · ${kgTxt(v.start.weight)} kg (${fmtDayMonth(v.start.date)}) > ${kgTxt(v.current.weight)} kg (${fmtDayMonth(v.current.date)})${pace ? ` · ritmo ${fmtDelta(pace.perWeek, 2)} kg/sem` : ""}`
       : current !== null && v.current
         ? `Último peso validado em ${fmtDateBR(v.current.date)}`
         : null;

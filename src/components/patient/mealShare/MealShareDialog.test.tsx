@@ -49,11 +49,14 @@ const plan = {
   ],
 } as unknown as NutritionPlanFull;
 
-const renderIt = () => {
+// sem calorias salvas: o total vem dos alimentos
+const semKcal = { ...plan, meals: plan.meals.map((m) => ({ ...m, calories: null })) } as NutritionPlanFull;
+
+const renderIt = (p: NutritionPlanFull = plan) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MealShareDialog open onOpenChange={() => {}} patient={patient} plan={plan} />
+      <MealShareDialog open onOpenChange={() => {}} patient={patient} plan={p} />
     </QueryClientProvider>,
   );
 };
@@ -71,7 +74,7 @@ beforeEach(() => {
 
 describe("editor do plano compartilhável", () => {
   it("separa o plano ativo em refeições e opções A/B, com 'Em todas' e totais calculados", async () => {
-    renderIt();
+    renderIt(semKcal);
     const meals = await screen.findAllByTestId("share-meal");
     expect(meals).toHaveLength(2);
     expect(within(meals[0]).getAllByTestId("share-option")).toHaveLength(2);
@@ -83,7 +86,7 @@ describe("editor do plano compartilhável", () => {
   });
 
   it("recalcula ao vivo ao mudar a quantidade", async () => {
-    renderIt();
+    renderIt(semKcal);
     const meals = await screen.findAllByTestId("share-meal");
     const before = kcal();
     const qty = within(meals[1]).getAllByLabelText("Quantidade")[0];
@@ -287,5 +290,16 @@ describe("editor do plano compartilhável", () => {
     const m = (await screen.findAllByTestId("share-meal"))[0];
     expect(within(m).getAllByLabelText("Quantidade").map((i) => (i as HTMLInputElement).value)).toEqual(["200", "65"]);
     expect(within(m).getAllByLabelText("Nome do alimento").map((i) => (i as HTMLInputElement).value)).toEqual(["Leite integral", "Banana"]);
+  });
+});
+
+describe("calorias salvas no plano (Quadro #3428, D268)", () => {
+  it("prévia e PDF usam o total salvo das refeições", async () => {
+    renderIt();
+    await screen.findAllByTestId("share-meal");
+    expect(kcal()).toBe("900");
+    fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+    await waitFor(() => expect(h.build).toHaveBeenCalled());
+    expect(h.build.mock.calls[0][0].savedMeals).toEqual(plan.meals);
   });
 });

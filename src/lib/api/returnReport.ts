@@ -61,7 +61,7 @@ const asDate = (v: unknown): string | null => (typeof v === "string" && v ? v : 
 /** Junta, em paralelo, o que a ficha já tem: atendimento(s), exames, peso, treino, alimentação e suplementos. Só leitura. */
 export async function fetchReturnReportSource(args: { patientId: string; patientName: string; encounterId: string | null; periodFrom: string | null }): Promise<ReturnReportSource> {
   const { patientId, encounterId, periodFrom } = args;
-  let encQ = supabase.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields").eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null);
+  let encQ = supabase.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields, return_on").eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null);
   encQ = encounterId ? encQ.eq("id", encounterId) : encQ.order("finalized_at", { ascending: false }).limit(1);
   const [pat, enc, orders, docs, weights, workout, nutrition, supps] = await Promise.all([
     supabase.from("patients").select("id, goal, start_weight, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle(),
@@ -106,9 +106,14 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   const hiddenHypotheses = retornoFacts(basics, encounters, [], [], []).facts.filter((f) => f.topic === "Hipóteses").map((f) => f.text);
   // Antes da migração a tabela não existe: o erro vira "nenhuma visível".
   const hyp = encIds.length
-    ? await supabase.from("clinical_encounter_items").select("text, position").in("encounter_id", encIds).eq("kind", "hipotese").eq("patient_visible", true).order("position", { ascending: true })
+    ? await supabase.from("clinical_encounter_items").select("kind, text, position, patient_visible").in("encounter_id", encIds).in("kind", ["hipotese", "conduta"]).order("position", { ascending: true })
     : null;
-  const visibleHypotheses = ((hyp?.data ?? []) as Row[]).map((h) => String(h.text));
+  // Do fechamento vão as condutas e só a hipótese marcada como visível; diagnóstico não sai.
+  const items = (hyp?.data ?? []) as Row[];
+  const visibleHypotheses = items.filter((h) => h.kind === "hipotese" && h.patient_visible === true).map((h) => String(h.text));
+  const closingConducts = items.filter((h) => h.kind === "conduta").map((h) => String(h.text));
+  const closed = ((enc.data ?? []) as Row[])[0];
+  const closingReturn = closed?.return_on ? { encounterId: String(closed.id), dueOn: String(closed.return_on) } : null;
   const facts: ReturnReportSource["facts"] = {};
   for (const f of set.facts) {
     const t = f.topic as keyof ReturnReportSource["facts"];
@@ -122,7 +127,7 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   return {
     patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg,
     targetKg: p.target_weight != null ? Number(p.target_weight) : null, heightCm: p.height_cm != null ? Number(p.height_cm) : null,
-    weights: inPeriod, exams, examDocs, facts, periodFrom, visibleHypotheses, hiddenHypotheses,
+    weights: inPeriod, exams, examDocs, facts, periodFrom, visibleHypotheses, hiddenHypotheses, closingConducts, closingReturn,
     workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,
     nutrition: nutrition ? { title: nutrition.title, meals: nutrition.meals.map((m) => ({ name: m.name, time: m.time, items: m.items ?? [], calories: m.calories })) } : null,
     supplements: supps.map((s) => ({ name: s.name, dose: s.dose, timeLabel: s.time_label, kind: s.kind ?? null, startsOn: s.starts_on ?? null, endsOn: s.ends_on ?? null, notes: s.notes ?? null })),

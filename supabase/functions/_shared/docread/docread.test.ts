@@ -391,7 +391,8 @@ describe("modo com chave — saída do modelo nunca entra crua", () => {
     expect(val(r, "peso")).toMatchObject({ value: "70,3", uncertain: false });
     expect(val(r, "gordura_pct")).toMatchObject({ uncertain: true, reason: "Leitura com pouca certeza." });
     expect(val(r, "massa_magra")).toMatchObject({ value: "51,6", uncertain: true }); // 51,6 não está no PDF (é 51,5)
-    expect(val(r, "tmb")).toMatchObject({ value: null }); // ausente: vazio, não inventa
+    expect(val(r, "tmb")).toMatchObject({ value: "1420" }); // a IA pulou e está no texto: vem das regras (D268)
+    expect(val(r, "agua") && val(r, "seg_magra_tronco")).toMatchObject({ value: null }); // fora do texto: vazio, não inventa
   });
   it("sem o texto do arquivo (foto), a verificação contra o texto não se aplica", () => {
     const r = normalizeModelOutput("bioimpedancia", good(), { pages: null, today: TODAY })!;

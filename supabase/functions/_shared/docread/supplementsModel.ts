@@ -3,7 +3,7 @@
 // no documento — o que não confere vira vazio e "a conferir". O modelo copia, não completa nem sugere.
 import { parseNumberBR, stripAccents } from "./numbers.ts";
 import { CONFIDENCE_MIN } from "./types.ts";
-import { formatDose, SUPPLEMENTS_KIND, type SuppActive, type SuppItem, type SuppReadResult } from "./supplements.ts";
+import { DOSE_RE, formatDose, LABEL_RE, SUPPLEMENTS_KIND, TABLE_HEAD_RE, type SuppActive, type SuppItem, type SuppReadResult } from "./supplements.ts";
 
 export const SUPP_SYSTEM_PROMPT = [
   "Você lê uma prescrição de suplementação (PDF, foto ou texto colado) e devolve SÓ o que está escrito nela, um item por suplemento.",
@@ -54,6 +54,16 @@ function numbersIn(text: string): Set<number> {
 const hasNumber = (nums: Set<number>, raw: string): boolean => { const n = parseNumberBR(raw.replace(/[^\d.,]/g, "")); return n != null && nums.has(n); };
 const tokensIn = (s: string, folded: string): boolean => fold(s).split(/[^\p{L}\d]+/u).filter((t) => t.length >= 4).every((t) => folded.includes(t));
 
+const TITLE_RE = /^(?:(?:prescricao|receita|receituario|plano|protocolo|orientacoes|lista)(?: de| para)? )?(?:suplementacao|suplementos?|manipulados|receituario|prescricao|receita)(?: (?:alimentar(?:es)?|nutricional|manipulad[oa]s|prescrit[oa]s|e manipulados))?$/;
+const CRM_RE = /^crm\b[\s/-]*[a-z]{0,2}[\s:.-]*\d/;
+/** Quadro #3428 (D268): título, cabeçalho de tabela ou identificação da receita. Com quantidade na linha, nunca: aí é dúvida e fica na tela. */
+function isHeadingLine(line: string): boolean {
+  const t = line.replace(/^[\s*_#>•|-]+|[\s*_#:.|-]+$/g, "");
+  if (DOSE_RE.test(t)) return false;
+  const f = fold(t);
+  return TITLE_RE.test(f) || CRM_RE.test(f) || LABEL_RE.test(t) || TABLE_HEAD_RE.test(t);
+}
+
 export interface SuppModelCtx { sourceText: string | null }
 
 /** Saída crua do modelo → resultado validado, ou null se o formato está errado (a função tenta de novo uma vez). */
@@ -63,9 +73,12 @@ export function normalizeSupplementsOutput(raw: unknown, ctx: SuppModelCtx): Sup
   const folded = text ? fold(text) : null;
   const nums = text ? numbersIn(text) : null;
   const items: SuppItem[] = [];
+  const skipped: string[] = [];
   let n = 0;
   for (const it of raw.items) {
     if (!isObj(it)) return null;
+    const src = str(it.source, 240);
+    if (!str(it.name) && !str(it.dose_amount) && !(Array.isArray(it.actives) && it.actives.length) && src && isHeadingLine(src)) { skipped.push(src); continue; }
     const reasons: string[] = [];
     const conf = typeof it.confidence === "number" && it.confidence >= 0 && it.confidence <= 1 ? it.confidence : 0;
     let name = str(it.name);
@@ -113,15 +126,16 @@ export function normalizeSupplementsOutput(raw: unknown, ctx: SuppModelCtx): Sup
       confidence: conf, uncertain, reason: uncertain ? [...new Set(reasons)].join(" ") : null,
     });
   }
-  const unrecognized = Array.isArray(raw.unrecognized) ? raw.unrecognized.filter((x): x is string => typeof x === "string" && x.trim() !== "").slice(0, 10) : [];
-  for (const u of unrecognized) {
+  const unrecognized = Array.isArray(raw.unrecognized) ? raw.unrecognized.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
+  skipped.push(...unrecognized.filter(isHeadingLine));
+  for (const u of unrecognized.filter((x) => !isHeadingLine(x)).slice(0, 10)) {
     items.push({
       id: `s${n++}`, name: null, brand: null, dose: null, form: null, moment: null, frequency: null, durationDays: null, durationText: null, optional: false,
       note: null, actives: null, dispense: null, isCompounded: false, source: u.slice(0, 400), page: null, confidence: 0.5, uncertain: true, reason: "Não entendi esta linha. Corrija ou não inclua.",
     });
   }
   if (items.length === 0) return null;
-  return { kind: SUPPLEMENTS_KIND, mode: "openai", items, notice: null, warnings: [], skipped: [], legible: true };
+  return { kind: SUPPLEMENTS_KIND, mode: "openai", items, notice: null, warnings: [], skipped: [...new Set(skipped)].slice(0, 20), legible: true };
 }
 
 /** Quando a leitura falha duas vezes: nada lido, com aviso. Nunca inventa. */

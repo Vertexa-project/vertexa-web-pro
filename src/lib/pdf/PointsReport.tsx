@@ -14,7 +14,7 @@ import { Text } from "./pdfText";
 import { BigNumber, Chip, Document, Mosaic, Panel, Pill, ReportShell, Ring, Section, WeightCurve, useBrand, type IdentityField, type ReportBrand } from "./primitives";
 import { ArrowDot, CheckDot, Hero, Meter, MonoLabel, ReviewNote, WhitePanel } from "./blocks";
 import { buildWeightFacts } from "./weightBlocks";
-import { cleanGenerated, fmtCompact, fmtDelta, initialsOf, periodLabelDays, present, vriDateText, vriDisplay, vriIncoherenceNote } from "./dataRules";
+import { fmtDateBR, cleanGenerated, fmtCompact, fmtDelta, initialsOf, periodLabelDays, present, vriDateText, vriDisplay, vriIncoherenceNote } from "./dataRules";
 import { professionalTypeLabel } from "@/lib/domain/format";
 import { CONTENT_W, FONT, RADIUS, SP, TOKENS } from "./theme";
 import type { ProfessionalType, WeightPoint } from "@/types/db";
@@ -111,6 +111,8 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
   const way = g.state !== "conferir" && g.state !== "sem_meta" && start != null && current != null && data.targetWeight != null && Math.abs(start - data.targetWeight) > 0.05 ? Math.max(0, Math.min(100, Math.round((((start - current) * Math.sign(start - data.targetWeight)) / Math.abs(start - data.targetWeight)) * 100))) : null;
   const incoherence = vriIncoherenceNote(data.vri?.score, data.vri?.weeklyRate, data.vri?.coverage);
   const weightDelta = facts.delta;
+  // o início é o primeiro peso do período do relatório, não o do acompanhamento inteiro (telas e app)
+  const sinceLabel = facts.v.start ? `No período, desde ${fmtDateBR(facts.v.start.date)}:` : "Início";
 
   return (
     <Document title={`Relatório de Pontos · ${data.patientName}`} author={data.clinicName} subject="Relatório de Pontos / VRI do paciente" creator="VERTEXA">
@@ -176,11 +178,11 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
               </Panel>
             ) : null}
             {weightDelta !== null && facts.v.start && facts.v.current ? (
-              <Panel tone="gray" title="Peso">
+              <Panel tone="gray" title="Peso no período">
                 <View style={{ marginTop: SP.sm }}>
                   <BigNumber value={fmtDelta(weightDelta, 1) ?? ""} unit="kg" size={28} />
                 </View>
-                <Text style={{ fontSize: 7.8, lineHeight: 1.3, color: TOKENS.muted, marginTop: 4 }}>{`${fmtCompact(facts.v.start.weight, 1)} > ${fmtCompact(facts.v.current.weight, 1)} kg${data.targetWeight != null ? ` · meta ${fmtCompact(data.targetWeight, 1)} kg` : ""}`}</Text>
+                <Text style={{ fontSize: 7.8, lineHeight: 1.3, color: TOKENS.muted, marginTop: 4 }}>{`No período, desde ${fmtDateBR(facts.v.start.date)}: ${fmtCompact(facts.v.start.weight, 1)} kg > ${fmtCompact(facts.v.current.weight, 1)} kg${data.targetWeight != null ? ` · meta ${fmtCompact(data.targetWeight, 1)} kg` : ""}`}</Text>
               </Panel>
             ) : null}
           </Mosaic>
@@ -208,7 +210,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
               title="Sua curva de peso"
               right={way !== null ? <Pill label={`${way}% do caminho`} tone="brand" /> : null}
             >
-              {start != null && current != null ? <Text style={{ fontSize: 9, lineHeight: 1.3, fontWeight: 500, marginBottom: SP.sm }}>{`Início ${fmtCompact(start, 1)} kg · atual ${fmtCompact(current, 1)} kg${data.targetWeight != null ? ` · meta ${fmtCompact(data.targetWeight, 1)} kg` : ""}`}</Text> : null}
+              {start != null && current != null ? <Text style={{ fontSize: 9, lineHeight: 1.3, fontWeight: 500, marginBottom: SP.sm }}>{`${sinceLabel} ${fmtCompact(start, 1)} kg · atual ${fmtCompact(current, 1)} kg${data.targetWeight != null ? ` · meta ${fmtCompact(data.targetWeight, 1)} kg` : ""}`}</Text> : null}
               <BrandCurve points={facts.v.items.map((i) => i.input)} goal={data.targetWeight} />
             </WhitePanel>
           ) : null}
@@ -217,7 +219,7 @@ export function PointsReportDoc({ data }: { data: PointsReportData }) {
               <WhitePanel title="Caminho até a meta">
                 <Meter pct={way} height={5} />
                 <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
-                  <Text style={{ fontSize: 7.8, lineHeight: 1.3, color: TOKENS.muted }}>{`Início ${fmtCompact(start, 1)} kg`}</Text>
+                  <Text style={{ fontSize: 7.8, lineHeight: 1.3, color: TOKENS.muted }}>{`${sinceLabel} ${fmtCompact(start, 1)} kg`}</Text>
                   <Text style={{ fontSize: 7.8, lineHeight: 1.3 }}>{`Você está aqui · ${fmtCompact(current, 1)} kg`}</Text>
                   <Text style={{ fontSize: 7.8, lineHeight: 1.3, color: TOKENS.muted }}>{`Meta ${fmtCompact(data.targetWeight, 1)} kg`}</Text>
                 </View>

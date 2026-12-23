@@ -11,6 +11,7 @@ import { activityEventDescription, activityEventMeta } from "@/lib/domain/activi
 import { importOriginLabel, isDoctoraliaOrigin } from "@/lib/domain/patientImport";
 import { groupTimeline } from "@/lib/domain/timelineGroups";
 import type { ActivityEvent, BodyAssessment, PatientDocument, WeightLog } from "@/types/db";
+import { windowStart } from "./reportPeriod";
 
 /** modelo = atendimento feito com modelo de prontuário; textolivre = atendimento sem modelo; nota = adendo; arquivo = arquivo enviado ou atestado/relatório; medida = dados médicos. */
 export type HistoryType = "nota" | "arquivo" | "receita" | "exame" | "textolivre" | "modelo" | "medida" | "atividade";
@@ -281,10 +282,9 @@ export interface HistoryFilter {
 }
 export const EMPTY_FILTER: HistoryFilter = { types: [], period: "all" };
 
-const DAY_MS = 86_400_000;
 /** Intervalo em dias de Brasília (aaaa-mm-dd, inclusivo). null = sem limite naquele lado. */
 export function periodRange(f: Pick<HistoryFilter, "period" | "from" | "to">, now: Date = new Date()): { from: string | null; to: string | null } {
-  const back = (days: number) => saoPauloDay(new Date(now.getTime() - days * DAY_MS).toISOString());
+  const back = (days: number) => saoPauloDay(windowStart(now, days).toISOString());
   switch (f.period) {
     case "30d":
       return { from: back(30), to: null };

@@ -208,6 +208,18 @@ export interface WeightCurveProps {
 }
 const dayMs = (iso: string): number => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 
+/** Largura de um rótulo "dd/mm" em mono 8 (≈ 24 pt) mais uma folga. */
+const DATE_LABEL_W = 28;
+/** Pula o rótulo que encostaria no anterior, mantendo sempre o primeiro e o último. */
+export function spacedTicks(idx: number[], x: (i: number) => number, gap = DATE_LABEL_W): number[] {
+  if (idx.length < 2) return idx;
+  const last = idx[idx.length - 1]!;
+  const kept = [idx[0]!];
+  for (const i of idx.slice(1, -1)) if (x(i) - x(kept[kept.length - 1]!) >= gap && x(last) - x(i) >= gap) kept.push(i);
+  if (x(last) !== x(kept[0]!)) kept.push(last);
+  return kept;
+}
+
 /**
  * Curva de peso do guia: só as pesagens VALIDADAS entram no traço laranja; as inconsistentes aparecem como
  * × cinza fora do traço; a avaliação clínica é ponto preto; a meta é uma linha preta tracejada com etiqueta.
@@ -245,7 +257,7 @@ export function WeightCurve({ points, goal = null, width = 515, height = 200, co
   const yTicks: number[] = [];
   for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) yTicks.push(t);
   const xIdx = drawn.length <= 4 ? drawn.map((_, i) => i) : [0, Math.round((drawn.length - 1) / 3), Math.round((2 * (drawn.length - 1)) / 3), drawn.length - 1];
-  const xTicks = Array.from(new Set(xIdx));
+  const xTicks = spacedTicks(Array.from(new Set(xIdx)), (i) => X(times[i]!));
 
   const line = v.validated.map((p) => `${r1(X(dayMs(p.date)))},${r1(Y(p.weight))}`).join(" ");
   const lastV = v.validated[v.validated.length - 1];

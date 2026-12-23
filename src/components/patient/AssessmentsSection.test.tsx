@@ -60,4 +60,13 @@ describe("AssessmentsSection", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Excluir" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/não tem permissão/i);
   });
+  it("celular: editar e excluir ficam à vista, presos à direita e empilhados (Quadro #3428, D268)", () => {
+    h.data = [A("a", "2026-01-10")];
+    render(<AssessmentsSection patientId="p1" />);
+    const cell = screen.getByRole("button", { name: /Editar avaliação/ }).closest("td")!;
+    expect(cell.className).toMatch(/(^| )sticky( |$)/);
+    expect(cell.className).toContain("right-0");
+    expect(cell.firstElementChild!.className).toContain("flex-col");
+    expect(cell.firstElementChild!.className).toContain("sm:flex-row");
+  });
 });

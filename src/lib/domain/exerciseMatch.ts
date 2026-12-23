@@ -25,6 +25,7 @@ const SYNONYMS: Record<string, string> = {
   abdominais: "abdominal", gluteos: "gluteo", panturrilhas: "panturrilha", agachamentos: "agachamento",
   bicep: "biceps", tricep: "triceps", quadricep: "quadriceps",
   maq: "maquina", machine: "maquina",
+  bike: "bicicleta",
   inclinada: "inclinado", declinada: "declinado", sentada: "sentado",
   unilat: "unilateral",
 };

@@ -11,6 +11,7 @@ import { caloriesText, optionTotals, toKcal, type CalcSource, type MealForm, typ
 /** Ao sair do campo mostra o número que será gravado; o que não é número fica à vista para corrigir. */
 const kcalText = (v: string) => toKcal(v)?.toString() ?? v.trim();
 export const badKcal = (v: string) => Boolean(v.trim()) && toKcal(v) === null;
+export const kcalId = (meal: number, option: number | null) => `np-kcal-${meal}-${option ?? "base"}`;
 
 function TableLine({ totals, label }: { totals: Totals; label: string }) {
   if (totals.items === 0) return null;
@@ -25,16 +26,22 @@ function TableLine({ totals, label }: { totals: Totals; label: string }) {
 
 interface Props {
   meal: MealForm;
+  index: number;
+  /** Campo de calorias desta refeição que impediu o salvar: o aviso fica junto dele. */
+  kcalError: { option: number | null; message: string } | null;
   src: CalcSource;
   canRemove: boolean;
   onChange: (patch: Partial<MealForm>) => void;
   onRemove: () => void;
 }
 
-export function MealFields({ meal: m, src, canRemove, onChange, onRemove }: Props) {
+export function MealFields({ meal: m, index, kcalError, src, canRemove, onChange, onRemove }: Props) {
   const [noteOpen, setNoteOpen] = useState(false);
   const totals = optionTotals(m, m.id, 1, src);
   const kcal = caloriesText(m, totals);
+  const hasKcalError = (j: number | null, value: string) => kcalError?.option === j && badKcal(value);
+  const kcalMessage = (j: number | null, value: string) =>
+    hasKcalError(j, value) ? <p id={`${kcalId(index, j)}-erro`} className="text-sm text-destructive" role="alert">{kcalError?.message}</p> : null;
   const patchOption = (j: number, patch: Partial<OptionForm>) => onChange({ options: m.options.map((o, k) => (k === j ? { ...o, ...patch } : o)) });
 
   return (
@@ -51,6 +58,8 @@ export function MealFields({ meal: m, src, canRemove, onChange, onRemove }: Prop
           aria-label={m.complement ? "Nome do complemento" : "Nome da refeição"}
         />
         <Input
+          id={kcalId(index, null)}
+          aria-describedby={hasKcalError(null, kcal) ? `${kcalId(index, null)}-erro` : undefined}
           inputMode="decimal"
           className="w-28"
           value={kcal}
@@ -64,6 +73,7 @@ export function MealFields({ meal: m, src, canRemove, onChange, onRemove }: Prop
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
+      {kcalMessage(null, kcal)}
       {m.complement ? <p className="text-xs text-muted-foreground">Sem horário. Entra na conta do dia.</p> : null}
       <Textarea
         value={m.items}
@@ -82,6 +92,8 @@ export function MealFields({ meal: m, src, canRemove, onChange, onRemove }: Prop
             <div className="flex items-center gap-2">
               <span className="shrink-0 text-xs font-semibold text-muted-foreground">Opção {j + 2}</span>
               <Input
+                id={kcalId(index, j)}
+                aria-describedby={hasKcalError(j, value) ? `${kcalId(index, j)}-erro` : undefined}
                 inputMode="decimal"
                 className="w-28"
                 value={value}
@@ -95,6 +107,7 @@ export function MealFields({ meal: m, src, canRemove, onChange, onRemove }: Prop
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>
+            {kcalMessage(j, value)}
             <Textarea value={o.items} onChange={(e) => patchOption(j, { items: e.target.value, calories: null })} placeholder="Itens da opção (um por linha)" aria-label={`Itens da opção ${j + 2}`} />
             <TableLine totals={t} label={`Conta da opção ${j + 2}`} />
             {warn ? <p className="text-xs text-diet" role="note">{warn}</p> : null}

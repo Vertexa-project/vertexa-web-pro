@@ -40,6 +40,11 @@ export function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Primeiro instante de "últimos N dias": hoje conta, então volta N-1 dias. Conta única de telas e PDFs. */
+export function windowStart(now: Date, days: number): Date {
+  return new Date(now.getTime() - (days - 1) * 24 * 60 * 60 * 1000);
+}
+
 /** Estado do preset "desde a última consulta": habilitado só com uma consulta concluída conhecida. */
 export function sinceLastState(lastConsultYmd: string | null | undefined): { enabled: boolean; hint: string | null } {
   return lastConsultYmd ? { enabled: true, hint: null } : { enabled: false, hint: SINCE_LAST_UNAVAILABLE };
@@ -73,5 +78,5 @@ export function resolveReportPeriod(
       : { ok: true, from: opts.lastConsultYmd, to: today };
   }
   const preset = PERIOD_PRESETS.find((p) => p.value === value) ?? PERIOD_PRESETS.find((p) => p.value === "90")!;
-  return { ok: true, from: ymd(new Date(now.getTime() - preset.days * 24 * 60 * 60 * 1000)), to: today };
+  return { ok: true, from: ymd(windowStart(now, preset.days)), to: today };
 }

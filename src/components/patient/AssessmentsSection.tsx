@@ -89,9 +89,9 @@ export function AssessmentsSection({ patientId }: { patientId: string }) {
                     <th className="py-2 pr-3 font-medium">Data</th>
                     <th className="hidden py-2 pr-3 font-medium sm:table-cell">Método</th>
                     <th className="py-2 pr-3 text-right font-medium">Peso</th>
-                    <th className="py-2 pr-3 text-right font-medium">% Gordura</th>
+                    <th className="py-2 pr-3 text-right font-medium"><span className="sm:hidden">% Gord.</span><span className="hidden sm:inline">% Gordura</span></th>
                     <th className="hidden py-2 pr-3 font-medium sm:table-cell">Circunferências (cm)</th>
-                    <th className="py-2 text-right font-medium">
+                    <th className="sticky right-0 bg-card py-2 text-right font-medium">
                       <span className="sr-only">Ações</span>
                     </th>
                   </tr>
@@ -113,7 +113,8 @@ export function AssessmentsSection({ patientId }: { patientId: string }) {
                         <td className="whitespace-nowrap py-2 pr-3 text-right">{a.weight != null ? formatWeight(Number(a.weight)) : "—"}</td>
                         <td className="whitespace-nowrap py-2 pr-3 text-right">{a.body_fat_pct != null ? `${formatNumber(Number(a.body_fat_pct), 1)}%` : "—"}</td>
                         <td className="hidden py-2 pr-3 text-muted-foreground sm:table-cell">{measuresSummary(a)}</td>
-                        <td className="py-2 text-right whitespace-nowrap">
+                        <td className="sticky right-0 bg-card py-2 text-right whitespace-nowrap">
+                          <div className="flex flex-col items-end sm:flex-row sm:justify-end">
                           <Button
                             variant="ghost"
                             size="icon"
@@ -129,6 +130,7 @@ export function AssessmentsSection({ patientId }: { patientId: string }) {
                           <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Excluir avaliação de ${when}`} onClick={() => setToDelete(a)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
+                          </div>
                         </td>
                       </tr>
                     );

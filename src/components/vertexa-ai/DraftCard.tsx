@@ -38,13 +38,14 @@ export function DraftCard({
 
   return (
     <div className={cn("mt-2 rounded-lg border bg-card p-3 text-sm", status === "descartado" ? "opacity-60" : "border-warning/50")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      {/* Título inteiro numa linha própria; o selo desce (achado D270). */}
+      <div className="flex items-start gap-2">
+        <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="min-w-0 flex-1 break-words font-semibold text-foreground">{draft.title}</p>
-        <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-primary-ink">
-          {STATUS_TEXT[status]}
-        </span>
       </div>
+      <span className="mt-1 inline-block max-w-full rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-primary-ink">
+        {STATUS_TEXT[status]}
+      </span>
 
       {draft.fields.length > 0 && draft.kind !== "mensagem" ? (
         <dl className="mt-2 space-y-1.5">

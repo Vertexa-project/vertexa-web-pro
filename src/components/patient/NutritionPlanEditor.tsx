@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TemplateBar } from "./dietLibrary/TemplateBar";
-import { MealFields, badKcal } from "./planEditor/MealFields";
+import { MealFields, badKcal, kcalId } from "./planEditor/MealFields";
 import { usePlanCalc } from "./planEditor/usePlanCalc";
 import {
   caloriesText, emptyComplement, emptyMeal, fromExisting, fromTemplate, mealItems, placeNewMeals, toKcal, toMealInput,
@@ -61,6 +61,14 @@ interface Props {
 export function NutritionPlanEditor({ patient, existing, open, onOpenChange, draft, onDraftSaved, prefill, onSaved }: Props) {
   const [form, setForm] = useState<PlanForm>(() => prefill ?? initialForm(existing, draft));
   const [error, setError] = useState<string | null>(null);
+  // Campo de calorias que impediu o salvar: o aviso fica junto dele, com foco e rolagem (a janela é alta e o rodapé some).
+  const [kcalError, setKcalError] = useState<{ meal: number; option: number | null; message: string } | null>(null);
+  useEffect(() => {
+    if (!kcalError) return;
+    const el = document.getElementById(kcalId(kcalError.meal, kcalError.option));
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView?.({ block: "center" });
+  }, [kcalError]);
   const save = useSaveNutritionPlan(patient.id);
   const { perms } = useDisciplinePermissions();
   const canEdit = perms.canEditNutrition;
@@ -80,6 +88,7 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
     expectedAt.current = existing?.created_at ?? null;
     setForm(prefill ?? initialForm(existing, draft));
     setError(null);
+    setKcalError(null);
     setRemovedSaved(false);
   }, [open, existing, draft, prefill]);
 
@@ -99,6 +108,8 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
   }
 
   async function handleSave() {
+    setError(null);
+    setKcalError(null);
     if (!canEdit) {
       setError(DISCIPLINE_REASON.nutrition);
       return;
@@ -112,9 +123,12 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
       setError("Adicione ao menos uma refeição.");
       return;
     }
-    const bad = meals.find((m) => badKcal(m.calories ?? "") || m.options.some((o) => badKcal(o.calories ?? "")));
-    if (bad) {
-      setError(`Confira as calorias de "${bad.name.trim() || "refeição sem nome"}": use só o número, por exemplo 450.`);
+    for (const [i, m] of form.meals.entries()) {
+      if (linesOf(m.items).length === 0 && (m.complement || !m.name.trim())) continue;
+      const option = badKcal(m.calories ?? "") ? null : m.options.findIndex((o) => badKcal(o.calories ?? ""));
+      if (option === -1) continue;
+      const where = `"${m.name.trim() || "refeição sem nome"}"${option === null ? "" : ` (Opção ${option + 2})`}`;
+      setKcalError({ meal: i, option, message: `Confira as calorias de ${where}: use só o número, por exemplo 450.` });
       return;
     }
     setError(null);
@@ -189,6 +203,8 @@ export function NutritionPlanEditor({ patient, existing, open, onOpenChange, dra
             <MealFields
               key={m.id ?? `new-${i}`}
               meal={m}
+              index={i}
+              kcalError={kcalError?.meal === i ? kcalError : null}
               src={src}
               canRemove={form.meals.length > 1}
               onChange={(patch) => patchMeal(i, patch)}

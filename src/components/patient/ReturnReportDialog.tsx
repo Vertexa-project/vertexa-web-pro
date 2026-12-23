@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { useIssueReturnReport, useReturnReportSource, useReturnReportState, useSaveReturnReport } from "@/hooks/useReturnReport";
 import { refreshDraftMeasures, stripHiddenHypotheses,
+  applyClosingReturn, daysLabel,
   buildReturnReportDraft, DEFAULT_MILESTONES, MARCO_KINDS, MARCO_TITLE, MAX_MILESTONES, MAX_WEEKS, milestoneDueIso, normalizeContent, normalizeMilestones,
   returnReportErrorMessage, returnReportFileName, returnReportTitle, SECTION_META, tidyContent, validateForIssue, weeksLabel,
   type ReportMilestone, type ReturnReportContent,
@@ -38,14 +39,16 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
   const stateQ = useReturnReportState(patientId);
   const draft = stateQ.data?.draft ?? null;
   const today = todayIsoBR();
-  const sourceQ = useReturnReportSource({ patientId, patientName, encounterId, periodFrom: stateQ.data?.lastIssuedOn ?? null, enabled: open && stateQ.isSuccess });
+  const sourceQ = useReturnReportSource({ patientId, patientName, encounterId: encounterId ?? draft?.encounterId ?? null, periodFrom: stateQ.data?.lastIssuedOn ?? null, enabled: open && stateQ.isSuccess });
   const save = useSaveReturnReport(patientId);
   const issue = useIssueReturnReport(patientId);
   const professional = useCurrentProfessional().data;
   const professionalName = useCurrentProfessionalName().data;
 
   const [content, setContent] = useState<ReturnReportContent | null>(null);
-  const [milestones, setMilestones] = useState<ReportMilestone[]>(DEFAULT_MILESTONES);
+  const [rawMilestones, setMilestones] = useState<ReportMilestone[]>(DEFAULT_MILESTONES);
+  const closingReturn = sourceQ.data?.closingReturn ?? null;
+  const milestones = useMemo(() => applyClosingReturn(rawMilestones, closingReturn?.dueOn, today), [rawMilestones, closingReturn?.dueOn, today]);
   const [step, setStep] = useState<"edit" | "preview">("edit");
   const [blob, setBlob] = useState<Blob | null>(null);
   const [bytes, setBytes] = useState<ArrayBuffer | null>(null);
@@ -97,7 +100,7 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
   async function persist(): Promise<string | null> {
     if (!clean) return null;
     try {
-      const id = await save.mutateAsync({ encounterId, content: clean, milestones: normalizeMilestones(milestones) });
+      const id = await save.mutateAsync({ encounterId: encounterId ?? closingReturn?.encounterId ?? null, content: clean, milestones: normalizeMilestones(milestones) });
       reportId.current = id;
       setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }));
       return id;
@@ -231,12 +234,13 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
                         <SelectContent>{MARCO_KINDS.map((k) => <SelectItem key={k} value={k}>{MARCO_TITLE[k]}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
-                    <div className="w-24">
+                    {m.dueOn ? null : <div className="w-24">
                       <Label htmlFor={`rr-m-weeks-${i}`} className="text-xs text-muted-foreground">Semanas</Label>
                       <Input id={`rr-m-weeks-${i}`} type="number" inputMode="numeric" min={1} max={MAX_WEEKS} value={Number.isFinite(m.weeks) ? m.weeks : ""} onChange={(e) => patchMilestone(i, { weeks: e.target.value === "" ? NaN : Number(e.target.value) })} />
-                    </div>
+                    </div>}
                     <p className="min-w-0 flex-1 pb-2 text-sm" aria-live="polite">
-                      {Number.isInteger(m.weeks) && m.weeks >= 1 && m.weeks <= MAX_WEEKS ? `${weeksLabel(m.weeks)} · ${isoDateBRText(milestoneDueIso(today, m.weeks))}` : `Use de 1 a ${MAX_WEEKS} semanas`}
+                      {m.dueOn ? <span className="block">{`${daysLabel(today, m.dueOn)} · ${isoDateBRText(m.dueOn)}`}</span> : null}
+                      {m.dueOn ? <span className="block text-xs text-muted-foreground">Prazo do fechamento da consulta.</span> : Number.isInteger(m.weeks) && m.weeks >= 1 && m.weeks <= MAX_WEEKS ? `${weeksLabel(m.weeks)} · ${isoDateBRText(milestoneDueIso(today, m.weeks))}` : `Use de 1 a ${MAX_WEEKS} semanas`}
                     </p>
                     <Button type="button" size="icon" variant="ghost" aria-label={`Remover marco ${MARCO_TITLE[m.kind]}`} onClick={() => setMilestones((ms) => ms.filter((_, k) => k !== i))}>
                       <Trash2 className="h-4 w-4" aria-hidden />

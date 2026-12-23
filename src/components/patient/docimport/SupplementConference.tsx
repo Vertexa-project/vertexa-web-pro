@@ -7,17 +7,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocPreview } from "./DocPreview";
+import { possibleRepeat } from "./supplementRepeat";
 import { DEMO_BADGE } from "@/lib/domain/docImport";
 import {
   chooseLibrary, importStatus, setConfItem, setStartsOn, type ImportState, type PlannedItem, type SuppReadResult,
 } from "@/lib/domain/supplementImport";
 import { NOTES_MAX } from "@/lib/domain/supplementForm";
 import { cn } from "@/lib/utils";
+import type { Supplement } from "@/types/db";
 
 interface Props {
   result: SuppReadResult;
   state: ImportState;
   planned: PlannedItem[];
+  /** Itens que o paciente já tem (para o aviso de possível repetição). */
+  existing: readonly Supplement[];
+  today: string;
   onChange: (next: ImportState) => void;
   sourceLabel: string;
   /** Texto colado (sem arquivo): muda os rótulos de origem e o aviso do modo demonstração. */
@@ -35,7 +40,7 @@ interface Props {
 
 const WARN = "rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning";
 
-function ItemCard({ p, state, onChange, disabled, pasted }: { p: PlannedItem; state: ImportState; onChange: (n: ImportState) => void; disabled: boolean; pasted: boolean }) {
+function ItemCard({ p, repeat, state, onChange, disabled, pasted }: { p: PlannedItem; repeat: Supplement | null; state: ImportState; onChange: (n: ImportState) => void; disabled: boolean; pasted: boolean }) {
   const { conf, source } = p;
   const id = `supimp-${p.id}`;
   const set = (patch: Partial<typeof conf>) => onChange(setConfItem(state, p.id, patch));
@@ -121,6 +126,12 @@ function ItemCard({ p, state, onChange, disabled, pasted }: { p: PlannedItem; st
             </div>
           ) : null}
 
+          {repeat ? (
+            <p className={WARN} role="status">
+              Possível repetição: «{repeat.name}»{repeat.dose ? ` (${repeat.dose})` : ""} já está ativo na lista. Confira antes de confirmar; se for o mesmo, desmarque este item.
+            </p>
+          ) : null}
+
           {p.duplicate ? (
             <fieldset className="space-y-1.5 rounded-md border border-warning/40 bg-warning/10 p-2.5" disabled={disabled}>
               <legend className="px-1 text-xs font-semibold text-foreground">
@@ -178,7 +189,7 @@ export function SupplementConference(p: Props) {
                   <Input id="supimp-starts" type="date" value={p.state.startsOn} disabled={p.busy} onChange={(e) => p.onChange(setStartsOn(p.state, e.target.value))} />
                 </div>
                 <ul className="space-y-3">
-                  {p.planned.map((it) => <ItemCard key={it.id} p={it} state={p.state} onChange={p.onChange} disabled={p.busy} pasted={Boolean(p.pasted)} />)}
+                  {p.planned.map((it) => <ItemCard key={it.id} p={it} repeat={it.duplicate ? null : possibleRepeat(it.conf.name, p.existing, p.today)} state={p.state} onChange={p.onChange} disabled={p.busy} pasted={Boolean(p.pasted)} />)}
                 </ul>
               </>
             ) : (

@@ -1,5 +1,7 @@
 // Checagens antes de exportar o PDF (Quadro #3181). São AVISOS: exportar continua possível.
-import { calcItem, dayTotal, hasAllValues, type FoodIndex } from "./calc";
+import { calcItem, hasAllValues, type FoodIndex } from "./calc";
+import { dayEnergy } from "./savedKcal";
+import type { SourceMeal } from "./splitPlan";
 import type { ShareItem, SharePlan } from "./types";
 
 export type CheckCode = "kcal_faixa" | "sem_medida" | "rotulo_sem_valores" | "sem_cadastro" | "opcao_vazia" | "sem_refeicoes";
@@ -25,15 +27,16 @@ function eachItem(plan: SharePlan, fn: (it: ShareItem, mealId: string, mealName:
   }
 }
 
-export function runChecks(plan: SharePlan, foods: FoodIndex): PlanCheck[] {
+export function runChecks(plan: SharePlan, foods: FoodIndex, saved: SourceMeal[] = []): PlanCheck[] {
   const out: PlanCheck[] = [];
   if (plan.refeicoes.length === 0) return [{ code: "sem_refeicoes", texto: "O plano não tem nenhuma refeição." }];
 
-  const day = dayTotal(plan, foods);
-  const kcal = Math.round(day.macros.kcal);
+  const { energy, computed: day } = dayEnergy(plan, foods, saved);
+  const kcal = Math.round(energy.total ?? day.macros.kcal);
+  const counted = energy.total != null || day.counted > 0;
   const { faixa_kcal_min: min, faixa_kcal_max: max } = plan;
-  if (day.counted > 0 && min != null && kcal < min) out.push({ code: "kcal_faixa", texto: `O dia soma ${kcal} kcal, abaixo da faixa de ${min} a ${max ?? min} kcal.` });
-  else if (day.counted > 0 && max != null && kcal > max) out.push({ code: "kcal_faixa", texto: `O dia soma ${kcal} kcal, acima da faixa de ${min ?? max} a ${max} kcal.` });
+  if (counted && min != null && kcal < min) out.push({ code: "kcal_faixa", texto: `O dia soma ${kcal} kcal, abaixo da faixa de ${min} a ${max ?? min} kcal.` });
+  else if (counted && max != null && kcal > max) out.push({ code: "kcal_faixa", texto: `O dia soma ${kcal} kcal, acima da faixa de ${min ?? max} a ${max} kcal.` });
 
   for (const m of plan.refeicoes) {
     for (const o of m.opcoes) if (o.incluida && o.itens.length === 0 && m.itens_comuns.length === 0) out.push({ code: "opcao_vazia", mealId: m.id, texto: `${m.nome}, opção ${o.letra}: sem alimentos.` });

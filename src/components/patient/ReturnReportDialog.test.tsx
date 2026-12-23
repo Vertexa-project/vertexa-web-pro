@@ -128,3 +128,16 @@ describe("ReturnReportDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível ler a ficha");
   });
 });
+
+describe("retorno do fechamento no cronograma (Quadro #3428, D269)", () => {
+  it("o marco de consulta cai na data do fechamento (30 dias), não em 4 semanas", async () => {
+    h.source.data = { ...SOURCE, closingReturn: { encounterId: "e1", dueOn: "2027-01-08" } };
+    setup();
+    expect(await screen.findByText("Em 30 dias · 08/01/2027")).toBeInTheDocument();
+    expect(screen.getByText(/prazo do fechamento da consulta/i)).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Semanas")).toHaveLength(1); // só o de exames é editável
+    fireEvent.click(screen.getByRole("button", { name: "Conferir o PDF" }));
+    await screen.findByTestId("pdf-preview");
+    expect(h.build.mock.calls[0][0].milestones).toContainEqual({ kind: "consult", weeks: 4, dueOn: "2027-01-08" });
+  });
+});

@@ -196,7 +196,7 @@ export function SupplementImportSection({ patient, existing }: { patient: Patien
       {error && !session ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {session ? (
         <SupplementConference
-          result={session.result} state={session.state} planned={planned} onChange={patchState}
+          result={session.result} state={session.state} planned={planned} existing={existing} today={today} onChange={patchState}
           sourceLabel={session.fileName ? `do arquivo ${session.fileName}` : "do texto colado"} pasted={!session.fileName} previewUrl={session.previewUrl} isImage={session.isImage} pdfBytes={session.pdfBytes} docText={session.docText}
           busy={busy} error={error} onConfirm={() => void onConfirm()} onDiscard={onDiscard}
         />

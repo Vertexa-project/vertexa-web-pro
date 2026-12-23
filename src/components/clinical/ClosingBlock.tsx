@@ -17,6 +17,8 @@ interface Props {
   patientId: string;
   patientName: string;
   readOnly: boolean;
+  /** O que faltou na última tentativa de finalizar: marcado junto do campo. */
+  missing?: string[];
 }
 
 function ExamList({ exams }: { exams: Array<{ id: string; title: string; items: string[] }> }) {
@@ -57,7 +59,7 @@ function ItemRows<T extends { text: string }>({ title, add, items, blank, onChan
   );
 }
 
-export function ClosingBlock({ closing, encounterId, patientId, patientName, readOnly }: Props) {
+export function ClosingBlock({ closing, encounterId, patientId, patientName, readOnly, missing = [] }: Props) {
   const examsQ = useQuery({ queryKey: ["clinical", "closing-exams", encounterId], queryFn: () => listEncounterExams(encounterId), retry: false });
   const exams = examsQ.data ?? [];
   const c: ClosingData = closing.data ?? EMPTY_CLOSING;
@@ -118,6 +120,7 @@ export function ClosingBlock({ closing, encounterId, patientId, patientName, rea
                   </label>
                 ) : null}
               </div>
+              {missing.includes("EXAMS_REQUIRED") ? <p className="text-sm text-destructive" data-testid="closing-exams-missing">Falta: fazer o pedido de exames ou marcar “Nenhum exame”.</p> : null}
             </fieldset>
 
             <fieldset className="min-w-0 space-y-2">
@@ -133,6 +136,7 @@ export function ClosingBlock({ closing, encounterId, patientId, patientName, rea
                 </label>
               </div>
               {byDate ? <Input type="date" aria-label="Data do retorno" className="w-auto max-w-full" min={todayIsoBR()} value={c.returnOn ?? ""} onChange={(e) => set({ returnOn: e.target.value })} /> : null}
+              {missing.includes("RETURN_REQUIRED") ? <p className="text-sm text-destructive" data-testid="closing-return-missing">Falta: escolher o prazo de retorno.</p> : null}
             </fieldset>
 
             <p className="text-xs text-muted-foreground">Os combinados com o paciente continuam na seção Combinados do prontuário.</p>

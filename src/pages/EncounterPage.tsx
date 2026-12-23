@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -43,7 +43,9 @@ import {
 } from "@/lib/api/clinical";
 import { resolveChunkMs } from "@/lib/clinical/chunking";
 import { formatDateTimeBr } from "@/lib/clinical/display";
-import { STRUCTURED_CLOSING } from "@/lib/domain/closing";
+import { listEncounterExams } from "@/lib/api/closing";
+import { closingMissing, STRUCTURED_CLOSING } from "@/lib/domain/closing";
+import { todayIsoBR } from "@/lib/domain/stockMoves";
 import { DEMO_BANNER } from "../../supabase/functions/_shared/clinical/demoScript";
 
 const STATUS_LABEL: Record<EncounterStatus, { label: string; tone: "muted" | "destructive" | "warning" | "success" | "info" }> = {
@@ -81,12 +83,15 @@ export function EncounterPage() {
   const peopleQ = usePeople(encounterId, enc?.status);
   const structured = useClinicFeature(enc?.clinic_id, STRUCTURED_CLOSING);
   const closing = useClosing(encounterId, structured);
+  // mesma consulta do bloco de fechamento (mesma chave): um pedido novo atualiza os dois
+  const examsQ = useQuery({ queryKey: ["clinical", "closing-exams", encounterId], queryFn: () => listEncounterExams(encounterId), enabled: structured && Boolean(encounterId), retry: false });
 
   const [highlight, setHighlight] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [triedFinalize, setTriedFinalize] = useState(false);
 
   const segments = useMemo(() => segQ.data ?? [], [segQ.data]);
   const ordIndex = useMemo(() => new Map(segments.map((s, i) => [s.ord, i + 1])), [segments]);
@@ -122,6 +127,13 @@ export function EncounterPage() {
   // Pedaço de áudio ainda sem transcrição: finalizar agora congelaria um prontuário incompleto.
   const pendingChunks = chunks.some((c) => c.status === "uploaded" || c.status === "transcribing");
   const refresh = () => qc.invalidateQueries({ queryKey: ["clinical"] });
+  const missing = structured && closing.data ? closingMissing(closing.data, examsQ.data?.length ?? null, todayIsoBR()) : [];
+  const shownMissing = triedFinalize && editable ? missing : [];
+  const askFinalize = () => {
+    setActionError(null);
+    setTriedFinalize(true);
+    if (missing.length === 0) setConfirmFinalize(true);
+  };
 
   async function run(fn: () => Promise<void>) {
     setActionError(null);
@@ -212,12 +224,12 @@ export function EncounterPage() {
           )}
 
           {structured && enc.status !== "cancelado" ? (
-            <ClosingBlock closing={closing} encounterId={enc.id} patientId={patientId} patientName={patientName} readOnly={!editable} />
+            <ClosingBlock closing={closing} encounterId={enc.id} patientId={patientId} patientName={patientName} readOnly={!editable} missing={shownMissing} />
           ) : null}
 
           {editable ? (
             <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
-              <Button onClick={() => setConfirmFinalize(true)} disabled={busy || enc.status !== "rascunho" || rec.structuring || !!rec.working || pendingChunks}>
+              <Button onClick={askFinalize} disabled={busy || enc.status !== "rascunho" || rec.structuring || !!rec.working || pendingChunks}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />} Finalizar atendimento
               </Button>
               <Button variant="outline" onClick={() => void rec.reprocess()} disabled={enc.status === "gravando" || !!rec.working}>
@@ -226,6 +238,11 @@ export function EncounterPage() {
               <Button variant="ghost" onClick={() => setConfirmCancel(true)} disabled={busy || enc.status === "gravando"}>
                 Cancelar atendimento
               </Button>
+              {shownMissing.length ? (
+                <div role="alert" className="w-full space-y-1 text-sm text-destructive">
+                  {shownMissing.map((code) => <p key={code}>{clinicalErrorMessage({ message: code })}</p>)}
+                </div>
+              ) : null}
               {structured && actionError ? <p role="alert" className="w-full text-sm text-destructive">{actionError}</p> : null}
               {enc.status !== "rascunho" || rec.structuring || !!rec.working || pendingChunks ? <span className="text-xs text-muted-foreground">Para finalizar, encerre a gravação e aguarde o prontuário terminar de ser preenchido.</span> : null}
             </div>

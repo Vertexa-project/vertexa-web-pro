@@ -60,7 +60,7 @@ export const MAX_PASTED_TEXT = 20000;
 const N = String.raw`(?:\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)`;
 const RANGE = String.raw`${N}(?:\s*(?:a|à|–|-|—|ou)\s*${N})?`;
 const UNITS = String.raw`mcg|mg|µg|ug|kg|g|gramas?|ui|iu|ml|cápsulas?|capsulas?|caps?|comprimidos?|comps?|cp|sachês?|saches?|sache|porç(?:ão|ões)|porcao|porcoes|scoops?|doses?|gotas?|colher(?:es)?(?:\s+de\s+(?:sopa|chá|cha|café|cafe|sobremesa))?|dosadores?|tabletes?|ampolas?|softgels?|unidades?|un|pastilhas?|gomas?`;
-const DOSE_RE = new RegExp(String.raw`(?<![\p{L}\d.,])(${RANGE})\s*(${UNITS})(?![\p{L}\d])`, "iu");
+export const DOSE_RE = new RegExp(String.raw`(?<![\p{L}\d.,])(${RANGE})\s*(${UNITS})(?![\p{L}\d])`, "iu");
 const MASS_UNITS = new Set(["g", "mg", "mcg", "kg", "UI", "mL"]);
 
 const MEALS = String.raw`café da manhã|almoço|jantar|lanche(?: da (?:manhã|tarde))?|treino|refeições|refeição|ceia|desjejum`;
@@ -357,8 +357,8 @@ function enoughForDuration(dose: string, form: string | null, freq: string | nul
 
 // ───────────────────────── documento inteiro
 /** Rótulos de cabeçalho/rodapé de receita que não são item. */
-const LABEL_RE = /^(?:paciente|responsável técnico|responsavel tecnico|farmácia|farmacia|prescritor|médico|medico|data|crf|crm|nome)\s*:/i;
-const TABLE_HEAD_RE = /^suplementos?\b.*\b(?:dose|posologia|como tomar|quando)/i;
+export const LABEL_RE = /^(?:paciente|responsável técnico|responsavel tecnico|farmácia|farmacia|prescritor|médico|medico|data|crf|crm|nome)\s*:/i;
+export const TABLE_HEAD_RE = /^suplementos?\b.*\b(?:dose|posologia|como tomar|quando)/i;
 
 function isCompLine(t: string): boolean { return COMP_LINE_RE.test(t.replace(/[.\s]+$/g, "")) && !/^(?:tomar|usar)/i.test(t); }
 
