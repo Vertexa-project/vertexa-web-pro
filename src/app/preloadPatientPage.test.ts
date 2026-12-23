@@ -31,7 +31,7 @@ describe("ficha aberta pelo endereço (D282)", () => {
   it("adianta o paciente na mesma chave que a ficha usa", async () => {
     await preloadPatientPage(`/pacientes/${ID}`);
     expect(queryClient.getQueryData(qk.patient(ID))).toEqual({ id: ID });
-    expect(h.overview).toHaveBeenCalledWith(ID);
+    expect(h.overview).toHaveBeenCalledWith(ID, null);
   });
 
   it("sem sessão confirmada não busca nada; recusa do banco não lança", async () => {

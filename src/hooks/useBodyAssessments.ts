@@ -60,7 +60,9 @@ export function useLatestWeight(patient: { id: string; start_weight?: number | n
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [series.data, patient.start_weight, patient.current_weight],
   );
-  return { ...summary, isLoading: series.isLoading, isError: series.isError };
+  // Enquanto as pesagens não chegam não há "peso atual": o do cadastro aparecia por um instante e trocava sozinho (achado D287).
+  if (series.isLoading) return { start: null, current: null, delta: null, currentDate: null, source: "none" as const, isLoading: true, isError: false };
+  return { ...summary, isLoading: false, isError: series.isError };
 }
 
 export const useProgressPhotos = (patientId: string) =>

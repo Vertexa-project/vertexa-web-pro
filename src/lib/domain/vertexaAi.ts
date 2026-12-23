@@ -125,8 +125,25 @@ export interface DraftView {
   text: string;
 }
 
+/**
+ * Texto que Revisar abre e Copiar leva: tudo o que o cartão mostra, não só a frase de abertura (achado D287: "Copiar lista"
+ * saía sem os nomes). Na lista, as linhas dos pacientes trocam as que o texto já trazia; no resumo, entram só as que faltam.
+ */
+export function draftText(draft: AiDraft): string {
+  if (draft.kind === "mensagem" || draft.fields.length === 0) return draft.body;
+  const low = (s: string) => s.toLocaleLowerCase("pt-BR");
+  const isList = draft.kind === "lista_ligacoes";
+  const body = isList
+    ? draft.body.split("\n").filter((l) => !draft.fields.some((f) => low(l.replace(/^[\s\-•*\d.)]+/, "")).startsWith(low(f.label)))).join("\n").trim()
+    : draft.body.trim();
+  const lines = draft.fields
+    .filter((f) => isList || !(low(body).includes(low(f.label)) && low(body).includes(low(f.value))))
+    .map((f) => `${f.label}: ${f.value}${f.uncertain ? " (conferir)" : ""}`);
+  return [body, lines.join("\n")].filter(Boolean).join("\n\n");
+}
+
 export function newDraftView(draft: AiDraft): DraftView {
-  return { draft, status: "rascunho", text: draft.body };
+  return { draft, status: "rascunho", text: draftText(draft) };
 }
 
 export function applyDraftAction(view: DraftView, action: DraftAction): { view: DraftView; effect: DraftEffect } {
