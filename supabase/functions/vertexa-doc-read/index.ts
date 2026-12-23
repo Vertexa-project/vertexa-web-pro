@@ -109,8 +109,7 @@ function cleanBlocksLog(raw: unknown, profileId: string, createdAt: string): Row
 }
 
 function background(p: PromiseLike<unknown>): void {
-  // deno-lint-ignore no-explicit-any
-  const rt = (globalThis as any).EdgeRuntime;
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: PromiseLike<unknown>) => void } }).EdgeRuntime;
   const safe = Promise.resolve(p).catch((e) => console.error("vertexa-doc-read: segundo plano falhou", String(e)));
   if (rt?.waitUntil) rt.waitUntil(safe);
 }
