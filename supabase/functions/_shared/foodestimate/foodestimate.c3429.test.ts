@@ -61,7 +61,7 @@ describe("resposta nova (a conta é da calculadora)", () => {
     expect(r.items[0]).toMatchObject({ name: "Arroz branco cozido", grams: 150, confidence: "alta", uncertain: false, matched: true, kcal_100g: 128.26, kcal: 192.4, quantity_text: "150 g", food_name: "Arroz branco cozido" });
     expect(r.items[3]).toMatchObject({ name: "Azeite", uncertain: true, confidence: "baixa", matched: true });
     const manual = calc(ix, arrozFrango.items.map((i) => ({ name: i.food, qty: i.grams, unit: "g" })));
-    expect(r.total).toEqual({ kcal: manual.kcal, protein_g: manual.protein_g, carb_g: manual.carb_g, fat_g: manual.fat_g });
+    expect(r.total).toEqual({ kcal: manual.kcal, protein_g: manual.protein_g, carb_g: manual.carb_g, fat_g: manual.fat_g, fiber_g: manual.fiber_g, fiber_missing: manual.fiber_missing });
     expect(r.total.kcal).toBe(560);
     expect(r.used).toBe(1);
     expect(r.limit).toBe(8);
