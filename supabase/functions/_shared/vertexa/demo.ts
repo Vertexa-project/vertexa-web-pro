@@ -150,12 +150,14 @@ export function buildDemoReply(i: DemoInput): AiReply {
     }
     const keys = ["peso", "meta", "imc", "adesao", "ultimo_registro", "sinais", "objetivo", "motivos", "proximo"];
     const fields = keys.map((k) => get(patientFacts, k)).filter((f): f is Fact => Boolean(f)).map((f) => ({
-      label: f.label, value: String(f.value), source: f.source, uncertain: f.uncertain,
+      label: f.label,
+      value: f.key === "peso" && f.source.includes(" · ") ? `${f.value} (${f.source.split(" · ")[1]})` : String(f.value),
+      source: f.source, uncertain: f.uncertain,
     }));
-    const body = `Resumo para o retorno de ${name}\n` + fields.map((f) => `• ${f.label}: ${f.value} (${f.source})`).join("\n");
+    // As linhas entram uma vez só, pelos campos do cartão (a cópia junta a abertura e os campos).
+    const body = `Resumo para o retorno de ${name}`;
     return reply({
       text: `Resumo para o retorno de ${name}. É um rascunho: nada foi salvo no prontuário.`,
-      items: fields.map((f) => ({ text: `${f.label}: ${f.value}`, source: f.source, uncertain: f.uncertain })),
       draft: { kind: "resumo_retorno", title: `Retorno de ${first(name)}`, patientId: pid, patientName: name, body, fields },
       actions: pid ? [{ label: "Abrir ficha", to: `/pacientes/${pid}` }] : [],
     });

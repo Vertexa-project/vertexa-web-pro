@@ -32,6 +32,8 @@ export interface AiReply {
 export interface AiAskResult {
   mode: "demo" | "openai";
   reply: AiReply;
+  /** Pedido que ficou esperando o nome do paciente; volta junto da próxima mensagem. */
+  needs?: "resumo_retorno" | null;
   /** Id do rastro (quem pediu). Null se o rastro não pôde ser gravado. */
   request_id: string | null;
   traced: boolean;
