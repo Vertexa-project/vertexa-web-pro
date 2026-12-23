@@ -4,13 +4,13 @@ import type { Session } from "@supabase/supabase-js";
 
 import { requestPasswordReset as requestPasswordResetApi, updatePassword as updatePasswordApi } from "@/lib/api/authPassword";
 import { ensureMyProfile } from "@/lib/api/ensureMyProfile";
+import { isProfileConfirmed, markProfileConfirmed } from "@/lib/auth/profileConfirmed";
 import { isPasswordRecoveryEvent } from "@/lib/auth/passwordRecovery";
 import { supabase } from "@/lib/supabase";
 import { captureException } from "@/lib/observability/sentry";
 import { AuthContext } from "./auth-context";
 import { queryClient } from "./query-client";
 
-const PROFILE_OK_KEY = "vertexa-profile-ok";
 const LEGACY_DEMO_KEY = "vertexa-demo-session";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -25,9 +25,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     supabase.auth.getSession().then(async ({ data }) => {
       // Só o primeiro acesso da conta neste navegador espera criar o perfil; depois o evento de sessão confere em segundo plano.
-      if (data.session && localStorage.getItem(PROFILE_OK_KEY) !== data.session.user.id) {
+      if (data.session && !isProfileConfirmed(data.session.user.id)) {
         const userId = data.session.user.id;
-        await ensureMyProfile().then(() => localStorage.setItem(PROFILE_OK_KEY, userId)).catch(() => undefined);
+        await ensureMyProfile().then(() => markProfileConfirmed(userId)).catch(() => undefined);
       }
       if (!active) return;
       setSession(data.session);
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       if (next && event !== "SIGNED_OUT") {
-        void ensureMyProfile().catch(() => undefined);
+        void ensureMyProfile().then(() => markProfileConfirmed(next.user.id)).catch(() => undefined);
       }
       setSession(next);
       if (isPasswordRecoveryEvent(event)) setIsPasswordRecovery(true);

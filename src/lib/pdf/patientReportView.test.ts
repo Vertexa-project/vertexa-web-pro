@@ -26,3 +26,22 @@ describe("série de peso do relatório completo", () => {
     expect(view.weightPoints).toHaveLength(2); // hábitos e contagem de pesagens seguem só o app
   });
 });
+
+describe("doses marcadas em Hábitos (D282)", () => {
+  const rpc = (intakes: unknown[], areas: unknown[]) =>
+    ({ meta: { from: "2026-12-17", to: "2026-12-23", patient_id: "p1" }, sections: { supplement_intakes: intakes, adherence: { areas } } }) as unknown as ReportExportResponse;
+  const areas = [
+    { area: "suplementos", previsto: 28, feito: 0 },
+    { area: "remedios", previsto: 7, feito: 0 },
+    { area: "treino", previsto: 5, feito: 1 },
+  ];
+
+  it("sem marcação no período mostra 0 de 35, somando só suplementos e remédios", () => {
+    expect(buildPatientReportView(rpc([], areas)).intakes).toEqual({ taken: 0, possible: 35, days: 0 });
+  });
+
+  it("com marcação vale a contagem da RPC; sem nada previsto a linha não aparece", () => {
+    expect(buildPatientReportView(rpc([{ day: "2026-12-20", taken: 2, total: 5, possible: 35 }], areas)).intakes).toEqual({ taken: 2, possible: 35, days: 1 });
+    expect(buildPatientReportView(rpc([], [])).intakes).toBeNull();
+  });
+});
