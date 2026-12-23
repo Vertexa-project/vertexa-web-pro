@@ -104,10 +104,9 @@ export function useProgressPhotoActions(patientId: string) {
     replace: useMutation({
       mutationFn: (v: { photoId: string; file: File }) => replaceProgressPhotoFile(patientId, v.photoId, v.file),
       // Já trocou no servidor: mostra o arquivo que está no aparelho, sem esperar baixar de volta, e atualiza a lista por trás.
-      onSuccess: (_r, v) => {
-        const local = URL.createObjectURL(v.file);
+      onSuccess: (sent, v) => {
         qc.setQueryData<ProgressPhotoWithUrl[]>(qk.progressPhotos(patientId), (old) =>
-          old?.map((p) => (p.id === v.photoId ? { ...p, display_url: local, crop_x: null, crop_y: null, crop_zoom: null } : p)),
+          old?.map((p) => (p.id === v.photoId ? { ...p, ...sent, crop_x: null, crop_y: null, crop_zoom: null } : p)),
         );
         void onSuccess();
       },

@@ -9,6 +9,9 @@ export function detectIntent(message: string): Intent {
   if (/diagnost|prescrev|prescri|receit\w* (um|uma|de)|qual (remedio|medicamento)|dose de|doenca (do|da)/.test(n)) return "diagnostico";
   if (/financ|faturamento|receita do mes|atras\w* (de )?pagament|inadimpl|mensalidade|quanto (recebi|faturei)|cobranc|\bmes\b/.test(n)) return "financeiro";
   if (/monta\w* .*(treino|dieta)|criar? .*(treino|dieta)|gera\w* .*(treino|dieta)|plano alimentar/.test(n)) return "treino";
+  // "Faz uma mensagem cobrando quem está sem registrar" é pedido de texto, não de lista (achado D277).
+  if (!/^\W*(quem|quais|qual|pra quem|para quem)\b/.test(n) &&
+    /(^|\s)(rascunh|escrev|redig|faz|faca|cri[ae]|mont[ae]|prepar[ae]|ger[ae]|mand[ae]|envi[ae]|quero|preciso)\w*\b.{0,40}\b(mensage|lembrete|recado|texto|aviso)|^\W*(mensagem|lembrete|rascunho|recado)\b/.test(n)) return "rascunho_mensagem";
   if (/sem registr|parad[oa]|sumid|nao registr/.test(n)) return "sem_registrar";
   if (/quem (eu )?(devo )?(ligar|chamar|precisa)|quem devo|meu dia|prioridade|foco|ligar hoje|preparar meu dia|precisa\w* de mim|precisa\w* de (atencao|cuidado|acompanhamento)|(pacientes?|quem) (esta|estao|ficou|ficaram) em (atencao|risco)|pacientes? em (atencao|risco)|quem (eu )?(preciso|tenho que|tenho de) (ver|acompanhar|atender|olhar|chamar|ligar)|quem acompanhar|quem (esta|estao) precisando/.test(n)) return "quem_hoje";
   if (/agenda|compromisso|consultas? de hoje|marcad[oa]s? hoje|remarc/.test(n)) return "agenda_hoje";

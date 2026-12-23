@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { citesOtherPatient, factsForOnePatient } from "./context.ts";
+import { affirmsSituation, citesOtherPatient, factsForOnePatient } from "./context.ts";
+import { detectIntent } from "./intent.ts";
 import type { Fact } from "./types.ts";
 
 /** D274 (Quadro #2660): rascunho sem paciente citava outros pacientes e a situação de cada um. */
@@ -22,4 +23,16 @@ describe("texto para um paciente só", () => {
     expect(citesOtherPatient("Oi, Mariana! Tudo bem?", people, "m")).toBe(false);
     expect(citesOtherPatient("Olá! Tudo bem?", people, null)).toBe(false);
   });
+});
+
+it("D277: pedido de texto não vira lista de pacientes; pergunta por quem continua lista", () => {
+  for (const m of ["Faz uma mensagem simpática cobrando quem está sem registrar", "Escreva um lembrete para quem está parado", "Mensagem para quem sumiu"])
+    expect(detectIntent(m)).toBe("rascunho_mensagem");
+  expect(detectIntent("Quem está sem registrar?")).toBe("sem_registrar");
+  expect(detectIntent("Para quem devo mandar mensagem hoje? Quem precisa de mim")).toBe("quem_hoje");
+});
+
+it("D277: sem destinatário, o texto convida e não afirma a situação", () => {
+  for (const m of ["Notamos que você está com o acompanhamento parado.", "Olá! Seu retorno está agendado.", "Você está sem registrar no app."]) expect(affirmsSituation(m)).toBe(true);
+  for (const m of ["Olá! Que tal registrar hoje? Conte conosco!", "Olá! Como você está?"]) expect(affirmsSituation(m)).toBe(false);
 });

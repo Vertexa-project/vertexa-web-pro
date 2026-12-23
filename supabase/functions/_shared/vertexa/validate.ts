@@ -35,6 +35,9 @@ const FORBIDDEN: RegExp[] = [
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
+/** Tudo o que a pessoa lê na resposta, inclusive as linhas ao lado do rascunho. */
+export const replyText = (r: AiReply): string => [...allText(r), ...(r.draft?.fields.map((f) => f.label) ?? [])].join("\n");
+
 export type ValidationResult = { ok: true } | { ok: false; reason: "numero_fora_do_sistema" | "diagnostico_ou_prescricao" | "sem_fonte"; detail: string };
 
 function allText(r: AiReply): string[] {

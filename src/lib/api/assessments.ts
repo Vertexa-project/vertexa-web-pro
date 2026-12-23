@@ -60,10 +60,13 @@ export async function resolveProgressPhotoDisplayUrl(
   return photo.photo_url ?? null;
 }
 
+/** Fotos enviadas nesta sessão: a tela usa o arquivo que já está no aparelho, em vez de baixar de volta (e piscar) a cada atualização. */
+const sentPhotos = new Map<string, string>();
+
 /** Assina todas as fotos num pedido só (antes era um por foto). O que o lote não devolver tenta de novo uma a uma. */
 async function withDisplayUrls(rows: ProgressPhoto[]): Promise<ProgressPhotoWithUrl[]> {
-  const paths = [...new Set(rows.map((r) => r.storage_path).filter((p): p is string => Boolean(p)))];
-  const signed = new Map<string, string>();
+  const paths = [...new Set(rows.map((r) => r.storage_path).filter((p): p is string => Boolean(p)))].filter((p) => !sentPhotos.has(p));
+  const signed = new Map<string, string>(sentPhotos);
   if (paths.length > 1) {
     const res = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrls(paths, PROGRESS_PHOTO_SIGNED_URL_TTL_SECONDS).catch(() => null);
     for (const d of res?.data ?? []) if (d.path && d.signedUrl && !d.error) signed.set(d.path, d.signedUrl);
@@ -148,6 +151,7 @@ async function uploadPhotoObject(patientId: string, picked: File): Promise<strin
     captureException(error, { source: "storage", scope: "upload-progress-photo-pro" });
     throw new ProgressPhotoError("Não foi possível enviar a foto. Verifique sua permissão e tente de novo.");
   }
+  sentPhotos.set(path, URL.createObjectURL(file));
   return path;
 }
 
@@ -181,10 +185,11 @@ export const setProgressPhotoDate = (photoId: string, takenOn: string) => photoR
 export const deleteProgressPhoto = (photoId: string) => photoRpc("delete_progress_photo", { p_photo_id: photoId });
 export const restoreProgressPhoto = (photoId: string) => photoRpc("restore_progress_photo", { p_photo_id: photoId });
 
-/** Troca o arquivo mantendo data e posição; o caminho anterior fica guardado no banco. */
-export async function replaceProgressPhotoFile(patientId: string, photoId: string, file: File): Promise<void> {
+/** Troca o arquivo mantendo data e posição; o caminho anterior fica guardado no banco. Devolve o que a tela já pode mostrar. */
+export async function replaceProgressPhotoFile(patientId: string, photoId: string, file: File): Promise<{ storage_path: string; display_url: string | null }> {
   const path = await uploadPhotoObject(patientId, file);
   await photoRpc("replace_progress_photo_file", { p_photo_id: photoId, p_storage_path: path });
+  return { storage_path: path, display_url: sentPhotos.get(path) ?? null };
 }
 
 /** Lixeira (fotos apagadas), da exclusão mais recente para a mais antiga. */

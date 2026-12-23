@@ -25,15 +25,24 @@ type AttentionInput = Pick<PatientListItem, "snapshot" | "lastActivityAt" | "las
 
 const ts = (v: string | null) => (v ? new Date(v).getTime() : null);
 
+/** Número do dia em Brasília (UTC-3 fixo): um registro das 22h de ontem é de ontem, mesmo à 1h da manhã. */
+const brDay = (ms: number) => Math.floor((ms - 3 * 3_600_000) / DAY);
+
 /** Dias desde o registro mais recente de qualquer tipo; null se nunca registrou nada. */
 export function daysSinceLastRecord(p: AttentionInput, now: number): number | null {
   const all = [p.lastWeightAt, p.lastPhotoAt, p.lastWorkoutAt, p.lastActivityAt].map(ts).filter((x): x is number => x != null);
   if (all.length === 0) return null;
-  return Math.max(0, Math.floor((now - Math.max(...all)) / DAY));
+  return Math.max(0, brDay(now) - brDay(Math.max(...all)));
 }
 
 export function dayWord(n: number): string {
   return `${n} ${n === 1 ? "dia" : "dias"}`;
+}
+
+/** Quem registrou algo hoje não está "sem registro há 0 dias": diz o que falta. */
+function noRecordLabel(since: number, p: { weight: boolean; photo: boolean; workout: boolean }): string {
+  if (since > 0) return `Sem registro há ${dayWord(since)}`;
+  return `Falta registrar ${[p.weight && "peso", p.photo && "foto", p.workout && "treino"].filter(Boolean).join(", ")}`;
 }
 
 export function classifyPatient(p: AttentionInput, now: number = Date.now()): PatientAttention {
@@ -53,7 +62,7 @@ export function classifyPatient(p: AttentionInput, now: number = Date.now()): Pa
   if (since == null) {
     reasons.push({ kind: "never_registered", label: "Ainda não registrou no app" });
   } else if (pend.count > 0) {
-    reasons.push({ kind: "no_record", label: `Sem registro há ${dayWord(since)}` });
+    reasons.push({ kind: "no_record", label: noRecordLabel(since, pend) });
   }
   if (level === "ok" && reasons.length > 0) level = "atencao";
 

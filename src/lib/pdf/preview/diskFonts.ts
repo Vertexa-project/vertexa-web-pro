@@ -1,6 +1,6 @@
 /**
  * Registro das fontes por CAMINHO DE DISCO para o runner (Node). No navegador o Vite resolve o import
- * do .woff para uma URL; no vitest essa URL não existe, então os testes e o harness registram direto
+ * do .ttf para uma URL; no vitest essa URL não existe, então os testes e o harness registram direto
  * de src/assets/fonts. A lista de famílias, pesos e arquivos vem de fonts.ts (FONT_FILES) para não divergir.
  */
 import path from "node:path";

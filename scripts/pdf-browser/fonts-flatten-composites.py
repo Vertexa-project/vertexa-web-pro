@@ -15,7 +15,7 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
-FILES = sorted(glob.glob("src/assets/fonts/*.woff") + glob.glob("src/lib/pdf/mealShare/assets/*.ttf"))
+FILES = sorted(glob.glob("src/assets/fonts/*.ttf") + glob.glob("src/lib/pdf/mealShare/assets/*.ttf"))
 
 for f in FILES:
     t = TTFont(f)
@@ -35,7 +35,7 @@ for f in FILES:
         glyf[name] = new
         n += 1
     if n:
-        if f.endswith(".woff"):
+        if f.endswith(".ttf"):
             t.flavor = "woff"
         t.save(f)
     print(f, f"{n} compostos achatados" if n else "sem compostos")

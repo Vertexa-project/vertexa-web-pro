@@ -54,6 +54,46 @@ export function evolutionReportFilename(patientName: string, now: Date): string 
   return `evolucao-${slugify(patientName)}-${ymd}.pdf`;
 }
 
+// Leituras do relatório guardadas na sessão: a tela aquece quando fica ociosa e o clique só monta o PDF.
+const photoUris = new Map<string, Promise<string | null>>();
+const MAX_PHOTO_URIS = 24;
+type ReportPhoto = EvolutionReportInput["photos"][number];
+
+function photoUri(p: ReportPhoto): Promise<string | null> {
+  const load = () => urlToDataUri(p.display_url ?? p.photo_url, { crop: cropOf(p) });
+  if (!p.storage_path) return load();
+  const key = JSON.stringify([p.storage_path, cropOf(p)]); // a URL assinada muda a cada leitura; o arquivo, não
+  const hit = photoUris.get(key);
+  if (hit) return hit;
+  if (photoUris.size >= MAX_PHOTO_URIS) photoUris.clear();
+  const uri = load().then((r) => {
+    if (!r) photoUris.delete(key); // falha não fica guardada
+    return r;
+  });
+  photoUris.set(key, uri);
+  return uri;
+}
+
+let recordRead: { key: string; at: number; dates: Promise<string[]> } | null = null;
+function recordDatesFor(patientId: string, since: string | null): Promise<string[]> {
+  const key = `${patientId}|${since?.slice(0, 10) ?? "tudo"}`;
+  if (recordRead?.key === key && Date.now() - recordRead.at < 60_000) return recordRead.dates;
+  recordRead = { key, at: Date.now(), dates: getRecordDates(patientId, since) };
+  return recordRead.dates;
+}
+
+const sinceOf = (input: EvolutionReportInput, now: Date) => (input.periodDays != null ? windowStart(now, input.periodDays).toISOString() : null);
+
+/** Aquece o que o clique vai usar (dias com registro, marca e fotos). Só leitura; nunca lança. */
+export async function prefetchEvolutionReport(input: EvolutionReportInput): Promise<void> {
+  const now = input.now ?? new Date();
+  try {
+    await Promise.all([recordDatesFor(input.patient.id, sinceOf(input, now)), buildEvolutionReportData({ ...input, now })]);
+  } catch {
+    /* é só ganho de tempo */
+  }
+}
+
 /** Monta o modelo do relatório (assíncrono por causa do pré-fetch das fotos). */
 export async function buildEvolutionReportData(input: EvolutionReportInput): Promise<EvolutionReportData> {
   const now = input.now ?? new Date();
@@ -86,8 +126,8 @@ export async function buildEvolutionReportData(input: EvolutionReportInput): Pro
       : await Promise.all(
           pairs.map(async (pair) => {
             const [beforeUri, afterUri] = await Promise.all([
-              pair.before ? urlToDataUri(pair.before.display_url ?? pair.before.photo_url, { crop: cropOf(pair.before) }) : Promise.resolve(null),
-              urlToDataUri(pair.after.display_url ?? pair.after.photo_url, { crop: cropOf(pair.after) }),
+              pair.before ? photoUri(pair.before) : Promise.resolve(null),
+              photoUri(pair.after),
             ]);
             return {
               label: labelled ? POSE_LABEL[pair.pose] : null,
@@ -146,9 +186,9 @@ export async function generateEvolutionReportBlob(data: EvolutionReportData): Pr
 /** Fluxo completo: monta → gera → dispara download no navegador. */
 export async function downloadEvolutionReport(input: EvolutionReportInput): Promise<void> {
   const now = input.now ?? new Date();
-  const since = input.periodDays != null ? windowStart(now, input.periodDays).toISOString() : null;
-  const recordDates = input.recordDates ?? (await getRecordDates(input.patient.id, since));
-  const data = await buildEvolutionReportData({ ...input, recordDates, now });
+  const dates = input.recordDates ?? recordDatesFor(input.patient.id, sinceOf(input, now));
+  await Promise.all([dates, prefetchEvolutionReport({ ...input, now })]); // leituras em paralelo
+  const data = await buildEvolutionReportData({ ...input, recordDates: await dates, now });
   const blob = await generateEvolutionReportBlob(data);
   const url = URL.createObjectURL(blob);
   try {
