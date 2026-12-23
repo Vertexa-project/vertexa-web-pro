@@ -58,8 +58,10 @@ describe("texto que Revisar abre e Copiar leva (D287)", () => {
     expect(newDraftView(d).text).toBe(text);
     expect(applyDraftAction(newDraftView(d), "usar").effect).toEqual({ type: "copiar_e_abrir", text, to: null });
   });
-  it("resumo ganha só as linhas que faltam no texto; mensagem ao paciente nunca muda", () => {
-    expect(newDraftView({ ...resumo, body: "Peso: 70 kg.", fields: [f("Peso", "70 kg"), f("Meta", "68 kg")] }).text).toBe("Peso: 70 kg.\n\nMeta: 68 kg");
+  it("resumo leva todas as linhas do cartão, mesmo citadas na frase (D288); mensagem ao paciente nunca muda", () => {
+    const fields = [f("Peso atual", "70 kg"), f("IMC", "24,2"), f("Meta", "68 kg")];
+    expect(newDraftView({ ...resumo, body: "Peso atual de 70 kg, IMC 24,2.", fields }).text).toBe("Peso atual de 70 kg, IMC 24,2.\n\nPeso atual: 70 kg\nIMC: 24,2\nMeta: 68 kg");
+    expect(newDraftView({ ...resumo, body: "Meta: 68 kg", fields: [f("Meta", "68 kg")] }).text).toBe("Meta: 68 kg");
     expect(newDraftView({ ...msgDraft, fields: [f("Motivo", "Sem registro")] }).text).toBe("Oi, Mariana!");
   });
 });
