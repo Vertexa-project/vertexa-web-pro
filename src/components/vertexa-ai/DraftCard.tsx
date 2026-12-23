@@ -29,6 +29,10 @@ export function DraftCard({
   const { draft, status } = view;
   const [text, setText] = useState(view.text);
   const closed = status === "usado" || status === "descartado";
+  const isMessage = draft.kind === "mensagem";
+  const editing = status === "em_revisao";
+  // Resumo e lista mostram os campos com a fonte; em revisão, ou depois de mudar o texto, mostram o texto que será copiado.
+  const showText = isMessage || editing || view.text !== draft.body;
   const copiedRef = useRef<HTMLParagraphElement>(null);
   const copied = status === "usado" && draft.kind !== "mensagem";
   useEffect(() => {
@@ -47,7 +51,7 @@ export function DraftCard({
         {STATUS_TEXT[status]}
       </span>
 
-      {draft.fields.length > 0 && draft.kind !== "mensagem" ? (
+      {draft.fields.length > 0 && !showText ? (
         <dl className="mt-2 space-y-1.5">
           {draft.fields.map((f) => (
             <div key={`${f.label}:${f.value}`} className="min-w-0">
@@ -64,11 +68,11 @@ export function DraftCard({
         </dl>
       ) : null}
 
-      {draft.kind === "mensagem" ? (
-        status === "em_revisao" ? (
-          <Textarea className="mt-2 min-h-24" value={text} onChange={(e) => setText(e.target.value)} aria-label="Texto do rascunho" />
+      {showText ? (
+        editing ? (
+          <Textarea className={cn("mt-2", isMessage ? "min-h-24" : "min-h-48")} value={text} onChange={(e) => setText(e.target.value)} aria-label="Texto do rascunho" />
         ) : (
-          <p className="mt-2 whitespace-pre-line break-words rounded-md bg-muted p-2 text-foreground">“{view.text}”</p>
+          <p className="mt-2 whitespace-pre-line break-words rounded-md bg-muted p-2 text-foreground">{isMessage ? `“${view.text}”` : view.text}</p>
         )
       ) : null}
 

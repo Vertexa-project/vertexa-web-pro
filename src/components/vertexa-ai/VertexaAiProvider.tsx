@@ -22,6 +22,7 @@ import {
   type ChatMessage,
   type DraftAction,
 } from "@/lib/domain/vertexaAi";
+import { cn } from "@/lib/utils";
 
 let seq = 0;
 const nextId = () => `m${Date.now().toString(36)}${(seq += 1)}`;
@@ -38,6 +39,12 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
   const [mode, setMode] = useState<"demo" | "openai" | null>(null);
   const screenRef = useRef(screen);
   const contextRef = useRef(contextText);
@@ -88,7 +95,13 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
         setOpen(false);
         navigate(effect.to);
       } else if (effect.type === "copiar_e_abrir") {
-        void navigator.clipboard?.writeText(effect.text).catch(() => undefined);
+        // O painel fecha ao abrir a ficha, então a confirmação precisa aparecer fora dele (achado D281).
+        const { to } = effect;
+        const copy = navigator.clipboard ? navigator.clipboard.writeText(effect.text) : Promise.reject(new Error("sem área de transferência"));
+        void copy.then(
+          () => { if (to) setNotice({ ok: true, text: "Resumo copiado. Cole onde quiser." }); },
+          () => setNotice({ ok: false, text: "Não consegui copiar. Abra a Vertexa IA de novo e copie o texto pelo rascunho." }),
+        );
         if (effect.to) {
           setOpen(false);
           navigate(effect.to);
@@ -127,6 +140,18 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
     <VertexaAiContext.Provider value={value}>
       {children}
       <VertexaAiPanel intro={intro} clinical={clinical} />
+      {notice ? (
+        <p
+          role="status"
+          data-testid="vertexa-aviso"
+          className={cn(
+            "fixed inset-x-4 top-4 z-[60] mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-lg border bg-card px-4 py-3 text-sm font-medium shadow-elevated",
+            notice.ok ? "text-success" : "text-danger",
+          )}
+        >
+          {notice.text}
+        </p>
+      ) : null}
     </VertexaAiContext.Provider>
   );
 }

@@ -14,8 +14,10 @@ import {
 } from "../_shared/vertexa/context.ts";
 import { buildDemoReply } from "../_shared/vertexa/demo.ts";
 import { detectIntent } from "../_shared/vertexa/intent.ts";
+import { missingRecords } from "../_shared/vertexa/missing.ts";
 import { openaiReply, toAiReply } from "../_shared/vertexa/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/vertexa/prompt.ts";
+import { withCleanSources } from "../_shared/vertexa/sources.ts";
 import { ONE_PATIENT_ONLY, replyText, SAFE_FALLBACK, validateReply } from "../_shared/vertexa/validate.ts";
 import type { AiReply, Fact } from "../_shared/vertexa/types.ts";
 import { weightMap } from "../_shared/currentWeight.ts";
@@ -172,7 +174,12 @@ Deno.serve(async (req: Request) => {
   const key = aiKey();
   const mode = key ? "openai" : "demo";
   let reply: AiReply;
-  if (!key) {
+  if (intent === "sem_registrar" && clinical && !focusId) {
+    // Lista é dado do sistema, nunca do modelo (achado D281).
+    const list = missingRecords(patients, now);
+    facts = list.facts;
+    reply = list.reply;
+  } else if (!key) {
     reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
   } else if (["pagamento", "diagnostico", "financeiro", "treino"].includes(intent) || (!clinical && intent !== "agenda_hoje" && intent !== "ajuda") || patientDenied) {
     // recusas e bloqueios são do sistema, não do modelo
@@ -187,7 +194,8 @@ Deno.serve(async (req: Request) => {
     let nudge = "";
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const parsed = toAiReply(await openaiReply(key, buildSystemPrompt(), buildUserPrompt(screen, message, facts) + nudge));
+        const raw = toAiReply(await openaiReply(key, buildSystemPrompt(), buildUserPrompt(screen, message, facts) + nudge));
+        const parsed = raw && withCleanSources(raw, facts);
         if (parsed?.draft && parsed.draft.kind !== "lista_ligacoes") {
           // O modelo escreveu um texto para paciente num pedido tratado como lista: refaz só com os fatos do destinatário.
           if (!onePatient) {

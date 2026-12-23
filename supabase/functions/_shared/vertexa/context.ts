@@ -53,7 +53,7 @@ export function latestValidWeight(p: RawPatient): { kg: number; at: string | nul
   return null;
 }
 
-const toAtt = (p: RawPatient) => ({
+export const toAtt = (p: RawPatient) => ({
   status: p.status, rate: p.rate, lastWeightAt: p.lastWeightAt, lastPhotoAt: p.lastPhotoAt,
   lastWorkoutAt: p.lastWorkoutAt, lastActivityAt: p.lastActivityAt,
 });
