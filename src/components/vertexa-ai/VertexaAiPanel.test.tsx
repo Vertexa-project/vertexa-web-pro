@@ -130,6 +130,23 @@ describe("painel Vertexa IA", () => {
     expect(api.resolve).toHaveBeenCalledWith("req-1", "descartado");
   });
 
+  it("resumo: Revisar abre o texto para editar; copiar leva o editado, abre a ficha e avisa fora do painel (D281)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const draft = { kind: "resumo_retorno" as const, title: "Retorno de Mariana", patientId: PID, patientName: "Mariana Teste", body: "Peso: 70 kg", fields: [{ label: "Peso", value: "70 kg", source: "Cadastro" }] };
+    api.ask.mockResolvedValue({ ...msgReply, reply: { ...msgReply.reply, items: [], draft } });
+    setup("/");
+    fireEvent.click(screen.getByRole("button", { name: "Abrir a Vertexa IA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quem eu devo ligar hoje?" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revisar" }));
+    fireEvent.change(screen.getByLabelText("Texto do rascunho"), { target: { value: "Peso: 70 kg, conferido" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copiar resumo" }));
+    expect(writeText).toHaveBeenCalledWith("Peso: 70 kg, conferido");
+    expect(screen.getByTestId("where").textContent).toBe(`/pacientes/${PID}`);
+    expect((await screen.findByTestId("vertexa-aviso")).textContent).toContain("Resumo copiado");
+    vi.unstubAllGlobals();
+  });
+
   it("função fora do ar: mensagem em português, nada criado", async () => {
     api.ask.mockRejectedValue(new Error("not_deployed"));
     setup("/");

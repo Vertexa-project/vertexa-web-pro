@@ -34,7 +34,8 @@ export function StatCard({ icon: Icon, label, value, hint, tone = "default" }: S
           <p className="t-rotulo flex min-h-[2.25rem] items-start !leading-tight text-muted-foreground">
             {label}
           </p>
-          <p className="t-numero mt-1 text-foreground">
+          {/* Valor em palavras ("Sem registro") não cabe no tamanho de número (#2660, D281). */}
+          <p className={cn("mt-1 text-foreground", typeof value === "string" && !/\d/.test(value) ? "text-lg font-semibold leading-snug" : "t-numero")}>
             {value}
           </p>
           {hint ? <p className="mt-1 text-xs leading-tight text-muted-foreground">{hint}</p> : null}
