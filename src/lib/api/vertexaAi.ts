@@ -1,8 +1,11 @@
+import { FunctionRegion } from "@supabase/supabase-js";
+
 import { supabase } from "@/lib/supabase";
 import type { AiAskResult, AiScreenContext } from "@/types/vertexaAi";
 
+// A função roda ao lado do banco (São Paulo): de fora do Brasil, cada consulta atravessava o continente (D291).
 async function invokeFn<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("vertexa-ai", { body });
+  const { data, error } = await supabase.functions.invoke("vertexa-ai", { body, region: FunctionRegion.SaEast1 });
   if (error) {
     let code = "function_error";
     const ctx = (error as { context?: Response }).context;

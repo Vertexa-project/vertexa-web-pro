@@ -20,9 +20,25 @@ export function detectIntent(message: string): Intent {
   return "ajuda";
 }
 
+const onlyName = (message: string): boolean => detectIntent(message) === "ajuda" && !message.includes("?") && message.trim().split(/\s+/).length <= 8;
+
 /** O painel pediu o nome do paciente e a mensagem é só a resposta: vale o pedido anterior (Quadro #2660, D290). */
 export function continuesReturn(message: string, awaiting: unknown): boolean {
-  return awaiting === "resumo_retorno" && detectIntent(message) === "ajuda" && !message.includes("?") && message.trim().split(/\s+/).length <= 8;
+  return awaiting === "resumo_retorno" && onlyName(message);
+}
+
+/** Depois de um rascunho sem destinatário, só o nome refaz o rascunho para aquele paciente (Quadro #2660, D291). */
+export function continuesDraft(message: string, awaiting: unknown): boolean {
+  return awaiting === "rascunho_mensagem" && onlyName(message);
+}
+
+/**
+ * "Resumir o dia", "Quem eu devo ligar hoje?" e a agenda de hoje são listas do sistema: saem na hora, sem o modelo (D291: 38 a 50 s).
+ * Pedido sobre outro dia, horário ou remarcação não é a lista de hoje e segue para o modelo.
+ */
+export function systemList(message: string, intent: Intent): boolean {
+  if (intent !== "quem_hoje" && intent !== "agenda_hoje") return false;
+  return !/\d|amanha|ontem|semana|segunda|terca|quarta|quinta|sexta|sabado|domingo|proxim|remarc|desmarc|cancel|por que|porque|manha|tarde|noite/.test(norm(message));
 }
 
 /** Pergunta sobre o retorno ("Quando é o retorno da Ana?") pede resposta, não o resumo pronto. */
