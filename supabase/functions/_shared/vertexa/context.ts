@@ -218,11 +218,22 @@ export function factsWithoutRepeat(facts: Fact[]): Fact[] {
   return facts.filter((f) => !(f.key.startsWith("foco:") && listed.has(f.patientId)));
 }
 
-/** Paciente citado pelo primeiro nome na mensagem (entre os já permitidos). */
+/** Pacientes cujo primeiro nome está na mensagem; havendo mais de um, o sobrenome desempata (Quadro #2660, D290). */
+export function patientsNamed(message: string, names: Array<{ id: string; name: string | null }>): string[] {
+  const words = new Set(norm(message).match(/[a-z'-]+/g) ?? []);
+  const hits = names.flatMap((p) => {
+    const [head, ...rest] = norm(p.name ?? "").match(/[a-z'-]+/g) ?? [];
+    if (!head || !words.has(head)) return [];
+    return [{ id: p.id, score: rest.filter((t) => t.length > 2 && words.has(t)).length }];
+  });
+  const best = Math.max(0, ...hits.map((h) => h.score));
+  return hits.filter((h) => h.score === best).map((h) => h.id);
+}
+
+/** Paciente citado pelo nome na mensagem (entre os já permitidos); com empate, nenhum. */
 export function findPatientByName(message: string, names: Array<{ id: string; name: string | null }>): string | null {
-  const n = norm(message);
-  const hits = names.filter((p) => p.name && new RegExp(`\\b${norm(p.name.split(/\s+/)[0])}\\b`).test(n));
-  return hits.length === 1 ? hits[0].id : null;
+  const hits = patientsNamed(message, names);
+  return hits.length === 1 ? hits[0] : null;
 }
 
 export function actionFor(patientId: string, reason: Fact["reason"]): { label: string; to: string } {

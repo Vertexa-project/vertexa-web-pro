@@ -21,8 +21,8 @@ async function invokeFn<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const askVertexaAi = (message: string, screen: AiScreenContext) =>
-  invokeFn<AiAskResult>({ action: "ask", message, screen });
+export const askVertexaAi = (message: string, screen: AiScreenContext, awaiting?: AiAskResult["needs"]) =>
+  invokeFn<AiAskResult>({ action: "ask", message, screen, ...(awaiting ? { awaiting } : {}) });
 
 /** Rastro de quem aprovou/descartou o rascunho (sem o texto). Falha em silêncio: nunca trava o profissional. */
 export async function resolveVertexaDraft(requestId: string | null | undefined, decision: "usado" | "descartado"): Promise<void> {
