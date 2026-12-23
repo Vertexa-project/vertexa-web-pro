@@ -200,6 +200,24 @@ export function affirmsSituation(text: string): boolean {
     /\b(consulta|retorno|exame|acompanhamento)\b[^.!?]* (esta|foi|ficou) (agendad|marcad|confirmad|parad|atrasad)/.test(n);
 }
 
+/** "Que tal registrar seu atendimento?": quem registra atendimento é a clínica (achado D279). O paciente registra peso, foto, treino, água... */
+export function asksClinicTask(text: string): boolean {
+  return /\bregistr\w* (o |a |os |as )?(seus? |suas? )?(proxim\w* )?(atendimento|consulta|visita|retorno|acompanhamento|sessao|sessoes)/.test(norm(text));
+}
+
+/** O pedido cita dois ou mais pacientes de nomes diferentes? (homônimos não contam) */
+export function namesSeveralPatients(message: string, names: Array<{ name: string | null }>): boolean {
+  const words = new Set(norm(message).match(/[a-z'-]+/g) ?? []);
+  const cited = new Set(names.map((p) => norm((p.name ?? "").trim().split(/\s+/)[0] ?? "")).filter((n) => n.length > 2 && words.has(n)));
+  return cited.size > 1;
+}
+
+/** Em "quem está sem registrar", cada paciente aparece uma vez: o que já está na lista de mais de uma semana sai do Foco do dia. */
+export function factsWithoutRepeat(facts: Fact[]): Fact[] {
+  const listed = new Set(facts.filter((f) => f.key.startsWith("semreg:")).map((f) => f.patientId));
+  return facts.filter((f) => !(f.key.startsWith("foco:") && listed.has(f.patientId)));
+}
+
 /** Paciente citado pelo primeiro nome na mensagem (entre os já permitidos). */
 export function findPatientByName(message: string, names: Array<{ id: string; name: string | null }>): string | null {
   const n = norm(message);

@@ -648,7 +648,7 @@ export function MessagesPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-foreground">{name}</p>
                     <div className="mt-0.5">
-                      <StatusBadge status={p.snapshot?.status} score={p.snapshot?.score} />
+                      <StatusBadge status={p.snapshot?.status} score={p.snapshot?.score} hasRecord={Boolean(p.lastActivityAt)} />
                     </div>
                   </div>
                   {mentionCount > 0 ? (

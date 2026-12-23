@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { affirmsSituation, citesOtherPatient, factsForOnePatient } from "./context.ts";
+import { affirmsSituation, asksClinicTask, citesOtherPatient, factsWithoutRepeat, namesSeveralPatients, factsForOnePatient } from "./context.ts";
 import { detectIntent } from "./intent.ts";
 import type { Fact } from "./types.ts";
 
@@ -35,4 +35,14 @@ it("D277: pedido de texto não vira lista de pacientes; pergunta por quem contin
 it("D277: sem destinatário, o texto convida e não afirma a situação", () => {
   for (const m of ["Notamos que você está com o acompanhamento parado.", "Olá! Seu retorno está agendado.", "Você está sem registrar no app."]) expect(affirmsSituation(m)).toBe(true);
   for (const m of ["Olá! Que tal registrar hoje? Conte conosco!", "Olá! Como você está?"]) expect(affirmsSituation(m)).toBe(false);
+});
+
+it("D279: dois pacientes no pedido, texto que pede tarefa da clínica e paciente repetido na lista", () => {
+  const ps = [{ name: "Renata Teste" }, { name: "Camila Teste" }, { name: "Mariana Teste" }, { name: "Mariana Outra" }];
+  for (const m of ["Mensagem para a Renata e a Camila", "Rascunhe para Renata Teste e Camila Teste", "mensagem pra renata, camila"]) expect(namesSeveralPatients(m, ps)).toBe(true);
+  for (const m of ["Mensagem para Mariana", "Lembrete para os pacientes parados", "Mensagem para Renata Teste"]) expect(namesSeveralPatients(m, ps)).toBe(false);
+  for (const m of ["Que tal registrar seu atendimento hoje?", "Vamos registrar a próxima consulta?"]) expect(asksClinicTask(m)).toBe(true);
+  for (const m of ["Que tal registrar seu peso hoje?", "Que tal registrar hoje como foi o treino?"]) expect(asksClinicTask(m)).toBe(false);
+  const f = (key: string, patientId: string | null): Fact => ({ key, label: key, value: "x", source: "s", patientId });
+  expect(factsWithoutRepeat([f("foco:a", "a"), f("foco:b", "b"), f("semreg:a", "a"), f("total", null)]).map((x) => x.key)).toEqual(["foco:b", "semreg:a", "total"]);
 });

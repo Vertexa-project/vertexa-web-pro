@@ -13,13 +13,15 @@ interface StatusBadgeProps {
   status?: PatientStatus | null;
   /** Fallback: deriva nível/cor a partir do score do snapshot. */
   score?: number | null;
+  /** Já registrou algo no app? Sem cálculo ainda, o que falta é o VRI do dia, não o registro. Sem informar: texto neutro. */
+  hasRecord?: boolean;
 }
 
 /**
  * Badge de status do paciente por VRI.
  * Usa o patient_status quando presente; senão deriva do score.
  */
-export function StatusBadge({ status, score }: StatusBadgeProps) {
+export function StatusBadge({ status, score, hasRecord }: StatusBadgeProps) {
   if (status) {
     return <Badge tone={statusToTone(status)}>{statusLabel(status)}</Badge>;
   }
@@ -27,5 +29,5 @@ export function StatusBadge({ status, score }: StatusBadgeProps) {
     const level = vriLevelFromScore(score);
     return <Badge tone={vriToneFromLevel(level)}>{vriLevelLabel(level)}</Badge>;
   }
-  return <Badge tone="muted">Aguardando 1º registro</Badge>;
+  return <Badge tone="muted">{hasRecord === undefined ? "Sem VRI ainda" : hasRecord ? "VRI em cálculo" : "Aguardando 1º registro"}</Badge>;
 }
