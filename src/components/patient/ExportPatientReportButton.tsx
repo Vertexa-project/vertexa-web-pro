@@ -36,7 +36,7 @@ export function ExportPatientReportButton({ patientId }: { patientId: string }) 
     if (!patientId || import.meta.env.MODE === "test") return;
     const t = window.setTimeout(() => {
       void import("@/lib/pdf/generatePatientReport").then((m) => m.prefetchReportPhotos(patientId)).catch(() => undefined);
-    }, 800);
+    }, 2500); // depois de a ficha terminar de abrir (D285)
     return () => window.clearTimeout(t);
   }, [patientId]);
   const [periodValue, setPeriodValue] = useState<string>("90");
