@@ -117,6 +117,24 @@ export async function wabaHasPhone(f: FetchLike, wabaId: string, phoneNumberId: 
   return data.some((p) => p.id === phoneNumberId);
 }
 
+/** Número da coexistência quando o popup só devolve a conta (o evento documentado da Meta traz apenas waba_id): o que está no app do celular ou o único da conta. */
+export async function findWabaPhone(f: FetchLike, wabaId: string, token: string): Promise<{ id: string } | { error: "none" | "many" }> {
+  const j = await graphGet(f, `${wabaId}/phone_numbers?fields=id,is_on_biz_app&limit=50`, token);
+  const all = (Array.isArray(j.data) ? (j.data as Array<Record<string, unknown>>) : []).filter((p) => typeof p.id === "string" && /^\d{5,25}$/.test(p.id));
+  const onApp = all.filter((p) => p.is_on_biz_app === true);
+  const pick = onApp.length > 0 ? onApp : all;
+  if (pick.length === 1) return { id: pick[0].id as string };
+  return { error: pick.length === 0 ? "none" : "many" };
+}
+
+/** A Meta exige pedir a sincronização do app do celular em até 24 h depois de conectar. O webhook ignora contatos e histórico: nada antigo é importado. */
+export async function requestAppSync(f: FetchLike, phoneNumberId: string, token: string, timeoutMs = 12000): Promise<void> {
+  for (const sync_type of ["smb_app_state_sync", "history"]) {
+    const res = await call(f, graphUrl(`${phoneNumberId}/smb_app_data`), { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", sync_type }) }, timeoutMs);
+    if (!res.ok) throw toError(res, await parse(res));
+  }
+}
+
 // ───────── Modelos
 export interface TemplateVar { key: string; named: boolean; index: number }
 export interface WaTemplate { name: string; language: string; category: string | null; body: string; variables: TemplateVar[]; hasMedia: boolean; hasButtons: boolean }

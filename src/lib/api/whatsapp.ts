@@ -106,7 +106,7 @@ export interface WaEsConfig { enabled: boolean; app_id: string | null; config_id
 export interface WaEsResult { connected: boolean; display_phone: string | null; verified_name: string | null; coexistence: boolean }
 /** Dados públicos do Embedded Signup (App ID e config_id); enabled=false enquanto o app não foi liberado na Meta. */
 export const getWaEsConfig = (clinicId: string) => invokeWa<WaEsConfig>({ action: "es_config", clinic_id: clinicId });
-export const completeWaEs = (i: { clinicId: string; code: string; wabaId: string; phoneNumberId: string }) =>
+export const completeWaEs = (i: { clinicId: string; code: string; wabaId: string; phoneNumberId: string | null }) =>
   invokeWa<WaEsResult>({ action: "es_complete", clinic_id: i.clinicId, code: i.code, waba_id: i.wabaId, phone_number_id: i.phoneNumberId });
 
 export const listWaLeads = (clinicId: string, f: WaLeadFilters = {}) =>
