@@ -18,7 +18,7 @@ import { resolvePatientTypes } from "../_shared/planDraft/patientTypes.ts";
 import type { LibraryExercise, PlanKind } from "../_shared/planDraft/types.ts";
 
 // deno-lint-ignore no-explicit-any
-type Row = Record<string, any>;
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- linhas do PostgREST sem tipo gerado
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
@@ -138,8 +138,7 @@ Deno.serve(async (req: Request) => {
     id: draftId, clinic_id: clinicId, profile_id: profileId, kind: "pedido", screen: "paciente", patient_id: patientId,
     mode: result.mode, intent: "primeira_versao", draft_kind: kind === "dieta" ? "plano_dieta" : "plano_treino", blocked: null,
   }).then(({ error: e }) => { if (e) console.error("vertexa-plan-draft: rastro não gravado", e.code); });
-  // deno-lint-ignore no-explicit-any
-  const rt = (globalThis as any).EdgeRuntime;
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: PromiseLike<unknown>) => void } }).EdgeRuntime;
   if (rt?.waitUntil) rt.waitUntil(trace); else await trace;
 
   return jsonResponse({ mode: result.mode, draft: saved, has_published_plan: ((published.data ?? []) as Row[]).length > 0 });
