@@ -182,7 +182,7 @@ export function PatientsPage() {
     {
       key: "status",
       header: "Status",
-      render: (p) => <StatusBadge status={p.snapshot?.status} score={p.snapshot?.score} />,
+      render: (p) => <StatusBadge status={p.snapshot?.status} score={p.snapshot?.score} hasRecord={Boolean(p.lastActivityAt)} />,
     },
     {
       key: "adherence",

@@ -9,7 +9,7 @@ import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { cleanMessage, hasClinicalAccess } from "../_shared/vertexa/access.ts";
 import {
-  affirmsSituation, buildHojeFacts, buildPatientFacts, citesOtherPatient, dayBoundsBR, factsForOnePatient, findPatientByName, sanitizeScreen,
+  affirmsSituation, asksClinicTask, buildHojeFacts, buildPatientFacts, citesOtherPatient, dayBoundsBR, factsForOnePatient, factsWithoutRepeat, findPatientByName, namesSeveralPatients, sanitizeScreen,
   type RawAppointment, type RawPatient,
 } from "../_shared/vertexa/context.ts";
 import { buildDemoReply } from "../_shared/vertexa/demo.ts";
@@ -167,6 +167,7 @@ Deno.serve(async (req: Request) => {
   const focus = patientFacts ? focusId : null;
   let onePatient = intent === "rascunho_mensagem" || intent === "resumo_retorno";
   if (onePatient) facts = factsForOnePatient(facts, focus);
+  else if (intent === "sem_registrar") facts = factsWithoutRepeat(facts);
 
   const key = aiKey();
   const mode = key ? "openai" : "demo";
@@ -175,6 +176,11 @@ Deno.serve(async (req: Request) => {
     reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
   } else if (["pagamento", "diagnostico", "financeiro", "treino"].includes(intent) || (!clinical && intent !== "agenda_hoje" && intent !== "ajuda") || patientDenied) {
     // recusas e bloqueios são do sistema, não do modelo
+    reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
+  } else if (onePatient && !focus && namesSeveralPatients(message, patients)) {
+    reply = ONE_PATIENT_ONLY;
+  } else if (intent === "resumo_retorno" && !patientFacts) {
+    // Resumo sem paciente não tem o que resumir: pede o nome (achado D279: saía um cartão vazio).
     reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
   } else {
     reply = SAFE_FALLBACK;
@@ -192,6 +198,10 @@ Deno.serve(async (req: Request) => {
           // Nada do que aparece junto do texto pode citar outro paciente, nem quando o pedido citou mais de um.
           if (citesOtherPatient(replyText(parsed), patients, focus)) {
             reply = ONE_PATIENT_ONLY;
+            continue;
+          }
+          if (asksClinicTask(parsed.draft.body)) {
+            nudge = "\n\nREFAÇA: o paciente não registra atendimento, consulta nem acompanhamento. Se for convidar a registrar, fale em peso, foto, treino, refeições, água ou sono.";
             continue;
           }
           if (!focus && affirmsSituation(parsed.draft.body)) {
