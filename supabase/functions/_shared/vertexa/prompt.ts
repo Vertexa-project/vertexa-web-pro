@@ -36,6 +36,12 @@ export const REPLY_JSON_SCHEMA = {
   },
 } as const;
 
+/** Rascunho de mensagem: o modelo escreve só o título e o texto; destinatário, motivo e fonte são do sistema (D291). */
+export const DRAFT_JSON_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["title", "body"],
+  properties: { title: { type: "string" }, body: { type: "string" } },
+} as const;
+
 export function buildSystemPrompt(): string {
   return [
     "Você é a Vertexa IA, assistente de uma clínica multiprofissional. Responda SEMPRE em português do Brasil, curto e direto.",
@@ -51,7 +57,7 @@ export function buildSystemPrompt(): string {
   ].join("\n");
 }
 
-export function buildUserPrompt(screen: ScreenContext, message: string, facts: Fact[]): string {
+export function buildUserPrompt(screen: ScreenContext, message: string, facts: Fact[], onlyDraft = false): string {
   const lines = facts.map((f) => `- [${f.key}] ${f.label}: ${f.value ?? "—"} (fonte: ${f.source}${f.uncertain ? "; incerto" : ""})`);
-  return `TELA ATUAL: ${screen.label}\nFATOS:\n${lines.join("\n")}\n\nPEDIDO DO PROFISSIONAL:\n${message}`;
+  return `TELA ATUAL: ${screen.label}\nFATOS:\n${lines.join("\n")}\n\nPEDIDO DO PROFISSIONAL:\n${message}${onlyDraft ? "\n\nDevolva só o título curto e o texto da mensagem em body, começando pela saudação e com até 3 frases." : ""}`;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { findPatientByName, patientsNamed } from "./context.ts";
 import { buildDemoReply } from "./demo.ts";
-import { asksAboutReturn, continuesReturn } from "./intent.ts";
+import { asksAboutReturn, continuesDraft, continuesReturn, detectIntent, systemList } from "./intent.ts";
+import { toDraftReply } from "./openai.ts";
 import type { Fact } from "./types.ts";
 
 /** Quadro #2660, D290: "Preparar retorno" seguido só do nome virava lembrete ao paciente. */
@@ -10,6 +11,22 @@ describe("resumo do retorno", () => {
     for (const m of ["Mariana Teste", "mariana", "para a Mariana Teste"]) expect(continuesReturn(m, "resumo_retorno")).toBe(true);
     for (const m of ["Escreve uma mensagem para a Mariana", "Quem está sem registrar?", "Minha agenda de hoje", "Mariana?"]) expect(continuesReturn(m, "resumo_retorno")).toBe(false);
     expect(continuesReturn("Mariana Teste", undefined)).toBe(false);
+  });
+  it("nome depois de um rascunho sem destinatário continua o rascunho, não o retorno (D291)", () => {
+    expect(continuesDraft("Mariana Teste", "rascunho_mensagem")).toBe(true);
+    expect(continuesDraft("Mariana Teste", "resumo_retorno")).toBe(false);
+    expect(continuesReturn("Mariana Teste", "rascunho_mensagem")).toBe(false);
+    for (const m of ["Quem está sem registrar?", "Mariana?", "Minha agenda de hoje"]) expect(continuesDraft(m, "rascunho_mensagem")).toBe(false);
+  });
+  it("rascunho: o modelo dá só o texto; destinatário e motivo são do sistema (D291)", () => {
+    const fields = [{ label: "Motivo", value: "Falta peso", source: "Foco do dia" }];
+    expect(toDraftReply({ title: "Oi", body: "Oi, Mariana!" }, "Mariana Teste", fields)).toMatchObject({ text: "Rascunho de mensagem para Mariana Teste. Nada foi enviado.", items: [], draft: { kind: "mensagem", body: "Oi, Mariana!", fields } });
+    expect(toDraftReply({ title: "Oi", body: " " }, null, [])).toBeNull();
+    expect(toDraftReply(null, null, [])).toBeNull();
+  });
+  it("listas de hoje saem do sistema; outro dia, horário ou remarcação não (D291)", () => {
+    for (const m of ["Quem precisa de mim hoje?", "Quem eu devo ligar hoje?", "Como está minha agenda de hoje?"]) expect(systemList(m, detectIntent(m))).toBe(true);
+    for (const m of ["Minha agenda de amanhã", "Tenho consulta marcada às 15h?", "Agenda da semana", "Como eu remarco um compromisso?", "Quem está sem registrar?", "Escreve uma mensagem"]) expect(systemList(m, detectIntent(m))).toBe(false);
   });
   it("pergunta sobre o retorno não vira resumo pronto", () => {
     expect(asksAboutReturn("Quando é o retorno da Mariana?")).toBe(true);

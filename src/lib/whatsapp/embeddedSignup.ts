@@ -10,7 +10,7 @@ interface FbSdk {
 }
 declare global { interface Window { FB?: FbSdk; fbAsyncInit?: () => void } }
 
-export interface EsResult { code: string; wabaId: string; phoneNumberId: string }
+export interface EsResult { code: string; wabaId: string; phoneNumberId: string | null }
 export type EsOutcome = { kind: "done"; result: EsResult } | { kind: "cancelled" } | { kind: "error"; message: string };
 
 let sdkPromise: Promise<FbSdk> | null = null;
@@ -49,19 +49,19 @@ export function parseEsMessage(e: { origin: string; data: unknown }): { event: s
 
 const digits = (v: unknown): string | null => (typeof v === "string" || typeof v === "number") && /^\d{5,25}$/.test(String(v)) ? String(v) : null;
 
-/** Abre o popup da Meta e resolve quando tiver code + waba_id + phone_number_id (ou cancelamento/erro). Chamar dentro do clique. */
+/** Abre o popup da Meta e resolve quando tiver code + waba_id (na coexistência a Meta costuma não mandar o número; o servidor acha pela conta) (ou cancelamento/erro). Chamar dentro do clique. */
 export function startEmbeddedSignup(fb: FbSdk, configId: string): Promise<EsOutcome> {
   return new Promise<EsOutcome>((resolve) => {
     let code: string | null = null, waba: string | null = null, phone: string | null = null, finished = false;
     const end = (o: EsOutcome) => { if (finished) return; finished = true; window.removeEventListener("message", onMessage); resolve(o); };
-    const check = () => { if (code && waba && phone) end({ kind: "done", result: { code, wabaId: waba, phoneNumberId: phone } }); };
+    const check = () => { if (code && waba) end({ kind: "done", result: { code, wabaId: waba, phoneNumberId: phone } }); };
     function onMessage(e: MessageEvent) {
       const m = parseEsMessage(e);
       if (!m) return;
       if (m.event === "CANCEL") { end({ kind: "cancelled" }); return; }
       if (m.event === "FINISH" || m.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") {
         waba = digits(m.data.waba_id); phone = digits(m.data.phone_number_id);
-        if (!waba || !phone) { end({ kind: "error", message: "A Meta não devolveu o número. Tente conectar de novo." }); return; }
+        if (!waba) { end({ kind: "error", message: "A Meta não devolveu a conta do WhatsApp. Tente conectar de novo." }); return; }
         check();
       }
     }

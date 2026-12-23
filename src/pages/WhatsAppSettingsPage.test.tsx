@@ -145,6 +145,15 @@ describe("Configurações › WhatsApp", () => {
       expect(fb.login.mock.calls[0][1]).toMatchObject({ config_id: "999000111222", response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" } });
       expect(await screen.findByText(/Conectado: \+55 92 98634-2828 · Clínica da Dra. Juliana/)).toBeInTheDocument();
     });
+    it("a Meta devolve só a conta, sem o número: segue para o servidor em vez de dar erro", async () => {
+      fbMock((cb) => { popup({ type: "WA_EMBEDDED_SIGNUP", event: "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", data: { waba_id: "257700000009999" } }); cb({ authResponse: { code: "AQBcodeDoPopup1234567890" } }); });
+      page();
+      const btn = screen.getByRole("button", { name: /Conectar com a Meta/ });
+      await waitFor(() => expect(btn).toBeEnabled());
+      fireEvent.click(btn);
+      await waitFor(() => expect(h.esComplete).toHaveBeenCalledWith({ code: "AQBcodeDoPopup1234567890", wabaId: "257700000009999", phoneNumberId: null }));
+      expect(await screen.findByText(/Conectado: \+55 92 98634-2828/)).toBeInTheDocument();
+    });
     it("ignora postMessage que não vem do facebook.com", async () => {
       fbMock((cb) => { popup({ type: "WA_EMBEDDED_SIGNUP", event: "FINISH", data: { waba_id: "257700000009999", phone_number_id: "257700000000001" } }, "https://evil.example.com"); popup("{quebrado"); cb({ authResponse: null }); });
       page();
