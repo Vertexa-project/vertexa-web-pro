@@ -10,6 +10,7 @@ import { listAiSummaries } from "@/lib/api/aiSummary";
 import { getBodyAssessments, getProgressPhotosWithUrls } from "@/lib/api/assessments";
 import { fetchCareSchedule } from "@/lib/api/careSchedule";
 import { amIClinicAdmin } from "@/lib/api/clinicAdmin";
+import { listGuideModels } from "@/lib/api/guiaIc";
 import { getHydrationDailyLiters } from "@/lib/api/hydration";
 import { getLastFinalizedConsultAt } from "@/lib/api/lastConsultation";
 import { getMedOverview } from "@/lib/api/medication";
@@ -57,6 +58,7 @@ export async function prefetchPatientOverview(id: string, clinicId: string | nul
     [qk.hydrationDaily(id, water), () => getHydrationDailyLiters(id, water)],
     [qk.patientTeam(id), () => listPatientTeam(id)],
     [qk.clinicAdmin(clinicId), () => amIClinicAdmin(clinicId)],
+    [["guiaIc", "models"], () => listGuideModels()],
   ];
   await Promise.all(reads.map(([queryKey, queryFn]) => queryClient.prefetchQuery({ queryKey, queryFn, retry: false })));
 }
