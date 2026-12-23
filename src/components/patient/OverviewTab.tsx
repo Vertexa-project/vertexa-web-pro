@@ -65,7 +65,7 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
         <SummaryCard label="Objetivo" value={patient.goal ?? "—"} />
         <SummaryCard
           label="Peso"
-          value={`${formatWeight(latestWeight.current)} → ${formatWeight(patient.target_weight)}`}
+          value={latestWeight.isLoading ? "Carregando…" : `${formatWeight(latestWeight.current)} → ${formatWeight(patient.target_weight)}`}
         />
         <SummaryCard label="Sequência" value={streakLabel(snapshot?.streak)} />
         <SummaryCard label="Treino na semana" value={snapshot?.weekly_completion_rate == null ? "não registrado" : formatPercent(snapshot.weekly_completion_rate)} />

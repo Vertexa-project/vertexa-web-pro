@@ -22,7 +22,7 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
  * (data retroativa) e classificar a posição. Bucket privado + signed URL.
  */
 export function EvolutionTab({ patient }: { patient: PatientDetail }) {
-  const { start, current, delta } = useLatestWeight(patient);
+  const { start, current, delta, isLoading } = useLatestWeight(patient);
   const target = patient.target_weight ?? null;
   const deltaLabel = formatWeightDelta(delta);
 
@@ -39,10 +39,10 @@ export function EvolutionTab({ patient }: { patient: PatientDetail }) {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <SummaryCard label="Peso inicial" value={formatWeight(start)} />
-        <SummaryCard label="Peso atual" value={formatWeight(current)} />
+        <SummaryCard label="Peso inicial" value={isLoading ? "Carregando…" : formatWeight(start)} />
+        <SummaryCard label="Peso atual" value={isLoading ? "Carregando…" : formatWeight(current)} />
         <SummaryCard label="Meta" value={formatWeight(target)} />
-        <SummaryCard label="Variação" value={deltaLabel} />
+        <SummaryCard label="Variação" value={isLoading ? "Carregando…" : deltaLabel} />
       </div>
 
       <PhotosSection patientId={patient.id} />
