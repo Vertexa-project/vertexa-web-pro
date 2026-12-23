@@ -175,4 +175,23 @@ describe("painel Vertexa IA", () => {
       expect(screen.getByText(/Posso falar da agenda de hoje\./)).toBeInTheDocument();
     } finally { fin.isAdmin = true; fin.roles = []; }
   });
+
+  it("nome respondido completa o pedido de retorno e o pedido seguinte volta ao normal (D290)", async () => {
+    const plain = { ...msgReply, reply: { ...msgReply.reply, text: "Diga o nome do paciente.", items: [], draft: null, actions: [] } };
+    api.ask.mockResolvedValueOnce({ ...plain, needs: "resumo_retorno" }).mockResolvedValue({ ...plain, needs: null });
+    setup("/");
+    fireEvent.click(screen.getByRole("button", { name: /Vertexa IA/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preparar retorno" }));
+    const send = async (text: string, calls: number) => {
+      await waitFor(() => expect(screen.getByRole("button", { name: "Preparar retorno" })).toBeEnabled());
+      fireEvent.change(screen.getByLabelText("Peça algo à Vertexa IA"), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+      await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(calls));
+    };
+    await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(1));
+    await send("Mariana Teste", 2);
+    expect(api.ask.mock.calls[1]).toEqual(["Mariana Teste", expect.anything(), "resumo_retorno"]);
+    await send("Minha agenda", 3);
+    expect(api.ask.mock.calls[2]).toHaveLength(2);
+  });
 });

@@ -19,3 +19,11 @@ export function detectIntent(message: string): Intent {
   if (/mensagem|lembrete|rascunh|escrev|respond|avis/.test(n)) return "rascunho_mensagem";
   return "ajuda";
 }
+
+/** O painel pediu o nome do paciente e a mensagem é só a resposta: vale o pedido anterior (Quadro #2660, D290). */
+export function continuesReturn(message: string, awaiting: unknown): boolean {
+  return awaiting === "resumo_retorno" && detectIntent(message) === "ajuda" && !message.includes("?") && message.trim().split(/\s+/).length <= 8;
+}
+
+/** Pergunta sobre o retorno ("Quando é o retorno da Ana?") pede resposta, não o resumo pronto. */
+export const asksAboutReturn = (message: string): boolean => /^\W*(quando|qual|quais|que|quem|como|onde|por que|porque|tem|teve|ja|houve|falta)\b/.test(norm(message));

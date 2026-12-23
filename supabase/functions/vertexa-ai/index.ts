@@ -1,6 +1,6 @@
 // vertexa-ai — Vertexa IA (painel lateral). verify_jwt=true.
-// Entrada: { action:"ask", message, screen:{screen,patientId,tab} } | { action:"resolve", request_id, decision:"usado"|"descartado" }.
-// Saída (ask): { mode:"demo"|"openai", reply, request_id|null }. Tudo nasce RASCUNHO: esta função NÃO grava dado
+// Entrada: { action:"ask", message, screen:{screen,patientId,tab}, awaiting? } | { action:"resolve", request_id, decision:"usado"|"descartado" }.
+// Saída (ask): { mode:"demo"|"openai", reply, needs, request_id|null }. Tudo nasce RASCUNHO: esta função NÃO grava dado
 // clínico, NÃO envia mensagem, NÃO marca pagamento. Só lê (RLS do usuário) e registra o rastro (quem pediu/decidiu).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
@@ -9,11 +9,11 @@ import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { cleanMessage, hasClinicalAccess } from "../_shared/vertexa/access.ts";
 import {
-  affirmsSituation, asksClinicTask, buildHojeFacts, buildPatientFacts, citesOtherPatient, dayBoundsBR, factsForOnePatient, factsWithoutRepeat, findPatientByName, namesSeveralPatients, sanitizeScreen,
+  affirmsSituation, asksClinicTask, buildHojeFacts, buildPatientFacts, citesOtherPatient, dayBoundsBR, factsForOnePatient, factsWithoutRepeat, findPatientByName, namesSeveralPatients, patientsNamed, sanitizeScreen,
   type RawAppointment, type RawPatient,
 } from "../_shared/vertexa/context.ts";
 import { buildDemoReply } from "../_shared/vertexa/demo.ts";
-import { detectIntent } from "../_shared/vertexa/intent.ts";
+import { asksAboutReturn, continuesReturn, detectIntent } from "../_shared/vertexa/intent.ts";
 import { missingRecords } from "../_shared/vertexa/missing.ts";
 import { openaiReply, toAiReply } from "../_shared/vertexa/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/vertexa/prompt.ts";
@@ -138,7 +138,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const intent = detectIntent(message);
+  const continued = continuesReturn(message, body.awaiting);
+  const intent = continued ? "resumo_retorno" : detectIntent(message);
   let facts: Fact[] = buildHojeFacts(patients, appts, now, clinical);
 
   // paciente em foco: o da ficha aberta ou o citado pelo nome (entre os que a RLS já mostrou)
@@ -174,11 +175,23 @@ Deno.serve(async (req: Request) => {
   const key = aiKey();
   const mode = key ? "openai" : "demo";
   let reply: AiReply;
+  let needs: "resumo_retorno" | null = null;
+  // Resumo do retorno é dado do sistema: sai na hora, sempre com as mesmas linhas, sem passar pelo modelo (D290).
+  const systemSummary = intent === "resumo_retorno" && clinical && Boolean(patientFacts) && !asksAboutReturn(message);
   if (intent === "sem_registrar" && clinical && !focusId) {
     // Lista é dado do sistema, nunca do modelo (achado D281).
     const list = missingRecords(patients, now);
     facts = list.facts;
     reply = list.reply;
+  } else if (systemSummary) {
+    reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
+  } else if (intent === "resumo_retorno" && clinical && !focusId && !namesSeveralPatients(message, patients)) {
+    // Resumo sem paciente não tem o que resumir: pede o nome (achado D279) e a próxima mensagem completa o pedido.
+    needs = "resumo_retorno";
+    reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
+    const same = patientsNamed(message, patients).length;
+    if (same > 1) reply = { ...reply, text: "Há mais de um paciente com esse nome. Escreva o nome e o sobrenome, ou abra a ficha dele." };
+    else if (continued) reply = { ...reply, text: "Não achei um paciente com esse nome. Escreva o nome e o sobrenome, ou abra a ficha dele." };
   } else if (!key) {
     reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
   } else if (["pagamento", "diagnostico", "financeiro", "treino"].includes(intent) || (!clinical && intent !== "agenda_hoje" && intent !== "ajuda") || patientDenied) {
@@ -186,9 +199,6 @@ Deno.serve(async (req: Request) => {
     reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
   } else if (onePatient && !focus && namesSeveralPatients(message, patients)) {
     reply = ONE_PATIENT_ONLY;
-  } else if (intent === "resumo_retorno" && !patientFacts) {
-    // Resumo sem paciente não tem o que resumir: pede o nome (achado D279: saía um cartão vazio).
-    reply = buildDemoReply({ intent, screen, facts, patientFacts, patientDenied, clinical });
   } else {
     reply = SAFE_FALLBACK;
     let nudge = "";
@@ -231,7 +241,7 @@ Deno.serve(async (req: Request) => {
     }
   }
   // Rede de segurança: a saída do demo também passa pela validação.
-  if (!validateReply(reply, facts).ok) reply = SAFE_FALLBACK;
+  if (!systemSummary && !validateReply(reply, facts).ok) reply = SAFE_FALLBACK;
 
   // Rastro gravado sem segurar a resposta (desempenho): o id nasce aqui e a gravação termina em segundo plano.
   const requestId = crypto.randomUUID();
@@ -242,5 +252,5 @@ Deno.serve(async (req: Request) => {
   const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: PromiseLike<unknown>) => void } }).EdgeRuntime;
   if (rt?.waitUntil) rt.waitUntil(trace); else await trace;
 
-  return jsonResponse({ mode, reply, request_id: requestId, traced: true });
+  return jsonResponse({ mode, reply, needs, request_id: requestId, traced: true });
 });

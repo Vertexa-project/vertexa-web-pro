@@ -51,6 +51,8 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
   screenRef.current = screen;
   contextRef.current = contextText;
   const busy = useRef(false);
+  // Pedido que espera o nome do paciente: a resposta "Mariana" completa o "Preparar retorno" (achado D290).
+  const awaiting = useRef<"resumo_retorno" | null>(null);
 
   const ask = useCallback(async (text: string) => {
     const t = text.trim();
@@ -60,7 +62,8 @@ export function VertexaAiProvider({ children }: { children: ReactNode }) {
     setMessages((m) => pushMessage(m, { id: nextId(), role: "user", text: t, context: ctxText }));
     setPending(true);
     try {
-      const res = await askVertexaAi(t, screenRef.current);
+      const res = await (awaiting.current ? askVertexaAi(t, screenRef.current, awaiting.current) : askVertexaAi(t, screenRef.current));
+      awaiting.current = res.needs ?? null;
       setMode(res.mode);
       setMessages((m) => pushMessage(m, assistantMessage(nextId(), res, ctxText)));
     } catch (e) {
