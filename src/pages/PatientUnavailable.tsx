@@ -11,6 +11,7 @@ export function PatientUnavailable({ onBack }: { onBack: () => void }) {
       title={denied ? "Seu perfil não acessa esta ficha" : "Paciente não encontrado"}
       description={denied ? "A ficha do paciente fica com quem acompanha o paciente e com o administrador da clínica." : "O paciente não existe ou não pôde ser carregado."}
       onRetry={onBack}
+      actionLabel="Voltar para Pacientes"
     />
   );
 }

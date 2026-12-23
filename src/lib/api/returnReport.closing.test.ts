@@ -48,4 +48,18 @@ describe("relatório de retorno a partir do fechamento", () => {
     expect(all).not.toContain("Hipótese oculta");
     expect(src.closingReturn).toEqual({ encounterId: "e1", dueOn: "2027-01-21" });
   });
+  it("atendimento de demonstração: o fechamento preenchido à mão entra e a anotação simulada fica fora (D280)", async () => {
+    const enc = h.tables.clinical_encounters[0] as Record<string, unknown>;
+    const before = { ...enc };
+    Object.assign(enc, { is_demo: true, template_snapshot: { sections: [{ key: "plano", title: "Plano", fields: [{ key: "conduta", label: "Conduta" }] }] }, final_fields: { conduta: { text: "Texto simulado" } } });
+    const src = await fetchReturnReportSource({ patientId: "p1", patientName: "T", encounterId: "e1", periodFrom: null });
+    expect(src.demoEncounter).toBe(true);
+    expect(src.closingConducts).toEqual(["Ajustar o plano"]);
+    expect(src.closingReturn?.dueOn).toBe("2027-01-21");
+    expect(JSON.stringify(src)).not.toContain("Texto simulado");
+    // sem atendimento escolhido, demonstração não entra
+    const auto = await fetchReturnReportSource({ patientId: "p1", patientName: "T", encounterId: null, periodFrom: null });
+    expect(auto.closingReturn).toBeNull();
+    Object.assign(enc, before); delete enc.is_demo;
+  });
 });

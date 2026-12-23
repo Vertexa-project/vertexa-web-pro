@@ -175,6 +175,12 @@ describe("item fora do catálogo (Quadro #3428)", () => {
     expect(plan.find((p) => p.id === creatina.id)).toMatchObject({ suggestion: { name: "Creatina" }, conf: { name: "Creatina monohidratada" } });
     expect(importStatus(plan)).toMatchObject({ canConfirm: false, pendingLibrary: expect.arrayContaining([creatina.id]) });
   });
+  it("item que vai ficar como está (já existe e não será importado) não pede resposta do catálogo (D272)", () => {
+    const active = [{ id: "x", name: "Creatina monohidratada", dose: "5 g", ends_on: null } as unknown as Supplement];
+    const st = initSupplementImport(r, TODAY);
+    expect(importStatus(planImport(r, st, active, TODAY)).pendingLibrary).not.toContain(creatina.id);
+    expect(importStatus(planImport(r, setConfItem(st, creatina.id, { onDuplicate: "replace" }), active, TODAY)).pendingLibrary).toContain(creatina.id);
+  });
   it("usar o do catálogo troca só o nome; manter volta ao escrito no documento", () => {
     let st = chooseLibrary(initSupplementImport(r, TODAY), creatina, "catalog");
     expect(st.items[creatina.id]).toMatchObject({ name: "Creatina", dose: "6 g", libraryChoice: "catalog" });

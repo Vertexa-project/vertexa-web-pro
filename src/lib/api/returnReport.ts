@@ -61,8 +61,9 @@ const asDate = (v: unknown): string | null => (typeof v === "string" && v ? v : 
 /** Junta, em paralelo, o que a ficha já tem: atendimento(s), exames, peso, treino, alimentação e suplementos. Só leitura. */
 export async function fetchReturnReportSource(args: { patientId: string; patientName: string; encounterId: string | null; periodFrom: string | null }): Promise<ReturnReportSource> {
   const { patientId, encounterId, periodFrom } = args;
-  let encQ = supabase.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields, return_on").eq("patient_id", patientId).eq("status", "finalizado").eq("is_demo", false).not("finalized_at", "is", null);
-  encQ = encounterId ? encQ.eq("id", encounterId) : encQ.order("finalized_at", { ascending: false }).limit(1);
+  let encQ = supabase.from("clinical_encounters").select("id, finalized_at, template_snapshot, final_fields, return_on, is_demo").eq("patient_id", patientId).eq("status", "finalizado").not("finalized_at", "is", null);
+  // Pedido a partir de um atendimento: vale ele, mesmo de demonstração (só o fechamento, que a pessoa preencheu; a anotação simulada fica fora).
+  encQ = encounterId ? encQ.eq("id", encounterId) : encQ.eq("is_demo", false).order("finalized_at", { ascending: false }).limit(1);
   const [pat, enc, orders, docs, weights, workout, nutrition, supps] = await Promise.all([
     supabase.from("patients").select("id, goal, start_weight, current_weight, target_weight, height_cm").eq("id", patientId).maybeSingle(),
     encQ,
@@ -80,10 +81,10 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   const p = (pat.data ?? {}) as Row;
   const from = periodFrom ?? "";
 
-  const encounters: EncounterInput[] = ((enc.data ?? []) as Row[]).map((e) => ({
+  const encounters: EncounterInput[] = ((enc.data ?? []) as Row[]).filter((e) => e.is_demo !== true).map((e) => ({
     id: String(e.id), finalizedAt: String(e.finalized_at), sections: Array.isArray(e.template_snapshot?.sections) ? e.template_snapshot.sections : [], fields: (e.final_fields ?? {}) as Row,
   }));
-  const encIds = encounters.map((e) => e.id);
+  const encIds = ((enc.data ?? []) as Row[]).map((e) => String(e.id));
   const docRows = encIds.length
     ? ((await supabase.from("clinical_documents").select("id, encounter_id, doc_type, title, signed_at, items").eq("patient_id", patientId).in("encounter_id", encIds).limit(40)).data ?? []) as Row[]
     : [];
@@ -127,7 +128,7 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
   return {
     patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg,
     targetKg: p.target_weight != null ? Number(p.target_weight) : null, heightCm: p.height_cm != null ? Number(p.height_cm) : null,
-    weights: inPeriod, exams, examDocs, facts, periodFrom, visibleHypotheses, hiddenHypotheses, closingConducts, closingReturn,
+    weights: inPeriod, exams, examDocs, facts, periodFrom, visibleHypotheses, hiddenHypotheses, closingConducts, closingReturn, demoEncounter: closed?.is_demo === true,
     workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,
     nutrition: nutrition ? { title: nutrition.title, meals: nutrition.meals.map((m) => ({ name: m.name, time: m.time, items: m.items ?? [], calories: m.calories })) } : null,
     supplements: supps.map((s) => ({ name: s.name, dose: s.dose, timeLabel: s.time_label, kind: s.kind ?? null, startsOn: s.starts_on ?? null, endsOn: s.ends_on ?? null, notes: s.notes ?? null })),

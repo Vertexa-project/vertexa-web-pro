@@ -29,7 +29,7 @@ import { DOCUMENT_KIND_LABELS, inferDocumentKind, isDocumentKind } from "@/lib/d
 import { documentKindLabel } from "@/lib/domain/reportLabels";
 import { documentTitle } from "@/lib/domain/examLabel";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatFileSize, formatNumber } from "@/lib/domain/format";
 import { isSafeDocumentUrl } from "@/lib/domain/safeUrl";
 import type { PatientDocumentKind, PatientDocumentView } from "@/types/db";
@@ -205,7 +205,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
       <Dialog open={exam !== null} onOpenChange={(open) => { if (!open) setExam(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Dados do exame</DialogTitle></DialogHeader>
-          <div className="space-y-3">
+          <DialogBody className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="exam-name">Nome do exame</Label>
               <Input id="exam-name" value={exam?.name ?? ""} maxLength={120} placeholder="Ex.: Hemograma" onChange={(e) => setExam((x) => x && { ...x, name: e.target.value })} />
@@ -215,7 +215,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
               <Input id="exam-date" type="date" max={today} value={exam?.date ?? ""} onChange={(e) => setExam((x) => x && { ...x, date: e.target.value })} />
               {exam?.date && exam.date > today ? <p className="text-xs text-destructive">A data do exame não pode ser futura.</p> : null}
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setExam(null)}>Cancelar</Button>
             <Button disabled={!examReady || upload.isPending || updateExam.isPending} onClick={saveExam}>{exam?.file ? "Enviar exame" : "Salvar"}</Button>
