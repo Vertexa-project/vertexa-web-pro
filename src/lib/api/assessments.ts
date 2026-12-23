@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { captureException } from "@/lib/observability/sentry";
 import type { BodyAssessment, ProgressPhoto } from "@/types/db";
 import type { Crop } from "@/lib/domain/photoFrame";
+import { shrinkPhoto } from "@/lib/domain/photoShrink";
 import { photoStorageKey, validatePhotoFile, type PhotoPose } from "@/lib/domain/photoPose";
 import type { AssessmentPayload } from "@/lib/domain/anthropometry";
 
@@ -137,9 +138,10 @@ export interface UploadPatientPhotoInput {
  * add_progress_photo_for_patient (que revalida autorização, data, pose, path e existência do arquivo).
  * Se o registro falhar, tenta remover o arquivo órfão (melhor esforço).
  */
-async function uploadPhotoObject(patientId: string, file: File): Promise<string> {
-  const invalid = validatePhotoFile(file);
+async function uploadPhotoObject(patientId: string, picked: File): Promise<string> {
+  const invalid = validatePhotoFile(picked);
   if (invalid) throw new ProgressPhotoError(invalid);
+  const file = await shrinkPhoto(picked);
   const path = photoStorageKey(patientId, crypto.randomUUID(), file.type);
   const { error } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (error) {

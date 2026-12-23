@@ -222,6 +222,8 @@ export function PatientsPage() {
     },
   ];
 
+  const noListAccess = !isLoading && !accessLoading && !isError && !data?.length && !canBatchReport;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -263,6 +265,7 @@ export function PatientsPage() {
       ) : null}
       <ClinicCapacityNotice clinicId={clinicId} kind="patient" />
 
+      {noListAccess ? null : (
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
           <TabsList>
@@ -313,12 +316,13 @@ export function PatientsPage() {
           </Select>
         </div>
       </div>
+      )}
 
       {isLoading || (!data?.length && accessLoading) ? (
         <TableSkeleton rows={5} cols={5} />
       ) : isError ? (
         <ErrorState onRetry={() => refetch()} />
-      ) : (!data || data.length === 0) && !canBatchReport ? (
+      ) : noListAccess ? (
         // Recepção/Financeiro/Estoque: a lista vem vazia pela regra de acesso, não por falta de cadastro.
         <EmptyState
           icon={Users}

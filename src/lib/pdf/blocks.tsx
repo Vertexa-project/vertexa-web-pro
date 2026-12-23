@@ -18,7 +18,7 @@ const s = StyleSheet.create({
   title: { fontFamily: FONT.body, fontWeight: 300, fontSize: TYPE.name, lineHeight: 1.05, letterSpacing: -TYPE.name * 0.03 },
   sub: { fontFamily: FONT.body, fontSize: 9.5, lineHeight: 1.45 },
   big: { fontFamily: FONT.body, fontWeight: 300, fontSize: TYPE.hero, lineHeight: 1, letterSpacing: -TYPE.hero * 0.05, color: TOKENS.white },
-  bigUnit: { fontFamily: FONT.body, fontWeight: 300, fontSize: 20, color: TOKENS.white },
+  bigUnit: { fontFamily: FONT.body, fontWeight: 300, fontSize: 20, letterSpacing: 0, color: TOKENS.white },
 });
 
 export interface HeroSpec {
@@ -81,7 +81,7 @@ export function Hero({ variant = "brand", label, chip, corner, title, subtitle, 
                       {big.value}
                       {present(big.unit) ? <Text style={s.bigUnit}>{` ${big.unit}`}</Text> : null}
                     </Text>
-                    {present(big.caption) ? <Text style={[s.sub, { color: TOKENS.white, fontWeight: 500, fontSize: 8.6, marginTop: 5, maxWidth: 250 }]}>{big.caption}</Text> : null}
+                    {present(big.caption) ? <Text style={[s.sub, { color: TOKENS.white, fontWeight: 500, fontSize: 8.6, marginTop: 13, maxWidth: 250 }]}>{big.caption}</Text> : null}
                   </View>
                 ) : null}
               </View>

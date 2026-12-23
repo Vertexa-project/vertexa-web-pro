@@ -68,3 +68,8 @@ export const SAFE_FALLBACK: AiReply = {
   actions: [],
   blocked: null,
 };
+
+export const ONE_PATIENT_ONLY: AiReply = {
+  ...SAFE_FALLBACK,
+  text: "Cada mensagem vai para um paciente só. Diga o nome de um paciente ou abra a ficha dele, e eu preparo o texto. Nada foi criado ou salvo.",
+};

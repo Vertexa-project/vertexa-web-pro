@@ -15,8 +15,8 @@ import { ProfilePhoto } from "@/components/avatar/ProfilePhoto";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import {
   useChannelProfessionals,
   useChatThread,
@@ -32,7 +32,7 @@ import { mentionFailureMessage } from "@/lib/domain/chatMention";
 import { indexById, quotedPreview, resolveQuote } from "@/lib/domain/chatReply";
 import { mentionableProfessionals, mentionsProfile, namesByProfileId } from "@/lib/domain/chatTeam";
 import { formatRelative } from "@/lib/domain/format";
-import { clearMessageDraft, DRAFT_SEM_PACIENTE, peekMessageDraft, stashMessageDraft } from "@/lib/domain/vertexaAi";
+import { clearMessageDraft, DRAFT_SEM_PACIENTE, peekMessageDraft } from "@/lib/domain/vertexaAi";
 import {
   STAFF_ACCESS_REVOKED_DESCRIPTION,
   STAFF_ACCESS_REVOKED_TITLE,
@@ -40,23 +40,57 @@ import {
 import { cn } from "@/lib/utils";
 import type { ChannelProfessional, ChatMessageView, PatientListItem } from "@/types/db";
 
-function Thread({ patient }: { patient: PatientListItem }) {
+interface SavedDraft { text: string; fromAi: boolean }
+const NO_DRAFT: SavedDraft = { text: "", fromAi: false };
+
+interface ThreadProps {
+  patient: PatientListItem;
+  /** Texto que ficou no campo desta conversa antes de a pessoa abrir outra. */
+  saved: SavedDraft;
+  onSave: (d: SavedDraft) => void;
+  /** Texto da Vertexa IA sem paciente, à espera de uma conversa em que dê para escrever. */
+  pendingText: string;
+  onPendingTaken: () => void;
+}
+
+function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadProps) {
   const { data, isLoading, isError, error, refetch } = useChatThread(patient.id);
-  const sendMessage = useSendChatMessage(patient.id);
+  const sendMessage = useSendChatMessage(patient.id, () => onSave(NO_DRAFT));
+  const readOnly = Boolean(data?.actingProfileId) && data?.canWrite === false;
+  // Sem profissional atuante resolvido não há remetente válido; fora da conversa o banco recusa o envio.
+  const canSend = Boolean(data?.actingProfileId) && !readOnly;
   const { data: mentions } = useUnreadMentions();
   const { mutate: markRead } = useMarkMentionsRead();
   // Rascunho vindo da Vertexa IA ("Usar em Mensagens"): preenche o campo, nunca envia.
   // location.key: o painel pode pedir a conversa que já está aberta.
   const { key: locationKey } = useLocation();
-  const [draft, setDraft] = useState("");
-  const [fromAi, setFromAi] = useState(false);
+  const [draft, setDraft] = useState(saved.text);
+  const [fromAi, setFromAi] = useState(saved.fromAi);
+  const saveRef = useRef(onSave);
+  saveRef.current = onSave;
   useEffect(() => {
-    const text = peekMessageDraft(patient.id);
+    saveRef.current({ text: draft, fromAi });
+  }, [draft, fromAi]);
+  const takenRef = useRef(onPendingTaken);
+  takenRef.current = onPendingTaken;
+  useEffect(() => {
+    if (!canSend) return; // em conversa só de leitura o texto não entra no campo bloqueado
+    const own = peekMessageDraft(patient.id);
+    const text = own || pendingText;
     if (!text) return;
     setDraft(text);
     setFromAi(true);
-    clearMessageDraft(patient.id);
-  }, [patient.id, locationKey]);
+    if (own) clearMessageDraft(patient.id);
+    else takenRef.current();
+  }, [patient.id, locationKey, canSend, pendingText]);
+
+  // A conversa abre na última mensagem, e a que acabou de ser enviada fica à vista.
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastMessageId = data?.messages?.[data.messages.length - 1]?.id;
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lastMessageId, isLoading]);
   const [file, setFile] = useState<File | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -120,9 +154,7 @@ function Thread({ patient }: { patient: PatientListItem }) {
   }
 
   const messages = data?.messages ?? [];
-  // Sem profissional atuante resolvido não há remetente válido; fora da conversa o banco recusa o envio.
-  const readOnly = Boolean(data?.actingProfileId) && data?.canWrite === false;
-  const canSend = Boolean(data?.actingProfileId) && !readOnly;
+  const blockedAiText = readOnly ? peekMessageDraft(patient.id) : "";
   const hasContent = draft.trim().length > 0 || file !== null;
 
   // Índice para a citação. A lista carrega o canal INTEIRO (sem paginação), então a mensagem
@@ -226,7 +258,7 @@ function Thread({ patient }: { patient: PatientListItem }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+      <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5" data-testid="chat-mensagens">
         {messages.length === 0 ? (
           <p className="py-12 text-center text-sm text-muted-foreground">
             Nenhuma mensagem nesta conversa ainda.
@@ -373,6 +405,7 @@ function Thread({ patient }: { patient: PatientListItem }) {
           <p className="mb-2 rounded-md border bg-muted/40 px-2.5 py-2 text-xs text-foreground" role="status">
             Só leitura: você não está na equipe deste paciente, por isso não pode escrever aqui. Para responder, é preciso
             entrar na equipe dele (na ficha do paciente).
+            {blockedAiText ? <span className="mt-1 block whitespace-pre-line break-words">Texto da Vertexa IA, não enviado: “{blockedAiText}”</span> : null}
           </p>
         ) : fromAi && draft ? (
           <p className="mb-2 rounded-md bg-success/10 px-2.5 py-1.5 text-xs font-medium text-success" role="status">
@@ -387,7 +420,7 @@ function Thread({ patient }: { patient: PatientListItem }) {
           </p>
         ) : null}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -444,7 +477,10 @@ function Thread({ patient }: { patient: PatientListItem }) {
               />
             ) : null}
           </div>
-          <Input
+          {/* No celular o campo ocupa a linha inteira, para dar para revisar o texto antes de enviar. */}
+          <Textarea
+            className="order-first max-h-40 min-h-10 basis-full resize-none sm:order-none sm:min-w-0 sm:flex-1 sm:basis-0"
+            rows={draft.length > 120 ? 5 : draft.length > 40 || draft.includes("\n") ? 3 : 1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -462,6 +498,7 @@ function Thread({ patient }: { patient: PatientListItem }) {
           </Button>
           <Button
             size="icon"
+            className="ml-auto sm:ml-0"
             onClick={handleSend}
             disabled={!canSend || sendMessage.isPending || !hasContent}
             aria-label="Enviar"
@@ -490,6 +527,8 @@ export function MessagesPage() {
   const { key: locationKey } = useLocation();
   const requestedPatient = searchParams.get("patient");
   const [selectedId, setSelectedId] = useState<string>("");
+  // Texto digitado por conversa: trocar de paciente não apaga nem leva para o outro. Só na memória da tela.
+  const drafts = useRef(new Map<string, SavedDraft>());
 
   // Rascunho da Vertexa IA sem paciente: ninguém é aberto sozinho; a pessoa escolhe a conversa.
   const [pendingText, setPendingText] = useState(() => peekMessageDraft(DRAFT_SEM_PACIENTE));
@@ -510,11 +549,7 @@ export function MessagesPage() {
   }, [data, selectedId, requestedPatient]);
 
   const openConversation = (id: string) => {
-    if (pendingText) {
-      stashMessageDraft(id, pendingText);
-      clearMessageDraft(DRAFT_SEM_PACIENTE);
-      setPendingText("");
-    }
+    // O texto pendente só sai do aviso quando entra num campo em que dá para escrever (ver Thread).
     setSelectedId(id);
     // Com ?patient= no endereço, ele acompanha a conversa escolhida.
     if (requestedPatient || pendingText) setSearchParams({ patient: id }, { replace: true });
@@ -563,8 +598,8 @@ export function MessagesPage() {
         />
       ) : (
         <ProfileAvatarUrlScope paths={(data ?? []).map((p) => p.profile?.avatar_path)}>
-        <Card className="grid h-[32rem] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:grid-cols-[320px_1fr] lg:grid-rows-1">
-          <div className="max-h-48 overflow-y-auto border-b lg:max-h-none lg:border-b-0 lg:border-r">
+        <Card className="grid h-[80dvh] min-h-[36rem] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:h-[32rem] lg:min-h-0 lg:grid-cols-[320px_1fr] lg:grid-rows-1">
+          <div className="max-h-36 overflow-y-auto border-b lg:max-h-none lg:border-b-0 lg:border-r">
             {(data ?? []).map((p) => {
               const name = p.profile?.full_name ?? "Sem nome";
               const mentionCount = mentions?.byPatient[p.id] ?? 0;
@@ -620,7 +655,19 @@ export function MessagesPage() {
                 />
               </div>
             ) : selected ? (
-              <Thread key={selected.id} patient={selected} />
+              <Thread
+                key={selected.id}
+                patient={selected}
+                saved={drafts.current.get(selected.id) ?? NO_DRAFT}
+                onSave={(d) => {
+                  drafts.current.set(selected.id, d);
+                }}
+                pendingText={pendingText}
+                onPendingTaken={() => {
+                  clearMessageDraft(DRAFT_SEM_PACIENTE);
+                  setPendingText("");
+                }}
+              />
             ) : (
               <div className="flex h-full items-center justify-center p-6">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">

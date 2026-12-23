@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useCommSettings, usePatientContact, useSendCommunication } from "@/hooks/useCommunications";
 import {
-  BLOCK_TEXT, COMM_TOKENS, MAX_COMM_BODY, channelOptions, defaultChannels, renderCommTemplate, resolveChannels, validateBody,
+  BLOCK_TEXT, COMM_TOKENS, MAX_COMM_BODY, PENDING_COMM_TEMPLATE, channelOptions, defaultChannels, renderCommTemplate, resolveChannels, validateBody,
   type CommChannel, type CommSource,
 } from "@/lib/domain/communication";
 
@@ -40,9 +40,10 @@ export function SendReminderDialog({ patientId, patientName, clinicId, source, r
   const [error, setError] = useState<string | null>(null);
 
   const clinical = settings.data?.clinical ?? false;
+  const usesPendingText = source === "secretary" && settings.data?.custom_template !== true;
   const rendered = useMemo(
-    () => renderCommTemplate(settings.data?.template, { name: patientName, dateIso: date || null, clinic: settings.data?.clinic_name }),
-    [settings.data, patientName, date],
+    () => renderCommTemplate(usesPendingText ? PENDING_COMM_TEMPLATE : settings.data?.template, { name: patientName, dateIso: date || null, clinic: settings.data?.clinic_name }),
+    [settings.data, usesPendingText, patientName, date],
   );
   useEffect(() => { if (contact.data && channels === null) setChannels(defaultChannels(contact.data)); }, [contact.data, channels]);
   // O texto acompanha o modelo até o profissional mexer nele.
@@ -100,7 +101,7 @@ export function SendReminderDialog({ patientId, patientName, clinicId, source, r
                 ))}
               </fieldset>
               {selected.includes("email") ? <EmailModeNotice clinicId={clinicId} /> : null}
-              {!dateIso ? (
+              {!dateIso && !usesPendingText ? (
                 <div className="min-w-0 space-y-1">
                   <Label htmlFor="comm-date">Data do compromisso (entra no texto)</Label>
                   <Input id="comm-date" type="date" className="w-auto max-w-full" value={date} onChange={(e) => setDate(e.target.value)} />

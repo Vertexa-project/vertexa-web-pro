@@ -330,8 +330,8 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
     expect(pages.length).toBe(3);
     expect(t).toMatch(/PESO ATUAL/i);
     expect(t).toMatch(/−3,1/);
-    expect(t).toContain("Variação validada");
-    expect(t).toContain("Adesão · VRI");
+    expect(t).toMatch(/No período, desde 21\/09\/2026 · variação validada/);
+    expect(t).toMatch(/VRI\s*0 a 100/i);
     expect(t).toContain("Gordura corporal");
     expect(t).toContain("Qualidade dos dados");
     expect(t).toContain("Curva de peso");
@@ -385,7 +385,7 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
   it("pontos: frase do herói pelo nível com a cobertura (abaixo de 30% o índice é só indicativo) e cartões de adesão, sequência e peso", async () => {
     const t = flat(await render(<PointsReportDoc data={{ ...F.pointsData(), brand: { logoUri: null, color: F.BRAND_COLOR } }} />));
     expect(t).toContain("Mariana, seu índice ainda é indicativo.");
-    expect(t).toMatch(/Adesão semanal/i);
+    expect(t).toMatch(/Treino na semana/i);
     expect(t).toMatch(/Sequência ativa/i);
     expect(t).toMatch(/Seus pontos fortes/i);
     expect(t).toMatch(/Onde evoluir juntos/i);
@@ -393,7 +393,7 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
     expect(t).toContain("Recado da sua equipe");
     const alta = F.pointsData();
     alta.vri = { ...alta.vri!, coverage: { daysWith: 60, days: 87 } };
-    expect(flat(await render(<PointsReportDoc data={alta} />))).toContain("Mariana, sua adesão está alta.");
+    expect(flat(await render(<PointsReportDoc data={alta} />))).toContain("Mariana, seu VRI está alto.");
   }, 120000);
 
   it("pontos: VRI alto com adesão semanal 0% avisa para revisar (problemas.csv)", async () => {

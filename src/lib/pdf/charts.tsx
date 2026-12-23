@@ -123,7 +123,7 @@ export function Steps({ values, labels, width = 230, height = 92, lo, hi, color 
       {n > 1 ? <Path d={d} fill="none" stroke={TOKENS.inverse} strokeWidth={1.6} /> : null}
       <Circle cx={r1(X(n - 1))} cy={r1(Y(values[n - 1]!))} r={4} fill={color} />
       {values.map((v, i) => (
-        <SvgText key={`v${i}`} x={r1(X(i))} y={r1(Y(v) - 5)} textAnchor="middle" style={{ fontFamily: MONO, fontSize: 7.5 }} fill={TOKENS.inverse}>{fmtNumber(v, Number.isInteger(v) ? 0 : 1) ?? ""}</SvgText>
+        <SvgText key={`v${i}`} x={r1(X(i))} y={r1(Math.min(Y(v), Y(values[i - 1] ?? v)) - 5)} textAnchor="middle" style={{ fontFamily: MONO, fontSize: 7.5 }} fill={TOKENS.inverse}>{fmtNumber(v, Number.isInteger(v) ? 0 : 1) ?? ""}</SvgText>
       ))}
       {labels.map((l, i) => (
         <SvgText key={`l${i}`} x={r1(X(i))} y={height - 4} textAnchor="middle" style={{ fontFamily: MONO, fontSize: 7 }} fill={TOKENS.muted}>{l}</SvgText>

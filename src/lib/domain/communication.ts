@@ -9,6 +9,8 @@ export type CommStatus = "pending" | "sent" | "simulated" | "failed" | "received
 export const MAX_COMM_BODY = 2000;
 export const COMM_TOKENS = ["{nome}", "{data}", "{clinica}"] as const;
 export const DEFAULT_COMM_TEMPLATE = "Olá, {nome}! Passando para lembrar do seu compromisso com a {clinica}, em {data}. Qualquer dúvida, fale com a gente pelo app.";
+/** Exames pendentes não são um compromisso marcado. O servidor (comm_send, origem "secretary") usa o mesmo texto. */
+export const PENDING_COMM_TEMPLATE = "Olá, {nome}! Passando para lembrar que há uma pendência sua com a {clinica}. Qualquer dúvida, fale com a gente pelo app.";
 export const EMAIL_SIMULATED_NOTICE = "E-mail em teste: nada sai até a clínica ligar o envio.";
 export const MAX_TEMPLATE_LENGTH = 500;
 

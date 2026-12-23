@@ -59,5 +59,7 @@ describe("Foto: no máximo uma segunda leitura, só do que faltou", () => {
   });
   it("o pedido manda percorrer cada chave sem calcular", () => {
     expect(buildUserPrompt("bioimpedancia", null)).toMatch(/uma a uma/);
+    // D272: o InBody imprime "Massa livre de gordura"; sem o outro nome a IA deixava massa_magra vazia nas duas leituras
+    expect(buildUserPrompt("bioimpedancia", null, ["massa_magra"])).toMatch(/massa_magra = "Massa magra", "Massa livre de gordura"/);
   });
 });
