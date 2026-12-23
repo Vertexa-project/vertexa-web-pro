@@ -34,13 +34,16 @@ export function toDraftReply(raw: unknown, patientName: string | null, fields: D
   };
 }
 
+/** Nome interno do bloco do pedido não aparece para o profissional (D293: "nos fatos fornecidos"). */
+export const plainText = (s: string): string => s.replace(/\b([nd]?)os fatos(?: fornecidos| dispon[ií]veis| informados)?/gi, "$1os dados do sistema").replace(/\bfatos fornecidos\b/gi, "dados do sistema");
+
 /** Normaliza a saída crua do modelo para AiReply (campos fora do formato viram null → inválida). */
 export function toAiReply(raw: unknown): AiReply | null {
   if (!isObj(raw) || typeof raw.text !== "string" || !Array.isArray(raw.items)) return null;
   const items: AiReply["items"] = [];
   for (const i of raw.items) {
     if (!isObj(i) || typeof i.text !== "string" || typeof i.source !== "string") return null;
-    items.push({ text: i.text, source: i.source, uncertain: Boolean(i.uncertain) });
+    items.push({ text: plainText(i.text), source: i.source, uncertain: Boolean(i.uncertain) });
   }
   let draft: AiReply["draft"] = null;
   const d = raw.draft;
@@ -53,5 +56,5 @@ export function toAiReply(raw: unknown): AiReply | null {
     }
     draft = { kind: d.kind as NonNullable<AiReply["draft"]>["kind"], title: d.title, body: d.body, patientId: null, patientName: null, fields };
   }
-  return { text: raw.text, items, draft, actions: [], blocked: null };
+  return { text: plainText(raw.text), items, draft, actions: [], blocked: null };
 }

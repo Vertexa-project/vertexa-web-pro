@@ -62,12 +62,16 @@ const RANK = { em_risco: 0, atencao: 1, ok: 2 } as const;
 /** Quantos pacientes do Foco do dia a Vertexa IA lista de uma vez. */
 export const FOCO_MAX = 20;
 
-export function appointmentFacts(appts: RawAppointment[]): Fact[] {
-  const out: Fact[] = [{ key: "agenda_total", label: "Compromissos hoje", value: appts.length, source: "Agenda" }];
-  for (const a of appts) {
+/** Quantos compromissos a Vertexa IA lista de uma vez. */
+export const AGENDA_MAX = 40;
+
+/** `when`/`range`: de que dia é a agenda lida ("hoje", "amanhã (24/12)"); período de vários dias mostra a data em cada linha. */
+export function appointmentFacts(appts: RawAppointment[], when = "hoje", range = false): Fact[] {
+  const out: Fact[] = [{ key: "agenda_total", label: `Compromissos ${when}`, value: appts.length, source: "Agenda" }];
+  for (const a of appts.slice(0, AGENDA_MAX)) {
     out.push({
       key: `agenda:${a.id}`,
-      label: `${fmtTime(a.startsAt)} · ${a.title}`,
+      label: `${range ? `${fmtDay(a.startsAt)} ` : ""}${fmtTime(a.startsAt)} · ${a.title}`,
       value: a.patientName ?? "Sem paciente",
       source: "Agenda",
       patientId: a.patientId,
@@ -77,8 +81,8 @@ export function appointmentFacts(appts: RawAppointment[]): Fact[] {
 }
 
 /** Fatos do dia. `clinical=false` (Recepção/Financeiro/Estoque): só agenda, nenhum dado clínico. */
-export function buildHojeFacts(patients: RawPatient[], appts: RawAppointment[], now: number, clinical: boolean): Fact[] {
-  const facts = appointmentFacts(appts);
+export function buildHojeFacts(patients: RawPatient[], appts: RawAppointment[], now: number, clinical: boolean, when = "hoje", range = false): Fact[] {
+  const facts = appointmentFacts(appts, when, range);
   if (!clinical) return facts;
   const rows = patients.map((p) => ({ p, a: classify(toAtt(p), now) }));
   const emRisco = rows.filter((r) => r.a.level === "em_risco").length;

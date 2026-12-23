@@ -24,9 +24,9 @@ describe("resumo do retorno", () => {
     expect(toDraftReply({ title: "Oi", body: " " }, null, [])).toBeNull();
     expect(toDraftReply(null, null, [])).toBeNull();
   });
-  it("listas de hoje saem do sistema; outro dia, horário ou remarcação não (D291)", () => {
-    for (const m of ["Quem precisa de mim hoje?", "Quem eu devo ligar hoje?", "Como está minha agenda de hoje?"]) expect(systemList(m, detectIntent(m))).toBe(true);
-    for (const m of ["Minha agenda de amanhã", "Tenho consulta marcada às 15h?", "Agenda da semana", "Como eu remarco um compromisso?", "Quem está sem registrar?", "Escreve uma mensagem"]) expect(systemList(m, detectIntent(m))).toBe(false);
+  it("listas do dia e a agenda de qualquer dia saem do sistema; remarcação não (D291, D293)", () => {
+    for (const m of ["Quem precisa de mim hoje?", "Quem eu devo ligar hoje?", "Como está minha agenda de hoje?", "Minha agenda de amanhã", "Tenho consulta marcada às 15h?", "Agenda da semana", "Quem vem na sexta?", "Tenho consulta amanhã?"]) expect(systemList(m, detectIntent(m))).toBe(true);
+    for (const m of ["Quem eu devo ligar amanhã?", "Como eu remarco um compromisso?", "Quem está sem registrar?", "Escreve uma mensagem"]) expect(systemList(m, detectIntent(m))).toBe(false);
   });
   it("pergunta sobre o retorno não vira resumo pronto", () => {
     expect(asksAboutReturn("Quando é o retorno da Mariana?")).toBe(true);

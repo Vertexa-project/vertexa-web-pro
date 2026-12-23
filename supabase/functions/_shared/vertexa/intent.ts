@@ -1,3 +1,4 @@
+import { DAY_WORDS } from "./agendaPeriod.ts";
 import type { Intent } from "./types.ts";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -15,6 +16,8 @@ export function detectIntent(message: string): Intent {
   if (/sem registr|parad[oa]|sumid|nao registr/.test(n)) return "sem_registrar";
   if (/quem (eu )?(devo )?(ligar|chamar|precisa)|quem devo|meu dia|prioridade|foco|ligar hoje|preparar meu dia|precisa\w* de mim|precisa\w* de (atencao|cuidado|acompanhamento)|(pacientes?|quem) (esta|estao|ficou|ficaram) em (atencao|risco)|pacientes? em (atencao|risco)|quem (eu )?(preciso|tenho que|tenho de) (ver|acompanhar|atender|olhar|chamar|ligar)|quem acompanhar|quem (esta|estao) precisando/.test(n)) return "quem_hoje";
   if (/agenda|compromisso|consultas? de hoje|marcad[oa]s? hoje|remarc/.test(n)) return "agenda_hoje";
+  // "Tenho consulta amanhã?", "Quem vem na sexta?": é a agenda daquele dia (D293).
+  if ((DAY_WORDS.test(n) || /\btenho (alguma |algum )?(consulta|atendimento)|consultas? marcad/.test(n)) && /\b(consultas?|atendimentos?|atendo|quem vem|horarios?)\b/.test(n) && !/retorno|resum|prepar|mensagem|lembrete|rascunh|escrev|respond|avis/.test(n)) return "agenda_hoje";
   if (/retorno|resum|prepar/.test(n)) return "resumo_retorno";
   if (/mensagem|lembrete|rascunh|escrev|respond|avis/.test(n)) return "rascunho_mensagem";
   return "ajuda";
@@ -33,12 +36,14 @@ export function continuesDraft(message: string, awaiting: unknown): boolean {
 }
 
 /**
- * "Resumir o dia", "Quem eu devo ligar hoje?" e a agenda de hoje são listas do sistema: saem na hora, sem o modelo (D291: 38 a 50 s).
- * Pedido sobre outro dia, horário ou remarcação não é a lista de hoje e segue para o modelo.
+ * "Resumir o dia", "Quem eu devo ligar hoje?" e a agenda (de qualquer dia, D293) são listas do sistema: saem na hora, sem o
+ * modelo (D291: 38 a 50 s). Remarcar, cancelar ou perguntar o motivo não é lista e segue para o modelo.
  */
 export function systemList(message: string, intent: Intent): boolean {
-  if (intent !== "quem_hoje" && intent !== "agenda_hoje") return false;
-  return !/\d|amanha|ontem|semana|segunda|terca|quarta|quinta|sexta|sabado|domingo|proxim|remarc|desmarc|cancel|por que|porque|manha|tarde|noite/.test(norm(message));
+  const n = norm(message);
+  if (/remarc|desmarc|cancel|por que|porque/.test(n)) return false;
+  if (intent === "agenda_hoje") return true;
+  return intent === "quem_hoje" && !/\d|amanha|ontem|semana|segunda|terca|quarta|quinta|sexta|sabado|domingo|proxim|manha|tarde|noite/.test(n);
 }
 
 /** Pergunta sobre o retorno ("Quando é o retorno da Ana?") pede resposta, não o resumo pronto. */

@@ -5,6 +5,7 @@ import { AlertTriangle, AtSign, Bot, CornerUpLeft, Loader2, MessageSquare, Paper
 import { ChatAttachment } from "@/components/chat/ChatAttachment";
 import { ChatReplyQuote } from "@/components/chat/ChatReplyQuote";
 import { MentionPicker } from "@/components/chat/MentionPicker";
+import { SendReminderDialog } from "@/components/comms/SendReminderDialog";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { LoadingState } from "@/components/feedback/LoadingState";
@@ -24,6 +25,7 @@ import {
   useSendChatMessage,
   useUnreadMentions,
 } from "@/hooks/useChat";
+import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { useDisciplinesList } from "@/hooks/useDisciplines";
 import { useListPatients } from "@/hooks/usePatients";
 import { chatStageOf } from "@/lib/api/chat";
@@ -53,6 +55,12 @@ interface ThreadProps {
   onPendingTaken: () => void;
 }
 
+/** Fora da equipe não dá para conversar, mas o lembrete da clínica segue a regra da Secretária (Quadro #2660, D293). */
+function ReminderFor({ patient, onClose }: { patient: PatientListItem; onClose: () => void }) {
+  const { data: me } = useCurrentProfessional();
+  return <SendReminderDialog patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} clinicId={me?.clinicId ?? null} source="manual" onClose={onClose} />;
+}
+
 function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadProps) {
   const { data, isLoading, isError, error, refetch } = useChatThread(patient.id);
   const sendMessage = useSendChatMessage(patient.id, () => onSave(NO_DRAFT));
@@ -64,6 +72,7 @@ function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadP
   // Rascunho vindo da Vertexa IA ("Usar em Mensagens"): preenche o campo, nunca envia.
   // location.key: o painel pode pedir a conversa que já está aberta.
   const { key: locationKey } = useLocation();
+  const [reminding, setReminding] = useState(false);
   const [draft, setDraft] = useState(saved.text);
   const [fromAi, setFromAi] = useState(saved.fromAi);
   const saveRef = useRef(onSave);
@@ -422,10 +431,15 @@ function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadP
           </p>
         ) : null}
 
+        {readOnly && reminding ? <ReminderFor patient={patient} onClose={() => setReminding(false)} /> : null}
         {readOnly ? (
           <p className="mb-2 rounded-md border bg-muted/40 px-2.5 py-2 text-xs text-foreground" role="status">
-            Só leitura: você não está na equipe deste paciente, por isso não pode escrever aqui. Para responder, é preciso
-            entrar na equipe dele (na ficha do paciente).
+            Só leitura: você não está na equipe deste paciente, por isso não pode escrever aqui. Para conversar, é preciso
+            entrar na equipe dele (na ficha do paciente). Um lembrete você pode enviar agora:
+            <Button type="button" size="sm" variant="outline" className="mt-2 flex bg-background" onClick={() => setReminding(true)}>
+              <Send className="h-4 w-4" aria-hidden />
+              Enviar lembrete
+            </Button>
             {blockedAiText ? <span className="mt-1 block whitespace-pre-line break-words">Texto da Vertexa IA, não enviado: “{blockedAiText}”</span> : null}
           </p>
         ) : fromAi && draft ? (
