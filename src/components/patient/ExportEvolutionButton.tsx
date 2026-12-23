@@ -60,7 +60,7 @@ export function ExportEvolutionButton({ patient }: { patient: PatientDetail }) {
     if (dataLoading || import.meta.env.MODE === "test") return;
     const t = window.setTimeout(() => {
       void import("@/lib/pdf/generateEvolutionReport").then((m) => m.prefetchEvolutionReport(reportInput())).catch(() => undefined);
-    }, 600);
+    }, 2500); // depois de a ficha terminar de abrir (D285)
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reaquece só quando o paciente, as fotos ou o período mudam
   }, [dataLoading, patient.id, periodValue, photos.data]);
