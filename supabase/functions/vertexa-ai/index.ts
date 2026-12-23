@@ -9,9 +9,10 @@ import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { cleanMessage, hasClinicalAccess } from "../_shared/vertexa/access.ts";
 import {
-  affirmsSituation, asksClinicTask, buildHojeFacts, buildPatientFacts, citesOtherPatient, dayBoundsBR, factsForOnePatient, factsWithoutRepeat, findPatientByName, namesSeveralPatients, patientsNamed, sanitizeScreen,
+  affirmsSituation, asksClinicTask, buildHojeFacts, buildPatientFacts, citesOtherPatient, factsForOnePatient, factsWithoutRepeat, findPatientByName, namesSeveralPatients, patientsNamed, sanitizeScreen,
   type RawAppointment, type RawPatient,
 } from "../_shared/vertexa/context.ts";
+import { agendaPeriod } from "../_shared/vertexa/agendaPeriod.ts";
 import { buildDemoReply } from "../_shared/vertexa/demo.ts";
 import { asksAboutReturn, continuesDraft, continuesReturn, detectIntent, systemList } from "../_shared/vertexa/intent.ts";
 import { missingRecords } from "../_shared/vertexa/missing.ts";
@@ -144,7 +145,7 @@ Deno.serve(async (req: Request) => {
 
   const accessTo = (id: string) => user.rpc("vertexa_ai_can_access_patient", { p_patient: id });
   const nextOf = (id: string) => user.from("appointments").select("id, title, starts_at, patient_id, type")
-    .eq("patient_id", id).gte("starts_at", new Date(now).toISOString()).order("starts_at", { ascending: true }).limit(1);
+    .eq("patient_id", id).neq("status", "desmarcado").gte("starts_at", new Date(now).toISOString()).order("starts_at", { ascending: true }).limit(1);
   const weightsOf = (ids: string[]) => user.rpc("patient_current_weights", { p_ids: ids });
   // deno-lint-ignore no-explicit-any
   const applyWeights = (list: RawPatient[], res: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any -- retorno do RPC sem tipo gerado
@@ -154,8 +155,11 @@ Deno.serve(async (req: Request) => {
   };
 
   // paciente em foco: o da ficha aberta ou o citado pelo nome (entre os que a RLS já mostrou)
+  let namedInMessage = false;
   let focusId = screen.screen === "paciente" ? screen.patientId : null;
-  const { from, to } = dayBoundsBR(new Date(now));
+  // A agenda lida é a do dia pedido, nunca a de hoje no lugar de outra (D293). Dia que não existe: null.
+  const period = asked === "agenda_hoje" ? agendaPeriod(message, now) : agendaPeriod("", now);
+  const { from, to, label: when, range } = period ?? agendaPeriod("", now)!;
   const access = user.rpc("fin_my_access", { p_clinic: clinicId });
   // Resumo do retorno na ficha aberta precisa só daquele paciente: tudo numa ida (D291).
   const single = Boolean(focusId) && asked === "resumo_retorno" && !asksAboutReturn(message);
@@ -183,14 +187,16 @@ Deno.serve(async (req: Request) => {
       access,
       user.from("appointments")
         .select("id, title, starts_at, patient_id, type, patient:patients ( profile:profiles ( full_name ) )")
-        .eq("clinic_id", clinicId).gte("starts_at", from).lt("starts_at", to).order("starts_at", { ascending: true }).limit(40),
+        .eq("clinic_id", clinicId).neq("status", "desmarcado").gte("starts_at", from).lt("starts_at", to).order("starts_at", { ascending: true }).limit(500),
       latestOnly(user.from("patients").select(PATIENT_SELECT)).order("start_date", { ascending: false }).limit(500),
     ]);
     clinical = canSee(acc.data);
     appts = ((apptRows ?? []) as Row[]).map(toAppt);
     if (clinical) {
       patients = ((patientRows ?? []) as Row[]).map(toRawPatient).filter((p): p is RawPatient => p !== null);
-      if (!focusId) focusId = findPatientByName(message, patients.map((p) => ({ id: p.id, name: p.name })));
+      const named = findPatientByName(message, patients.map((p) => ({ id: p.id, name: p.name })));
+      namedInMessage = named !== null;
+      if (!focusId) focusId = named;
       // O peso só entra nos dados do paciente em foco; as listas do dia não usam.
       if (focusId) {
         const one = patients.filter((p) => p.id === focusId);
@@ -205,7 +211,7 @@ Deno.serve(async (req: Request) => {
   // "Mariana Teste" depois de um rascunho sem destinatário refaz o rascunho para ela.
   const intent = draftFor && focusId ? "rascunho_mensagem" : asked;
   const request = draftFor && focusId ? `Rascunhe uma mensagem para ${message}` : message;
-  let facts: Fact[] = buildHojeFacts(patients, appts, now, clinical);
+  let facts: Fact[] = buildHojeFacts(patients, appts, now, clinical, when, range);
   let patientFacts: Fact[] | null = null;
   let patientDenied = false;
   if (focusId) {
@@ -230,7 +236,13 @@ Deno.serve(async (req: Request) => {
   let needs: "resumo_retorno" | "rascunho_mensagem" | null = null;
   // Resumo do retorno é dado do sistema: sai na hora, sempre com as mesmas linhas, sem passar pelo modelo (D290).
   const systemSummary = intent === "resumo_retorno" && clinical && Boolean(patientFacts) && !asksAboutReturn(message);
-  if (intent === "sem_registrar" && clinical && !focusId) {
+  // Agenda é dado do sistema para qualquer papel e em qualquer tela; só a pergunta sobre um paciente citado segue para o modelo.
+  const agendaList = intent === "agenda_hoje" && !namedInMessage && systemList(message, intent);
+  if (agendaList) {
+    reply = period
+      ? buildDemoReply({ intent, screen, facts, patientFacts: null, patientDenied: false, clinical, when })
+      : { ...SAFE_FALLBACK, text: "Não encontrei esse dia no calendário. Escreva a data de novo ou abra a Agenda.", actions: [{ label: "Abrir Agenda", to: "/agenda" }] };
+  } else if (intent === "sem_registrar" && clinical && !focusId) {
     // Lista é dado do sistema, nunca do modelo (achado D281).
     const list = missingRecords(patients, now);
     facts = list.facts;
@@ -303,7 +315,7 @@ Deno.serve(async (req: Request) => {
   // Rascunho sem destinatário: o nome na próxima mensagem refaz o texto para aquele paciente.
   if (intent === "rascunho_mensagem" && reply.draft && !focus) needs = "rascunho_mensagem";
   // Rede de segurança: a saída do demo também passa pela validação.
-  if (!systemSummary && !validateReply(reply, facts).ok) reply = SAFE_FALLBACK;
+  if (!systemSummary && !agendaList && !validateReply(reply, facts).ok) reply = SAFE_FALLBACK;
 
   // Rastro gravado sem segurar a resposta (desempenho): o id nasce aqui e a gravação termina em segundo plano.
   const requestId = crypto.randomUUID();
