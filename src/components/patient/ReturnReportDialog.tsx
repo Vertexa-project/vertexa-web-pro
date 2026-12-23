@@ -255,28 +255,31 @@ export function ReturnReportDialog({ open, onOpenChange, patientId, patientName,
               {check.warnings.length ? <ul className="list-disc space-y-1 pl-5 text-xs text-diet dark:text-diet">{check.warnings.map((w) => <li key={w}>{w}</li>)}</ul> : null}
             </>
           ) : null}
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-          {savedAt && step === "edit" && !error ? <p role="status" className="text-xs text-muted-foreground">Rascunho salvo às {savedAt}.</p> : null}
         </DialogBody>
-        <DialogFooter className="flex-wrap gap-2">
-          {step === "edit" ? (
-            <>
-              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Fechar</Button>
-              {sourceQ.data ? <Button variant="ghost" onClick={rebuild} disabled={busy || !content}>Montar de novo</Button> : null}
-              <Button variant="outline" onClick={saveDraft} disabled={busy || !content}>{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button>
-              <Button onClick={toPreview} disabled={busy || !content} aria-busy={building}>{building ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Conferir o PDF</Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => { setStep("edit"); setError(null); }} disabled={issue.isPending}>Voltar e editar</Button>
-              <Button variant="outline" onClick={download} disabled={!blob}><Download className="h-4 w-4" aria-hidden />Baixar PDF</Button>
-              <Button onClick={emit} disabled={!blob || !professional?.id || issue.isPending} aria-busy={issue.isPending}>
-                {issue.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-                {issue.isPending ? "Enviando…" : "Emitir e enviar ao paciente"}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
+        <div>
+          {/* Fora da área que rola: quem salva no topo do relatório também vê o retorno (D283). */}
+          {error ? <p role="alert" className="px-6 pt-2 text-sm text-destructive">{error}</p> : null}
+          {savedAt && step === "edit" && !error ? <p role="status" className="px-6 pt-2 text-xs text-muted-foreground">Rascunho salvo às {savedAt}.</p> : null}
+          <DialogFooter className="flex-wrap gap-2">
+            {step === "edit" ? (
+              <>
+                <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Fechar</Button>
+                {sourceQ.data ? <Button variant="ghost" onClick={rebuild} disabled={busy || !content}>Montar de novo</Button> : null}
+                <Button variant="outline" onClick={saveDraft} disabled={busy || !content}>{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button>
+                <Button onClick={toPreview} disabled={busy || !content} aria-busy={building}>{building ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Conferir o PDF</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => { setStep("edit"); setError(null); }} disabled={issue.isPending}>Voltar e editar</Button>
+                <Button variant="outline" onClick={download} disabled={!blob}><Download className="h-4 w-4" aria-hidden />Baixar PDF</Button>
+                <Button onClick={emit} disabled={!blob || !professional?.id || issue.isPending} aria-busy={issue.isPending}>
+                  {issue.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+                  {issue.isPending ? "Enviando…" : "Emitir e enviar ao paciente"}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );
