@@ -14,7 +14,7 @@ export function muscleStatusTone(status: MuscleStatus): BadgeTone {
     case "recovered":
       return "info"; // azul
     case "weakened":
-      return "success"; // verde (destreino)
+      return "muted"; // 5 dias ou mais sem treino
     case "neutral":
       return "muted"; // cinza
   }
@@ -26,7 +26,7 @@ export function muscleStatusLabel(status: MuscleStatus): string {
     fatigued: "Fadigado",
     recovering: "Em recuperação",
     recovered: "Recuperado",
-    weakened: "Enfraquecido",
+    weakened: "Sem treino recente",
     neutral: "Neutro",
   };
   return labels[status];

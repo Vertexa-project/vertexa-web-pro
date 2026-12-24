@@ -12,7 +12,7 @@ describe("rótulos pt-BR de enums crus", () => {
     // grupo principal digitado em português pelo profissional (achado D59)
     expect(muscleGroupLabelSafe("peito")).toBe("Peito");
     expect(muscleGroupLabelSafe("braços")).toBe("Braços");
-    expect(muscleStatusLabelSafe("weakened")).toBe("Enfraquecido");
+    expect(muscleStatusLabelSafe("weakened")).toBe("Sem treino recente");
     expect(muscleStatusLabelSafe("zzz")).toBe("—");
     expect(weightSourceLabel("app")).toBe("App do paciente");
     expect(vriLevelShortLabel("risco")).toBe("Em risco");

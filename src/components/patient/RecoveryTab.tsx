@@ -1,11 +1,10 @@
 import { HeartPulse } from "lucide-react";
 
 import { AsyncSection } from "./AsyncSection";
-import { BodyMap } from "./BodyMap";
-import { Badge } from "@/components/ui/badge";
+import { MuscleMapCard } from "./MuscleMapCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMuscleRecovery } from "@/hooks/useMuscleRecovery";
-import { muscleGroupLabel, muscleStatusLabel, muscleStatusTone } from "@/lib/domain/muscleRecovery";
+import { muscleGroupLabel } from "@/lib/domain/muscleRecovery";
 import { formatRelative } from "@/lib/domain/format";
 
 export function RecoveryTab({ patientId }: { patientId: string }) {
@@ -22,16 +21,11 @@ export function RecoveryTab({ patientId }: { patientId: string }) {
       emptyDescription="O mapa é alimentado pelos treinos registrados no app do paciente."
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Mapa de recuperação muscular</CardTitle>
-          </CardHeader>
-          <CardContent>{data ? <BodyMap states={data} /> : null}</CardContent>
-        </Card>
+        <div className="min-w-0 lg:col-span-2"><MuscleMapCard patientId={patientId} /></div>
 
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Grupos monitorados</CardTitle>
+            <CardTitle>Último treino por grupo</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {data?.map((m) => (
@@ -40,9 +34,8 @@ export function RecoveryTab({ patientId }: { patientId: string }) {
                   <p className="truncate font-medium text-foreground">{muscleGroupLabel(m.muscle_group)}</p>
                   {m.last_trained_at ? (
                     <p className="text-xs text-muted-foreground">Treinado {formatRelative(m.last_trained_at)}</p>
-                  ) : null}
+                  ) : <p className="text-xs text-muted-foreground">Sem treino registrado</p>}
                 </div>
-                <Badge tone={muscleStatusTone(m.status)}>{muscleStatusLabel(m.status)}</Badge>
               </div>
             ))}
           </CardContent>

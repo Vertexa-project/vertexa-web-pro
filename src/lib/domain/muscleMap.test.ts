@@ -11,15 +11,15 @@ const period = (over: Partial<MusclePeriodData> = {}): MusclePeriodData => ({
 const map = (over: Partial<MuscleMap> = {}): MuscleMap => ({ period: "week", today: "2026-12-04", partial: true, secondary_weight: 0.5, notice: "aviso", current: period(), previous: period({ muscles: MUSCLE_KEYS.map((k) => row(k, k === "chest" ? 5 : 0)) }), ...over });
 
 describe("faixas de intensidade (por semana)", () => {
-  it("0, 1 a 5, 6 a 11 e 12 ou mais", () => {
-    expect([0, 1, 5, 6, 11, 12, 30].map((n) => bandOf(n, 7, "week"))).toEqual([0, 1, 1, 2, 2, 3, 3]);
+  it("sem treino, abaixo do mínimo (<4), abaixo da meta, na meta (10 a 20) e acima", () => {
+    expect([0, 0.5, 3.5, 4, 9.5, 10, 20, 20.5].map((n) => bandOf(n, 7, "week"))).toEqual([0, 1, 1, 2, 2, 3, 3, 4]);
   });
-  it("nas 4 semanas a régua é a média por semana (28 séries em 28 dias = 7 por semana = moderado)", () => {
+  it("nas 4 semanas a régua é a média por semana (28 séries em 28 dias = 7 por semana = abaixo da meta)", () => {
     expect(perWeek(28, 28, "4weeks")).toBe(7);
     expect(bandOf(28, 28, "4weeks")).toBe(2);
-    expect(bandOf(28, 28, "week")).toBe(3);
+    expect(bandOf(28, 28, "week")).toBe(4);
   });
-  it("a barra trava em 100%", () => { expect(barPct(40, 7, "week")).toBe(100); expect(barPct(6, 7, "week")).toBe(50); });
+  it("a barra trava em 100%", () => { expect(barPct(40, 7, "week")).toBe(100); expect(barPct(10, 7, "week")).toBe(50); });
 });
 
 describe("textos", () => {
@@ -53,7 +53,7 @@ describe("linhas por músculo", () => {
     expect(v).toHaveLength(13);
     const chest = v.find((x) => x.key === "chest")!;
     expect(chest).toMatchObject({ label: "Peito", primary: 8, band: 2, delta: { kind: "up" } });
-    expect(v.find((x) => x.key === "triceps")).toMatchObject({ primary: 0, secondary: 4, band: 0, supportOnly: true });
+    expect(v.find((x) => x.key === "triceps")).toMatchObject({ primary: 0, secondary: 4, band: 1, supportOnly: true });
   });
   it("sem treino no período anterior não mostra comparativo (nada de '+8 a mais' contra vazio)", () => {
     const v = muscleViews(map({ previous: period({ has_strength: false, sets_total: 0, source: "nenhuma" }) }), muscleLabel);

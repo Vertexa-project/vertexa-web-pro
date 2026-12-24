@@ -3,28 +3,28 @@ import { Accessibility, Info, Minus, TrendingDown, TrendingUp, type LucideIcon }
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MuscleBody } from "./MuscleBody";
 import { useMuscleMap } from "@/hooks/useMuscleMap";
 import {
-  BAND_BAR, BAND_LABEL, BAND_RANGE, BODY_BACK, BODY_FRONT, EMPTY_TEXT, MOBILITY_NOTE, MUSCLE_PERIODS, ONLY_SUPPORT_TEXT, PERIOD_LONG, PERIOD_SHORT,
+  BANDS, BAND_COLOR, BAND_LABEL, BAND_RANGE, BODY_BACK, BODY_FRONT, EMPTY_TEXT, MOBILITY_NOTE, MUSCLE_PERIODS, ONLY_SUPPORT_TEXT, PERIOD_LONG, PERIOD_SHORT,
   compareNote, isEmptyPeriod, mobilityRowText, muscleLabel, muscleViews, regionName, setsText, sourceText, unclassifiedText, withoutSetsText,
-  type Band, type DeltaKind, type MuscleMap, type MusclePeriod, type MuscleView,
+  type DeltaKind, type MuscleMap, type MusclePeriod, type MuscleView,
 } from "@/lib/domain/muscleMap";
 
 const DELTA_ICON: Record<DeltaKind, LucideIcon> = { up: TrendingUp, down: TrendingDown, same: Minus };
-const BANDS: Band[] = [1, 2, 3];
 
 function MuscleRow({ v }: { v: MuscleView }) {
   const Delta = v.delta ? DELTA_ICON[v.delta.kind] : null;
   return (
     <li className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 py-1" data-testid={`mm-row-${v.key}`} data-band={v.band}>
       <span className="text-xs font-medium text-foreground [overflow-wrap:normal] [word-break:keep-all]">{v.label}</span>
-      <div role="img" aria-label={`${v.label}: ${setsText(v.primary)}, faixa ${BAND_LABEL[v.band]}`} className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-        <div className={`h-full rounded-full ${BAND_BAR[v.band]}`} style={{ width: `${v.bar}%` }} />
+      <div role="img" aria-label={`${v.label}: ${setsText(v.weighted)} contando o apoio, faixa ${BAND_LABEL[v.band]}`} className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full" style={{ width: `${v.bar}%`, backgroundColor: BAND_COLOR[v.band] }} />
       </div>
       <span />
       <p className="min-w-0 text-[11px] leading-tight text-muted-foreground">
         <span className="font-semibold text-foreground">{setsText(v.primary)}</span>
-        {v.band > 0 ? ` · ${BAND_LABEL[v.band]}` : v.supportOnly ? ` · ${ONLY_SUPPORT_TEXT}` : ""}
+        {v.supportOnly ? ` · ${ONLY_SUPPORT_TEXT}` : ""}{` · ${BAND_LABEL[v.band]}`}
         {v.secondary > 0 && v.primary > 0 ? ` · apoio: ${v.secondary}` : v.secondary > 0 ? ` (${v.secondary} de apoio)` : ""}
         {Delta && v.delta ? <span className="ml-1" data-testid={`mm-delta-${v.key}`}><Delta className="mr-0.5 inline h-3 w-3 align-[-2px]" aria-hidden />{v.delta.text}</span> : null}
       </p>
@@ -51,15 +51,16 @@ function Body({ map }: { map: MuscleMap }) {
       {cur.has_strength ? (
         <div className="space-y-3">
           <p className="text-sm text-foreground" data-testid="mm-total">
-            <span className="font-semibold">{setsText(cur.sets_total)}</span> no período. Cada série conta uma vez, no músculo principal; o apoio aparece à parte.
+            <span className="font-semibold">{setsText(cur.sets_total)}</span> no período. Na faixa, cada série conta 1 no músculo principal e 0,5 no de apoio.
           </p>
+          <MuscleBody views={views} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Side title="Frente do corpo" keys={BODY_FRONT} views={views} />
             <Side title="Costas" keys={BODY_BACK} views={views} />
           </div>
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground" aria-label="Legenda das faixas" data-testid="mm-legend">
             {BANDS.map((b) => (
-              <li key={b} className="inline-flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-full ${BAND_BAR[b]}`} aria-hidden /><span><strong className="font-semibold text-foreground">{BAND_LABEL[b]}</strong>: {BAND_RANGE[b]}</span></li>
+              <li key={b} className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: BAND_COLOR[b] }} aria-hidden /><span><strong className="font-semibold text-foreground">{BAND_LABEL[b]}</strong>: {BAND_RANGE[b]}</span></li>
             ))}
           </ul>
           <p className="text-xs text-muted-foreground" data-testid="mm-source">{sourceText(cur)}</p>

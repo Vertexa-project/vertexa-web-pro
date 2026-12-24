@@ -30,24 +30,33 @@ export interface MuscleMap {
 }
 
 /** Faixas por semana (a mesma régua em qualquer período: nas 4 semanas vira a média por semana). */
-export type Band = 0 | 1 | 2 | 3;
-export const BAND_LABEL: Record<Band, string> = { 0: "Nenhuma série", 1: "Pouco", 2: "Moderado", 3: "Muito" };
-export const BAND_RANGE: Record<Band, string> = { 0: "0 séries", 1: "1 a 5 séries por semana", 2: "6 a 11 séries por semana", 3: "12 séries ou mais por semana" };
-export const BAND_BAR: Record<Band, string> = { 0: "bg-muted", 1: "bg-primary/35", 2: "bg-primary/65", 3: "bg-primary" };
+export type Band = 0 | 1 | 2 | 3 | 4;
+export const BANDS: readonly Band[] = [0, 1, 2, 3, 4];
+/** Faixas do mapa oficial (Quadro #3428, C14): hipertrofia, 10 a 20 séries por semana; abaixo de 4 é menos que o mínimo. */
+export const WEEK_MIN = 4;
+export const WEEK_GOAL_FROM = 10;
+export const WEEK_GOAL_TO = 20;
+export const BAND_LABEL: Record<Band, string> = { 0: "Sem treino", 1: "Abaixo do mínimo", 2: "Abaixo da meta", 3: "Na meta", 4: "Acima da meta" };
+export const BAND_RANGE: Record<Band, string> = { 0: "0 séries", 1: "menos de 4 séries por semana", 2: "de 4 a menos de 10 por semana", 3: "10 a 20 por semana", 4: "mais de 20 por semana" };
+/** Só tons de laranja, do claro ao escuro: nunca vermelho e verde. A mesma cor na tela e no PDF. */
+export const BAND_COLOR: Record<Band, string> = { 0: "#E7E5E4", 1: "#FED7AA", 2: "#FDA55D", 3: "#F97316", 4: "#9A3412" };
 
 export function perWeek(sets: number, days: number, period: MusclePeriod): number {
   return period === "4weeks" && days > 0 ? (sets * 7) / days : sets;
 }
 export function bandOf(sets: number, days: number, period: MusclePeriod): Band {
-  const w = perWeek(sets, days, period);
-  if (w <= 0) return 0;
-  if (w < 6) return 1;
-  if (w < 12) return 2;
-  return 3;
+  return bandOfWeek(perWeek(sets, days, period));
 }
-/** Largura da barra: relativa a 12 séries por semana (a faixa mais alta), travada em 100. */
+/** Faixa a partir de séries por semana (principal conta 1; apoio, 0,5). */
+export function bandOfWeek(week: number): Band {
+  if (week <= 0) return 0;
+  if (week < WEEK_MIN) return 1;
+  if (week < WEEK_GOAL_FROM) return 2;
+  return week <= WEEK_GOAL_TO ? 3 : 4;
+}
+/** Largura da barra: relativa ao teto da meta (20 séries por semana), travada em 100. */
 export function barPct(sets: number, days: number, period: MusclePeriod): number {
-  return Math.min(100, Math.round((perWeek(sets, days, period) / 12) * 100));
+  return Math.min(100, Math.round((perWeek(sets, days, period) / WEEK_GOAL_TO) * 100));
 }
 
 const n1 = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
@@ -95,7 +104,7 @@ export function muscleViews(m: MuscleMap, label: (k: string) => string): MuscleV
   const hasPrev = !isEmptyPeriod(m.previous);
   return m.current.muscles.map((r) => ({
     key: r.key, label: label(r.key), primary: r.primary, secondary: r.secondary, weighted: r.weighted,
-    band: bandOf(r.primary, m.current.days, m.period), bar: barPct(r.primary, m.current.days, m.period),
+    band: bandOf(r.weighted, m.current.days, m.period), bar: barPct(r.weighted, m.current.days, m.period),
     delta: hasPrev ? deltaOf(r.primary, prev.get(r.key) ?? 0) : null, supportOnly: r.primary === 0 && r.secondary > 0, prevPrimary: prev.get(r.key) ?? 0,
   }));
 }

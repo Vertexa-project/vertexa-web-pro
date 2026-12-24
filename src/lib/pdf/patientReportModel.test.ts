@@ -412,7 +412,7 @@ describe("buildPatientReportModel — treino, água, suplementação e evoluçã
     expect(cell("anthropometry").map((r) => r.method)).toEqual(["Bioimpedância", "Dobras cutâneas"]);
     expect(m.sections.find((x) => x.key === "adherence")?.kpis?.map((k) => k.label)).not.toContain("Nível"); // cobertura de 1 dia: sem nível, nada cru
     expect(cell("recovery").map((r) => [r.muscle, r.status])).toEqual([
-      ["Abdômen", "Enfraquecido"], ["Lombar", "Fadigado"], ["Bíceps", "Em recuperação"], ["Peito", "Recuperado"], ["Dorsais", "Neutro"],
+      ["Abdômen", "Sem treino recente"], ["Lombar", "Fadigado"], ["Bíceps", "Em recuperação"], ["Peito", "Recuperado"], ["Dorsais", "Neutro"],
     ]);
     expect(cell("documents")[0]).toEqual({ date: "01/06/2026", title: "a" });
     expect(cell("appointments")[0]).toMatchObject({ type: "Previsão de retorno", status: "Desmarcado" });

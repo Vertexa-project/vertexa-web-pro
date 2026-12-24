@@ -31,10 +31,10 @@ describe("MuscleMapCard (ficha)", () => {
     render(<MuscleMapCard patientId="p" />);
     expect(screen.getAllByTestId(/^mm-row-/)).toHaveLength(13);
     expect(screen.getByTestId("mm-row-chest")).toHaveAttribute("data-band", "2");
-    expect(screen.getByTestId("mm-row-chest")).toHaveTextContent("8 séries · Moderado");
+    expect(screen.getByTestId("mm-row-chest")).toHaveTextContent("8 séries · Abaixo da meta");
     expect(screen.getByTestId("mm-row-triceps")).toHaveTextContent("Só como apoio");
     expect(screen.getByTestId("mm-total")).toHaveTextContent("8 séries no período");
-    expect(screen.getByTestId("mm-legend")).toHaveTextContent("12 séries ou mais por semana");
+    expect(screen.getByTestId("mm-legend")).toHaveTextContent("10 a 20 por semana");
     expect(screen.getByTestId("mm-source")).toHaveTextContent("registradas durante o treino");
     expect(screen.getByRole("region", { name: "Frente do corpo" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Costas" })).toBeInTheDocument();
