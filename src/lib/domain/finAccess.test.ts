@@ -80,7 +80,7 @@ describe("abas do Financeiro na Entrega 2 (Vendas, Títulos, Caixa)", () => {
     expect(canSeeFinanceMenu(a)).toBe(true);
   });
   it("Admin: todas as abas, Mensalidades primeiro", () => {
-    expect(tabsOf({}, true)).toEqual(["Mensalidades", "Painel", "Vendas", "Atendimentos", "Pacotes dos pacientes", "Repasse", "Títulos", "Caixa", "Cadastros"]);
+    expect(tabsOf({}, true)).toEqual(["Mensalidades", "Painel", "Vendas", "Atendimentos", "Pacotes dos pacientes", "Repasse", "Resumo do mês", "Títulos", "Caixa", "Cadastros"]);
   });
   it("Financeiro com painel (E7): «Painel» é a primeira aba; Recepção continua sem ele", () => {
     expect(tabsOf({ dash_read: true, sales_read: true, receivables_read: true })[0]).toBe("Painel");
@@ -161,7 +161,7 @@ describe("aba e botões da Entrega 5 (repasse)", () => {
   });
   it("Profissional: vê a aba só com os próprios lançamentos; sem regras, sem recálculo, sem os dos outros", () => {
     const p = acc({ own_sales_read: true, own_appt: true, own_share: true });
-    expect(tabsOf(p.can)).toEqual(["Vendas", "Atendimentos", "Repasse"]);
+    expect(tabsOf(p.can)).toEqual(["Vendas", "Atendimentos", "Repasse", "Resumo do mês"]);
     expect(canSeePayout(p)).toBe(true);
     expect(canSeeAllPayouts(p)).toBe(false);
     expect(canSeePayoutRules(p)).toBe(false);
