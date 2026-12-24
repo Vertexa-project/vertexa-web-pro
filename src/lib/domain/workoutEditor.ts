@@ -2,7 +2,7 @@
 // adicionar/remover/duplicar/reordenar, casamento de plano antigo com a biblioteca e conversão para o que o banco grava.
 import type { SaveWorkoutPlanInput, SetPlanEntry, WeekBlockInput, WorkoutExerciseInput, WorkoutInput } from "@/lib/api/planMutations";
 import { normalizeExerciseName, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
-import { isExtraBlock, kindOf, type BlockKind, type WeekBlock } from "@/lib/domain/trainingBlocks";
+import { isExtraBlock, kindOf, type BlockKind, type WeekBlock, orderedHr, validIntensity } from "@/lib/domain/trainingBlocks";
 import type { WorkoutPlanDraftPayload } from "@/lib/api/workoutPlanDraft";
 import { tidyDayName } from "@/lib/domain/dayName";
 import { emptyWorkoutMessage, namedExerciseCount, workoutLabel } from "@/lib/domain/workoutEmpty";
@@ -291,7 +291,7 @@ export function workoutInputs(workouts: EditorWorkout[]): WorkoutInput[] {
     estimated_minutes: toNum(w.minutes),
     exercises: w.exercises.filter((e) => e.name.trim()).map((e): WorkoutExerciseInput => {
       if (e.block) {
-        return { ...e.block, name: e.name.trim(), muscle_groups: [], sets: e.block.sets ?? null, reps: e.block.reps ?? null, load_kg: null, notes: e.notes.trim() || null, rest_seconds: null };
+        return { ...orderedHr(e.block), intensity: validIntensity(e.block.intensity), name: e.name.trim(), muscle_groups: [], sets: e.block.sets ?? null, reps: e.block.reps ?? null, load_kg: null, notes: e.notes.trim() || null, rest_seconds: null };
       }
       const { sets, reps } = setPlanToSetsReps(e.setPlan);
       const load = parseLoad(e.load);
@@ -304,7 +304,7 @@ export function workoutInputs(workouts: EditorWorkout[]): WorkoutInput[] {
   }));
 }
 export const weekBlockInputs = (blocks: WeekBlock[]): WeekBlockInput[] =>
-  blocks.map((b): WeekBlockInput => ({ ...b, kind: b.kind as WeekBlockInput["kind"], muscle_groups: [], sets: b.sets ?? null, reps: b.reps ?? null, load_kg: null }));
+  blocks.map((b): WeekBlockInput => ({ ...orderedHr(b), intensity: validIntensity(b.intensity), kind: b.kind as WeekBlockInput["kind"], muscle_groups: [], sets: b.sets ?? null, reps: b.reps ?? null, load_kg: null }));
 
 /** Mesmo formato do rascunho guardado do #2693 (RPC workout_plan_draft_save). */
 export type DraftPayload = WorkoutPlanDraftPayload;

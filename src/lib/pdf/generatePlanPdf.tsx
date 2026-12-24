@@ -2,6 +2,7 @@
 import { tidyDayName } from "@/lib/domain/dayName";
 import { muscleGroupLabel } from "@/lib/domain/muscleRecovery";
 import { pdf } from "@react-pdf/renderer";
+import { effortText } from "@/lib/domain/effort";
 import { setRangeText } from "@/lib/domain/workoutDisplay";
 import { BLOCK_KIND_LABEL, blockSummary, isExtraBlock, kindOf } from "@/lib/domain/trainingBlocks";
 
@@ -73,7 +74,7 @@ export function workoutDays(plan: WorkoutPlanFull): WorkoutPdfDay[] {
       letter: w.letter,
       name: tidyDayName(w.name),
       minutes: w.estimated_minutes,
-      exercises: w.workout_exercises.map((e) => ({ groups: (e.muscle_groups ?? []).map(muscleGroupLabel), name: e.name, sets: e.sets, reps: e.reps, setsText: setRangeText(e.set_plan), block: isExtraBlock(e.kind), load_kg: e.load_kg, rest_seconds: e.rest_seconds, notes: isExtraBlock(e.kind) ? [`${BLOCK_KIND_LABEL[kindOf(e)]}: ${blockSummary(e)}`.replace(/: $/, ""), e.notes].filter(Boolean).join(" · ") : e.notes })),
+      exercises: w.workout_exercises.map((e) => ({ groups: (e.muscle_groups ?? []).map(muscleGroupLabel), name: e.name, sets: e.sets, reps: e.reps, setsText: setRangeText(e.set_plan), block: isExtraBlock(e.kind), load_kg: e.load_kg, rest_seconds: e.rest_seconds, notes: isExtraBlock(e.kind) ? [`${BLOCK_KIND_LABEL[kindOf(e)]}: ${blockSummary(e)}`.replace(/: $/, ""), e.notes].filter(Boolean).join(" · ") : [effortText(e.rir), e.notes?.trim()].filter(Boolean).join(" · ") || null })),
     }));
 }
 

@@ -9,6 +9,8 @@ import { workoutReviewIssues } from "@/lib/pdf/dataRules";
 import { splitMeals } from "./mealShare/splitPlan";
 import type { Food } from "./mealShare/types";
 import { energyLabel, planEnergy } from "./planEnergy";
+import { blockSummary, intensityOutOfScale, orderedHr, validIntensity } from "./trainingBlocks";
+import { workoutInputs } from "./workoutEditor";
 import { setRangeText } from "./workoutDisplay";
 
 const row = (name: string, quantity: number, kcal_100g: number | null, option_index = 1) => ({ option_index, name, quantity, unit: "g", grams_per_unit: null, kcal_100g }) as never;
@@ -51,5 +53,18 @@ describe("D301", () => {
     const hr = screen.getByLabelText("FC máxima de Caminhada");
     fireEvent.blur(hr, { target: { value: "900" } });
     expect(change).toHaveBeenLastCalledWith({ hr_max: 230 });
+  });
+  it("Zona antiga fora da escala não é mostrada nem gravada, e a tela diz o que fazer (D303)", () => {
+    expect(["Zona 9", "Zona 0", "Zona", "PSE 14"].map(intensityOutOfScale)).toEqual([true, true, true, true]);
+    expect(["Zona 5", "PSE 0", "PSE 10", "Leve", "Fala: frases curtas", null].map(intensityOutOfScale)).toEqual([false, false, false, false, false, false]);
+    expect(validIntensity("Leve")).toBe("Leve");
+    expect(blockSummary({ kind: "cardio", duration_seconds: 1200, intensity: "Zona 9" })).toBe("20 min");
+    const block = { kind: "cardio", intensity: "Zona 9", hr_min: 180, hr_max: 100 };
+    const saved = workoutInputs([{ key: "a", letter: "A", name: "A", minutes: "", exercises: [{ key: "e", name: "Caminhada", notes: "", block } as never] }])[0].exercises[0];
+    expect(saved).toMatchObject({ intensity: null, hr_min: 100, hr_max: 180 });
+    expect(orderedHr({ hr_min: 100, hr_max: null })).toEqual({ hr_min: 100, hr_max: null });
+    render(<BlockFields name="Bike" value={block} onChange={() => {}} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Zona 9 não existe. Escolha a zona de 1 a 5");
+    expect(screen.getByRole("status")).toHaveTextContent("Ao salvar, fica de 100 até 180 bpm");
   });
 });

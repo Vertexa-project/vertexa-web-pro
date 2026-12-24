@@ -1,5 +1,7 @@
 // Campos editáveis de cardio, mobilidade e aquecimento (Quadro #3428, C08): modalidade, duração, intensidade e dias.
-import { DAY_KEYS, DAY_LABEL, INTENSITY_MODES, TALK_OPTIONS, intensityMode, type BlockFields as Fields, type IntensityMode } from "@/lib/domain/trainingBlocks";
+import { useState } from "react";
+
+import { DAY_KEYS, DAY_LABEL, INTENSITY_MODES, TALK_OPTIONS, intensityMode, intensityOutOfScale, type BlockFields as Fields, type IntensityMode } from "@/lib/domain/trainingBlocks";
 import { cn } from "@/lib/utils";
 import type { EditorItem } from "@/lib/domain/workoutEditor";
 
@@ -20,10 +22,13 @@ interface Props {
 const whole = (v: string, max: number): number | null => (v ? Math.max(1, Math.min(max, Math.round(Number(v)) || 1)) : null);
 
 export function BlockFields({ name, value, onChange, options, libraryId, onPick }: Props) {
+  const [hrNote, setHrNote] = useState<string | null>(null);
   const mode = intensityMode(value.intensity);
   const days = value.days ?? [];
   const cardio = value.kind !== "mobilidade";
   const num = /(\d+)/.exec(value.intensity ?? "")?.[1] ?? "";
+  const outOfScale = intensityOutOfScale(value.intensity);
+  const inverted = mode === "zona" && value.hr_min != null && value.hr_max != null && value.hr_min > value.hr_max;
   // escolha fechada: a escala não aceita "Zona 9" (achado D301)
   const scale = mode === "pse" ? ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] : ["1", "2", "3", "4", "5"];
   function setMode(next: IntensityMode) {
@@ -53,8 +58,8 @@ export function BlockFields({ name, value, onChange, options, libraryId, onPick 
           </label>
           {mode === "pse" || mode === "zona" ? (
             <label className={label}>{mode === "pse" ? "PSE (0 a 10)" : "Zona (1 a 5)"}
-              <select className={field} aria-label={`${mode === "pse" ? "PSE" : "Zona"} de ${name}`} value={num} onChange={(e) => onChange({ intensity: `${mode === "pse" ? "PSE" : "Zona"} ${e.target.value}` })}>
-                {scale.includes(num) ? null : <option value={num}>Escolha</option>}
+              <select className={field} aria-label={`${mode === "pse" ? "PSE" : "Zona"} de ${name}`} aria-invalid={outOfScale} value={num} onChange={(e) => onChange({ intensity: `${mode === "pse" ? "PSE" : "Zona"} ${e.target.value}` })}>
+                {outOfScale ? <option value={num}>Escolha</option> : null}
                 {scale.map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
             </label>
@@ -63,7 +68,7 @@ export function BlockFields({ name, value, onChange, options, libraryId, onPick 
             (["hr_min", "hr_max"] as const).map((k) => (
               <label key={k} className={label}>{k === "hr_min" ? "FC de (bpm)" : "FC até (bpm)"}
                 <input type="number" min={30} max={230} className={field} aria-label={`${k === "hr_min" ? "FC mínima" : "FC máxima"} de ${name}`} value={value[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value ? Number(e.target.value) : null })}
-                  onBlur={(e) => { const v = Number(e.target.value); if (e.target.value && (v < 30 || v > 230)) onChange({ [k]: Math.max(30, Math.min(230, Math.round(v))) }); }} />
+                  onBlur={(e) => { const v = Number(e.target.value); if (!e.target.value || (v >= 30 && v <= 230)) return setHrNote(null); const fit = v < 30 ? 30 : 230; onChange({ [k]: fit }); setHrNote(`A frequência vai de 30 a 230 bpm: troquei ${e.target.value} por ${fit}.`); }} />
               </label>
             ))
           ) : null}
@@ -87,6 +92,15 @@ export function BlockFields({ name, value, onChange, options, libraryId, onPick 
           </label>
         ))
       )}
+      {cardio && (outOfScale || inverted || (mode === "zona" && hrNote)) ? (
+        <p role="status" className="col-span-2 text-xs text-warning-foreground dark:text-warning sm:col-span-4">
+          {[
+            outOfScale ? `${num ? `${mode === "pse" ? "PSE" : "Zona"} ${num} não existe. ` : ""}Escolha ${mode === "pse" ? "a PSE de 0 a 10" : "a zona de 1 a 5"}; sem escolha, o treino é salvo sem intensidade.` : "",
+            inverted ? `A frequência inicial é maior que a final. Ao salvar, fica de ${value.hr_max} até ${value.hr_min} bpm.` : "",
+            mode === "zona" && hrNote ? hrNote : "",
+          ].filter(Boolean).join(" ")}
+        </p>
+      ) : null}
       <div className="col-span-2 flex flex-wrap items-center gap-1 sm:col-span-4" role="group" aria-label={`Dias de ${name}`}>
         <span className="mr-1 text-xs text-muted-foreground">Dias</span>
         {DAY_KEYS.map((d) => (

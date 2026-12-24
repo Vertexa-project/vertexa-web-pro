@@ -147,6 +147,8 @@ export interface NutritionPlan {
   saved_by_name?: string | null;
   /** Quadro #3428 (C07): observação do plano. */
   notes?: string | null;
+  /** Última mudança do conteúdo: o plano ou os alimentos de uma opção, trocados pelo simulador (calculado na leitura). */
+  content_at?: string;
 }
 
 export interface Meal {
