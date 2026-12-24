@@ -33,9 +33,23 @@ async function renderPages(file: Blob): Promise<LibraryPage[]> {
   void doc.destroy();
   return out;
 }
+// Páginas do último documento escolhido: a tela as prepara na escolha, e o envio não espera por elas.
+let ready: { path: string; pages: Promise<LibraryPage[]> } | null = null;
+function pagesOf(d: Pick<LibraryDoc, "file_path">): Promise<LibraryPage[]> {
+  if (ready?.path === d.file_path) return ready.pages;
+  const entry = { path: d.file_path, pages: downloadLibraryDoc(d.file_path).then(renderPages) };
+  ready = entry;
+  // falhou: a próxima tentativa baixa de novo
+  entry.pages.catch(() => { if (ready === entry) ready = null; });
+  return entry.pages;
+}
+export function warmLibraryDoc(d: Pick<LibraryDoc, "file_path">): void {
+  registerReportFonts();
+  void pagesOf(d).catch(() => undefined);
+}
 export async function buildLibraryDocPdf(d: LibraryDoc, profile: BookletProfile | null): Promise<Blob> {
   registerReportFonts();
-  const [ctx, pages] = await Promise.all([loadContext({ patientName: "", professionalName: profile?.professional ?? null }), downloadLibraryDoc(d.file_path).then(renderPages)]);
+  const [ctx, pages] = await Promise.all([loadContext({ patientName: "", professionalName: profile?.professional ?? null }), pagesOf(d)]);
   return pdf(
     <LibraryDocPdf title={d.title} typeLabel={LIBRARY_CATEGORY[d.category]} clinicName={ctx.clinicName} brand={ctx.brand} profile={profile} pages={pages}
       code={docCode(`biblioteca|${d.id}`)} emittedAt={new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} />,
