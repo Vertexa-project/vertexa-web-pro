@@ -26,11 +26,11 @@ export function steps({ model }: VersionProps): Module {
   return { key: "passos", title: "Próximos passos", has: model.next.steps.length > 0, node: () => <Block title="Próximos passos"><Steps steps={model.next.steps} /></Block> };
 }
 
-export function mapSummary({ model, images }: VersionProps, height: number): Module {
+export function mapSummary({ model, images }: VersionProps, height: number, title = "Músculos treinados no período"): Module {
   return {
     key: "mapa", title: "Mapa muscular", has: model.training.hasStrength,
     node: () => (
-      <Block title="Músculos treinados no período">
+      <Block title={title}>
         <View style={{ flexDirection: "row" }}>
           <MuscleMap muscles={model.training.muscles} images={images} height={height} />
           <View style={{ flex: 1, paddingLeft: 10 }}><Trained muscles={model.training.muscles} /></View>

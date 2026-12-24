@@ -7,9 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { patientAdherenceQuery } from "@/hooks/patientAdherenceQuery";
 import { adherenceDetail, adherenceValue, AREA_LABEL } from "@/lib/domain/adherenceAreas";
 
-const PERIODS = [7, 14, 28, 90] as const;
+const PERIODS = [7, 14, 28, 60, 90] as const;
 
-/** Adesão ao plano por área (feito ÷ previsto). 7/14/28 como na tela Atividades do app; 90 é o período padrão dos PDFs. */
+/** Adesão ao plano por área (feito ÷ previsto). 7/14/28 como na tela Atividades do app; 60 e 90 são períodos dos PDFs. */
 export function AdherenceByAreaCard({ patientId }: { patientId: string }) {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
   const q = useQuery(patientAdherenceQuery(patientId, days));
@@ -17,7 +17,7 @@ export function AdherenceByAreaCard({ patientId }: { patientId: string }) {
     <Card data-testid="adherence-areas">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle className="text-base">Adesão ao plano</CardTitle>
-        <div role="group" aria-label="Período da adesão" className="flex gap-1">
+        <div role="group" aria-label="Período da adesão" className="flex flex-wrap gap-1">
           {PERIODS.map((p) => (
             <Button key={p} type="button" size="sm" variant={p === days ? "default" : "outline"} aria-pressed={p === days} onClick={() => setDays(p)}>{p} dias</Button>
           ))}

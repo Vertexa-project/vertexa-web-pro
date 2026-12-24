@@ -39,11 +39,11 @@ export function Missing({ titles }: { titles: string[] }) {
 
 export const Small = ({ children }: { children: ReactNode }) => <Text style={small}>{children}</Text>;
 
-export function Metrics({ items, size = 17 }: { items: Array<Metric & { goal?: string | null }>; size?: number }) {
+export function Metrics({ items, size = 17, column }: { items: Array<Metric & { goal?: string | null }>; size?: number; /** Um embaixo do outro, para ficar ao lado das fotos. */ column?: boolean }) {
   return (
-    <View style={{ flexDirection: "row", marginHorizontal: -1.5 }}>
+    <View style={column ? {} : { flexDirection: "row", marginHorizontal: -1.5 }}>
       {items.map((m) => (
-        <View key={m.key} style={{ flex: 1, backgroundColor: TOKENS.white, borderRadius: RADIUS.md, padding: 7, marginHorizontal: 1.5 }}>
+        <View key={m.key} style={{ ...(column ? { marginBottom: 4 } : { flex: 1 }), backgroundColor: TOKENS.white, borderRadius: RADIUS.md, padding: 7, marginHorizontal: 1.5 }}>
           <Text style={small}>{m.label}</Text>
           <Text style={{ fontSize: m.value === NO_RECORD ? 9 : size, fontWeight: m.value === NO_RECORD ? 400 : 300, lineHeight: 1.25, marginTop: 2 }}>{m.value}</Text>
           {m.change ? <Text style={{ ...small, fontSize: 7 }}>{m.change}</Text> : null}
@@ -79,7 +79,7 @@ function Shot({ shot, tag, height }: { shot: PhotoShot | null; tag: string; heig
 }
 
 /** Antes e agora de cada vista escolhida, lado a lado. */
-export function Photos({ views, height }: { views: PhotoView[]; height: number }) {
+export function Photos({ views, height, aside }: { views: PhotoView[]; height: number; /** Ocupa o espaço livre ao lado da última foto. */ aside?: ReactNode }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
       {views.map((v) => (
@@ -91,6 +91,7 @@ export function Photos({ views, height }: { views: PhotoView[]; height: number }
           </View>
         </View>
       ))}
+      {aside ? <View style={{ flex: 1, paddingTop: 13 }}>{aside}</View> : null}
     </View>
   );
 }

@@ -11,15 +11,15 @@ import { supabase } from "@/lib/supabase";
 type Row = Record<string, unknown>;
 const PAGE = 1000;
 
-/** Lê todas as linhas (o servidor devolve no máximo 1000 por vez). */
-async function all(build: () => { range: (a: number, b: number) => PromiseLike<{ data: unknown; error: unknown }> }): Promise<Row[]> {
+/** Lê todas as linhas (o servidor devolve no máximo 1000 por vez) ou só as `max` primeiras. */
+async function all(build: () => { range: (a: number, b: number) => PromiseLike<{ data: unknown; error: unknown }> }, max?: number): Promise<Row[]> {
   const out: Row[] = [];
   for (let i = 0; ; i += PAGE) {
-    const { data, error } = await build().range(i, i + PAGE - 1);
+    const { data, error } = await build().range(i, i + (max ?? PAGE) - 1);
     if (error) throw error;
     const rows = (data ?? []) as Row[];
     out.push(...rows);
-    if (rows.length < PAGE) return out;
+    if (max || rows.length < PAGE) return out;
   }
 }
 
@@ -49,21 +49,21 @@ export async function loadAnalysisInput(patientId: string, period: AnalysisPerio
         if (error) throw error;
         return data as AnalysisInput["muscle"];
       }),
-      all(() => eq("workout_plans", "id, workouts ( id, letter, name, day_index )").eq("is_draft", false).order("created_at", { ascending: false }).limit(1)),
+      all(() => eq("workout_plans", "id, workouts ( id, letter, name, day_index )").eq("is_draft", false).order("created_at", { ascending: false }), 1),
       all(() => eq("activity_events", "created_at, payload").eq("type", "workout_checked").eq("payload->>action", "completed").order("created_at")),
       all(() => eq("workout_session_logs", "performed_on, workout_id, total_duration_min, completed_at").order("performed_on")),
       all(() => eq("activity_sessions", "performed_at, duration_min").gte("performed_at", since).lt("performed_at", until).order("performed_at")),
       all(() => eq("patient_training_goals", "strength_sessions_per_week, cardio_minutes_per_week").order("patient_id")),
       all(() => eq("patient_mobility_goals", "sessions_per_week").order("patient_id")),
       all(() => eq("mobility_sessions", "performed_on").gte("performed_on", from).lte("performed_on", to).order("performed_on")),
-      all(() => eq("nutrition_plans", "title, target_kcal, meals ( name, calories, order_index )").order("created_at", { ascending: false }).limit(1)),
+      all(() => eq("nutrition_plans", "title, target_kcal, meals ( name, calories, order_index )").order("created_at", { ascending: false }), 1),
       all(() => eq("supplements", "id, name, kind, starts_on, ends_on, created_at").order("order_index")),
       all(() => eq("supplement_intakes", "supplement_id, taken_on").gte("taken_on", from).lte("taken_on", to).order("taken_on")),
       all(() => eq("meal_logs", "consumed_on").gte("consumed_on", from).lte("consumed_on", to).order("consumed_on")),
       all(() => eq("care_milestones", "title, kind, due_on, status").order("due_on")),
       all(() => eq("exam_order_items", "name").eq("status", "pending").order("created_at")),
       all(() => eq("med_applications", "scheduled_on, done_on, status, item:med_items ( name )").order("scheduled_on")),
-      all(() => eq("appointments", "starts_at, title, status").gte("starts_at", dayStart(today)).order("starts_at").limit(10)),
+      all(() => eq("appointments", "starts_at, title, status").gte("starts_at", dayStart(today)).order("starts_at"), 10),
       // O registro profissional só assina o rodapé: quem não tem cadastro gera o relatório sem ele.
       getPdocProfile().catch(() => null),
     ]);
