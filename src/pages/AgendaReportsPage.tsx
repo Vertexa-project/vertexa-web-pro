@@ -125,7 +125,7 @@ export function AgendaReportsPage() {
           <Field label="Profissional" htmlFor="rp-pro">
             <NativeSelect id="rp-pro" value={proId} onChange={(e) => setProId(e.target.value)}>
               <option value="">Todos os profissionais</option>
-              {pros.map((p) => <option key={p.id} value={p.id}>{p.active ? p.name : `${p.name} (não atende mais)`}</option>)}
+              {pros.map((p) => <option key={p.id} value={p.id}>{p.active ? p.name : `${p.name} (não atende)`}</option>)}
             </NativeSelect>
             {prosQuery.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os profissionais. <button type="button" className="underline" onClick={() => void prosQuery.refetch()}>Tentar de novo</button></p> : null}
           </Field>

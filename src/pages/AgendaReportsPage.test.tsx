@@ -69,7 +69,7 @@ describe("Agenda › Relatórios", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" })); expect(last().from.endsWith("-01")).toBe(true);
     fireEvent.change(screen.getByLabelText("Local"), { target: { value: "u2" } }); expect(last().unitId).toBe("u2");
     fireEvent.change(screen.getByLabelText("Profissional"), { target: { value: "pr2" } }); expect(last().professionalId).toBe("pr2");
-    expect(within(screen.getByLabelText("Profissional")).getByRole("option", { name: "Dr. Antigo (não atende mais)" })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Profissional")).getByRole("option", { name: "Dr. Antigo (não atende)" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Personalizado" }));
     fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-12-10" } }); fireEvent.change(screen.getByLabelText("Até"), { target: { value: "2026-12-05" } });
     expect(screen.getByRole("alert")).toHaveTextContent("igual ou depois");
