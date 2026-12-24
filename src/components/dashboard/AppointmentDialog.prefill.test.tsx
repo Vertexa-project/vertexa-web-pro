@@ -34,7 +34,7 @@ describe("Agendar a partir do WhatsApp", () => {
   it("o novo compromisso abre com o título e o paciente escolhidos", () => {
     render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} prefill={{ patientId: "pt1", title: "Consulta · Maria" }} /></QueryClientProvider>);
     expect(screen.getByDisplayValue("Consulta · Maria")).toBeInTheDocument();
-    expect(screen.getByText("Marina Paciente")).toBeInTheDocument();
+    expect(screen.getByLabelText("Paciente")).toHaveValue("Marina Paciente");
   });
   it("sem prefill o título começa vazio (como sempre)", () => {
     render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} /></QueryClientProvider>);

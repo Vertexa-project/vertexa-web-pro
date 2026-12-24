@@ -30,6 +30,7 @@ import { professionalTypeLabel } from "@/lib/domain/format";
 import { TYPE_META } from "@/lib/domain/agenda";
 import { whenBR } from "@/lib/domain/agendaOnline";
 import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
+import { PatientPicker } from "@/components/agenda/PatientPicker";
 import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
 import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessagesPanel";
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
@@ -284,19 +285,7 @@ export function AppointmentDialog({
                   {existing?.patient_name ?? (existing?.patient_id ? "Paciente" : "Sem paciente")}
                 </p>
               ) : (
-              <Select value={form.patientId} onValueChange={(v) => set("patientId", v)}>
-                <SelectTrigger id="ap-patient">
-                  <SelectValue placeholder="Selecione" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Sem paciente</SelectItem>
-                  {(patients ?? []).map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.profile?.full_name ?? "Sem nome"}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <PatientPicker id="ap-patient" patients={patients ?? []} value={form.patientId === NONE ? null : form.patientId} onChange={(v) => set("patientId", v ?? NONE)} />
               )}
             </div>
             <div className="space-y-1.5">

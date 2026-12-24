@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAgenda, useUpdateAppointment } from "@/hooks/useAppointments";
+import { useClinicProfessionals } from "@/hooks/useCurrentProfessional";
 import { useLocations, useTeleIds } from "@/hooks/useAgendaE2";
 import type { AppointmentInput } from "@/lib/api/appointments";
 import { GOOGLE_META, SITUATION_LEGEND, SITUATION_META, SITUATION_ORDER, TYPE_LEGEND, situationOf } from "@/lib/domain/agenda";
@@ -89,6 +90,8 @@ export function AgendaCard({
   const [createStart, setCreateStart] = useState<Date | null>(null);
   const [googleView, setGoogleView] = useState<AgendaItem | null>(null);
   const [unitFilter, setUnitFilter] = useState<string>("todos");
+  const [profFilter, setProfFilter] = useState<string>("todos");
+  const professionals = useClinicProfessionals(clinicId).data ?? [];
   const [freed, setFreed] = useState<{ appt: AppointmentView; entries: WaitlistEntry[] } | null>(null);
   const locationsData = useLocations(clinicId).data;
   const locations = useMemo(() => locationsData ?? [], [locationsData]);
@@ -104,11 +107,12 @@ export function AgendaCard({
   const teleData = useTeleIds(clinicId, range?.from ?? null, range?.to ?? null).data;
   const teleIds = useMemo<ReadonlySet<string>>(() => new Set(teleData ?? []), [teleData]);
   const update = useUpdateAppointment(clinicId ?? "none");
-  // Filtro por local: "todos", um local ou "sem local". Eventos do Google não têm local e só aparecem em "todos".
+  // Filtros por local e por profissional: "todos", um deles ou "sem". Eventos do Google não têm nenhum dos dois e só aparecem com os dois em "todos".
   const items = useMemo(() => {
-    if (unitFilter === "todos") return allItems;
-    return allItems.filter((it) => it.source === "internal" && (unitFilter === "sem" ? !it.appointment?.unit_id : it.appointment?.unit_id === unitFilter));
-  }, [allItems, unitFilter]);
+    if (unitFilter === "todos" && profFilter === "todos") return allItems;
+    const match = (filter: string, value: string | null | undefined) => filter === "todos" || (filter === "sem" ? !value : value === filter);
+    return allItems.filter((it) => it.source === "internal" && match(unitFilter, it.appointment?.unit_id) && match(profFilter, it.appointment?.professional_id));
+  }, [allItems, unitFilter, profFilter]);
 
   const onRangeChange = useCallback((from: string, to: string) => {
     setRange((prev) => (prev && prev.from === from && prev.to === to ? prev : { from, to }));
@@ -195,6 +199,13 @@ export function AgendaCard({
           <p className="tnum text-xs text-muted-foreground">{summaryText(summary)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {professionals.length > 1 ? (
+            <select aria-label="Filtrar por profissional" className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
+              <option value="todos">Todos os profissionais</option>
+              {professionals.map((p) => <option key={p.id} value={p.id}>{p.fullName ?? "Profissional"}</option>)}
+              <option value="sem">Sem profissional</option>
+            </select>
+          ) : null}
           {locations.length > 0 ? (
             <select aria-label="Filtrar por local" className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
               <option value="todos">Todos os locais</option>
@@ -267,7 +278,7 @@ export function AgendaCard({
           onOpenChange={setDialogOpen}
           clinicId={clinicId}
           existing={editing}
-          defaultProfessionalId={defaultProfessionalId}
+          defaultProfessionalId={profFilter !== "todos" && profFilter !== "sem" ? profFilter : defaultProfessionalId}
           initialStart={createStart}
           defaultUnitId={unitFilter !== "todos" && unitFilter !== "sem" ? unitFilter : null}
           onSlotFreed={(appt, entries) => { setDialogOpen(false); setFreed({ appt, entries }); }}

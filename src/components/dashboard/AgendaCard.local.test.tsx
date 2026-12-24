@@ -14,8 +14,9 @@ vi.mock("@/hooks/useAgendaE2", () => ({
   useLocations: () => ({ data: [{ id: "u1", name: "Telemedicina", is_telemedicine: true, is_active: true }, { id: "u2", name: "Consultório", is_telemedicine: false, is_active: true }, { id: "u3", name: "Antigo", is_telemedicine: false, is_active: false }] }),
   useTeleIds: () => ({ data: [] }),
 }));
+vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [{ id: "pr1", fullName: "Ana", type: "medico" }, { id: "pr2", fullName: "Bia", type: "nutricionista" }] }) }));
 vi.mock("@/components/calendar/IntegrationsMenu", () => ({ IntegrationsMenu: () => null }));
-vi.mock("./AppointmentDialog", () => ({ AppointmentDialog: (p: { defaultUnitId?: string | null }) => <div data-testid="dialogo" data-unit={p.defaultUnitId ?? ""} /> }));
+vi.mock("./AppointmentDialog", () => ({ AppointmentDialog: (p: { defaultUnitId?: string | null; defaultProfessionalId?: string | null }) => <div data-testid="dialogo" data-unit={p.defaultUnitId ?? ""} data-prof={p.defaultProfessionalId ?? ""} /> }));
 vi.mock("@/components/agenda/WaitlistFreedDialog", () => ({ WaitlistFreedDialog: () => null }));
 vi.mock("./AgendaCalendar", () => ({ default: (p: { items: { id: string; title: string }[] }) => <ul data-testid="cal">{p.items.map((i) => <li key={i.id}>{i.title}</li>)}</ul> }));
 import { AgendaCard } from "./AgendaCard";
@@ -43,5 +44,22 @@ describe("Agenda: filtro por local e resumo por situação", () => {
     expect(screen.getByText(/4 compromissos · 1 agendada · 1 confirmada · 1 faltou · 1 cancelada pelo paciente/)).toBeInTheDocument();
     const legenda = screen.getByText("Situação da consulta:").parentElement as HTMLElement;
     for (const t of ["Agendada", "Confirmada", "Em consulta", "Realizada", "Faltou", "Cancelada pela profissional", "Cancelada pelo paciente"]) expect(legenda).toHaveTextContent(t);
+  });
+  it("filtra por profissional, soma com o local, e o novo compromisso já vem com quem está no filtro", async () => {
+    const of = (i: ReturnType<typeof item>, professional_id: string | null) => ({ ...i, appointment: { ...i.appointment, professional_id } });
+    h.items = [of(item("a", "Da Ana", "u1", "agendada"), "pr1"), of(item("b", "Da Bia", "u1", "agendada"), "pr2"), of(item("c", "Da Bia no consultório", "u2", "agendada"), "pr2"), of(item("d", "De ninguém", null, "agendada"), null)];
+    render(<AgendaCard clinicId="c1" defaultProfessionalId="pr1" />);
+    const titles = () => Array.from(screen.getByTestId("cal").children).map((e) => e.textContent);
+    await screen.findByTestId("cal");
+    const prof = screen.getByLabelText("Filtrar por profissional");
+    fireEvent.change(prof, { target: { value: "pr2" } });
+    expect(titles()).toEqual(["Da Bia", "Da Bia no consultório"]);
+    expect(screen.getByTestId("dialogo")).toHaveAttribute("data-prof", "pr2");
+    fireEvent.change(screen.getByLabelText("Filtrar por local"), { target: { value: "u2" } });
+    expect(titles()).toEqual(["Da Bia no consultório"]);
+    fireEvent.change(screen.getByLabelText("Filtrar por local"), { target: { value: "todos" } });
+    fireEvent.change(prof, { target: { value: "sem" } });
+    expect(titles()).toEqual(["De ninguém"]);
+    expect(screen.getByTestId("dialogo")).toHaveAttribute("data-prof", "pr1");
   });
 });
