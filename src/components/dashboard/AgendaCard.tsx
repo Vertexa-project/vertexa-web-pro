@@ -4,6 +4,14 @@ import { ptBR } from "date-fns/locale";
 import { CalendarPlus, Loader2 } from "lucide-react";
 
 import { AppointmentDialog } from "./AppointmentDialog";
+import { agendaItemClasses } from "./agendaEventClasses";
+import { BlockDialog } from "@/components/agenda/BlockDialog";
+import { ClinicDayGrid } from "@/components/agenda/ClinicDayGrid";
+import { EntryTabs, type EntryTab } from "@/components/agenda/EntryTabs";
+import { ReminderDialog } from "@/components/agenda/ReminderDialog";
+import { useCalendarExtras } from "@/hooks/useAgendaQuick";
+import { useAgendaPros } from "@/hooks/useAgendaOnline";
+import { extrasToItems, matchesProfessional } from "@/lib/domain/agendaExtras";
 import { WaitlistFreedDialog } from "@/components/agenda/WaitlistFreedDialog";
 import { IntegrationsMenu } from "@/components/calendar/IntegrationsMenu";
 import { Badge } from "@/components/ui/badge";
@@ -76,6 +84,7 @@ export function AgendaCard({
   defaultProfessionalId,
   viaRpc = false,
   prefill = null,
+  wholeClinic = false,
 }: {
   clinicId: string | null;
   defaultProfessionalId: string | null;
@@ -83,6 +92,8 @@ export function AgendaCard({
   viaRpc?: boolean;
   /** Abre o «Novo compromisso» já com paciente e/ou título (botão Agendar do WhatsApp, Quadro #2577). */
   prefill?: { patientId: string | null; title: string | null } | null;
+  /** Quem vê a agenda de todos: libera a "Clínica inteira" e o bloqueio da clínica toda. */
+  wholeClinic?: boolean;
 }) {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -95,24 +106,47 @@ export function AgendaCard({
   const [freed, setFreed] = useState<{ appt: AppointmentView; entries: WaitlistEntry[] } | null>(null);
   const locationsData = useLocations(clinicId).data;
   const locations = useMemo(() => locationsData ?? [], [locationsData]);
+  const [view, setView] = useState<"calendario" | "clinica">("calendario");
+  const [day, setDay] = useState(() => new Date());
+  const [entryTab, setEntryTab] = useState<EntryTab>("consulta");
+  const [createProf, setCreateProf] = useState<string | null>(null);
+  const [extraOpen, setExtraOpen] = useState<AgendaItem | null>(null);
+  const agendaPros = useAgendaPros(clinicId).data;
+  const columnsPros = useMemo(
+    () => (agendaPros ?? []).filter((p) => profFilter === "todos" || p.id === profFilter).map((p) => ({ id: p.id, name: p.name })),
+    [agendaPros, profFilter],
+  );
+  const proNames = useMemo(() => Object.fromEntries((agendaPros ?? []).map((p) => [p.id, p.name])), [agendaPros]);
+  const clinicView = wholeClinic && view === "clinica";
+  const activeRange = useMemo(() => {
+    if (!clinicView) return range;
+    const from = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+    return { from: from.toISOString(), to: new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).toISOString() };
+  }, [clinicView, day, range]);
   const unitNames = useMemo(() => Object.fromEntries(locations.map((l) => [l.id, l.is_telemedicine ? `${l.name} (online)` : l.name])), [locations]);
 
   const { items: allItems, isFetching, isError, googleError, refetch } = useAgenda(
     clinicId,
     defaultProfessionalId,
-    range?.from ?? null,
-    range?.to ?? null,
+    activeRange?.from ?? null,
+    activeRange?.to ?? null,
     viaRpc,
   );
-  const teleData = useTeleIds(clinicId, range?.from ?? null, range?.to ?? null).data;
-  const teleIds = useMemo<ReadonlySet<string>>(() => new Set(teleData ?? []), [teleData]);
+  const extras = useCalendarExtras(clinicId, activeRange?.from ?? null, activeRange?.to ?? null);
+  const teleData = useTeleIds(clinicId, activeRange?.from ?? null, activeRange?.to ?? null).data;
+  // telemedicina: tem sala de vídeo ou está num local de teleconsulta
+  const teleIds = useMemo<ReadonlySet<string>>(() => {
+    const online = new Set(locations.filter((l) => l.is_telemedicine).map((l) => l.id));
+    return new Set([...(teleData ?? []), ...allItems.filter((i) => i.appointment?.unit_id && online.has(i.appointment.unit_id)).map((i) => i.appointment!.id)]);
+  }, [teleData, allItems, locations]);
   const update = useUpdateAppointment(clinicId ?? "none");
   // Filtros por local e por profissional: "todos", um deles ou "sem". Eventos do Google não têm nenhum dos dois e só aparecem com os dois em "todos".
   const items = useMemo(() => {
-    if (unitFilter === "todos" && profFilter === "todos") return allItems;
-    const match = (filter: string, value: string | null | undefined) => filter === "todos" || (filter === "sem" ? !value : value === filter);
-    return allItems.filter((it) => it.source === "internal" && match(unitFilter, it.appointment?.unit_id) && match(profFilter, it.appointment?.professional_id));
-  }, [allItems, unitFilter, profFilter]);
+    const filtered = unitFilter === "todos" && profFilter === "todos" ? allItems
+      : allItems.filter((it) => it.source === "internal" && (unitFilter === "todos" || (unitFilter === "sem" ? !it.appointment?.unit_id : it.appointment?.unit_id === unitFilter)) && matchesProfessional(it, profFilter));
+    // bloqueio e lembrete não têm local: aparecem com qualquer filtro de local
+    return [...filtered, ...extrasToItems(extras.data, proNames).filter((it) => matchesProfessional(it, profFilter))];
+  }, [allItems, unitFilter, profFilter, extras.data, proNames]);
 
   const onRangeChange = useCallback((from: string, to: string) => {
     setRange((prev) => (prev && prev.from === from && prev.to === to ? prev : { from, to }));
@@ -124,6 +158,8 @@ export function AgendaCard({
     setEditing(null);
     setCreateStart(null);
     setDialogPrefill(prefill);
+    setEntryTab("consulta");
+    setCreateProf(null);
     setDialogOpen(true);
   }, [prefill, clinicId]);
 
@@ -131,20 +167,25 @@ export function AgendaCard({
     setDialogPrefill(null);
     setEditing(null);
     setCreateStart(null);
+    setEntryTab("consulta");
+    setCreateProf(null);
     setDialogOpen(true);
   }
-  const onCreateAt = useCallback((start: Date, allDay: boolean) => {
+  const onCreateAt = useCallback((start: Date, allDay: boolean, professionalId: string | null = null) => {
     // Slot de mês/all-day não tem hora → ancora às 09:00 do dia clicado.
     const base = allDay
       ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), 9, 0, 0)
       : start;
     setEditing(null);
     setCreateStart(base);
+    setEntryTab("consulta");
+    setCreateProf(professionalId);
     setDialogOpen(true);
   }, []);
   const onSelectInternal = useCallback((appt: AppointmentView) => {
     setCreateStart(null);
     setEditing(appt);
+    setEntryTab("consulta");
     setDialogOpen(true);
   }, []);
   const onSelectGoogle = useCallback((item: AgendaItem) => setGoogleView(item), []);
@@ -178,6 +219,7 @@ export function AgendaCard({
         s.google += 1;
         continue;
       }
+      if (it.source !== "internal") continue;
       s.internal += 1;
       if (it.appointment) bySituation[situationOf(it.appointment)] += 1;
     }
@@ -199,22 +241,29 @@ export function AgendaCard({
           <p className="tnum text-xs text-muted-foreground">{summaryText(summary)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {wholeClinic ? (
+            <div role="group" aria-label="Visão da agenda" className="flex gap-1">
+              {([["calendario", "Calendário"], ["clinica", "Clínica inteira"]] as const).map(([k, label]) => (
+                <Button key={k} type="button" size="sm" className="min-h-10" variant={view === k ? "default" : "outline"} aria-pressed={view === k} onClick={() => setView(k)}>{label}</Button>
+              ))}
+            </div>
+          ) : null}
           {professionals.length > 1 ? (
-            <select aria-label="Filtrar por profissional" className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
+            <select aria-label="Filtrar por profissional" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
               <option value="todos">Todos os profissionais</option>
               {professionals.map((p) => <option key={p.id} value={p.id}>{p.fullName ?? "Profissional"}</option>)}
               <option value="sem">Sem profissional</option>
             </select>
           ) : null}
           {locations.length > 0 ? (
-            <select aria-label="Filtrar por local" className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
+            <select aria-label="Filtrar por local" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
               <option value="todos">Todos os locais</option>
               {locations.filter((l) => l.is_active).map((l) => <option key={l.id} value={l.id}>{l.name}{l.is_telemedicine ? " (online)" : ""}</option>)}
               <option value="sem">Sem local</option>
             </select>
           ) : null}
           <IntegrationsMenu clinicId={clinicId} professionalId={defaultProfessionalId} />
-          <Button size="sm" onClick={openCreate} disabled={!clinicId}>
+          <Button size="sm" className="min-h-10" onClick={openCreate} disabled={!clinicId}>
             <CalendarPlus className="h-4 w-4" />
             Novo compromisso
           </Button>
@@ -251,18 +300,41 @@ export function AgendaCard({
           </div>
         ) : null}
 
-        <Suspense fallback={<Skeleton className="h-[720px] w-full" />}>
-          <AgendaCalendar
+        {extras.isError ? (
+          <p className="mb-2 text-sm text-destructive" role="alert">Não foi possível carregar bloqueios e lembretes.</p>
+        ) : null}
+        {clinicView ? (
+          <ClinicDayGrid
+            day={day}
+            onDay={setDay}
             items={items}
-            onRangeChange={onRangeChange}
-            onSelectInternal={onSelectInternal}
-            onSelectGoogle={onSelectGoogle}
-            onCreateAt={onCreateAt}
-            onMoveInternal={onMoveInternal}
-            unitNames={unitNames}
-            teleIds={teleIds}
+            professionals={columnsPros}
+            selfId={defaultProfessionalId}
+            classesOf={(it) => agendaItemClasses(it, teleIds)}
+            onSelect={(it) => (it.appointment ? onSelectInternal(it.appointment) : it.source === "google" ? setGoogleView(it) : setExtraOpen(it))}
+            onCreateAt={(start, professionalId) => onCreateAt(start, false, professionalId)}
           />
-        </Suspense>
+        ) : (
+          <Suspense fallback={<Skeleton className="h-[720px] w-full" />}>
+            <AgendaCalendar
+              items={items}
+              onRangeChange={onRangeChange}
+              onSelectInternal={onSelectInternal}
+              onSelectGoogle={onSelectGoogle}
+              onSelectExtra={setExtraOpen}
+              onCreateAt={onCreateAt}
+              onMoveInternal={onMoveInternal}
+              unitNames={unitNames}
+              teleIds={teleIds}
+            />
+          </Suspense>
+        )}
+
+        <div role="group" aria-label="Formatos" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {([["vtx-kind-office fc-evt-consulta", "Presencial"], ["vtx-kind-tele fc-evt-consulta", "Telemedicina"], ["vtx-kind-block", "Bloqueio"], ["vtx-kind-reminder", "Lembrete"]] as const).map(([cls, label]) => (
+            <span key={label} className="vtx-cal inline-flex items-center gap-1.5"><span className={`vtx-day-evt inline-block h-4 w-6 ${cls}`} aria-hidden />{label}</span>
+          ))}
+        </div>
 
         {/* Duas legendas (como o Nutrio): cores por TIPO de evento e por STATUS do agendamento. */}
         <div className="mt-3 flex flex-col gap-2 border-t pt-3 text-xs sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-8">
@@ -274,17 +346,27 @@ export function AgendaCard({
 
       {clinicId ? (
         <AppointmentDialog
-          open={dialogOpen}
+          open={dialogOpen && entryTab === "consulta"}
           onOpenChange={setDialogOpen}
           clinicId={clinicId}
           existing={editing}
-          defaultProfessionalId={profFilter !== "todos" && profFilter !== "sem" ? profFilter : defaultProfessionalId}
+          defaultProfessionalId={createProf ?? (profFilter !== "todos" && profFilter !== "sem" ? profFilter : defaultProfessionalId)}
           initialStart={createStart}
           defaultUnitId={unitFilter !== "todos" && unitFilter !== "sem" ? unitFilter : null}
           onSlotFreed={(appt, entries) => { setDialogOpen(false); setFreed({ appt, entries }); }}
           prefill={dialogPrefill}
+          tabs={<EntryTabs value={entryTab} onChange={setEntryTab} />}
         />
       ) : null}
+      {clinicId && dialogOpen && entryTab === "bloqueio" ? (
+        <BlockDialog clinicId={clinicId} existing={null} initialStart={createStart} wholeClinic={wholeClinic} tabs={<EntryTabs value={entryTab} onChange={setEntryTab} />}
+          defaultProfessionalId={createProf ?? (profFilter !== "todos" && profFilter !== "sem" ? profFilter : defaultProfessionalId)} onClose={() => setDialogOpen(false)} />
+      ) : null}
+      {clinicId && dialogOpen && entryTab === "lembrete" ? (
+        <ReminderDialog clinicId={clinicId} existing={null} initialStart={createStart} tabs={<EntryTabs value={entryTab} onChange={setEntryTab} />} onClose={() => setDialogOpen(false)} />
+      ) : null}
+      {clinicId && extraOpen?.block ? <BlockDialog clinicId={clinicId} existing={extraOpen.block} wholeClinic={wholeClinic} defaultProfessionalId={null} onClose={() => setExtraOpen(null)} /> : null}
+      {clinicId && extraOpen?.reminder ? <ReminderDialog clinicId={clinicId} existing={extraOpen.reminder} onClose={() => setExtraOpen(null)} /> : null}
       {clinicId ? <WaitlistFreedDialog clinicId={clinicId} freed={freed?.appt ?? null} entries={freed?.entries ?? []} defaultProfessionalId={defaultProfessionalId} onClose={() => setFreed(null)} /> : null}
 
       {/* Leitura de evento do Google (read-only — sem editar/excluir). */}

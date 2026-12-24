@@ -134,6 +134,46 @@
   .vtx-cal .fc .fc-evt-st-desmarcado:hover {
     box-shadow: inset 4px 0 0 0 hsl(0 72% 51%), var(--shadow-sm);
   }
+  /* Quadro #3428 (C17): o formato diz o que é. Presencial cheio, telemedicina com borda, bloqueio listrado,
+     lembrete tracejado. Vale no calendário (.fc-event) e na Clínica inteira (.vtx-day-evt). */
+  .vtx-cal .vtx-day-evt {
+    border: 1px solid var(--fc-event-border-color, hsl(var(--border)));
+    border-radius: 0.5rem;
+    background-color: var(--fc-event-bg-color, hsl(var(--muted)));
+    color: var(--fc-event-text-color, hsl(var(--foreground)));
+    padding: 2px 6px;
+    text-align: left;
+  }
+  .vtx-cal .vtx-kind-office.vtx-kind-office {
+    --fc-event-bg-color: color-mix(in srgb, var(--fc-event-border-color) 68%, black);
+    --fc-event-text-color: #fff;
+    background-color: var(--fc-event-bg-color);
+    color: var(--fc-event-text-color);
+  }
+  .vtx-cal .vtx-kind-tele.vtx-kind-tele {
+    border-width: 3px;
+    border-style: solid;
+    background-color: hsl(var(--card));
+    color: var(--fc-event-text-color);
+  }
+  .vtx-cal .vtx-kind-block.vtx-kind-block {
+    --fc-event-text-color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--muted-foreground));
+    background: repeating-linear-gradient(45deg, hsl(var(--muted)) 0 6px, hsl(var(--muted-foreground) / 0.35) 6px 10px);
+    color: var(--fc-event-text-color);
+  }
+  .vtx-cal .vtx-kind-reminder.vtx-kind-reminder {
+    --fc-event-text-color: hsl(var(--foreground));
+    border: 2px dashed hsl(var(--muted-foreground));
+    background-color: hsl(var(--card));
+    color: var(--fc-event-text-color);
+  }
+  .vtx-cal .fc .fc-event.vtx-kind-office .fc-event-main,
+  .vtx-cal .fc .fc-event.vtx-kind-tele .fc-event-main,
+  .vtx-cal .fc .fc-event.vtx-kind-block .fc-event-main,
+  .vtx-cal .fc .fc-event.vtx-kind-reminder .fc-event-main {
+    color: var(--fc-event-text-color);
+  }
   /* Truncamento elegante do título (não quebra o layout do chip). */
   .vtx-cal .fc .fc-event-title {
     overflow: hidden;

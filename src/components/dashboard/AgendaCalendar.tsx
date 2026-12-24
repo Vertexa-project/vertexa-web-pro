@@ -7,7 +7,8 @@ import interactionPlugin from "@fullcalendar/interaction";
 import ptBrLocale from "@fullcalendar/core/locales/pt-br";
 import type { EventInput } from "@fullcalendar/core";
 
-import { GOOGLE_META, SITUATION_META, situationOf, TYPE_META } from "@/lib/domain/agenda";
+import { situationOf } from "@/lib/domain/agenda";
+import { agendaItemClasses } from "./agendaEventClasses";
 import { decorateAgendaEvent, type AgendaEventProps } from "./agendaEventTags";
 import type { AgendaItem, AppointmentView } from "@/types/db";
 
@@ -23,6 +24,8 @@ interface AgendaCalendarProps {
   onRangeChange: (fromISO: string, toISO: string) => void;
   onSelectInternal: (appt: AppointmentView) => void;
   onSelectGoogle: (item: AgendaItem) => void;
+  /** Bloqueio ou lembrete clicado. */
+  onSelectExtra?: (item: AgendaItem) => void;
   onCreateAt: (start: Date, allDay: boolean) => void;
   /** Remarcar (drag/resize) — resolve a Promise da mutação; rejeição reverte o movimento. */
   onMoveInternal: (appt: AppointmentView, startISO: string, endISO: string | null) => Promise<unknown>;
@@ -35,15 +38,8 @@ interface AgendaCalendarProps {
 const EMPTY_TELE: ReadonlySet<string> = new Set();
 
 function toEvent(item: AgendaItem, unitNames: Record<string, string>, teleIds: ReadonlySet<string>): EventInput {
-  const isGoogle = item.source === "google";
-  const classNames: string[] = [];
-  if (isGoogle) {
-    classNames.push(GOOGLE_META.className);
-  } else {
-    if (item.appointmentType) classNames.push(TYPE_META[item.appointmentType].className); // cor (preenchimento) = TIPO
-    if (item.appointment) classNames.push("fc-evt-sit", SITUATION_META[situationOf(item.appointment)].className); // barra esquerda = SITUAÇÃO
-  }
-
+  const internal = item.source === "internal"; // só consulta arrasta e redimensiona
+  const classNames = agendaItemClasses(item, teleIds);
   // All-day do Google: usar a DATA pura (YYYY-MM-DD) sem hora/fuso evita o off-by-one (UTC↔BR).
   const start = item.all_day ? item.starts_at.slice(0, 10) : item.starts_at;
   const end = item.all_day
@@ -58,9 +54,9 @@ function toEvent(item: AgendaItem, unitNames: Record<string, string>, teleIds: R
     start,
     end,
     allDay: item.all_day,
-    editable: !isGoogle,
-    startEditable: !isGoogle,
-    durationEditable: !isGoogle,
+    editable: internal,
+    startEditable: internal,
+    durationEditable: internal,
     classNames,
     extendedProps: {
       source: item.source,
@@ -81,6 +77,7 @@ export default function AgendaCalendar({
   onRangeChange,
   onSelectInternal,
   onSelectGoogle,
+  onSelectExtra,
   onCreateAt,
   onMoveInternal,
   unitNames = {},
@@ -119,6 +116,8 @@ export default function AgendaCalendar({
         // Expediente seg–sáb 08:00–19:00; fora dele sombreia sutilmente (não bloqueia criar).
         businessHours={{ daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: "08:00", endTime: "19:00" }}
         eventOverlap
+        // no Mês também em bloco, para os quatro formatos (cheio, borda, listrado, tracejado) aparecerem
+        eventDisplay="block"
         editable
         events={events}
         // A agenda interna não tem compromisso de dia inteiro → impede arrastar p/ a faixa all-day
@@ -140,6 +139,7 @@ export default function AgendaCalendar({
           if (!item) return;
           if (item.source === "internal" && item.appointment) onSelectInternal(item.appointment);
           else if (item.source === "google") onSelectGoogle(item);
+          else onSelectExtra?.(item);
         }}
         dateClick={(arg) => onCreateAt(arg.date, arg.allDay)}
         eventDrop={(arg) => {

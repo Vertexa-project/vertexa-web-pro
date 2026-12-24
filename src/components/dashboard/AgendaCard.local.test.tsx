@@ -15,6 +15,10 @@ vi.mock("@/hooks/useAgendaE2", () => ({
   useTeleIds: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [{ id: "pr1", fullName: "Ana", type: "medico" }, { id: "pr2", fullName: "Bia", type: "nutricionista" }] }) }));
+vi.mock("@/hooks/useAgendaQuick", () => ({ useCalendarExtras: () => ({ data: undefined, isError: false }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaPros: () => ({ data: [] }) }));
+vi.mock("@/components/agenda/BlockDialog", () => ({ BlockDialog: () => null }));
+vi.mock("@/components/agenda/ReminderDialog", () => ({ ReminderDialog: () => null }));
 vi.mock("@/components/calendar/IntegrationsMenu", () => ({ IntegrationsMenu: () => null }));
 vi.mock("./AppointmentDialog", () => ({ AppointmentDialog: (p: { defaultUnitId?: string | null; defaultProfessionalId?: string | null }) => <div data-testid="dialogo" data-unit={p.defaultUnitId ?? ""} data-prof={p.defaultProfessionalId ?? ""} /> }));
 vi.mock("@/components/agenda/WaitlistFreedDialog", () => ({ WaitlistFreedDialog: () => null }));

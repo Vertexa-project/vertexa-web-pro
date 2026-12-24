@@ -460,7 +460,7 @@ export interface CalendarEventCache {
 // (sem editar/excluir); 'internal' carrega o AppointmentView para o CRUD interno da Sessão 6.
 export interface AgendaItem {
   id: string; // prefixado por fonte (ex.: "internal:<uuid>" / "google:<uuid>") — chave estável de UI
-  source: "internal" | "google";
+  source: "internal" | "google" | "block" | "reminder";
   title: string;
   starts_at: string;
   ends_at: string | null;
@@ -474,6 +474,9 @@ export interface AgendaItem {
   googleEventStatus?: string | null;
   /** Só para 'internal' — base do editar/excluir. */
   appointment?: AppointmentView;
+  /** Quadro #3428 (C17): bloqueio e lembrete da equipe no calendário. */
+  block?: import("@/lib/domain/agendaExtras").CalendarBlock;
+  reminder?: import("@/lib/domain/agendaExtras").CalendarReminder;
 }
 
 // ========== VIEW / COMPOSED TYPES (shapes retornados pela camada api/) ==========

@@ -40,7 +40,7 @@ export function AgendaPage() {
       {noAccess || roleOnly ? (
         <Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não acessa a agenda da clínica.</CardContent></Card>
       ) : (
-        <AgendaCard clinicId={clinicId} defaultProfessionalId={professional?.id ?? null} viaRpc={Boolean(a?.can_manage && !a.is_admin)} prefill={prefill} />
+        <AgendaCard clinicId={clinicId} defaultProfessionalId={professional?.id ?? null} viaRpc={Boolean(a?.can_manage && !a.is_admin)} prefill={prefill} wholeClinic={Boolean(a?.can_manage || a?.is_admin)} />
       )}
     </div>
   );

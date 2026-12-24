@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { addHours, format, parseISO } from "date-fns";
 import { Loader2, Trash2 } from "lucide-react";
 
@@ -24,13 +24,16 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useClinicProfessionals } from "@/hooks/useCurrentProfessional";
 import { useCreateAppointment, useDeleteAppointment, useUpdateAppointment } from "@/hooks/useAppointments";
-import { useListPatients } from "@/hooks/usePatients";
+import { useAgendaPatients, useAgendaQuickMutations } from "@/hooks/useAgendaQuick";
 import type { AppointmentInput } from "@/lib/api/appointments";
 import { professionalTypeLabel } from "@/lib/domain/format";
 import { TYPE_META } from "@/lib/domain/agenda";
 import { whenBR } from "@/lib/domain/agendaOnline";
 import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
-import { PatientPicker } from "@/components/agenda/PatientPicker";
+import { PatientPicker, type PickerPatient } from "@/components/agenda/PatientPicker";
+import { DuplicatePhoneWarning, QuickPatientFields } from "@/components/agenda/QuickPatientFields";
+import type { QuickPatientResult } from "@/lib/api/agendaQuick";
+import { agendaErrorText, EMPTY_QUICK, quickPatientError, type QuickPatient } from "@/lib/domain/quickPatient";
 import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
 import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessagesPanel";
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
@@ -142,6 +145,8 @@ interface Props {
   defaultUnitId?: string | null;
   /** Paciente/título já preenchidos ao criar (vem do botão Agendar do WhatsApp). */
   prefill?: { patientId: string | null; title: string | null } | null;
+  /** Abas Consulta, Bloqueio e Lembrete (só ao criar). */
+  tabs?: ReactNode;
 }
 
 export function AppointmentDialog({
@@ -154,13 +159,19 @@ export function AppointmentDialog({
   onSlotFreed,
   defaultUnitId = null,
   prefill = null,
+  tabs = null,
 }: Props) {
   const [form, setForm] = useState<FormState>(() => fromExisting(existing, defaultProfessionalId, initialStart, prefill));
   const [error, setError] = useState<string | null>(null);
   const create = useCreateAppointment(clinicId);
   const update = useUpdateAppointment(clinicId);
   const del = useDeleteAppointment(clinicId);
-  const { data: patients } = useListPatients();
+  // paciente novo (cadastro rápido): nulo = buscando um que já existe
+  const [newPatient, setNewPatient] = useState<QuickPatient | null>(null);
+  const [duplicates, setDuplicates] = useState<QuickPatientResult["duplicates"] | null>(null);
+  const [registered, setRegistered] = useState<PickerPatient | null>(null);
+  const { patients, onSearch } = useAgendaPatients(clinicId, registered);
+  const { addPatient } = useAgendaQuickMutations();
   const { data: professionals } = useClinicProfessionals(clinicId);
   const services = useAgendaServices(clinicId).data ?? [];
   const locations = (useLocations(clinicId).data ?? []).filter((l) => l.is_active || l.id === existing?.unit_id);
@@ -169,7 +180,7 @@ export function AppointmentDialog({
   // situação mudada aqui dentro (Em consulta pela teleconsulta, botões da situação): o cartão e o painel acompanham sem esperar a agenda recarregar
   const [sitOverride, setSitOverride] = useState<{ id: string; situation: AppointmentSituation } | null>(null);
   const shown = useMemo(() => (existing && sitOverride?.id === existing.id ? { ...existing, situation: sitOverride.situation } : existing), [existing, sitOverride]);
-  const pending = create.isPending || update.isPending || del.isPending;
+  const pending = create.isPending || update.isPending || del.isPending || addPatient.isPending;
   const failed = create.isError || update.isError || del.isError;
 
   useEffect(() => {
@@ -178,6 +189,8 @@ export function AppointmentDialog({
       if (!existing && defaultUnitId) f.unitId = defaultUnitId;
       setForm(f);
       setError(null);
+      setNewPatient(null);
+      setDuplicates(null);
       create.reset();
       update.reset();
       del.reset();
@@ -199,11 +212,34 @@ export function AppointmentDialog({
       return { ...f, serviceId: id, price: untouched ? centsToInput(servicePrice(next, unit)) : f.price, endTime: endAfter(f.startTime, next?.duration_min) ?? f.endTime, title: f.title.trim() || !next ? f.title : next.name };
     });
   }
+  const unit = locations.find((l) => l.id === form.unitId);
+  const onlineUnits = locations.filter((l) => l.is_telemedicine && l.is_active);
+  const officeUnits = locations.filter((l) => !l.is_telemedicine && l.is_active);
+  /** Presencial ou telemedicina: escolhe o local quando só há um daquele tipo. */
+  function pickModality(online: boolean) {
+    const options = online ? onlineUnits : officeUnits;
+    if (unit && Boolean(unit.is_telemedicine) === online) return;
+    set("unitId", options.length === 1 ? options[0].id : NONE);
+  }
+  // um só consultório: já vem escolhido (o paciente novo é marcado sem parar no local)
+  const onlyOffice = !existing && officeUnits.length === 1 ? officeUnits[0].id : null;
+  useEffect(() => {
+    if (open && onlyOffice) setForm((f) => (f.unitId === NONE ? { ...f, unitId: onlyOffice } : f));
+  }, [open, onlyOffice]);
+
   const repeatStart = combine(form.date, form.startTime);
   const repeatText = repeatStart && form.repeat.length ? `Cria também em ${[...form.repeat].sort((a, b) => a - b).map((d) => format(parseISO(addDaysSameTime(repeatStart, d)), "dd/MM/yyyy")).join(", ")}, no mesmo horário.` : "";
 
-  function handleSubmit() {
-    const title = form.title.trim();
+  const takePatient = (id: string, name: string) => {
+    setRegistered({ id, phone: newPatient?.phone ?? null, profile: { full_name: name } });
+    set("patientId", id);
+    setNewPatient(null);
+    setDuplicates(null);
+  };
+
+  function handleSubmit(allowDuplicate = false) {
+    const patientName = newPatient ? newPatient.name.trim() : (patients.find((p) => p.id === form.patientId)?.profile?.full_name ?? "");
+    const title = form.title.trim() || (patientName ? `${TYPE_META[form.type].label} · ${patientName}` : "");
     if (!title) {
       setError("Dê um título ao compromisso.");
       return;
@@ -255,10 +291,29 @@ export function AppointmentDialog({
       paymentMethod: form.paymentMethod === NONE ? null : form.paymentMethod,
       ...(existing ? {} : { repeatDays: form.repeat }),
     };
+    const patientError = newPatient ? quickPatientError(newPatient) : null;
+    if (patientError) {
+      setError(patientError);
+      return;
+    }
     setError(null);
+    setDuplicates(null);
     const onSuccess = () => onOpenChange(false);
     if (existing) update.mutate({ id: existing.id, input }, { onSuccess });
-    else create.mutate(input, { onSuccess });
+    else if (!newPatient) create.mutate(input, { onSuccess });
+    else
+      addPatient.mutate(
+        { clinicId, patient: newPatient, professionalId: input.professionalId, allowDuplicate },
+        {
+          onSuccess: (r) => {
+            if (!r.created || !r.id) return setDuplicates(r.duplicates);
+            // daqui em diante é paciente cadastrado: se o compromisso falhar, tentar de novo não duplica
+            takePatient(r.id, newPatient.name.trim());
+            create.mutate({ ...input, patientId: r.id }, { onSuccess });
+          },
+          onError: (e) => setError(agendaErrorText(e, "Não foi possível cadastrar o paciente. Tente novamente.")),
+        },
+      );
   }
 
   function handleDelete() {
@@ -277,6 +332,7 @@ export function AppointmentDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
+          {isEdit ? null : tabs}
           {existing && existing.origin && existing.origin !== "painel" ? (
             <p className="rounded-md bg-muted p-2 text-sm text-foreground" data-testid="origem-paciente">
               {existing.origin === "paciente" ? "Marcada pelo paciente no app." : existing.origin === "pagina_publica" ? "Agendada pela página pública da clínica." : existing.origin === "importacao" ? "Importada da Doctoralia." : "Marcada pela Recepção a pedido do paciente."}
@@ -293,13 +349,13 @@ export function AppointmentDialog({
           ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="ap-title">
-              Título <span className="text-destructive">*</span>
+              Título
             </Label>
             <Input
               id="ap-title"
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
-              placeholder="Ex.: Consulta de retorno"
+              placeholder="Em branco: tipo e nome do paciente"
               autoFocus
             />
           </div>
@@ -327,7 +383,12 @@ export function AppointmentDialog({
                   {existing?.patient_name ?? (existing?.patient_id ? "Paciente" : "Sem paciente")}
                 </p>
               ) : (
-              <PatientPicker id="ap-patient" patients={patients ?? []} value={form.patientId === NONE ? null : form.patientId} onChange={(v) => set("patientId", v ?? NONE)} />
+              <>
+                {newPatient ? null : <PatientPicker id="ap-patient" patients={patients} value={form.patientId === NONE ? null : form.patientId} onChange={(v) => set("patientId", v ?? NONE)} onSearch={onSearch} />}
+                <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => { setNewPatient(newPatient ? null : EMPTY_QUICK); setDuplicates(null); set("patientId", NONE); }}>
+                  {newPatient ? "Buscar paciente já cadastrado" : "Novo paciente"}
+                </Button>
+              </>
               )}
             </div>
             <div className="space-y-1.5">
@@ -347,6 +408,24 @@ export function AppointmentDialog({
               </Select>
             </div>
           </div>
+
+          {newPatient ? <QuickPatientFields value={newPatient} onChange={(v) => { setNewPatient(v); setDuplicates(null); }} /> : null}
+          {duplicates ? <DuplicatePhoneWarning duplicates={duplicates} disabled={pending} onUse={takePatient} onAnyway={() => handleSubmit(true)} /> : null}
+
+          {onlineUnits.length > 0 || unit?.is_telemedicine ? (
+            <div role="group" aria-label="Atendimento" className="space-y-1.5">
+              <div className="flex flex-wrap gap-2">
+                {[false, true].map((online) => (
+                  <Button key={String(online)} type="button" size="sm" className="min-h-10" variant={unit && Boolean(unit.is_telemedicine) === online ? "default" : "outline"} aria-pressed={Boolean(unit) && Boolean(unit?.is_telemedicine) === online} onClick={() => pickModality(online)}>
+                    {online ? "Telemedicina" : "Presencial"}
+                  </Button>
+                ))}
+              </div>
+              {unit?.is_telemedicine && !isEdit ? <p className="text-xs text-muted-foreground">O link da sala de vídeo é criado ao salvar e fica dentro do compromisso.</p> : null}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Para telemedicina, cadastre um local de teleconsulta em Agenda, aba Locais.</p>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -487,7 +566,7 @@ export function AppointmentDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             Cancelar
           </Button>
-          <Button onClick={handleSubmit} disabled={pending}>
+          <Button onClick={() => handleSubmit()} disabled={pending}>
             {pending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />

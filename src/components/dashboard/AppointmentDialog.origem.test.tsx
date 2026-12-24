@@ -16,6 +16,7 @@ vi.mock("@/hooks/usePublicBooking", () => ({
 }));
 vi.mock("@/components/agenda/AppointmentMessagesPanel", () => ({ AppointmentMessagesPanel: (p: { appointmentId: string }) => <div data-testid="mensagens-mock" data-id={p.appointmentId} /> }));
 vi.mock("@/components/agenda/TeleconsultaPanel", () => ({ TeleconsultaPanel: (p: { online: boolean }) => <div data-testid="tele-mock" data-online={String(p.online)} /> }));
+vi.mock("@/hooks/useAgendaQuick", () => ({ useAgendaPatients: () => ({ patients: [], onSearch: vi.fn() }), useAgendaQuickMutations: () => ({ addPatient: { mutate: vi.fn(), isPending: false } }) }));
 import { AppointmentDialog } from "./AppointmentDialog";
 import type { AppointmentView } from "@/types/db";
 
