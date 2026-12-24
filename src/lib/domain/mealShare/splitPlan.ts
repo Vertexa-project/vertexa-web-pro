@@ -14,6 +14,7 @@ export interface SourceMeal {
   name: string | null;
   items: string[] | null;
   calories: number | null;
+  partial_calories?: number | null;
   order_index?: number | null;
   options?: Array<{ items: string[]; calories: number | null }> | null;
   /** Observação da refeição e complemento diário (Quadro #3428, C07). */
@@ -29,6 +30,8 @@ export interface StructuredItem {
   quantity: number | null;
   unit: string | null;
   grams_per_unit: number | null;
+  /** "calculadora: Batata inglesa cozida": o alimento da base que o editor usou na conta. */
+  source?: string | null;
 }
 
 /** Item que o profissional precisa confirmar: o nome bate com mais de um alimento (ou só parece com algum). */
@@ -165,7 +168,11 @@ export function splitMeals(meals: SourceMeal[], foods: Food[], newId: IdFactory 
       const id = newId();
       stats.items += 1;
       const base: ShareItem = { id, nome: p?.nome ?? text.trim(), alimento_id: null, quantidade: p?.quantidade ?? null, unidade: p?.unidade ?? "g", medida_caseira: p?.medida_caseira ?? "" };
-      const m = matchFood(base.nome, foods);
+      // o alimento que o editor já usou na conta vale antes da busca por nome ("Batata cozida" → Batata inglesa cozida): PDF e tela somam igual
+      const used = /^calculadora: (.+)$/.exec(st?.source ?? "")?.[1];
+      const byCalc = used ? matchFood(used, foods) : null;
+      const direct = matchFood(base.nome, foods);
+      const m = direct.status !== "linked" && byCalc?.status === "linked" ? byCalc : direct;
       if (m.status === "linked" && m.food) {
         stats.linked += 1;
         return applyFoodHousehold({ ...base, alimento_id: m.food.id, nome: m.food.name }, m.food);

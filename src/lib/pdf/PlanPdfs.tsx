@@ -3,11 +3,11 @@ import { View } from "@react-pdf/renderer";
 import { Text } from "./pdfText";
 
 import { Chip, Document, EmptyState, Mosaic, Note, Panel, ReportShell, Section, Table, useBrand, type ReportBrand } from "./primitives";
-import { Hero, MonoLabel, ReviewNote, WhitePanel } from "./blocks";
-import { mealEnergyRange, optionCodes, present, weeklySetsByGroup, workoutReviewIssues } from "./dataRules";
+import { Hero, MonoLabel, WhitePanel } from "./blocks";
+import { mealEnergyRange, optionCodes, present, weeklySetsByGroup } from "./dataRules";
 import { FONT, RADIUS, SP, TOKENS } from "./theme";
 import { formatReps } from "@/lib/domain/workoutDisplay";
-import { planEnergy, planStructureIssues } from "@/lib/domain/planEnergy";
+import { energyComplete, energyGap, mealKcal, planEnergy } from "@/lib/domain/planEnergy";
 import { formatNumber } from "@/lib/domain/format";
 import { isoDateBRText } from "@/lib/domain/patientReminders";
 
@@ -29,6 +29,10 @@ export interface WorkoutPdfExercise {
   load_kg: number | null;
   rest_seconds: number | null;
   notes: string | null;
+  /** Séries por tipo já em texto ("3 × 10-12"); sem ele, séries e repetições do plano antigo. */
+  setsText?: string | null;
+  /** Aquecimento, cardio ou mobilidade: não tem séries obrigatórias. */
+  block?: boolean;
   /** Grupos musculares do exercício (rótulos em português), quando o plano os tem. */
   groups?: string[] | null;
 }
@@ -118,7 +122,7 @@ function SessionPanel({ d, i }: { d: WorkoutPdfDay; i: number }) {
                 {e.notes?.trim() ? <Text style={L({ fontSize: 7.6, color: TOKENS.muted })}>{e.notes.trim()}</Text> : null}
               </View>
             ),
-            sr: [e.sets != null && e.sets > 0 ? formatNumber(e.sets, 0) : "", formatReps(e.reps) ?? ""].filter(Boolean).join(" × "),
+            sr: e.setsText ? e.setsText : [e.sets != null && e.sets > 0 ? formatNumber(e.sets, 0) : "", formatReps(e.reps) ?? ""].filter(Boolean).join(" × "),
             // carga em branco (linha) para o paciente anotar; com carga cadastrada, o valor
             ld: e.load_kg != null && e.load_kg > 0 ? `${formatNumber(e.load_kg, 1)} kg` : e.sets != null && e.sets > 0 ? "_____" : "",
             rt: restText(e.rest_seconds),
@@ -134,7 +138,6 @@ export function WorkoutPlanPdf({ ctx, title, goal, days, notes }: { ctx: PlanPdf
   const exercises = days.reduce((a, d) => a + d.exercises.length, 0);
   const sets = days.reduce((a, d) => a + d.exercises.reduce((s, e) => s + setsOf(e), 0), 0);
   const groups = weeklySetsByGroup(days);
-  const issues = workoutReviewIssues(days);
   const emitted = isoDateBRText(ctx.emittedIso);
   const pairs: Array<Array<{ d: WorkoutPdfDay; i: number }>> = [];
   days.forEach((d, i) => {
@@ -222,11 +225,6 @@ export function WorkoutPlanPdf({ ctx, title, goal, days, notes }: { ctx: PlanPdf
             {pair.map(({ d, i }) => (
               <SessionPanel key={i} d={d} i={i} />
             ))}
-            {pi === pairs.length - 1 && issues.length > 0 ? (
-              <View style={{ marginTop: SP.lg }}>
-                <ReviewNote items={issues} />
-              </View>
-            ) : null}
           </View>
         ))}
       </ReportShell>
@@ -239,6 +237,7 @@ export interface NutritionPdfMeal {
   name: string | null;
   items: string[];
   calories: number | null;
+  partial_calories?: number | null;
   options: Array<{ items: string[]; calories: number | null }>;
   notes?: string | null;
   complement?: boolean;
@@ -249,13 +248,12 @@ const kcalRange = (r: { min: number; max: number } | null): string => (r ? (Math
 export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfContext; title: string; meals: NutritionPdfMeal[]; notes?: string | null }) {
   const timed = meals.filter((m) => !m.complement).length;
   const energy = planEnergy(meals);
-  const range = mealEnergyRange(meals);
+  const range = mealEnergyRange(meals.map((m) => ({ ...m, calories: mealKcal(m) })));
   const codes = optionCodes(meals.map((m) => m.name));
   const optionCount = meals.reduce((a, m) => a + 1 + m.options.length, 0);
   const hasOptions = meals.some((m) => m.options.length > 0);
-  const structure = planStructureIssues(meals);
   const emitted = isoDateBRText(ctx.emittedIso);
-  const complete = energy.total != null && energy.counted === energy.meals;
+  const complete = energy.total != null && energyComplete(energy);
   const groups: NutritionPdfMeal[][] = [];
   meals.forEach((m, i) => {
     if (i % 2 === 0) groups.push([]);
@@ -294,7 +292,7 @@ export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfCon
                     {formatNumber(energy.total, 0)}
                     <Text style={{ fontSize: 10, color: TOKENS.muted }}> kcal</Text>
                   </Text>
-                  {!complete ? <Text style={L({ fontSize: 7.4, color: TOKENS.muted })}>{`${energy.counted} de ${energy.meals} refeições com calorias`}</Text> : null}
+                  {!complete ? <Text style={L({ fontSize: 7.4, color: TOKENS.muted })}>{energyGap(energy)}</Text> : null}
                 </View>
               ) : null
             }
@@ -337,7 +335,7 @@ export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfCon
                       {m.options.length > 0 ? <Text style={L({ fontSize: 7.6, color: TOKENS.muted })}>{`Opções ${Array.from({ length: m.options.length + 1 }, (_, k) => `${codes[i]}${k + 1}`).join(", ")}`}</Text> : null}
                     </View>
                   ),
-                  kc: kcalRange(range.perMeal[i] ?? null),
+                  kc: `${kcalRange(range.perMeal[i] ?? null)}${m.calories == null && m.partial_calories ? " (parcial)" : ""}`,
                 }))}
               />
             </WhitePanel>
@@ -349,11 +347,6 @@ export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfCon
                     <Text style={L({ fontSize: 7.8, color: TOKENS.muted })}>Não some duas opções da mesma refeição.</Text>
                   </Panel>
                 </Mosaic>
-              </View>
-            ) : null}
-            {structure.length > 0 ? (
-              <View style={{ marginTop: SP.md }}>
-                <ReviewNote items={structure} />
               </View>
             ) : null}
           </View>
@@ -372,7 +365,7 @@ export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfCon
                         {present(m.time) ? <Chip label={m.time ?? ""} tone="brand" /> : null}
                         <Text style={L({ fontSize: 11, marginLeft: SP.sm })}>{m.name ?? "Refeição"}</Text>
                       </View>
-                      <MonoLabel>{kcalRange(range.perMeal[idx] ?? null)}</MonoLabel>
+                      <MonoLabel>{`${kcalRange(range.perMeal[idx] ?? null)}${m.calories == null && m.partial_calories ? " (parcial)" : ""}`}</MonoLabel>
                     </View>
                     {opts.map((o, oi) => (
                       <View key={oi} style={{ flexDirection: "row", paddingVertical: 5, borderTopWidth: 1, borderTopColor: TOKENS.line }} wrap={false}>
@@ -392,7 +385,7 @@ export function NutritionPlanPdf({ ctx, title, meals, notes }: { ctx: PlanPdfCon
             })}
             {gi === groups.length - 1 && !complete && energy.total != null ? (
               <View style={{ marginTop: SP.md }}>
-                <Note>{`Total parcial: ${formatNumber(energy.total, 0)} kcal (${energy.counted} de ${energy.meals} refeições com calorias).`}</Note>
+                <Note>{`Total parcial: ${formatNumber(energy.total, 0)} kcal (${energyGap(energy)}).`}</Note>
               </View>
             ) : null}
           </View>

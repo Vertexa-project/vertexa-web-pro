@@ -24,6 +24,8 @@ export function BlockFields({ name, value, onChange, options, libraryId, onPick 
   const days = value.days ?? [];
   const cardio = value.kind !== "mobilidade";
   const num = /(\d+)/.exec(value.intensity ?? "")?.[1] ?? "";
+  // escolha fechada: a escala não aceita "Zona 9" (achado D301)
+  const scale = mode === "pse" ? ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] : ["1", "2", "3", "4", "5"];
   function setMode(next: IntensityMode) {
     const start: Record<IntensityMode, string | null> = { nenhuma: null, pse: "PSE 5", zona: "Zona 2", fala: TALK_OPTIONS[0], texto: value.intensity || "Leve" };
     onChange({ intensity: start[next], ...(next === "zona" ? {} : { hr_min: null, hr_max: null }) });
@@ -51,14 +53,17 @@ export function BlockFields({ name, value, onChange, options, libraryId, onPick 
           </label>
           {mode === "pse" || mode === "zona" ? (
             <label className={label}>{mode === "pse" ? "PSE (0 a 10)" : "Zona (1 a 5)"}
-              <input type="number" min={mode === "pse" ? 0 : 1} max={mode === "pse" ? 10 : 5} className={field} aria-label={`${mode === "pse" ? "PSE" : "Zona"} de ${name}`} value={num}
-                onChange={(e) => onChange({ intensity: `${mode === "pse" ? "PSE" : "Zona"} ${e.target.value.slice(0, 2)}` })} />
+              <select className={field} aria-label={`${mode === "pse" ? "PSE" : "Zona"} de ${name}`} value={num} onChange={(e) => onChange({ intensity: `${mode === "pse" ? "PSE" : "Zona"} ${e.target.value}` })}>
+                {scale.includes(num) ? null : <option value={num}>Escolha</option>}
+                {scale.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
             </label>
           ) : null}
           {mode === "zona" ? (
             (["hr_min", "hr_max"] as const).map((k) => (
               <label key={k} className={label}>{k === "hr_min" ? "FC de (bpm)" : "FC até (bpm)"}
-                <input type="number" min={30} max={230} className={field} aria-label={`${k === "hr_min" ? "FC mínima" : "FC máxima"} de ${name}`} value={value[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value ? Number(e.target.value) : null })} />
+                <input type="number" min={30} max={230} className={field} aria-label={`${k === "hr_min" ? "FC mínima" : "FC máxima"} de ${name}`} value={value[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value ? Number(e.target.value) : null })}
+                  onBlur={(e) => { const v = Number(e.target.value); if (e.target.value && (v < 30 || v > 230)) onChange({ [k]: Math.max(30, Math.min(230, Math.round(v))) }); }} />
               </label>
             ))
           ) : null}

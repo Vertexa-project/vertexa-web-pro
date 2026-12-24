@@ -12,6 +12,7 @@ import { MuscleMapCard } from "./MuscleMapCard";
 import { TrainingWeekCard } from "./TrainingWeekCard";
 import { WorkoutHistoryCard } from "./WorkoutHistoryCard";
 import { PublishWorkoutDialog } from "./PublishWorkoutDialog";
+import { workoutReviewIssues } from "@/lib/pdf/dataRules";
 import { SendToPatientDialog } from "./SendToPatientDialog";
 import { useSentNotice } from "@/hooks/useSentNotice";
 import { preparePlanPdf, warmPdfEngines } from "@/lib/pdf/preparePlanPdf";
@@ -311,6 +312,7 @@ export function WorkoutTab({ patient }: { patient: PatientDetail }) {
             patientName={patientName}
             professionalId={professional?.id ?? null}
             planTitle={data.title}
+            review={workoutReviewIssues([{ exercises: data.workouts.flatMap((w) => w.workout_exercises).map((e) => ({ ...e, block: isExtraBlock(e.kind) })) }])}
             build={() => preparePlanPdf("treino", data, { patientName, professionalName: myName ?? null })}
             onSent={showSentNotice}
           />

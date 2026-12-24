@@ -1,7 +1,7 @@
 // Relatório de retorno / plano para o paciente (Quadro #2660 · E5) — regras PURAS: montagem do rascunho a partir do que já está registrado
 // (sem inventar), datas dos marcos "daqui a X semanas" e validação antes de emitir. Molde: "Plano Clínico Guiado" (ponto de partida,
 // exames, condutas, treino, alimentação, suplementação, próximos passos). Sem OpenAI o texto sai todo por regras (modo demonstração).
-import { energyLabel, planEnergy } from "./planEnergy";
+import { energyLabel, mealKcal, planEnergy } from "./planEnergy";
 import type { CareKind } from "./careSchedule";
 import { addDaysIso } from "./careSchedule";
 import { formatNumber } from "./format";
@@ -91,7 +91,7 @@ export function milestoneRows(ms: ReportMilestone[], issuedIso: string): Milesto
 export interface ExamItemInput { name: string; status: string; orderDate: string | null }
 export interface ExamDocInput { title: string; date: string | null }
 export interface SupplementInput { name: string; dose: string | null; timeLabel: string | null; kind: "supplement" | "medication" | null; startsOn: string | null; endsOn: string | null; notes: string | null }
-export interface MealInput { name: string | null; time: string | null; items: string[]; calories: number | null }
+export interface MealInput { name: string | null; time: string | null; items: string[]; calories: number | null; partial_calories?: number | null }
 export interface WorkoutDayInput { letter: string | null; name: string; exercises: number }
 
 export interface ReturnReportSource {
@@ -179,7 +179,7 @@ function alimentacao(s: ReturnReportSource): Pick<ReportSection, "text" | "items
   const items = s.nutrition.meals.map((m) => {
     const head = [clean(m.name) || "Refeição", clean(m.time)].filter(Boolean).join(" · ");
     const body = m.items.map(clean).filter(Boolean).join(", ");
-    return `${head}${body ? `: ${body}` : ""}${m.calories ? ` (${num(m.calories, 0)} kcal)` : ""}`;
+    return `${head}${body ? `: ${body}` : ""}${mealKcal(m) ? ` (${num(mealKcal(m) as number, 0)} kcal${m.calories == null ? ", parcial" : ""})` : ""}`;
   });
   // mesma conta e mesmo aviso do painel e do PDF do plano
   const energy = planEnergy(s.nutrition.meals);

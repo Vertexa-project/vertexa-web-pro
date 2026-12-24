@@ -98,7 +98,7 @@ export function MyFoodsDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                 <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={`Editar ${f.name}`} onClick={() => { setEditing(f.id); setForm({ name: f.name, measure: measureOf(f.household), measureGrams: text(f.measureGrams), kcal: text(f.kcal), protein: text(f.protein), carb: text(f.carb), fat: text(f.fat), fiber: text(f.fiber) }); }}>
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hover:text-destructive" aria-label={`Excluir ${f.name}`} onClick={() => void removeMyFood(f.id).then(load).catch(() => setError("Não foi possível excluir."))}>
+                <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hover:text-destructive" aria-label={`Excluir ${f.name}`} onClick={() => window.confirm(`Excluir "${f.name}" dos seus alimentos? Os planos já salvos não mudam.`) && void removeMyFood(f.id).then(load).catch(() => setError("Não foi possível excluir."))}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>

@@ -119,11 +119,11 @@ export async function deleteGuidanceModel(id: string): Promise<void> {
 export async function listMealOptionItems(mealIds: string[]): Promise<Record<string, Record<number, StructuredItem[]>>> {
   const out: Record<string, Record<number, StructuredItem[]>> = {};
   if (mealIds.length === 0) return out;
-  const { data, error } = await supabase.from("meal_option_items").select("meal_id, option_index, position, name, quantity, unit, grams_per_unit").in("meal_id", mealIds).order("option_index").order("position");
+  const { data, error } = await supabase.from("meal_option_items").select("meal_id, option_index, position, name, quantity, unit, grams_per_unit, source").in("meal_id", mealIds).order("option_index").order("position");
   if (error) throw error;
   for (const r of (data ?? []) as unknown as Array<Record<string, unknown>>) {
     const byOpt = (out[String(r.meal_id)] ??= {});
-    (byOpt[Number(r.option_index)] ??= []).push({ name: String(r.name), quantity: num(r.quantity), unit: (r.unit as string | null) ?? null, grams_per_unit: num(r.grams_per_unit) });
+    (byOpt[Number(r.option_index)] ??= []).push({ name: String(r.name), quantity: num(r.quantity), unit: (r.unit as string | null) ?? null, grams_per_unit: num(r.grams_per_unit), source: (r.source as string | null) ?? null });
   }
   return out;
 }

@@ -1,5 +1,6 @@
 // Modelo de exibição do PDF (Quadro #3181): tudo já calculado e formatado. O PDF e a prévia só desenham isto.
 // Arredonda SÓ aqui, na exibição.
+import { energyComplete, energyGap } from "../planEnergy";
 import { calcItem, firstOption, macroPercents, optionTotal, type FoodIndex } from "./calc";
 import { stripUnsupportedEmoji as clean, supportedEmoji } from "./emojiSet";
 import { dayEnergy, macrosMatch, savedOptionKcal } from "./savedKcal";
@@ -136,7 +137,7 @@ export function sourceText(plan: SharePlan, foods: FoodIndex): string {
 export function buildView(plan: SharePlan, foods: FoodIndex, saved: SourceMeal[] = []): ViewPlan {
   const { matched, energy, computed: day } = dayEnergy(plan, foods, saved);
   const total = energy.total;
-  const complete = energy.counted === energy.meals;
+  const complete = energyComplete(energy);
   const macrosDay = day.counted > 0 && (total == null || (complete && macrosMatch(day.macros.kcal, day.skipped, total)));
   const pct = macrosDay ? macroPercents(day.macros) : null;
   const e = day.macros.protein * 4 + day.macros.carb * 4 + day.macros.fat * 9;
@@ -148,7 +149,7 @@ export function buildView(plan: SharePlan, foods: FoodIndex, saved: SourceMeal[]
     saudacao: clean(plan.saudacao),
     faixa,
     kcalDia: total != null ? `${complete ? "" : "≈ "}${fmt0(total)}` : day.counted > 0 ? fmt0(day.macros.kcal) : null,
-    kcalNota: total != null ? (complete ? "" : `${energy.counted} de ${energy.meals} refeições com calorias`) : day.counted > 0 && day.skipped > 0 ? "parcial" : "",
+    kcalNota: total != null ? energyGap(energy) : day.counted > 0 && day.skipped > 0 ? "parcial" : "",
     macros: pct
       ? {
           proteina: { g: fmt0(day.macros.protein), pct: fmt0(pct.protein), frac: (day.macros.protein * 4) / e },

@@ -21,13 +21,15 @@ interface Props {
   planTitle: string;
   /** Gera o PDF (com a marca da clínica). Chamado ao abrir; o mesmo arquivo serve à prévia e ao envio. */
   build: () => Promise<Blob>;
+  /** Pontos a revisar, só para o profissional (não vão no PDF). */
+  review?: string[];
   /** Chamado depois do envio: o diálogo já fechou e quem chamou mostra o aviso. */
   onSent?: (message: string) => void;
 }
 
 const KIND_WORD = { treino: "treino", plano_alimentar: "plano alimentar" } as const;
 
-export function SendToPatientDialog({ open, onOpenChange, kind, patientId, patientName, professionalId, planTitle, build, onSent }: Props) {
+export function SendToPatientDialog({ open, onOpenChange, kind, patientId, patientName, professionalId, planTitle, build, review = [], onSent }: Props) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [bytes, setBytes] = useState<ArrayBuffer | null>(null);
   const [building, setBuilding] = useState(false);
@@ -105,6 +107,14 @@ export function SendToPatientDialog({ open, onOpenChange, kind, patientId, patie
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
+          {review.length > 0 ? (
+            <div role="note" data-testid="send-review" className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning-foreground dark:text-warning">
+              <p className="font-medium">Para revisar antes de enviar (o paciente não vê este aviso):</p>
+              <ul className="mt-1 list-inside list-disc">
+                {review.map((t) => <li key={t} className="break-words">{t}</li>)}
+              </ul>
+            </div>
+          ) : null}
           {building ? (
             <div role="status" aria-label="Montando o PDF" className="space-y-2 rounded-md border bg-muted/30 p-3" data-testid="pdf-building">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">

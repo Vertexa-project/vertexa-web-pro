@@ -47,7 +47,7 @@ export interface DayEnergy {
 export function dayEnergy(plan: Pick<SharePlan, "refeicoes">, foods: FoodIndex, saved: SourceMeal[]): DayEnergy {
   const matched = matchSavedMeals(plan.refeicoes, saved);
   const shown = plan.refeicoes.filter((m) => firstOption(m));
-  const energy = planEnergy(shown.map((m) => ({ name: m.nome, items: null, calories: matched.get(m.id)?.calories ?? null })));
+  const energy = planEnergy(shown.map((m) => ({ name: m.nome, items: null, calories: matched.get(m.id)?.calories ?? null, partial_calories: matched.get(m.id)?.partial_calories })));
   return { matched, energy, computed: dayTotal(plan, foods) };
 }
 

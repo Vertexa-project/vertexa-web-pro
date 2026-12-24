@@ -39,3 +39,9 @@ export function visibleColumns(exercises: ReadonlyArray<Pick<WorkoutExercise, "l
     groups: exercises.some((e) => (e.muscle_groups ?? []).length > 0),
   };
 }
+
+/** Séries por tipo → texto do PDF com a faixa inteira: "3 × 10-12", "3 × 8-10 + 1 × 6-8". Aquecimento não entra (não conta como série). */
+export function setRangeText(plan: WorkoutExercise["set_plan"]): string | null {
+  const parts = (plan ?? []).filter((s) => s.type !== "warmup" && s.count > 0).map((s) => [String(s.count), formatReps(s.reps) ?? ""].filter(Boolean).join(" × "));
+  return parts.length ? parts.join(" + ") : null;
+}

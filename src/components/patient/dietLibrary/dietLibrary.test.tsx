@@ -36,4 +36,18 @@ describe("Meus alimentos e modelos (#3428 C07)", () => {
     fireEvent.click(await screen.findByText("Base"));
     expect(use).toHaveBeenCalledWith(api.rows[0]);
   });
+  it("excluir alimento e modelo pede confirmação; Cancelar não apaga (D301)", async () => {
+    api.rpc.mockClear();
+    api.rows = [{ id: "t1", name: "Base", title: "Plano base", meals: [] }];
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<TemplateBar title="P" meals={() => []} onUse={() => {}} />);
+    fireEvent.click(screen.getByText("Usar modelo"));
+    fireEvent.click(await screen.findByLabelText("Excluir modelo Base"));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(api.rpc).not.toHaveBeenCalled();
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByLabelText("Excluir modelo Base"));
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+    ask.mockRestore();
+  });
 });

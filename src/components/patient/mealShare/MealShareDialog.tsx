@@ -74,6 +74,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const [plan, setPlan] = useState<SharePlan | null>(null);
   const [initial, setInitial] = useState<InitialResult["stats"] | null>(null);
   const [savedJson, setSavedJson] = useState("");
+  const [oldDraft, setOldDraft] = useState<SharePlan | null>(null);
   const [tab, setTab] = useState<"editar" | "previa">("editar");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState<null | "save" | "download" | "whatsapp">(null);
@@ -95,10 +96,13 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     if (started.current || !foodsQ.isSuccess || !draftQ.isSuccess || !(itemsQ.isSuccess || itemsQ.isError)) return;
     started.current = true;
     const d = draftQ.data;
-    if (d && isSharePlan(d.data)) {
+    // rascunho feito antes da última mudança do plano não abre sozinho: sairia com comida que o plano já não tem (achado D301)
+    const old = d != null && isSharePlan(d.data) && Date.parse(d.updated_at) < Date.parse(source.created_at);
+    if (d && isSharePlan(d.data) && !old) {
       setPlan(d.data);
       setSavedJson(JSON.stringify(d.data));
     } else {
+      if (d && old) setOldDraft(d.data);
       const r = fromActive();
       setPlan(r.plan);
       setInitial(r.stats);
@@ -234,6 +238,12 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
                 <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm" data-testid="share-import-summary">
                   Montado a partir do plano ativo: {initial.items} {initial.items === 1 ? "alimento" : "alimentos"}, {initial.linked} ligados à base, {initial.suggested} a confirmar e {initial.free} sem cadastro.
                 </p>
+              ) : null}
+              {oldDraft ? (
+                <div role="status" className="space-y-2 rounded-md border px-3 py-2 text-sm" data-testid="share-old-draft">
+                  <p>O plano mudou depois do último rascunho deste PDF. Montei de novo com o plano atual.</p>
+                  <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={() => { setPlan(oldDraft); setInitial(null); setOldDraft(null); }}>Usar o rascunho anterior</Button>
+                </div>
               ) : null}
               <ChecksPanel checks={checks} />
 
