@@ -141,7 +141,7 @@ function Cover({ p, color, clinicName, logoUri, wordmarkSrc }: { p: MealSharePdf
   const rows = [...v.refeicoes, ...v.extras];
   const faixa = v.faixa ? `Faixa inicial de ${v.faixa} kcal por dia. ` : "";
   const multi = v.refeicoes.some((m) => m.opcoes.length > 1);
-  const intro = `${faixa}${multi ? "Siga a opção A ou troque por outra da mesma refeição." : "Siga as refeições nos horários indicados."}`;
+  const intro = `${faixa}${multi ? `Siga a ${v.todasA ? "opção A" : "primeira opção"} ou troque por outra da mesma refeição.` : "Siga as refeições nos horários indicados."}`;
   return (
     <Page size={[PAGE_PT.width, PAGE_PT.height]} style={pageStyle}>
       <Header clinicName={clinicName} logoUri={logoUri} cover />
@@ -154,7 +154,7 @@ function Cover({ p, color, clinicName, logoUri, wordmarkSrc }: { p: MealSharePdf
           <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
             <Text style={{ fontFamily: FONT.mono, fontSize: px(9), letterSpacing: px(0.9), color: C.white, marginTop: px(12), marginRight: px(6) }}>KCAL</Text>
             <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(56), letterSpacing: -px(2.8), lineHeight: 1, color: C.white }}>{v.kcalDia}</Text>
-            <Text style={{ fontFamily: FONT.sans, fontSize: px(11), color: C.white, marginTop: px(14), marginLeft: px(6) }}>{`/ dia com as opções A${v.kcalNota ? `\n${v.kcalNota}` : ""}`}</Text>
+            <Text style={{ fontFamily: FONT.sans, fontSize: px(11), color: C.white, marginTop: px(14), marginLeft: px(6) }}>{`/ dia com ${v.todasA ? "as opções A" : "a 1ª opção de cada refeição"}${v.kcalNota ? `\n${v.kcalNota}` : ""}`}</Text>
           </View>
         ) : (
           <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(18), color: C.white, marginTop: px(8), marginBottom: px(4) }}>Sem valores calculados</Text>
@@ -205,7 +205,7 @@ function MealPage({ m, color, clinicName, logoUri, wordmarkSrc, rodape }: { m: V
         {m.kcalA ? (
           <View style={{ alignItems: "flex-end", marginLeft: px(8) }}>
             <Text style={{ fontFamily: FONT.sans, fontWeight: 300, fontSize: px(30), letterSpacing: -px(0.9), lineHeight: 1, color: C.white }}>{m.kcalA}</Text>
-            <Text style={{ fontFamily: FONT.sans, fontSize: px(9.5), color: C.white }}>{`kcal na opção A${m.kcalANota ? ` · ${m.kcalANota}` : ""}`}</Text>
+            <Text style={{ fontFamily: FONT.sans, fontSize: px(9.5), color: C.white }}>{`kcal na opção ${m.letraA}${m.kcalANota ? ` · ${m.kcalANota}` : ""}`}</Text>
           </View>
         ) : null}
       </OrangeBlock>

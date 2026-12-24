@@ -196,6 +196,9 @@ export const workoutTextPrompt = () => [
 const zone = (v: string | null): Pick<TextItem, "intensity" | "badZone"> =>
   /^zona\s*(?![1-5]$)\d+$/i.test(v ?? "") ? { intensity: null, badZone: v!.replace(/^zona\s*/i, "Zona ") } : { intensity: v };
 
+const withSpokenZone = (z: Pick<TextItem, "intensity" | "badZone">, p: Partial<TextItem> | undefined): Pick<TextItem, "intensity" | "badZone"> =>
+  z.intensity != null || z.badZone ? z : { intensity: p?.intensity ?? null, ...(p?.badZone ? { badZone: p.badZone } : {}) };
+
 const num = (v: unknown, allowed: Set<number>, min: number, max: number): number | null =>
   typeof v === "number" && v >= min && v <= max && allowed.has(v) ? v : null;
 const str = (v: unknown, n: number): string | null => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, n) : null);
@@ -214,7 +217,10 @@ export function normalizeTextModel(raw: unknown, text: string, library: readonly
     const items: TextItem[] = [];
     for (const r of (Array.isArray(o.items) ? o.items : []).slice(0, 14) as Record<string, unknown>[]) {
       const lib = byName.get(fold(String(r.library_name ?? "")));
-      let name = str(r.said, 80);
+      // "Esteira 20 min zona 9" dito inteiro como nome: a prescrição sai do nome, senão a zona que não existe ia para o treino (D305)
+      const spoken = str(r.said, 80);
+      const chunk = spoken ? readChunk(normalizeSpoken(spoken)).chunk : null;
+      let name = chunk && chunk.name.length >= 3 ? chunk.name : spoken;
       const quoted = name != null && tokens(name).length > 0 && tokens(name).every((t) => said.has(t));
       if (!quoted) name = lib?.name ?? null;
       if (!name) continue;
@@ -222,7 +228,7 @@ export function normalizeTextModel(raw: unknown, text: string, library: readonly
       items.push(item(kind, cap(name), {
         sets: num(r.sets, numbers, 1, 20), reps: num(r.reps, numbers, 1, 100), repsMax: num(r.reps_max, numbers, 1, 100),
         load: num(r.load_kg, numbers, 0.5, 500), rir: num(r.rir, numbers, 0, 10), rirMax: num(r.rir_max, numbers, 0, 10), pse: num(r.pse, numbers, 0, 10),
-        rest: num(r.rest_seconds, numbers, 1, 900), minutes: num(r.minutes, numbers, 1, 180), ...zone(str(r.intensity, 40)), note: str(r.note, 200),
+        rest: num(r.rest_seconds, numbers, 1, 900), minutes: num(r.minutes, numbers, 1, 180), ...withSpokenZone(zone(str(r.intensity, 40)), chunk?.p), note: str(r.note, 200),
         ...(quoted ? (lib ? { closest: [lib.name] } : {}) : { suggested: true }),
       }));
     }
@@ -247,6 +253,27 @@ export function closestExercises(name: string, library: readonly TextLibraryItem
     .sort((a, b) => b.score - a.score || a.l.rank - b.l.rank)
     .slice(0, max)
     .map((x) => x.l);
+}
+
+/**
+ * As regras entenderam o texto inteiro: todo exercício existe na biblioteca (ou é cardio com parecido), tem prescrição e todo número
+ * do texto foi usado. Aí não precisa da IA, que leva de 3 a 6 segundos. Qualquer dúvida vai para a IA.
+ */
+export function workoutTextIsComplete(days: TextDay[], text: string, library: readonly TextLibraryItem[]): boolean {
+  if (!days.length || days.some((d) => !d.items.length || (d.wanted != null && !d.subtitle))) return false;
+  const used = new Set<number>();
+  const use = (v: number | null) => { if (v != null) used.add(v); };
+  for (const d of days) {
+    use(d.wanted);
+    for (const i of d.items) {
+      if (i.kind === "forca" ? !exists(i.name, library) || i.sets == null || i.reps == null : i.kind !== "cardio" || i.minutes == null || !closestExercises(i.name, ofKind("cardio", library), 1).length) return false;
+      if (/\d/.test(i.name) || i.note) return false;
+      for (const v of [i.sets, i.reps, i.repsMax, i.load, i.rir, i.rirMax, i.pse, i.rest, i.rest != null ? i.rest / 60 : null, i.minutes]) use(v);
+      for (const z of [i.intensity, i.badZone]) use(z && /\d/.test(z) ? Number(z.replace(/\D/g, "")) : null);
+    }
+  }
+  const body = normalizeSpoken(text).replace(/\b(treino|dia|ficha)\s+([a-f]|\d{1,2})\b/gi, " ");
+  return [...body.matchAll(/\d+(?:\.\d+)?/g)].every((m) => used.has(Number(m[0])));
 }
 
 const GROUPS: Array<[string, RegExp]> = [["Quadríceps", /quadr|perna|inferior/], ["Posterior", /posterior|perna|inferior/], ["Glúteo", /glute/], ["Panturrilha", /panturr/], ["Peito", /peit|superior/], ["Costas", /costa|dorsa|superior/], ["Ombro", /ombro/], ["Bíceps", /bicep/], ["Tríceps", /tricep/], ["Core", /core|abdom/]];
