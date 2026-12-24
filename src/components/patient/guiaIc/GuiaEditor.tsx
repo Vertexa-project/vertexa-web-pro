@@ -1,7 +1,7 @@
 // Editor do guia de IC (Quadro #3183): campos de "Meu plano individual" à esquerda, prévia do PDF à direita (no celular, abas Editar/Prévia).
 // Regras: medicamento vem só da prescrição (aqui só se atualiza da prescrição); campo "a confirmar" fica destacado; Aprovar registra quem/quando
 // e só então libera Baixar PDF e Enviar no WhatsApp; documento aprovado não se edita (nova versão).
-import { AlertTriangle, CheckCircle2, Download, Loader2, MessageCircle, RefreshCw, Save, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Loader2, MessageCircle, RefreshCw, Save, ShieldCheck, Smartphone } from "lucide-react";
 import { useMemo, useState, type MutableRefObject } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useGuideDoc, useGuideFacts, useGuideLibrary, useGuideMutations } from "@/hooks/useGuiaIc";
+import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
+import { useSendPdf } from "@/hooks/useDeliveries";
+import { sendErrorMessage } from "@/lib/domain/deliveries";
 import { guideErrorMessage } from "@/lib/api/guiaIc";
 import { guiaFileName, guiaWhatsappMessage } from "@/lib/domain/guiaIc";
 import { downloadPdf, shareOnWhatsapp } from "@/lib/mealShare/shareFile";
@@ -32,11 +35,14 @@ export function GuiaEditor({ docId, patientName, guard, onOpenDoc }: Props) {
   const factsQ = useGuideFacts(row?.patient_id ?? "", Boolean(row));
   const m = useGuideMutations(row?.patient_id ?? "");
 
+  const professionalId = useCurrentProfessional().data?.id ?? null;
+  const sendPdf = useSendPdf(row?.patient_id ?? "");
+
   // o que o profissional está editando; nulo = ainda igual ao salvo
   const [local, setLocal] = useState<GuiaDoc | null>(null);
   const [tab, setTab] = useState<"editar" | "previa">("editar");
   const [phone, setPhone] = useState("");
-  const [busy, setBusy] = useState<null | "save" | "approve" | "download" | "whatsapp" | "version">(null);
+  const [busy, setBusy] = useState<null | "save" | "approve" | "download" | "whatsapp" | "app" | "version">(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const locked = row?.status !== "rascunho";
   const doc = local ?? row?.content ?? null;
@@ -115,6 +121,21 @@ export function GuiaEditor({ docId, patientName, guard, onOpenDoc }: Props) {
     } catch {
       setMessage({ kind: "error", text: "Não foi possível gerar o PDF. Tente de novo." });
     }
+    setBusy(null);
+  };
+
+  const sendToApp = async () => {
+    if (row.status !== "aprovado" || !professionalId) return;
+    setBusy("app"); setMessage(null);
+    try {
+      const { buildGuiaIcPdf } = await import("@/lib/pdf/guiaIc/generateGuiaIcPdf");
+      const blob = await buildGuiaIcPdf({ doc: row.content, lib, docId: row.id, version: row.version });
+      try {
+        await sendPdf.mutateAsync({ patientId: row.patient_id, professionalId, blob, fileName: guiaFileName(patientName, row.version), kind: "documento", title: lib.modelo.titulo });
+        await m.exported.mutateAsync({ id: row.id, channel: "share" }).catch(() => undefined);
+        setMessage({ kind: "ok", text: "Enviado. Está em Documentos, no app do paciente." });
+      } catch (e) { setMessage({ kind: "error", text: sendErrorMessage(e, "documento") }); }
+    } catch { setMessage({ kind: "error", text: "Não foi possível gerar o PDF. Tente de novo." }); }
     setBusy(null);
   };
 
@@ -212,6 +233,9 @@ export function GuiaEditor({ docId, patientName, guard, onOpenDoc }: Props) {
             <>
               <Button type="button" variant="outline" onClick={() => exportPdf("download")} disabled={busy !== null}>
                 {busy === "download" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar PDF
+              </Button>
+              <Button type="button" variant="outline" onClick={() => void sendToApp()} disabled={busy !== null || !professionalId}>
+                {busy === "app" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />} Enviar ao app
               </Button>
               <Button type="button" onClick={() => exportPdf("whatsapp")} disabled={busy !== null}>
                 {busy === "whatsapp" ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} Enviar no WhatsApp

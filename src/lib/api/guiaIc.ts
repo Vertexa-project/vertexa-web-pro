@@ -20,7 +20,7 @@ export async function listGuideModels(): Promise<GuideModelInfo[]> {
 
 export async function getGuideLibrary(modelKey: string, version?: string): Promise<Biblioteca> {
   let q = supabase.from("guide_library_models").select("version, content").eq("model_key", modelKey);
-  if (version) q = q.eq("version", version);
+  q = version ? q.eq("version", version) : q.eq("active", true);
   const { data, error } = await q.order("created_at", { ascending: false }).limit(1);
   if (error) throw error;
   const row = (data ?? [])[0] as { version: string; content: Biblioteca } | undefined;

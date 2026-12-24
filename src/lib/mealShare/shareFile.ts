@@ -74,3 +74,15 @@ export async function shareOnWhatsapp(blob: Blob, fileName: string, o: { patient
   env.open(whatsappUrl(o.phone, text));
   return { channel: "whatsapp", via: "whatsapp" };
 }
+
+/** E-mail do próprio aparelho: folha de compartilhar com o arquivo; senão baixa o PDF e abre um e-mail pronto para anexar. O sistema não envia nada. */
+export async function shareByEmail(blob: Blob, fileName: string, o: { title: string; message: string }, env: ShareEnv = browserShareEnv()): Promise<ShareResult> {
+  const file = new File([blob], fileName, { type: "application/pdf" });
+  if (env.nav?.canShare?.({ files: [file] })) {
+    try { await env.nav.share({ files: [file], title: o.title, text: o.message }); return { channel: "share", via: "share" }; }
+    catch (e) { if ((e as { name?: string } | null)?.name === "AbortError") return { cancelled: true }; }
+  }
+  env.download(blob, fileName);
+  env.open(`mailto:?subject=${encodeURIComponent(o.title)}&body=${encodeURIComponent(o.message)}`);
+  return { channel: "download", via: "download" };
+}

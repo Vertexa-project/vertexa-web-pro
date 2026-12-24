@@ -4,6 +4,7 @@ import { ExternalLink, FileText, Loader2, Pencil, Send, Undo2, Upload } from "lu
 import { AsyncSection } from "./AsyncSection";
 import { ClinicalDocumentsPanel } from "@/components/documents/ClinicalDocumentsPanel";
 import { Badge } from "@/components/ui/badge";
+import { SendLibraryDocDialog } from "@/components/documents/SendLibraryDocDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useTemplatesAccess } from "@/hooks/useTemplatesAccess";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { usePatientDocuments } from "@/hooks/useBodyAssessments";
 import { usePatientExams, useUpdateDocumentExam, useUpdateDocumentKind, useUploadPatientDocument } from "@/hooks/useDocuments";
@@ -72,6 +74,7 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
   const updateKind = useUpdateDocumentKind(patientId);
   const updateExam = useUpdateDocumentExam(patientId);
   const { data: professional } = useCurrentProfessional();
+  const libraryAccess = useTemplatesAccess();
   const deliveries = useDeliveries(patientId);
   const sendDoc = useSendDocument(patientId);
   const revoke = useRevokeDelivery(patientId);
@@ -235,7 +238,8 @@ export function DocumentsTab({ patientId, patientName }: { patientId: string; pa
               PDF ou imagem (até 15 MB). Armazenamento privado; o link é gerado ao abrir.
             </p>
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            {professional?.id && professional.clinicId && libraryAccess.canOpen ? <SendLibraryDocDialog patientId={patientId} patientName={patientName ?? ""} clinicId={professional.clinicId} professionalId={professional.id} /> : null}
             <div className="space-y-1">
               <Label htmlFor="doc-kind" className="text-xs text-muted-foreground">
                 Tipo

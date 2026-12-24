@@ -26,7 +26,7 @@ const BRAND_TTL_MS = 60_000;
 let brandCache: { at: number; value: Promise<ClinicBrand | null> } | null = null;
 const logoCache = new Map<string, Promise<string | null>>();
 
-function cachedBrand(): Promise<ClinicBrand | null> {
+export function cachedBrand(): Promise<ClinicBrand | null> {
   if (brandCache && Date.now() - brandCache.at < BRAND_TTL_MS) return brandCache.value;
   const value = getMyClinicBrand().catch(() => null);
   brandCache = { at: Date.now(), value };

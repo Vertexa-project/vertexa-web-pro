@@ -6,6 +6,7 @@ import { guiaDocFicticio } from "@/lib/pdf/guiaIc/preview";
 import type { GuiaDoc } from "../../../../supabase/functions/_shared/guiaIc/types";
 
 const h = vi.hoisted(() => ({
+  send: vi.fn(async () => ({})),
   clinical: true,
   models: [{ model_key: "ic_coracao_em_equilibrio", name: "Guia de insuficiência cardíaca" }] as Array<{ model_key: string; name: string }>,
   row: null as null | Record<string, unknown>,
@@ -13,6 +14,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useClinicalDocs", () => ({ useDocContext: () => ({ clinicId: "c1", access: { kind: h.clinical ? "clinical" : "none" } }) }));
+vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pr1", clinicId: "c1" } }) }));
+vi.mock("@/hooks/useDeliveries", () => ({ useSendPdf: () => ({ mutateAsync: h.send }) }));
 vi.mock("./GuiaPreview", () => ({ GuiaPreview: () => <div data-testid="guia-preview">prévia</div> }));
 vi.mock("@/lib/pdf/guiaIc/generateGuiaIcPdf", () => ({ buildGuiaIcPdf: async (i: unknown) => { h.build(i); return new Blob(["pdf"]); } }));
 vi.mock("@/lib/mealShare/shareFile", () => ({ downloadPdf: (...a: unknown[]) => { h.download(...a); return { channel: "download", via: "download" }; }, shareOnWhatsapp: vi.fn() }));
