@@ -35,10 +35,13 @@ import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
 import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessagesPanel";
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
+import { useAgendaServices } from "@/hooks/useAgendaOnline";
+import { addDaysSameTime, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REPEAT_OPTIONS, servicePrice } from "@/lib/domain/appointmentBooking";
+import { centsToInput, parseBRL } from "@/lib/domain/finance";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
-import type { AppointmentSituation, AppointmentType, AppointmentView } from "@/types/db";
+import type { AppointmentSituation, AppointmentType, AppointmentView, PaymentMethod, PaymentStatus } from "@/types/db";
 
-const NONE = "none";
+const NONE = "none" as const;
 
 function isoToParts(iso: string | null): { date: string; time: string } {
   if (!iso) return { date: "", time: "" };
@@ -68,6 +71,11 @@ interface FormState {
   /** Só ao criar: depois, a situação muda pelos botões da consulta. */
   situation: AppointmentSituation;
   unitId: string;
+  serviceId: string;
+  price: string;
+  paymentStatus: PaymentStatus | typeof NONE;
+  paymentMethod: PaymentMethod | typeof NONE;
+  repeat: number[];
 }
 
 function fromExisting(
@@ -90,6 +98,11 @@ function fromExisting(
       type: "consulta",
       situation: "agendada",
       unitId: NONE,
+      serviceId: NONE,
+      price: "",
+      paymentStatus: NONE,
+      paymentMethod: NONE,
+      repeat: [],
     };
   }
   const start = isoToParts(appt.starts_at);
@@ -105,6 +118,11 @@ function fromExisting(
     type: appt.type,
     situation: appt.situation ?? "agendada",
     unitId: appt.unit_id ?? NONE,
+    serviceId: appt.service_id ?? NONE,
+    price: centsToInput(appt.price_cents),
+    paymentStatus: appt.payment_status ?? NONE,
+    paymentMethod: appt.payment_method ?? NONE,
+    repeat: [],
   };
 }
 
@@ -144,6 +162,7 @@ export function AppointmentDialog({
   const del = useDeleteAppointment(clinicId);
   const { data: patients } = useListPatients();
   const { data: professionals } = useClinicProfessionals(clinicId);
+  const services = useAgendaServices(clinicId).data ?? [];
   const locations = (useLocations(clinicId).data ?? []).filter((l) => l.is_active || l.id === existing?.unit_id);
 
   const isEdit = Boolean(existing);
@@ -169,6 +188,19 @@ export function AppointmentDialog({
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
   }
+
+  /** Escolher o serviço preenche valor e término; o que a pessoa já digitou no valor fica. */
+  function pickService(id: string) {
+    const next = services.find((s) => s.id === id);
+    setForm((f) => {
+      const unit = f.unitId === NONE ? null : f.unitId;
+      const before = centsToInput(servicePrice(services.find((s) => s.id === f.serviceId), unit));
+      const untouched = f.price.trim() === "" || f.price === before;
+      return { ...f, serviceId: id, price: untouched ? centsToInput(servicePrice(next, unit)) : f.price, endTime: endAfter(f.startTime, next?.duration_min) ?? f.endTime, title: f.title.trim() || !next ? f.title : next.name };
+    });
+  }
+  const repeatStart = combine(form.date, form.startTime);
+  const repeatText = repeatStart && form.repeat.length ? `Cria também em ${[...form.repeat].sort((a, b) => a - b).map((d) => format(parseISO(addDaysSameTime(repeatStart, d)), "dd/MM/yyyy")).join(", ")}, no mesmo horário.` : "";
 
   function handleSubmit() {
     const title = form.title.trim();
@@ -201,6 +233,11 @@ export function AppointmentDialog({
       setError("Escolha o local da consulta.");
       return;
     }
+    const priceCents = form.price.trim() ? parseBRL(form.price) : null;
+    if (form.price.trim() && priceCents == null) {
+      setError("Valor inválido. Use, por exemplo, 350,00.");
+      return;
+    }
     const input: AppointmentInput = {
       clinicId,
       title,
@@ -212,6 +249,11 @@ export function AppointmentDialog({
       type: form.type,
       situation: form.situation,
       unitId: form.unitId === NONE ? null : form.unitId,
+      serviceId: form.serviceId === NONE ? null : form.serviceId,
+      priceCents,
+      paymentStatus: form.paymentStatus === NONE ? null : form.paymentStatus,
+      paymentMethod: form.paymentMethod === NONE ? null : form.paymentMethod,
+      ...(existing ? {} : { repeatDays: form.repeat }),
     };
     setError(null);
     const onSuccess = () => onOpenChange(false);
@@ -339,6 +381,57 @@ export function AppointmentDialog({
               </Select>
             </div>
           </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="ap-service">Serviço</Label>
+              <Select value={form.serviceId} onValueChange={pickService}>
+                <SelectTrigger id="ap-service"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Sem serviço</SelectItem>
+                  {form.serviceId !== NONE && !services.some((s) => s.id === form.serviceId) ? <SelectItem value={form.serviceId}>Serviço desativado</SelectItem> : null}
+                  {services.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ap-price">Valor (R$)</Label>
+              <Input id="ap-price" inputMode="decimal" placeholder="Ex.: 350,00" value={form.price} onChange={(e) => set("price", e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ap-pay">Pagamento</Label>
+              <Select value={form.paymentStatus} onValueChange={(v) => set("paymentStatus", v as FormState["paymentStatus"])}>
+                <SelectTrigger id="ap-pay"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Não informado</SelectItem>
+                  {(Object.keys(PAYMENT_STATUS_LABEL) as PaymentStatus[]).map((k) => <SelectItem key={k} value={k}>{PAYMENT_STATUS_LABEL[k]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ap-method">Forma</Label>
+              <Select value={form.paymentMethod} onValueChange={(v) => set("paymentMethod", v as FormState["paymentMethod"])}>
+                <SelectTrigger id="ap-method"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Não informada</SelectItem>
+                  {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((k) => <SelectItem key={k} value={k}>{PAYMENT_METHOD_LABEL[k]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">O pagamento aqui é só controle da agenda. Para lançar no caixa, use o Financeiro.</p>
+
+          {isEdit ? null : (
+            <div role="group" aria-labelledby="ap-repeat" className="space-y-1.5">
+              <p id="ap-repeat" className="text-sm font-medium">Repetir também em</p>
+              <div className="flex flex-wrap gap-2">
+                {REPEAT_OPTIONS.map((d) => (
+                  <Button key={d} type="button" size="sm" className="min-h-10" variant={form.repeat.includes(d) ? "default" : "outline"} aria-pressed={form.repeat.includes(d)} onClick={() => set("repeat", form.repeat.includes(d) ? form.repeat.filter((x) => x !== d) : [...form.repeat, d])}>{d} dias</Button>
+                ))}
+              </div>
+              {repeatText ? <p role="status" className="text-xs text-muted-foreground">{repeatText}</p> : null}
+            </div>
+          )}
 
           {isEdit && existing ? (
             <div className="min-w-0 space-y-3">

@@ -407,7 +407,14 @@ export interface Appointment {
   situation_by?: string | null;
   notice_accepted_at?: string | null;
   notice_accepted_text?: string | null;
+  // Quadro #3428 (C17): valor combinado, pagamento e repetição. O pagamento é só controle da agenda; não lança no Financeiro.
+  price_cents?: number | null;
+  payment_method?: PaymentMethod | null;
+  payment_status?: PaymentStatus | null;
+  series_id?: string | null;
 }
+export type PaymentMethod = "pix" | "cartao" | "dinheiro" | "transferencia" | "convenio" | "outro";
+export type PaymentStatus = "pendente" | "pago" | "isento";
 
 // Compromisso com nomes resolvidos (paciente/profissional) para a lista da agenda.
 export interface AppointmentView extends Appointment {

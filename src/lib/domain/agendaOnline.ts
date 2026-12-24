@@ -5,7 +5,7 @@ export interface AgendaSettings {
 }
 export const DEFAULT_SETTINGS: AgendaSettings = { self_booking_enabled: false, confirm_mode: "recepcao", min_notice_hours: 12, max_window_days: 60, cancel_notice_hours: 24, reminder_enabled: false, reminder_hours: 24, slot_step_min: 30 };
 export interface AgendaAccess { can_manage: boolean; is_admin: boolean; professional_id: string | null; can_config_own: boolean; /** Relatórios da agenda (E6): Admin, Gestor, Financeiro e Recepção — quem recebe o aviso do servidor */ can_report?: boolean }
-export interface AgendaService { id: string; name: string; category: string; duration_min: number | null; online_enabled: boolean; professional_ids: string[] }
+export interface AgendaService { id: string; name: string; category: string; duration_min: number | null; online_enabled: boolean; professional_ids: string[]; default_price_cents?: number; unit_prices?: Record<string, number> }
 export interface AgendaPro { id: string; name: string; is_self: boolean; can_config: boolean }
 export interface AgendaBand { id?: string; weekday: number; start_time: string; end_time: string; unit_id?: string | null }
 export type BlockKind = "ferias" | "folga" | "intervalo" | "feriado" | "outro";

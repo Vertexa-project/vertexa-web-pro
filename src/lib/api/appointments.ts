@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
-import type { Appointment, AppointmentSituation, AppointmentType, AppointmentView } from "@/types/db";
+import { addDaysSameTime } from "@/lib/domain/appointmentBooking";
+import type { Appointment, AppointmentSituation, AppointmentType, AppointmentView, PaymentMethod, PaymentStatus } from "@/types/db";
 
 // Linha de appointments com paciente/profissional embutidos (joins PostgREST) p/ resolver nomes.
 interface RawAppointmentRow extends Appointment {
@@ -53,6 +54,13 @@ export interface AppointmentInput {
   situation?: AppointmentSituation;
   /** Local da consulta (unidade da clínica). */
   unitId?: string | null;
+  /** Serviço, valor e pagamento (Quadro #3428, C17). Ausente = não mexe: arrastar no calendário não apaga o que já estava. */
+  serviceId?: string | null;
+  priceCents?: number | null;
+  paymentMethod?: PaymentMethod | null;
+  paymentStatus?: PaymentStatus | null;
+  /** Só ao criar: cria também a mesma consulta daqui a N dias. */
+  repeatDays?: number[];
 }
 
 function toRow(input: AppointmentInput) {
@@ -66,6 +74,10 @@ function toRow(input: AppointmentInput) {
     notes: input.notes?.trim() || null,
     type: input.type,
     unit_id: input.unitId ?? null,
+    ...(input.serviceId !== undefined ? { service_id: input.serviceId } : {}),
+    ...(input.priceCents !== undefined ? { price_cents: input.priceCents } : {}),
+    ...(input.paymentMethod !== undefined ? { payment_method: input.paymentMethod } : {}),
+    ...(input.paymentStatus !== undefined ? { payment_status: input.paymentStatus } : {}),
   };
 }
 
@@ -83,12 +95,26 @@ function toInsertRow(input: AppointmentInput) {
   return { ...toRow(input), situation: input.situation ?? "agendada" };
 }
 
+/** A consulta e as repetições, na mesma gravação: ou entram todas ou nenhuma. */
+export function toInsertRows(input: AppointmentInput, newId: () => string = () => crypto.randomUUID()) {
+  const first = toInsertRow(input);
+  const days = [...new Set(input.repeatDays ?? [])].sort((a, b) => a - b);
+  if (days.length === 0) return [first];
+  const series_id = newId();
+  const later = days.map((d) => ({
+    ...first, series_id, starts_at: addDaysSameTime(input.startsAt, d), ends_at: input.endsAt ? addDaysSameTime(input.endsAt, d) : null, situation: "agendada" as const,
+    // pago é só a primeira: as seguintes ainda serão cobradas
+    ...(input.paymentStatus === "pago" ? { payment_status: "pendente" as const } : {}),
+  }));
+  return [{ ...first, series_id }, ...later];
+}
+
 export async function createAppointment(input: AppointmentInput): Promise<Appointment> {
   if (!input.clinicId) throw new Error("Sem clínica para vincular o compromisso.");
   if (!input.title.trim()) throw new Error("Dê um título ao compromisso.");
-  const { data, error } = await supabase.from("appointments").insert(toInsertRow(input)).select("*").single();
+  const { data, error } = await supabase.from("appointments").insert(toInsertRows(input)).select("*").order("starts_at", { ascending: true });
   if (error) throw error;
-  return data as Appointment;
+  return (data as Appointment[])[0];
 }
 
 export async function updateAppointment(id: string, input: AppointmentInput): Promise<Appointment> {
