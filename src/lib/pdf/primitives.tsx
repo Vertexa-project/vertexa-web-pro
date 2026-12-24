@@ -446,6 +446,8 @@ export interface Column {
   label: string;
   flex?: number; // largura relativa (default 1)
   align?: "left" | "right" | "center";
+  /** Largura fixa (ex.: "20%"). Em tabela longa evita medir cada texto mais de uma vez. */
+  width?: string;
   /** Valor em fonte mono (números e datas). Mais largo que o texto normal: use em colunas folgadas. */
   mono?: boolean;
 }
@@ -454,12 +456,13 @@ const cellText = (v: string | number): string => String(v).replace(/^-(?=R\$|\d)
 const alignOf = (a?: Column["align"]) => (a === "right" ? "right" : a === "center" ? "center" : "left");
 const itemsOf = (a?: Column["align"]) => (a === "right" ? "flex-end" : a === "center" ? "center" : "flex-start");
 
+const colSize = (c: Column) => (c.width ? { width: c.width } : { flex: c.flex ?? 1 });
 export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record<string, ReactNode>> }) {
   return (
     <View>
       <View style={[s.thRow, { borderBottomColor: TOKENS.line }]} wrap={false}>
         {columns.map((c) => (
-          <View key={c.key} style={{ flex: c.flex ?? 1, paddingVertical: 7, paddingHorizontal: 6 }}>
+          <View key={c.key} style={{ ...colSize(c), paddingVertical: 7, paddingHorizontal: 6 }}>
             <Text style={[s.th, { textAlign: alignOf(c.align) }]}>{c.label}</Text>
           </View>
         ))}
@@ -472,7 +475,7 @@ export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record
               const content = row[c.key];
               const text = typeof content === "string" || typeof content === "number";
               return (
-                <View key={c.key} style={{ flex: c.flex ?? 1, alignItems: itemsOf(c.align), paddingVertical: 5, paddingHorizontal: 6 }}>
+                <View key={c.key} style={{ ...colSize(c), alignItems: itemsOf(c.align), paddingVertical: 5, paddingHorizontal: 6 }}>
                   {text ? (
                     isBlank(content) ? null : (
                       <Text style={[s.td, { textAlign: alignOf(c.align), color: muted ? TOKENS.faint : TOKENS.inverse }, c.mono ? { fontFamily: FONT.mono, fontSize: 8 } : {}]}>{cellText(content)}</Text>

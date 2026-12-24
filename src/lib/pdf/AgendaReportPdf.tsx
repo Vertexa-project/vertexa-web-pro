@@ -91,7 +91,8 @@ export function agendaListPdf(list: ReportList): { columns: Column[]; rows: Arra
       status: `${get["Status"]}\n${get["Origem"]}`,
     };
   });
-  return { columns, rows };
+  const flex = columns.reduce((n, c) => n + (c.flex ?? 1), 0);
+  return { columns: columns.map((c) => ({ ...c, width: `${(((c.flex ?? 1) / flex) * 100).toFixed(3)}%` })), rows };
 }
 
 export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, list }: AgendaReportPdfProps) {

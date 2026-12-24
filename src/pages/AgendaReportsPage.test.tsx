@@ -21,7 +21,7 @@ vi.mock("@/hooks/useAgendaReports", () => ({
 vi.mock("@/lib/api/agendaReports", () => ({ getAgendaReportList: (...a: unknown[]) => h.list(...a) }));
 vi.mock("@/components/agenda/reports/ReportTools", () => ({ ReportTools: () => null }));
 vi.mock("@/lib/domain/tableExport", async (orig) => ({ ...(await orig<typeof import("@/lib/domain/tableExport")>()), downloadBlob: (...a: unknown[]) => h.download(...a) }));
-vi.mock("@/lib/pdf/generateAgendaReportPdf", () => ({ buildAgendaReportPdf: (...a: unknown[]) => h.pdf(...a) }));
+vi.mock("@/lib/pdf/generateAgendaReportPdf", () => ({ warmAgendaReportPdf: () => Promise.resolve(), buildAgendaReportPdf: (...a: unknown[]) => h.pdf(...a) }));
 import { AgendaReportsPage } from "./AgendaReportsPage";
 
 const sum = (values: boolean, total = 10): ReportSummary => ({

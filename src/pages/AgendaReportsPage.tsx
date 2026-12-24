@@ -1,6 +1,6 @@
 // Agenda › Relatórios (Quadro #2570 · E6 e #3428 · C22): consultas e estatísticas por período, local e profissional, com download e ferramentas do administrador.
 // Os números vêm prontos de uma RPC (ag_report_summary); a Recepção recebe só as contagens (o servidor devolve os valores como null).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BarChart3, CalendarCheck, CalendarX2, CheckCircle2, CircleHelp, Clock, Download, Gift, Loader2, MessageSquare, Percent, Repeat, ShieldAlert, Undo2, UserX, Users, Wallet, type LucideIcon } from "lucide-react";
 
@@ -56,6 +56,13 @@ export function AgendaReportsPage() {
   const rangeProblem = emptyCustom ? "Informe as duas datas do período." : rangeError(filters.from, filters.to);
   const report = useAgendaReport(allowed && !emptyCustom ? clinicId : null, filters);
   const [busy, setBusy] = useState<Kind | null>(null);
+  // Números na tela: prepara o gerador do PDF com a página parada, para o clique não esperar por ele.
+  const ready = Boolean(report.data);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => { void import("@/lib/pdf/generateAgendaReportPdf").then((m) => m.warmAgendaReportPdf()).catch(() => undefined); }, 600);
+    return () => window.clearTimeout(id);
+  }, [ready]);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const unitName = locations.find((l) => l.id === unitId)?.name ?? "Todos os locais";
@@ -68,8 +75,7 @@ export function AgendaReportsPage() {
     try {
       const base = reportFileName(filters.from, filters.to);
       if (kind === "pdf") {
-        const list = await getAgendaReportList(clinicId, filters);
-        const { buildAgendaReportPdf } = await import("@/lib/pdf/generateAgendaReportPdf");
+        const [list, { buildAgendaReportPdf }] = await Promise.all([getAgendaReportList(clinicId, filters), import("@/lib/pdf/generateAgendaReportPdf")]);
         downloadBlob(await buildAgendaReportPdf({ summary: s, unitName, professionalName: proName, list }), `${base}.pdf`, "application/pdf");
         if (list.truncated) setExportError("A lista foi cortada em 20.000 consultas. Escolha um período menor para ter todas.");
       } else {
