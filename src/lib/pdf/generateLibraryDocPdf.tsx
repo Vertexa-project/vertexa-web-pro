@@ -6,6 +6,7 @@ import { docCode } from "./dataRules";
 import { registerReportFonts } from "./fonts";
 import { loadContext } from "./generatePlanPdf";
 import { LibraryDocPdf, type LibraryPage } from "./LibraryDocPdf";
+import { warmPdf } from "./warmPdf";
 
 export const MAX_LIBRARY_PAGES = 60;
 /** Abre o arquivo e conta as páginas; PDF com senha ou quebrado lança erro. */
@@ -33,25 +34,28 @@ async function renderPages(file: Blob): Promise<LibraryPage[]> {
   void doc.destroy();
   return out;
 }
-// Páginas do último documento escolhido: a tela as prepara na escolha, e o envio não espera por elas.
-let ready: { path: string; pages: Promise<LibraryPage[]> } | null = null;
-function pagesOf(d: Pick<LibraryDoc, "file_path">): Promise<LibraryPage[]> {
-  if (ready?.path === d.file_path) return ready.pages;
-  const entry = { path: d.file_path, pages: downloadLibraryDoc(d.file_path).then(renderPages) };
-  ready = entry;
-  // falhou: a próxima tentativa baixa de novo
-  entry.pages.catch(() => { if (ready === entry) ready = null; });
-  return entry.pages;
-}
-export function warmLibraryDoc(d: Pick<LibraryDoc, "file_path">): void {
+async function render(d: LibraryDoc, profile: BookletProfile | null): Promise<Blob> {
   registerReportFonts();
-  void pagesOf(d).catch(() => undefined);
-}
-export async function buildLibraryDocPdf(d: LibraryDoc, profile: BookletProfile | null): Promise<Blob> {
-  registerReportFonts();
-  const [ctx, pages] = await Promise.all([loadContext({ patientName: "", professionalName: profile?.professional ?? null }), pagesOf(d)]);
+  const [ctx, pages] = await Promise.all([loadContext({ patientName: "", professionalName: profile?.professional ?? null }), downloadLibraryDoc(d.file_path).then(renderPages)]);
   return pdf(
     <LibraryDocPdf title={d.title} typeLabel={LIBRARY_CATEGORY[d.category]} clinicName={ctx.clinicName} brand={ctx.brand} profile={profile} pages={pages}
       code={docCode(`biblioteca|${d.id}`)} emittedAt={new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} />,
   ).toBlob();
+}
+
+// Só o último documento escolhido fica pronto: a tela o monta na escolha, e o clique de envio não espera.
+let last: { key: string; blob: Promise<Blob> } | null = null;
+export function buildLibraryDocPdf(d: LibraryDoc, profile: BookletProfile | null): Promise<Blob> {
+  const key = JSON.stringify([d.id, d.title, d.category, d.file_path, profile, new Date().toDateString()]);
+  if (last?.key === key) return last.blob;
+  const entry = { key, blob: render(d, profile) };
+  last = entry;
+  // falhou: a próxima tentativa monta de novo
+  entry.blob.catch(() => { if (last === entry) last = null; });
+  return entry.blob;
+}
+/** Janela aberta: carrega o leitor e o gerador de PDF antes da escolha. */
+export function warmLibraryPdf(): void {
+  void preloadPdfRenderer().catch(() => undefined);
+  void warmPdf();
 }

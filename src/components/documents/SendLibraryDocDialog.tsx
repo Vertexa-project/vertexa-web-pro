@@ -1,5 +1,5 @@
 // Ficha › Documentos: enviar ao paciente um documento da biblioteca, com a marca da clínica (#3428 C25). App, WhatsApp, e-mail ou impressão.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Library, Mail, MessageCircle, Smartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -24,6 +24,11 @@ export function SendLibraryDocDialog({ patientId, patientName, clinicId, profess
   const [busy, setBusy] = useState<Way | null>(null);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
   const doc = docs.data?.find((d) => d.id === id);
+  const booklet = profile.data ?? null;
+  const profileReady = profile.isSuccess;
+  useEffect(() => { if (open) void import("@/lib/pdf/generateLibraryDocPdf").then((m) => m.warmLibraryPdf()).catch(() => undefined); }, [open]);
+  // escolheu: já monta o arquivo, para o envio não esperar por isso
+  useEffect(() => { if (doc && profileReady) void import("@/lib/pdf/generateLibraryDocPdf").then((m) => m.buildLibraryDocPdf(doc, booklet)).catch(() => undefined); }, [doc, booklet, profileReady]);
   const first = patientName.trim().split(/\s+/)[0];
 
   async function go(way: Way) {
@@ -31,7 +36,7 @@ export function SendLibraryDocDialog({ patientId, patientName, clinicId, profess
     setBusy(way); setMsg(null);
     try {
       const { buildLibraryDocPdf } = await import("@/lib/pdf/generateLibraryDocPdf");
-      const blob = await buildLibraryDocPdf(doc, profile.data ?? null);
+      const blob = await buildLibraryDocPdf(doc, booklet);
       const fileName = `${doc.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "documento"}.pdf`;
       if (way === "app") {
         try {
@@ -56,7 +61,7 @@ export function SendLibraryDocDialog({ patientId, patientName, clinicId, profess
         <DialogBody className="space-y-4 pb-6">
           {docs.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar a biblioteca.</p> : docs.data?.length === 0 ? <p className="text-sm text-muted-foreground">A biblioteca está vazia. <Link className="underline" to="/configuracoes/cartilhas">Subir documentos</Link></p> : (
             <div className="space-y-1.5"><Label htmlFor="lib-doc">Documento</Label>
-              <Select value={id} onValueChange={(v) => { setId(v); setMsg(null); const d = docs.data?.find((x) => x.id === v); if (d) void import("@/lib/pdf/generateLibraryDocPdf").then((m) => m.warmLibraryDoc(d)).catch(() => undefined); }}><SelectTrigger id="lib-doc" className="w-full" disabled={!docs.data}><SelectValue placeholder={docs.data ? "Escolha" : "Carregando…"} /></SelectTrigger><SelectContent>{(docs.data ?? []).map((d) => <SelectItem key={d.id} value={d.id}>{d.title} · {LIBRARY_CATEGORY[d.category]}</SelectItem>)}</SelectContent></Select></div>
+              <Select value={id} onValueChange={(v) => { setId(v); setMsg(null); }}><SelectTrigger id="lib-doc" className="w-full" disabled={!docs.data}><SelectValue placeholder={docs.data ? "Escolha" : "Carregando…"} /></SelectTrigger><SelectContent>{(docs.data ?? []).map((d) => <SelectItem key={d.id} value={d.id}>{d.title} · {LIBRARY_CATEGORY[d.category]}</SelectItem>)}</SelectContent></Select></div>
           )}
           <div className="grid gap-2 sm:grid-cols-2">
             {WAYS.map(([w, label, Icon]) => <Button key={w} type="button" variant={w === "app" ? "default" : "outline"} disabled={!doc || busy !== null || !profile.isSuccess} onClick={() => void go(w)}><Icon aria-hidden /> {busy === w ? "Montando…" : label}</Button>)}
