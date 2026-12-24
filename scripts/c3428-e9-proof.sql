@@ -195,6 +195,11 @@ select ok((followup_send_now(pid(30), null, 'Olá, {nome}! Vamos marcar? {link}'
 select ok((select status = 'pending' and body like 'Olá, Paciente! Vamos marcar?%/avisos/%' from communication_log where patient_id = pid(30)), 'e-mail na fila com a saída de um toque');
 select ok(err(format('select followup_send_now(%L, null, %L)', pid(30), 'Seu resultado: 10 mg')) like '%CLINICAL_TERM%', 'termo clínico é recusado');
 select ok(err(format('select followup_save_draft(%L, ''r0'', ''a'', %L)', pid(30), '{senha}')) like '%INVALID_VARIABLE%' and err(format('select followup_save_draft(%L, ''r0'', ''a'', %L)', pid(30), 'veja http://x.co')) like '%LINK_NOT_ALLOWED%', 'variável e link fora da lista são recusados');
+-- a caixa mostra o link pronto: editar uma palavra e salvar ou enviar tem de funcionar
+select ok(err(format('select followup_save_draft(%L, ''r0'', ''a'', %L)', pid(30), 'Oi! ' || (followup_rules_detail(pid(30)) -> 'next' ->> 'body'))) = 'sem erro', 'editar o texto mostrado e salvar');
+select ok((select draft_body like 'Oi! %{link}%' and draft_body not like '%https:%' from patient_followup_state where patient_id = pid(30)), 'rascunho guarda {link}, não o endereço');
+select ok(err(format('select private.followup_check_text(private.followup_relink(%L, %L))', pid(30), 'veja https://outro.site/x')) like '%LINK_NOT_ALLOWED%', 'endereço de fora segue recusado');
+select ok(not exists (select 1 from private.followup_defaults() d where d.body ~* '\m(hoje|ontem|amanhã)\M'), 'texto padrão não afirma dia');
 select asp(:rec);
 select ok(err(format('select followup_save_draft(%L, ''r0'', ''a'', ''b'')', pid(30))) like '42501%', 'recepção não escreve texto');
 select followup_send_now(pid(30), 'Assunto livre', 'texto livre da recepção');
