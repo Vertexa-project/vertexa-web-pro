@@ -60,7 +60,17 @@ function excelSerialToIso(serial: number): string | null {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-export function readXlsx(buf: Uint8Array): string[][] {
+function excelSerialToText(serial: number): string | null {
+  if (!Number.isFinite(serial) || serial < 0 || serial > 2958465) return null;
+  const minutes = Math.round((serial - Math.floor(serial)) * 1440) % 1440;
+  const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  if (serial < 1) return time;
+  const day = excelSerialToIso(Math.floor(serial));
+  return day && minutes ? `${day} ${time}` : day;
+}
+
+/** `keepTime`: célula de data com hora sai como "AAAA-MM-DD HH:MM" e célula só de hora como "HH:MM" (importação de consultas). */
+export function readXlsx(buf: Uint8Array, opts: { keepTime?: boolean } = {}): string[][] {
   let total = 0;
   let files: Record<string, Uint8Array>;
   try {
@@ -128,7 +138,7 @@ export function readXlsx(buf: Uint8Array): string[][] {
       else if (v !== "") {
         const num = Number(v);
         const style = Number(c.getAttribute("s") ?? 0);
-        value = dateStyle.has(style) ? (excelSerialToIso(num) ?? v) : v;
+        value = !dateStyle.has(style) ? v : opts.keepTime ? (excelSerialToText(num) ?? v) : (excelSerialToIso(num) ?? v);
       }
       while (cells.length < idx) cells.push("");
       cells[idx] = value;
