@@ -34,7 +34,7 @@ describe("Material de divulgação", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("conselho e o número");
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
     set("Registro", "CRM-AM 0000"); set("Profissional responsável", ""); // só o registro (D325)
-    expect(screen.getByRole("alert")).toHaveTextContent("só o nome do profissional");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva o nome do profissional");
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
     set("Profissional responsável", "CRM 12345"); // registro no campo do nome
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();

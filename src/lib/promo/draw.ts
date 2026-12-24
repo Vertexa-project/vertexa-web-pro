@@ -50,17 +50,20 @@ export function drawPromo(canvas: HTMLCanvasElement, f: PromoFormat, p: PromoCon
   const proLine = p.proLine.replace(/ (?=\d)/g, "\u00a0");
   const ink = inkOn(p.color), dark = "#1A1A1A", soft = "#4B4B4B";
 
-  if (f === "cartao" || f === "tv") { // deitado: texto à esquerda, código à direita
-    const pad = h * 0.08, qr = h - pad * 2, x = pad * 1.2, max = w - qr - pad * 3.4;
-    c.fillStyle = p.color; c.fillRect(0, 0, pad * 0.45, h);
-    let y = pad * 1.1;
-    y += logo(c, p, x, y, max, h * 0.2, "left", dark) + h * 0.07;
-    y += text(c, p.title, x, y, { size: h * 0.115, weight: 700, max, lines: 2, align: "left", color: dark }) + h * 0.025;
-    const footY = h - pad - h * 0.085;
-    text(c, p.body, x, y, { size: h * 0.055, weight: 400, max, lines: 4, maxH: footY - y - h * 0.02, align: "left", color: soft });
+  if (f === "cartao" || f === "tv") { // deitado: texto à esquerda, código à direita, rodapé na largura toda
+    const pad = h * 0.08, x = pad * 1.2;
+    // numa coluna estreita ao lado do código, o registro saía com 2 pt no cartão impresso
     const foot = p.logo ? [p.clinicName, proLine].filter(Boolean).join(" · ") : proLine;
-    text(c, foot, x, footY, { size: h * 0.036, weight: 500, max, lines: 2, align: "left", color: dark });
-    drawQr(c, p.link, w - qr - pad, pad, qr);
+    const footO: TextOpts = { size: h * (f === "tv" ? 0.04 : 0.038), weight: 500, max: w - x - pad, lines: 3, align: "left", color: dark };
+    const footY = h - pad * 0.7 - text(c, foot, x, 0, footO, true), bottom = footY - h * 0.035;
+    const qr = Math.min(h * 0.7, bottom - pad * 0.8), max = w - x - qr - pad * 1.7;
+    c.fillStyle = p.color; c.fillRect(0, 0, pad * 0.45, h);
+    let y = pad;
+    y += logo(c, p, x, y, max, h * 0.17, "left", dark) + h * 0.05;
+    y += text(c, p.title, x, y, { size: h * 0.115, weight: 700, max, lines: p.title.trim().length > 28 ? 3 : 2, align: "left", color: dark }) + h * 0.025;
+    text(c, p.body, x, y, { size: h * 0.055, weight: 400, max, lines: 5, maxH: bottom - y, align: "left", color: soft });
+    drawQr(c, p.link, w - qr - pad, pad * 0.8, qr);
+    text(c, foot, x, footY, footO);
     return;
   }
   // em pé e quadrado: logo, chamada na cor da clínica, código e rodapé

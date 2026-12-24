@@ -147,7 +147,7 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
               <div className="space-y-1.5">
                 <Label htmlFor="promo-pro">Profissional responsável</Label>
                 <Input id="promo-pro" maxLength={80} placeholder="Nome de quem responde pelo material" aria-invalid={badName} value={proName} onChange={(e) => setName(e.target.value)} />
-                {badName ? <p role="alert" className="text-xs font-medium text-destructive">Escreva só o nome do profissional, sem número, para baixar. O registro vai no campo de baixo.</p> : null}
+                {badName ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o nome do profissional, sem número nem sigla (CRM, RQE), para baixar. O registro vai no campo de baixo.</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="promo-registry">Registro</Label>
