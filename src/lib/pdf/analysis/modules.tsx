@@ -2,6 +2,8 @@
 import { View } from "@react-pdf/renderer";
 
 import { NO_RECORD } from "@/lib/domain/analysis/delta";
+import { brDate } from "@/lib/domain/analysis/next";
+import { Text } from "../pdfText";
 import type { Module, VersionProps } from "./AnalysisReport";
 import { Block, List, Metrics, MuscleMap, Photos, Rings, Rows, Small, Steps, Trained } from "./blocks";
 
@@ -56,6 +58,8 @@ export function schedule({ model }: VersionProps): Module {
             <Rows max={6} columns={[{ key: "date", label: "Data" }, { key: "name", label: "Medicação", flex: 3 }, { key: "status", label: "Situação" }]} rows={applications.slice(-6)} />
           </Block>
         ) : null}
+        {returnOn ? <Block title="Retorno marcado"><Text style={{ fontSize: 8.6 }}>{brDate(returnOn)}</Text></Block> : null}
+        {list.length && applications.length ? null : <Small>{`${[list.length ? "" : "Cronograma", applications.length ? "" : "Aplicações"].filter(Boolean).join(" e ")}: ${NO_RECORD}.`}</Small>}
       </View>
     ),
   };

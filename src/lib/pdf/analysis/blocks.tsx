@@ -180,7 +180,7 @@ export function Steps({ steps }: { steps: Step[] }) {
 }
 
 /** Barras por semana; o traço é o previsto da ficha. */
-export function WeekBars({ weeks, planned }: { weeks: Array<{ label: string; done: number }>; planned: number | null }) {
+export function WeekBars({ weeks, planned, since }: { weeks: Array<{ label: string; done: number }>; planned: number | null; since: string | null }) {
   const brand = useBrand();
   const top = Math.max(1, planned ?? 0, ...weeks.map((w) => w.done));
   const H = 42;
@@ -199,7 +199,7 @@ export function WeekBars({ weeks, planned }: { weeks: Array<{ label: string; don
       <View style={{ flexDirection: "row" }}>
         {weeks.map((w, i) => <Text key={w.label} style={{ ...small, flex: 1, fontSize: 5.6, textAlign: "center" }}>{i % step === 0 ? w.label : ""}</Text>)}
       </View>
-      {planned ? <Small>{`Traço preto: previsto na ficha, ${planned.toLocaleString("pt-BR")} por semana.`}</Small> : null}
+      {planned ? <Small>{`Traço preto: previsto na ficha atual${since ? ` (desde ${since})` : ""}, ${planned.toLocaleString("pt-BR")} por semana.`}</Small> : null}
     </View>
   );
 }

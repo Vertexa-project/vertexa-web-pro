@@ -79,8 +79,8 @@ describe("alinhamento pela altura", () => {
 
 describe("variação e ausência de registro", () => {
   it("compara com o anterior e nunca transforma ausência em zero", () => {
-    expect(variation(80, 82.5, " kg")).toBe("−2,5 kg que no período anterior");
-    expect(variation(3, 1, "", 0)).toBe("+2 que no período anterior");
+    expect(variation(80, 82.5, " kg")).toBe("−2,5 kg em relação ao período anterior");
+    expect(variation(3, 1, "", 0)).toBe("+2 em relação ao período anterior");
     expect(variation(5, 5, "")).toBe("igual ao período anterior");
     expect(variation(5, null, "")).toBe(NO_PREVIOUS);
     expect(variation(null, 5, "")).toBeNull();
@@ -101,7 +101,7 @@ describe("corpo", () => {
     const input = analysisInput("90");
     const body = buildBody(input, noDates);
     expect(body.weight.value).toBe("78,9 kg");
-    expect(body.muscle).toMatchObject({ value: "26,6 kg", change: "+1,2 kg que no período anterior" });
+    expect(body.muscle).toMatchObject({ value: "26,6 kg", change: "+1,2 kg em relação ao período anterior" });
     input.assessments[0]!.method = "adipometro";
     expect(buildBody(input, noDates).fat.change).toBe("método diferente do período anterior");
   });
@@ -121,6 +121,22 @@ describe("treino e rotina", () => {
     expect(t.sessions.value).toBe("38 de 52");
     expect(t.weeks.reduce((a, w) => a + w.done, 0)).toBe(units);
     expect(buildRoutine(input).areas.map((a) => a.percent)).toEqual(input.adherence.current.map((r) => r.percentual));
+  });
+  it("ficha que começou no meio do período: treinos de antes aparecem e o previsto diz desde quando", () => {
+    const input = analysisInput("30");
+    const row = input.adherence.current.find((r) => r.area === "treino")!;
+    row.de = addDays(input.period.to, -6);
+    row.feito = 2;
+    row.previsto = 5;
+    input.done = [-20, -19, -3, -1].map((d) => ({ day: addDays(input.period.to, d), workoutId: "w" }));
+    const t = buildTraining(input);
+    const since = `${row.de.slice(8)}/${row.de.slice(5, 7)}`;
+    expect(t.sessions).toMatchObject({ value: "4", goal: `ficha atual, desde ${since}: 2 de 5` });
+    expect(t.weeks.reduce((a, w) => a + w.done, 0)).toBe(4);
+    expect(t.planSince).toBe(since);
+    const r = buildRoutine(input);
+    expect(r.areas.find((a) => a.area === "treino")!.detail).toContain(`conta desde ${since}`);
+    expect(r.squares[0]!.text).toBe(`2 de 5 treinos desde ${since}`);
   });
   it("sessão acima de 3 h fica fora da duração média", () => {
     const input = analysisInput("30");
@@ -146,6 +162,11 @@ describe("próximos passos e páginas", () => {
     expect(n.steps.map((s) => s.title)).toEqual(["Repetir bioimpedância", "Coletar exames", "Consulta de retorno"]);
     expect(n.steps[0]!.detail).toContain("pendente");
     expect(n.returnOn).toBe(addDays("2026-12-16", 24));
+  });
+  it("o mesmo exame em dois pedidos aparece uma vez", () => {
+    const input = analysisInput("90");
+    input.pendingExams = ["Hemograma", "Ultrassom", "Hemograma"];
+    expect(buildNext(input).pending.filter((p) => p.startsWith("Exame pedido"))).toEqual(["Exame pedido: Hemograma", "Exame pedido: Ultrassom"]);
   });
   it("página sem dado não existe e as linhas dela vão para a primeira", () => {
     const mod = (title: string, has: boolean) => ({ key: title, title, has });
