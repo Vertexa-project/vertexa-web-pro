@@ -24,3 +24,8 @@ export function endAfter(start: string, minutes: number | null | undefined): str
   const t = Number(m[1]) * 60 + Number(m[2]) + minutes;
   return t > 23 * 60 ? null : `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
+
+/** Título em branco: serviço (ou tipo) e o nome do paciente, para a agenda dizer quem é. */
+export function appointmentTitle(typed: string, service: string | undefined, typeLabel: string, patient: string): string {
+  return typed.trim() || (patient ? `${service ?? typeLabel} · ${patient}` : (service ?? ""));
+}

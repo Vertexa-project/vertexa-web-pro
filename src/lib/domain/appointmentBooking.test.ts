@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 import { toInsertRows, toUpdateRow, type AppointmentInput } from "@/lib/api/appointments";
-import { endAfter, servicePrice } from "./appointmentBooking";
+import { appointmentTitle, endAfter, servicePrice } from "./appointmentBooking";
 
 const base: AppointmentInput = { clinicId: "c", title: "Consulta", startsAt: "2027-01-10T12:00:00.000Z", endsAt: "2027-01-10T13:00:00.000Z", patientId: "p", professionalId: "pr", notes: null, type: "consulta", situation: "confirmada" };
 
@@ -28,5 +28,14 @@ describe("serviço, valor e repetição do compromisso", () => {
     const s = { id: "s", name: "Consulta", category: "consulta", duration_min: 50, online_enabled: false, professional_ids: [], default_price_cents: 30000, unit_prices: { u1: 45000 } };
     expect([servicePrice(s, "u1"), servicePrice(s, "u2"), servicePrice(s, null), servicePrice(null, null)]).toEqual([45000, 30000, 30000, null]);
     expect([endAfter("09:00", 50), endAfter("22:30", 50), endAfter("09:00", null)]).toEqual(["09:50", null, null]);
+  });
+});
+
+describe("título automático", () => {
+  it("diz quem é o paciente, com ou sem serviço, e respeita o digitado", () => {
+    expect(appointmentTitle("", "Retorno cardio", "Consulta", "Ana Lima")).toBe("Retorno cardio · Ana Lima");
+    expect(appointmentTitle(" ", undefined, "Consulta", "Ana Lima")).toBe("Consulta · Ana Lima");
+    expect(appointmentTitle("Avaliação", "Retorno cardio", "Consulta", "Ana Lima")).toBe("Avaliação");
+    expect(appointmentTitle("", undefined, "Consulta", "")).toBe("");
   });
 });

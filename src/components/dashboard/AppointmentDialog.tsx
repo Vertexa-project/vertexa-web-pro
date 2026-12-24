@@ -39,7 +39,7 @@ import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessage
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
 import { useAgendaServices } from "@/hooks/useAgendaOnline";
-import { addDaysSameTime, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REPEAT_OPTIONS, servicePrice } from "@/lib/domain/appointmentBooking";
+import { addDaysSameTime, appointmentTitle, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REPEAT_OPTIONS, servicePrice } from "@/lib/domain/appointmentBooking";
 import { centsToInput, parseBRL } from "@/lib/domain/finance";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
 import type { AppointmentSituation, AppointmentType, AppointmentView, PaymentMethod, PaymentStatus } from "@/types/db";
@@ -202,14 +202,14 @@ export function AppointmentDialog({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  /** Escolher o serviço preenche valor e término; o que a pessoa já digitou no valor fica. */
+  /** Escolher o serviço preenche valor e término; o que a pessoa já digitou no valor fica. O título sai ao salvar, com o nome do paciente. */
   function pickService(id: string) {
     const next = services.find((s) => s.id === id);
     setForm((f) => {
       const unit = f.unitId === NONE ? null : f.unitId;
       const before = centsToInput(servicePrice(services.find((s) => s.id === f.serviceId), unit));
       const untouched = f.price.trim() === "" || f.price === before;
-      return { ...f, serviceId: id, price: untouched ? centsToInput(servicePrice(next, unit)) : f.price, endTime: endAfter(f.startTime, next?.duration_min) ?? f.endTime, title: f.title.trim() || !next ? f.title : next.name };
+      return { ...f, serviceId: id, price: untouched ? centsToInput(servicePrice(next, unit)) : f.price, endTime: endAfter(f.startTime, next?.duration_min) ?? f.endTime };
     });
   }
   const unit = locations.find((l) => l.id === form.unitId);
@@ -238,8 +238,9 @@ export function AppointmentDialog({
   };
 
   function handleSubmit(allowDuplicate = false) {
-    const patientName = newPatient ? newPatient.name.trim() : (patients.find((p) => p.id === form.patientId)?.profile?.full_name ?? "");
-    const title = form.title.trim() || (patientName ? `${TYPE_META[form.type].label} · ${patientName}` : "");
+    const patientName = newPatient ? newPatient.name.trim() : (existing?.patient_name ?? patients.find((p) => p.id === form.patientId)?.profile?.full_name ?? "");
+    const serviceName = services.find((s) => s.id === form.serviceId)?.name;
+    const title = appointmentTitle(form.title, serviceName, TYPE_META[form.type].label, patientName);
     if (!title) {
       setError("Dê um título ao compromisso.");
       return;
@@ -355,7 +356,7 @@ export function AppointmentDialog({
               id="ap-title"
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
-              placeholder="Em branco: tipo e nome do paciente"
+              placeholder="Em branco: serviço ou tipo e o paciente"
               autoFocus
             />
           </div>
@@ -377,7 +378,7 @@ export function AppointmentDialog({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="ap-patient">Paciente</Label>
+              <Label htmlFor="ap-patient" className="block">Paciente</Label>
               {isEdit ? (
                 <p id="ap-patient" className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
                   {existing?.patient_name ?? (existing?.patient_id ? "Paciente" : "Sem paciente")}
