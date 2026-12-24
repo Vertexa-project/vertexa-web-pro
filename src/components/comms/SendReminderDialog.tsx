@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useCommSettings, usePatientContact, useSendCommunication } from "@/hooks/useCommunications";
 import {
-  BLOCK_TEXT, COMM_TOKENS, MAX_COMM_BODY, PENDING_COMM_TEMPLATE, channelOptions, defaultChannels, renderCommTemplate, resolveChannels, validateBody,
+  BLOCK_TEXT, COMM_TOKENS, DEFAULT_COMM_TEMPLATE, MAX_COMM_BODY, NO_DATE_COMM_TEMPLATE, PENDING_COMM_TEMPLATE, channelOptions, defaultChannels, renderCommTemplate, resolveChannels, validateBody,
   type CommChannel, type CommSource,
 } from "@/lib/domain/communication";
 
@@ -41,9 +41,12 @@ export function SendReminderDialog({ patientId, patientName, clinicId, source, r
 
   const clinical = settings.data?.clinical ?? false;
   const usesPendingText = source === "secretary" && settings.data?.custom_template !== true;
+  // Sem data não há compromisso a citar. Quem não é clínico manda o texto do servidor, então a prévia dele não muda.
+  const template = settings.data?.template?.trim() || DEFAULT_COMM_TEMPLATE;
+  const noDate = clinical && source === "manual" && !date && template.includes("{data}");
   const rendered = useMemo(
-    () => renderCommTemplate(usesPendingText ? PENDING_COMM_TEMPLATE : settings.data?.template, { name: patientName, dateIso: date || null, clinic: settings.data?.clinic_name }),
-    [settings.data, usesPendingText, patientName, date],
+    () => renderCommTemplate(usesPendingText ? PENDING_COMM_TEMPLATE : noDate ? NO_DATE_COMM_TEMPLATE : template, { name: patientName, dateIso: date || null, clinic: settings.data?.clinic_name }),
+    [settings.data, usesPendingText, noDate, template, patientName, date],
   );
   useEffect(() => { if (contact.data && channels === null) setChannels(defaultChannels(contact.data)); }, [contact.data, channels]);
   // O texto acompanha o modelo até o profissional mexer nele.
