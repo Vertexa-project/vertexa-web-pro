@@ -93,7 +93,7 @@ const PayoutRulesTab = lazy(() => import("@/pages/finance/payout/PayoutRulesTab"
 const PayoutSimulatorTab = lazy(() => import("@/pages/finance/payout/PayoutSimulatorTab").then((m) => ({ default: m.PayoutSimulatorTab })));
 const PatientPackagesTab = lazy(() => import("@/pages/finance/PatientPackagesTab").then((m) => ({ default: m.PatientPackagesTab })));
 const UnitsPage = lazy(() => import("@/pages/UnitsPage").then((m) => ({ default: m.UnitsPage })));
-const RetentionPage = lazy(() => import("@/pages/RetentionPage").then((m) => ({ default: m.RetentionPage })));
+const FollowupPage = lazy(() => import("@/pages/FollowupPage").then((m) => ({ default: m.FollowupPage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const BillingProfilePage = lazy(() =>
   import("@/pages/BillingProfilePage").then((m) => ({ default: m.BillingProfilePage })),
@@ -461,7 +461,8 @@ export const router = createBrowserRouter(
                 { path: "estoque/relatorios", element: <StockReportsTab /> },
               ],
             },
-            { path: "retencao", element: <RetentionPage /> },
+            { path: "acompanhamento", element: <FollowupPage /> },
+            { path: "retencao", element: <Navigate to="/acompanhamento" replace /> },
             { path: "configuracoes", element: <SettingsPage /> },
             { path: "configuracoes/faturamento", element: <BillingProfilePage /> },
             // Volta do checkout de cartão do Asaas (success | cancel | expired): mesma tela de faturamento.

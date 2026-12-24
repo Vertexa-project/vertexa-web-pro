@@ -36,7 +36,7 @@ export interface NavItem {
 // montadas em router.tsx — só saíram do menu (deep link não quebra).
 export const mainNav: NavItem[] = [
   { path: "/", label: "Hoje", icon: Home },
-  { path: "/pacientes", label: "Pacientes", icon: Users },
+  { path: "/pacientes", label: "Pacientes", icon: Users, alsoActiveOn: ["/acompanhamento", "/retencao"] },
   { path: "/agenda", label: "Agenda", icon: CalendarDays },
   { path: "/jornada", label: "Jornada", icon: KanbanSquare },
   { path: "/relacionamento", label: "Relacionamento", icon: MessageSquare, alsoActiveOn: ["/mensagens", "/campanhas"] },

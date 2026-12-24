@@ -14,7 +14,7 @@ describe("rotas: as novas existem e as antigas seguem montadas (deep link não q
   const all = paths(router.routes);
   it.each([
     "/", "/agenda", "/relacionamento", "/relacionamento/campanhas", "/mensagens", "/campanhas", "/gestao", "/financeiro", "/financeiro/vendas",
-    "/financeiro/repasse/fechamento", "/estoque", "/estoque/saldo", "/documentos", "/retencao", "/planos", "/pacientes/:id", "/configuracoes",
+    "/financeiro/repasse/fechamento", "/estoque", "/estoque/saldo", "/documentos", "/retencao", "/acompanhamento", "/planos", "/pacientes/:id", "/configuracoes",
   ])("%s", (p) => {
     expect(all).toContain(p);
   });
