@@ -9,6 +9,7 @@ import { registerMealShareAssets } from "./registerAssets";
 import { MealSharePdf } from "./MealSharePdf";
 import { SAMPLE_PLAN, SAMPLE_PLAN_FOODS } from "./sample";
 import { PAGE_PT } from "./tokens";
+import { inspectPdf } from "../preview/pdfInspect";
 
 const root = process.cwd();
 const asset = (f: string) => path.join(root, "src/lib/pdf/mealShare/assets", f);
@@ -61,6 +62,17 @@ describe("PDF do plano alimentar compartilhável", () => {
     expect(txt).toMatch(/Geist/);
     expect(txt).toContain("/Subtype /Image");
     expect(txt).not.toMatch(/https?:\/\//);
+  }, 60000);
+
+  it("sinal que o Geist não tem sai trocado, sem virar outra letra por cima do número; emoji continua (D306)", async () => {
+    const view = buildView(SAMPLE_PLAN, index);
+    const m = view.refeicoes[0];
+    const buf = await render({ view: { ...view, kcalDia: "≈ 1.712", refeicoes: [{ ...m, nome: "Fibras ≥ 25 g" }, ...view.refeicoes.slice(1)] } });
+    expect(buf.toString("latin1")).toContain("/Subtype /Image");
+    const text = (await inspectPdf(new Uint8Array(buf))).flatMap((p) => p.lines).join(" ");
+    expect(text).toMatch(/~ ?1\.712/);
+    expect(text).toContain("Fibras >= 25 g");
+    expect(text).not.toMatch(/H ?1\.712/);
   }, 60000);
 
   it("plano sem valores e sem refeição não quebra", async () => {

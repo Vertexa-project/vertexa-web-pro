@@ -194,7 +194,7 @@ export const workoutTextPrompt = () => [
 ].join("\n");
 
 const zone = (v: string | null): Pick<TextItem, "intensity" | "badZone"> =>
-  /^zona\s*(?![1-5]$)\d+$/i.test(v ?? "") ? { intensity: null, badZone: v!.replace(/^zona\s*/i, "Zona ") } : { intensity: v };
+  /^zona\s*(?![1-5]$)\d+$/i.test(v ?? "") ? { intensity: null, badZone: v!.replace(/^zona\s*/i, "Zona ") } : { intensity: v?.replace(/^zona\s*([1-5])$/i, "Zona $1") ?? null };
 
 const withSpokenZone = (z: Pick<TextItem, "intensity" | "badZone">, p: Partial<TextItem> | undefined): Pick<TextItem, "intensity" | "badZone"> =>
   z.intensity != null || z.badZone ? z : { intensity: p?.intensity ?? null, ...(p?.badZone ? { badZone: p.badZone } : {}) };

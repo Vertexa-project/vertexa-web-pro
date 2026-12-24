@@ -38,6 +38,11 @@ export function fontSafe(text: string): string {
   return out.replace(/ {2,}/g, " ").replace(/ ?\n ?/g, "\n");
 }
 
+const EMOJI_SEQUENCE = /(\p{Extended_Pictographic}(?:\ufe0f|\u200d\p{Extended_Pictographic}|[\u{1f3fb}-\u{1f3ff}])*)/u;
+/** fontSafe para o PDF que desenha emoji por imagem (plano alimentar): mantém só os que têm imagem. */
+export const fontSafeWithEmoji = (text: string, hasImage: (emoji: string) => boolean): string =>
+  text.split(EMOJI_SEQUENCE).map((part, i) => (i % 2 === 1 && hasImage(part) ? part : fontSafe(part))).join("");
+
 const noBreak = (word: string): string[] => [word];
 
 /** Só as strings diretas passam pelo filtro; Text aninhado (nosso Text) trata as suas. */

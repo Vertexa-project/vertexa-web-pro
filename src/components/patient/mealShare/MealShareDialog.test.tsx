@@ -390,4 +390,26 @@ describe("calorias salvas no plano (Quadro #3428, D268)", () => {
     fireEvent.change(within(meals[0]).getByLabelText("Horário"), { target: { value: "06:30" } });
     await waitFor(() => expect(kcal()).toBe("810"));
   });
+
+  it("rascunho salvo sem a origem das opções, já com a ordem trocada: calorias seguem a opção e resistem a nome e horário (D306)", async () => {
+    const m1 = { ...plan.meals[0], calories: 325, items: ["2 ovos"], options: [{ items: ["40 g de aveia em flocos"], calories: 330 }, { items: ["150 g de mamão"], calories: 310 }] };
+    const p = { ...plan, meals: [m1, plan.meals[1]] } as unknown as NutritionPlanFull;
+    renderIt(p);
+    fireEvent.click(within((await screen.findAllByTestId("share-meal"))[0]).getByRole("button", { name: "Subir opção B" }));
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
+    await waitFor(() => expect(h.saveDraft).toHaveBeenCalled());
+    const data = JSON.parse(JSON.stringify(h.saveDraft.mock.calls[0][0], (k, v) => (k === "origem" ? undefined : v)));
+    expect(JSON.stringify(data)).not.toContain("origem");
+    h.draft = { id: "d", data, updated_at: "2099-01-01T00:00:00Z", exported_at: null };
+    cleanup();
+    renderIt(p);
+    const meals = await screen.findAllByTestId("share-meal");
+    expect(screen.queryByTestId("share-old-draft")).toBeNull();
+    expect(kcal()).toBe("830"); // a opção de 330 está em primeiro
+    fireEvent.click(within(meals[0]).getByRole("button", { name: "Subir opção B" }));
+    await waitFor(() => expect(kcal()).toBe("825"));
+    fireEvent.change(within(meals[0]).getByLabelText("Nome da refeição"), { target: { value: "Desjejum" } });
+    fireEvent.change(within(meals[0]).getByLabelText("Horário"), { target: { value: "06:30" } });
+    await waitFor(() => expect(kcal()).toBe("825"));
+  });
 });

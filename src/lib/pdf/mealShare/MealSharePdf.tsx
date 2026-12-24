@@ -1,11 +1,18 @@
 // PDF 104 x 225 mm do plano alimentar compartilhável (Quadro #3181): capa, uma página por refeição e "Na sua rotina".
 // Fiel ao modelo do cliente (template/cardapio.html + style.css). Só desenha o ViewPlan já calculado; não calcula nada.
-import { Document, Image, Page, Path, Svg, Circle, Text, View } from "@react-pdf/renderer";
-import type { ReactElement, ReactNode } from "react";
+import { Document, Image, Page, Path, Svg, Circle, Text as PdfText, View, type TextProps } from "@react-pdf/renderer";
+import { Children, type ReactElement, type ReactNode } from "react";
 
+import { inTwemojiSet } from "@/lib/domain/mealShare/emojiSet";
+import { fontSafeWithEmoji } from "../pdfText";
 import { blockColor } from "@/lib/domain/mealShare/brandColor";
 import type { ViewItem, ViewMeal, ViewOption, ViewPlan } from "@/lib/domain/mealShare/view";
 import { C, FONT, PAGE_PT, RADIUS, px } from "./tokens";
+
+/** O Geist não tem todos os sinais ("≈" saía como um "H" por cima do número, D306): troca pelo equivalente e mantém os emojis. */
+function Text({ children, ...props }: Omit<TextProps, "children"> & { children?: ReactNode }): ReactElement {
+  return <PdfText {...props}>{Children.map(children, (c) => (typeof c === "string" ? fontSafeWithEmoji(c, inTwemojiSet) : c))}</PdfText>;
+}
 
 export interface MealSharePdfProps {
   view: ViewPlan;
