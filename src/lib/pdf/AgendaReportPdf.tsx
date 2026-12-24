@@ -19,7 +19,39 @@ const st = StyleSheet.create({
 });
 
 /** Acima disto a lista não entra no PDF (ele fica só com o resumo e diz onde ela está). */
-export const PDF_LIST_MAX = 600;
+export const PDF_LIST_MAX = 300;
+
+/** Linhas de texto que cabem numa página da lista e largura útil da folha, em pontos (com folga). */
+const PAGE_LINES = 56;
+const PAGE_WIDTH = 500;
+const CHAR_WIDTH = 4.7;
+
+/** Quantas linhas um texto ocupa numa coluna, quebrando só entre palavras. */
+function linesOf(text: string, width: number): number {
+  const max = Math.max(1, Math.floor(width / CHAR_WIDTH));
+  return text.split("\n").reduce((sum, part) => {
+    let lines = 1, used = 0;
+    for (const w of part.split(" ")) {
+      if (used > 0 && used + 1 + w.length > max) { lines += 1; used = w.length; } else used += (used > 0 ? 1 : 0) + w.length;
+    }
+    return sum + lines;
+  }, 0);
+}
+
+/** Reparte a lista em páginas pela altura estimada de cada linha. */
+export function listPages(columns: Column[], rows: Array<Record<string, string>>): Array<Array<Record<string, string>>> {
+  const flex = columns.reduce((n, c) => n + (c.flex ?? 1), 0);
+  const pages: Array<Array<Record<string, string>>> = [];
+  let left = 0;
+  for (const r of rows) {
+    // 1 linha a mais pelo respiro da célula
+    const need = 1 + Math.max(...columns.map((c) => linesOf(r[c.key] ?? "", (PAGE_WIDTH * (c.flex ?? 1)) / flex - 12)));
+    if (pages.length === 0 || need > left) { pages.push([]); left = PAGE_LINES; }
+    pages[pages.length - 1].push(r);
+    left -= need;
+  }
+  return pages;
+}
 
 /** Gráfico de barras deitadas: cada linha tem o nome e o número escritos. */
 function Bars({ title, rows }: { title: string; rows: Array<{ name: string; total: number }> }) {
@@ -80,17 +112,17 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, l
   ];
   const cards = indicators(s).map((i) => ({ label: i.label, value: i.value, sub: i.hint }));
   const serviceBars = s.by_service.map((r) => ({ name: r.name, total: r.total }));
+  const shell = { brand: ctx.brand, eyebrow: "Relatório da agenda", patientName: "Consultas do período", clinicName: ctx.clinicName, emittedAt: isoDateBRText(ctx.emittedIso), footerLabel: "Relatório da agenda" };
+  // A lista vai em páginas próprias, um bloco por página: numa página só, a paginação refaz a conta do que sobra a cada
+  // quebra e 200 linhas passavam de 5 s. De quebra, o cabeçalho das colunas se repete em todas.
+  const table = list && list.rows.length > 0 && list.rows.length <= PDF_LIST_MAX ? agendaListPdf(list) : null;
+  const pages = table ? listPages(table.columns, table.rows) : [];
   return (
     <Document title={`Relatório da agenda · ${periodText(s.from, s.to)}`} author={ctx.clinicName} subject="Relatório da agenda" creator="VERTEXA">
       <ReportShell
-        brand={ctx.brand}
-        eyebrow="Relatório da agenda"
-        patientName="Consultas do período"
+        {...shell}
         subtitle={`Período: ${periodText(s.from, s.to)}`}
         identity={[{ label: "Local", value: unitName }, { label: "Profissional", value: professionalName }, { label: "Clínica", value: ctx.clinicName }]}
-        clinicName={ctx.clinicName}
-        emittedAt={isoDateBRText(ctx.emittedIso)}
-        footerLabel="Relatório da agenda"
       >
         {Array.from({ length: Math.ceil(cards.length / 3) }, (_, n) => <KpiRow key={n} items={cards.slice(n * 3, n * 3 + 3)} />)}
         <Bars title="Consultas por serviço" rows={serviceBars} />
@@ -103,17 +135,16 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, l
         <DataTable columns={svcCols} rows={s.by_service.map((r) => ({ name: r.name, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
         <SectionTitle title={days.byMonth ? "Por mês" : "Por dia"} />
         <DataTable columns={dayCols} rows={days.rows.map((r) => ({ name: days.byMonth ? monthLabel(r.day) : `${dayLabel(r.day)} (${dateBRText(r.day)})`, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
-        {list ? (() => {
-          if (list.rows.length > PDF_LIST_MAX) return <Text style={st.note}>{`As ${list.rows.length.toLocaleString("pt-BR")} consultas, uma por linha, estão na planilha (Excel). Este PDF traz o resumo; para ter a lista nele, escolha um período com até ${PDF_LIST_MAX}.`}</Text>;
-          const l = agendaListPdf(list);
-          return (<>
-            <SectionTitle title={`Consultas do período (${l.rows.length})`} />
-            {l.rows.length ? <DataTable columns={l.columns} rows={l.rows} /> : <Text style={st.note}>Nenhuma consulta no período.</Text>}
-            {list.truncated ? <Text style={st.note}>A lista foi cortada em 20.000 consultas. Escolha um período menor para ter todas.</Text> : null}
-          </>);
-        })() : null}
+        {list && list.rows.length > PDF_LIST_MAX ? <Text style={st.note}>{`As ${list.rows.length.toLocaleString("pt-BR")} consultas, uma por linha, estão na planilha (Excel). Este PDF traz o resumo; para ter a lista nele, escolha um período com até ${PDF_LIST_MAX} consultas.`}</Text> : null}
+        {list && list.rows.length === 0 ? <Text style={st.note}>Nenhuma consulta no período.</Text> : null}
         {definitionsFor(v).map((d) => <Text key={d} style={st.note}>{d}</Text>)}
       </ReportShell>
+      {pages.map((rows, n) => (
+        <ReportShell key={n} {...shell} hero={false} identity={[]}>
+          <SectionTitle title={n === 0 ? `Consultas do período (${table?.rows.length ?? 0})` : "Consultas do período (continuação)"} />
+          <DataTable columns={table?.columns ?? []} rows={rows} />
+        </ReportShell>
+      ))}
     </Document>
   );
 }

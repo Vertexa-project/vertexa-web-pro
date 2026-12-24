@@ -21,6 +21,8 @@ export function RulesSection({ patientId, clinical }: { patientId: string; clini
   const save = useMutation({ mutationFn: (step: string) => saveDraft(patientId, step, edit?.subject ?? "", edit?.body ?? ""), onMutate: clear, onSuccess: () => done("Texto salvo para a próxima mensagem.") });
   const consent = useMutation({ mutationFn: (v: boolean) => registerConsent(patientId, v), onMutate: clear, onSuccess: () => done("Consentimento atualizado.") });
   const analyzed = useMutation({ mutationFn: examAnalyzed, onSuccess: () => done("Exame marcado como analisado.") });
+  // texto mudou: o aviso da tentativa anterior não vale mais
+  const change = (v: { subject: string; body: string }) => { setNotice(null); send.reset(); save.reset(); setEdit(v); };
 
   if (q.isLoading) return <LoadingState />;
   const d = q.data;
@@ -44,9 +46,9 @@ export function RulesSection({ patientId, clinical }: { patientId: string; clini
             {" "}{channelNote} {weekText}
           </p>
         </div>
-        <Field label="Assunto" htmlFor="fu-subject"><Input id="fu-subject" className="h-11" maxLength={120} readOnly={!clinical} value={text.subject} onChange={(e) => setEdit({ ...text, subject: e.target.value })} /></Field>
+        <Field label="Assunto" htmlFor="fu-subject"><Input id="fu-subject" className="h-11" maxLength={120} readOnly={!clinical} value={text.subject} onChange={(e) => change({ ...text, subject: e.target.value })} /></Field>
         <Field label="Mensagem" htmlFor="fu-body" hint={clinical ? "Sem dado de saúde no texto. O sistema barra os termos mais comuns; confira antes de enviar." : "A recepção envia o modelo da clínica, sem alterar o texto."}>
-          <Textarea id="fu-body" rows={4} maxLength={500} readOnly={!clinical} value={text.body} onChange={(e) => setEdit({ ...text, body: e.target.value })} />
+          <Textarea id="fu-body" rows={4} maxLength={500} readOnly={!clinical} value={text.body} onChange={(e) => change({ ...text, body: e.target.value })} />
         </Field>
         <div className="flex flex-wrap gap-2">
           <Button className="h-11" disabled={empty || send.isPending || d.channel === "sem_canal" || d.consent === false} onClick={() => send.mutate()}>Enviar agora</Button>

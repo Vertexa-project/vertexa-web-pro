@@ -31,7 +31,7 @@ export function HistoryImportCard({ clinicId, professionals, defaultProfessional
   async function run(job: () => Promise<string | null>) {
     setBusy(true); setError(null); setMessage(null);
     try { setMessage(await job()); }
-    catch (e) { setError(e instanceof ImportFileError ? e.message : "Não foi possível concluir agora. Nada foi gravado; tente de novo."); }
+    catch (e) { setError(e instanceof ImportFileError ? e.message : /BILLING_PATIENT_CAPACITY/.test(String((e as { message?: string } | null)?.message ?? "")) ? `O plano da clínica não comporta os ${preview?.counts.new_patients ?? ""} pacientes novos desta planilha. Nada foi gravado. Veja o limite em Configurações › Faturamento.` : "Não foi possível concluir agora. Nada foi gravado; tente de novo."); }
     finally { setBusy(false); }
   }
   const see = (name: string, data: HistoryFile, professional: string) => run(async () => {
