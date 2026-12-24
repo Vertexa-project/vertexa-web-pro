@@ -42,7 +42,7 @@ describe("Consulta pelo link da mensagem (C18)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Remarcar para/ }));
     expect(await screen.findByText(/A clínica vai confirmar o novo horário/)).toBeInTheDocument();
     expect(calls("pc_reschedule")[0][1]).toEqual({ p_token: "tok", p_starts_at: "2027-01-13T12:00:00Z" });
-    expect(await screen.findByText(/13 de janeiro, às 09:00/)).toBeInTheDocument();
+    expect(screen.getByText(/13 de janeiro, às 09:00/)).toBeInTheDocument(); // já com o novo horário quando o aviso aparece
   });
   it("horário ocupado no meio do caminho: avisa e busca os horários de novo", async () => {
     fail = "SLOT_UNAVAILABLE";

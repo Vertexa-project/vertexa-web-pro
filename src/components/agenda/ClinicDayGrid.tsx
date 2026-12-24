@@ -36,7 +36,7 @@ export function ClinicDayGrid({ day, onDay, items, professionals, selfId, classe
         <Button type="button" variant="outline" size="sm" className="min-h-10 min-w-10" aria-label="Próximo dia" onClick={() => onDay(addDays(day, 1))}><ChevronRight className="h-4 w-4" aria-hidden /></Button>
         <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => onDay(new Date())}>Hoje</Button>
         <input type="date" aria-label="Dia da agenda" className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={format(day, "yyyy-MM-dd")} onChange={(e) => e.target.value && onDay(parseISO(e.target.value))} />
-        <span className="text-sm font-medium capitalize">{format(day, "EEEE, d 'de' MMMM", { locale: ptBR })}</span>
+        <span className="inline-block text-sm font-medium first-letter:uppercase">{format(day, "EEEE, d 'de' MMMM", { locale: ptBR })}</span>
       </div>
       {columns.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum profissional que atende nesta clínica.</p> : (
         <div ref={scroll} className="h-[720px] overflow-auto rounded-md border" data-testid="clinica-inteira">

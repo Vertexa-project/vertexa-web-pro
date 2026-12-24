@@ -51,7 +51,7 @@ function Pix({ payment }: { payment: NonNullable<PublicAppointment["payment"]> }
   );
 }
 
-function Reschedule({ token, windowDays, onDone, onCancel }: { token: string; windowDays: number; onDone: (confirmed: boolean) => void; onCancel: () => void }) {
+function Reschedule({ token, windowDays, onDone, onCancel }: { token: string; windowDays: number; onDone: (confirmed: boolean) => Promise<void>; onCancel: () => void }) {
   const [win, setWin] = useState(0);
   const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
@@ -103,8 +103,9 @@ export function PublicAppointmentPage() {
   const page = useQuery({ queryKey: key, queryFn: () => getAppointmentByLink(token), retry: 1, staleTime: 15_000 });
   const [moving, setMoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // O aviso só aparece com os dados novos na tela, nunca ao lado do horário antigo.
   const refresh = () => qc.invalidateQueries({ queryKey: key });
-  const confirm = useMutation({ mutationFn: () => confirmByLink(token), onSuccess: () => { setNotice("Presença confirmada. Até lá!"); void refresh(); }, onError: () => void refresh() });
+  const confirm = useMutation({ mutationFn: () => confirmByLink(token), onSuccess: async () => { await refresh(); setNotice("Presença confirmada. Até lá!"); }, onError: () => void refresh() });
   const request = useMutation({ mutationFn: () => requestRescheduleByLink(token), onSuccess: () => { setNotice(null); void refresh(); }, onError: () => void refresh() });
   const a = page.data;
   useEffect(() => { document.title = a?.clinic_name ? `Sua consulta · ${a.clinic_name}` : "Sua consulta"; }, [a?.clinic_name]);
@@ -138,7 +139,7 @@ export function PublicAppointmentPage() {
             </div>
           ) : (
             <Reschedule token={token} windowDays={a.max_window_days ?? 60} onCancel={() => setMoving(false)}
-              onDone={(ok) => { setMoving(false); setNotice(ok ? "Consulta remarcada." : "Consulta remarcada. A clínica vai confirmar o novo horário."); void refresh(); }} />
+              onDone={async (ok) => { await refresh(); setMoving(false); setNotice(ok ? "Consulta remarcada." : "Consulta remarcada. A clínica vai confirmar o novo horário."); }} />
           )}
         </CardContent>
       </Card>
