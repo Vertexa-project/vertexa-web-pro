@@ -35,6 +35,12 @@ function useLogo(url: string | null | undefined): { logo: Loaded | null; ready: 
   return url ? { logo: state?.url === url ? state.logo : null, ready: state?.url === url } : { logo: null, ready: true };
 }
 
+/** O campo para de aceitar letra no limite: sem aviso, parece que o material cortou o texto. */
+function LimitHint({ value, max }: { value: string; max: number }) {
+  const full = value.length >= max;
+  return <p role={full ? "status" : undefined} className={full ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>{full ? `Chegou ao limite de ${max} letras: confira se a frase ficou inteira.` : `${value.length} de ${max} letras`}</p>;
+}
+
 export function PromoKitCard({ clinicId }: { clinicId: string }) {
   const page = usePublicPageAdmin(clinicId).data;
   const brandQ = useClinicBrand();
@@ -136,12 +142,12 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
           </div>
           {format !== "qr" ? (
             <>
-              <div className="space-y-1.5"><Label htmlFor="promo-title">Chamada</Label><Input id="promo-title" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label htmlFor="promo-body">Texto</Label><Input id="promo-body" maxLength={140} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="promo-title">Chamada</Label><Input id="promo-title" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} /><LimitHint value={title} max={60} /></div>
+              <div className="space-y-1.5"><Label htmlFor="promo-body">Texto</Label><Input id="promo-body" maxLength={140} value={body} onChange={(e) => setBody(e.target.value)} /><LimitHint value={body} max={140} /></div>
               <div className="space-y-1.5">
                 <Label htmlFor="promo-pro">Profissional responsável</Label>
                 <Input id="promo-pro" maxLength={80} placeholder="Nome de quem responde pelo material" aria-invalid={badName} value={proName} onChange={(e) => setName(e.target.value)} />
-                {badName ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o nome do profissional para baixar. O registro vai no campo de baixo.</p> : null}
+                {badName ? <p role="alert" className="text-xs font-medium text-destructive">Escreva só o nome do profissional, sem número, para baixar. O registro vai no campo de baixo.</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="promo-registry">Registro</Label>

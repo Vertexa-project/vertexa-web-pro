@@ -58,6 +58,7 @@ export function brandVars(hex: string | null | undefined): CSSProperties | undef
 }
 
 // Nome e registro na peça (regra do CFM; os outros conselhos pedem o mesmo). Um campo para cada: num só, "CRM 123" passava por nome.
-const COUNCIL = /\b(CRM|CRN|CRP|CRF|CRO|CREF|CREFITO|CRBM|CRFA|CRESS|COREN)\b/i;
-export const validPromoName = (v: string): boolean => !COUNCIL.test(v) && !/\bRQE\b/i.test(v) && /\p{L}{2,}/u.test(v.trim().replace(/^(dra?|profa?)\b\.?/iu, ""));
+const COUNCIL = /(?<!\p{L})(CREFITO|CREMERJ|CREMESP|CREMEPE|CREMEB|CREM|CRM|CRN|CRP|CRF|CRO|CREF|CRBM|CRFA|CRESS|COREN)([\s\-/]?(A[CLMP]|BA|CE|DF|ES|GO|M[AGST]|P[ABEIR]|R[JNORS]|S[CEP]|TO))?(?!\p{L})/iu;
+/** Nome de pessoa: sem número (é o que pega o registro em qualquer grafia) e sem sigla de conselho. */
+export const validPromoName = (v: string): boolean => !/\d/.test(v) && !COUNCIL.test(v) && !/\bRQE\b/i.test(v) && /\p{L}{2,}/u.test(v.trim().replace(/^(dra?|profa?)\b\.?/iu, ""));
 export const validPromoRegistry = (v: string): boolean => COUNCIL.test(v) && /\d{3,}/.test(v.replace(/\./g, ""));

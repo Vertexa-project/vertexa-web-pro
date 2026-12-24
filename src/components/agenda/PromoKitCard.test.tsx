@@ -14,8 +14,8 @@ beforeEach(() => { h.page = { slug: "clinica-teste", enabled: true, clinic_name:
 const last = () => h.draw.mock.calls.at(-1)![2] as { link: string; title: string; clinicName: string };
 
 describe("Nome e registro da peça", () => {
-  it.each([["Dra. Ana", true], ["Dr. Zé Li", true], ["Dra.", false], ["CRM-AM 0000", false], ["Ana CRM 123", false], ["123", false], ["", false]])("nome %s: %s", (v, ok) => expect(validPromoName(v)).toBe(ok));
-  it.each([["CRM-AM 0000", true], ["CRM/SP 12.345 · RQE 678", true], ["CRN 1234", true], ["CRM", false], ["0000", false], ["RQE 0000", false], ["", false]])("registro %s: %s", (v, ok) => expect(validPromoRegistry(v)).toBe(ok));
+  it.each([["Dra. Ana", true], ["Dr. Zé Li", true], ["Dra. Cremilda Cromo", true], ["CRM1234", false], ["CRMAM 1234", false], ["CREMAM 1234", false], ["1234-AM", false], ["AM 1234", false], ["Registro 1234", false], ["CRMAM", false], ["Dra.", false], ["CRM-AM 0000", false], ["Ana CRM 123", false], ["123", false], ["", false]])("nome %s: %s", (v, ok) => expect(validPromoName(v)).toBe(ok));
+  it.each([["CRM-AM 0000", true], ["CRM/SP 12.345 · RQE 678", true], ["CRN 1234", true], ["CRM1234", true], ["CRMAM 1234", true], ["CREMAM 1234", true], ["COREN-AM 123.456", true], ["CRM", false], ["0000", false], ["RQE 0000", false], ["", false]])("registro %s: %s", (v, ok) => expect(validPromoRegistry(v)).toBe(ok));
 });
 
 describe("Material de divulgação", () => {
@@ -34,12 +34,14 @@ describe("Material de divulgação", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("conselho e o número");
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
     set("Registro", "CRM-AM 0000"); set("Profissional responsável", ""); // só o registro (D325)
-    expect(screen.getByRole("alert")).toHaveTextContent("nome do profissional");
+    expect(screen.getByRole("alert")).toHaveTextContent("só o nome do profissional");
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
     set("Profissional responsável", "CRM 12345"); // registro no campo do nome
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
-    set("Profissional responsável", "Dra. Teste 1");
+    set("Profissional responsável", "Dra. Teste");
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeEnabled();
+    set("Chamada", "a".repeat(60));
+    expect(screen.getByRole("status")).toHaveTextContent("limite de 60 letras");
     unmount(); h.booklet = null;
     render(<PromoKitCard clinicId="c1" />);
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
