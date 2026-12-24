@@ -2,6 +2,7 @@
 import { tidyDayName } from "@/lib/domain/dayName";
 import { muscleGroupLabel } from "@/lib/domain/muscleRecovery";
 import { pdf } from "@react-pdf/renderer";
+import { setRangeText } from "@/lib/domain/workoutDisplay";
 import { BLOCK_KIND_LABEL, blockSummary, isExtraBlock, kindOf } from "@/lib/domain/trainingBlocks";
 
 import { NutritionPlanPdf, WorkoutPlanPdf, type NutritionPdfMeal, type PlanPdfContext, type WorkoutPdfDay } from "./PlanPdfs";
@@ -72,12 +73,12 @@ export function workoutDays(plan: WorkoutPlanFull): WorkoutPdfDay[] {
       letter: w.letter,
       name: tidyDayName(w.name),
       minutes: w.estimated_minutes,
-      exercises: w.workout_exercises.map((e) => ({ groups: (e.muscle_groups ?? []).map(muscleGroupLabel), name: e.name, sets: e.sets, reps: e.reps, load_kg: e.load_kg, rest_seconds: e.rest_seconds, notes: isExtraBlock(e.kind) ? [`${BLOCK_KIND_LABEL[kindOf(e)]}: ${blockSummary(e)}`.replace(/: $/, ""), e.notes].filter(Boolean).join(" · ") : e.notes })),
+      exercises: w.workout_exercises.map((e) => ({ groups: (e.muscle_groups ?? []).map(muscleGroupLabel), name: e.name, sets: e.sets, reps: e.reps, setsText: setRangeText(e.set_plan), block: isExtraBlock(e.kind), load_kg: e.load_kg, rest_seconds: e.rest_seconds, notes: isExtraBlock(e.kind) ? [`${BLOCK_KIND_LABEL[kindOf(e)]}: ${blockSummary(e)}`.replace(/: $/, ""), e.notes].filter(Boolean).join(" · ") : e.notes })),
     }));
 }
 
 export function nutritionMeals(plan: NutritionPlanFull): NutritionPdfMeal[] {
-  return plan.meals.map((m) => ({ time: m.time, name: m.name, items: m.items ?? [], calories: m.calories, options: m.options ?? [], notes: m.notes ?? null, complement: m.kind === "complemento" }));
+  return plan.meals.map((m) => ({ time: m.time, name: m.name, items: m.items ?? [], calories: m.calories, partial_calories: m.partial_calories, options: m.options ?? [], notes: m.notes ?? null, complement: m.kind === "complemento" }));
 }
 
 export async function buildWorkoutPdf(plan: WorkoutPlanFull, i: PlanPdfInput): Promise<Blob> {

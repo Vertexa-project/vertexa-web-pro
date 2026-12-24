@@ -1,3 +1,5 @@
+import type { MealOptionItemInput } from "@/lib/api/planMutations";
+import { totalsOf } from "@/lib/domain/planNutrition";
 import { supabase } from "@/lib/supabase";
 import type { NutritionPlanFull, PlanListItem, WorkoutPlanFull } from "@/types/db";
 
@@ -26,10 +28,18 @@ export async function getWorkoutPlan(patientId: string): Promise<WorkoutPlanFull
 }
 
 /** Plano alimentar mais recente do paciente, com refeições ordenadas. */
+type MealRow = NutritionPlanFull["meals"][number] & { meal_option_items?: Array<MealOptionItemInput & { option_index: number }> };
+/** Refeição sem calorias gravadas (algum alimento fora da tabela): leva a soma dos itens conhecidos, a mesma conta do editor. */
+export function withPartialKcal({ meal_option_items: rows, ...meal }: MealRow): NutritionPlanFull["meals"][number] {
+  if (meal.calories != null) return meal;
+  const kcal = Math.round(totalsOf((rows ?? []).filter((r) => r.option_index === 1)).kcal);
+  return kcal > 0 ? { ...meal, partial_calories: kcal } : meal;
+}
+
 export async function getNutritionPlan(patientId: string): Promise<NutritionPlanFull | null> {
   const { data, error } = await supabase
     .from("nutrition_plans")
-    .select(`*, meals ( * )`)
+    .select(`*, meals ( *, meal_option_items ( option_index, name, quantity, unit, grams_per_unit, kcal_100g, optional ) )`)
     .eq("patient_id", patientId)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -38,7 +48,7 @@ export async function getNutritionPlan(patientId: string): Promise<NutritionPlan
   if (!data) return null;
 
   const plan = data as unknown as NutritionPlanFull;
-  plan.meals = [...(plan.meals ?? [])].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+  plan.meals = [...(plan.meals ?? [])].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0)).map(withPartialKcal);
   return plan;
 }
 

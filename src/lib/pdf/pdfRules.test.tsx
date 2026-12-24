@@ -439,17 +439,16 @@ describe("parte 3: planos no modelo do cliente", () => {
     expect(t).not.toMatch(/[—–]/);
   }, 120000);
 
-  it("treino: pontos a revisar antes de enviar (séries vazias, letra cortada, pausa 12 s)", async () => {
+  it("treino: a nota interna de revisão não sai no PDF do paciente; faixa de repetições inteira (D301)", async () => {
     const days = [{ letter: "A", name: "Pernas", minutes: 50, exercises: [
       { name: "gachamento até banco alto, c…", sets: 3, reps: 10, load_kg: null, rest_seconds: 60, notes: null },
       { name: "Cardio", sets: null, reps: null, load_kg: null, rest_seconds: null, notes: null },
-      { name: "Cadeira abdutora", sets: 3, reps: 12, load_kg: null, rest_seconds: 12, notes: null },
+      { name: "Cadeira abdutora", sets: 3, reps: 10, setsText: "3 × 10-12", load_kg: null, rest_seconds: 12, notes: null },
     ] }];
     const t = flat(await render(<WorkoutPlanPdf ctx={F.planCtx()} title="Ficha" goal={null} days={days} />));
-    expect(t).toContain("Para revisar antes de enviar ao paciente");
-    expect(t).toContain("primeira letra cortada na importação");
-    expect(t).toContain("Cardio: séries e repetições vazias");
-    expect(t).toContain("pausa de 12 s parece erro de digitação");
+    expect(t).not.toContain("Para revisar antes de enviar");
+    expect(t).not.toContain("séries e repetições vazias");
+    expect(t).toContain("3 × 10-12");
   }, 120000);
 
   it("alimentar: faixa diária pelas opções, rotina com códigos das opções, opções por refeição com kcal e total parcial quando falta caloria", async () => {

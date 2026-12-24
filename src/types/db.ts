@@ -159,6 +159,8 @@ export interface Meal {
   order_index: number | null;
   /** Alternativas à refeição (a "Opção 1" é a própria refeição): [{ items, calories }] */
   options?: { items: string[]; calories: number | null }[];
+  /** Soma dos itens com dado quando calories é nulo por causa de alimento fora da tabela (calculado na leitura, não é coluna). */
+  partial_calories?: number | null;
   /** Quadro #3428 (C07): observação da refeição; 'complemento' = complemento diário, sem horário. */
   notes?: string | null;
   kind?: "refeicao" | "complemento";

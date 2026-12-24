@@ -118,7 +118,7 @@ describe("cardápio em TABELA de 7 dias (fixture gerada com reportlab, extraída
     expect(r.fields.filter((f) => /\.i\d+$/.test(f.key)).every((f) => f.value != null && f.value !== "")).toBe(true);
     const meals = buildMeals(r, initConference(r));
     // total do dia = soma da opção 1 de cada refeição (453 + 591 + 210 + 330); opções 2+ nunca entram
-    expect(planEnergy(meals)).toEqual({ total: 1584, counted: 4, meals: 4 });
+    expect(planEnergy(meals)).toEqual({ total: 1584, counted: 4, meals: 4, partial: 0 });
     expect(meals.map((m) => (m.options ?? []).map((o) => o.calories))).toEqual([[412], [558, 672], [165], [280]]);
     expect(field(r, "m0.time")).toMatchObject({ value: null }); // sem horário no PDF: vazio, não zero
   });

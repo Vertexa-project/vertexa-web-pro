@@ -50,7 +50,11 @@ function TextDietPanel({ patient, existing, onClose }: Props) {
     try {
       const answer = await readDietText(patient.id, text);
       if (answer.result.fields.length === 0) setError(answer.result.notice ?? "Não encontrei refeições no texto.");
-      else setSession({ readId: answer.read_id, text, result: answer.result, state: { ...initConference(answer.result), typed: true } });
+      else {
+        // texto digitado não tem página: a fonte mostra só o trecho
+        const result = { ...answer.result, fields: answer.result.fields.map((f) => ({ ...f, page: null })) };
+        setSession({ readId: answer.read_id, text, result, state: { ...initConference(result), typed: true } });
+      }
     } catch (e) {
       setError(friendlyDocReadError(e instanceof Error ? e.message : ""));
     } finally {

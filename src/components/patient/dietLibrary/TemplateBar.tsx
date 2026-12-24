@@ -46,7 +46,7 @@ export function TemplateBar({ title, meals, onUse }: Props) {
           {list?.map((t) => (
             <div key={t.id} className="flex items-center gap-2">
               <Button variant="ghost" className="h-auto min-h-10 min-w-0 flex-1 justify-start whitespace-normal text-left" onClick={() => { onUse(t); setMode("none"); }}>{t.name}</Button>
-              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hover:text-destructive" aria-label={`Excluir modelo ${t.name}`} onClick={() => void deleteDietTemplate(t.id).then(load).catch(() => setMessage("Não foi possível excluir."))}>
+              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hover:text-destructive" aria-label={`Excluir modelo ${t.name}`} onClick={() => window.confirm(`Excluir o modelo "${t.name}"? Os planos já salvos não mudam.`) && void deleteDietTemplate(t.id).then(load).catch(() => setMessage("Não foi possível excluir."))}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>

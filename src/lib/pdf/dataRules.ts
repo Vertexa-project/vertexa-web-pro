@@ -634,10 +634,12 @@ export interface WorkoutReviewExercise {
   reps: number | string | null;
   load_kg: number | null;
   rest_seconds: number | null;
+  /** Aquecimento, cardio e mobilidade não têm séries nem carga obrigatórias. */
+  block?: boolean;
 }
 const hasReps = (r: number | string | null): boolean => r != null && String(r).trim() !== "";
 /**
- * Pontos a revisar do treino antes de enviar (problemas.csv, 10 arquivos "Pontos a revisar antes de enviar"):
+ * Pontos a revisar do treino antes de enviar, mostrados ao profissional em Enviar ao paciente, nunca no PDF (problemas.csv, 10 arquivos "Pontos a revisar antes de enviar"):
  *  - exercício sem séries e sem repetições;
  *  - nome começando em minúscula ou terminando em "…": primeira letra cortada na importação ("gachamento até banco alto, c…");
  *  - instrução de carga ou intervalo colada no nome ("Carga: 60-70% da força máxima. Intervalo: 90 segundos.");
@@ -647,7 +649,7 @@ const hasReps = (r: number | string | null): boolean => r != null && String(r).t
  */
 export function workoutReviewIssues(days: ReadonlyArray<{ exercises: readonly WorkoutReviewExercise[] }>): string[] {
   const out: string[] = [];
-  const all = days.flatMap((d) => d.exercises);
+  const all = days.flatMap((d) => d.exercises).filter((e) => !e.block);
   for (const e of all) {
     const name = e.name.trim();
     if (!name) continue;

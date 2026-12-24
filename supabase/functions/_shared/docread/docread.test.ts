@@ -245,7 +245,7 @@ describe("Quadro #2114 — dieta com horário antes do nome e opções exclusiva
     expect(meals[0].items).toHaveLength(5);
     expect(meals[0].options!.map((o) => o.items.length)).toEqual([4, 5]);
     expect(meals[2].options).toBeUndefined();
-    expect(planEnergy(meals)).toEqual({ total: 1785, counted: 4, meals: 4 });
+    expect(planEnergy(meals)).toEqual({ total: 1785, counted: 4, meals: 4, partial: 0 });
   });
 });
 

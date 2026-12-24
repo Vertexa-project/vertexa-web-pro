@@ -23,7 +23,7 @@ import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useC
 import { canSendKind, SEND_DENIED_REASON } from "@/lib/domain/deliveries";
 import { DISCIPLINE_REASON } from "@/lib/domain/disciplines";
 import { formatNumber } from "@/lib/domain/format";
-import { energyLabel, planEnergy, planStructureIssues } from "@/lib/domain/planEnergy";
+import { energyLabel, mealKcal, planEnergy, planStructureIssues } from "@/lib/domain/planEnergy";
 import type { PatientDetail } from "@/types/db";
 
 const MealShareDialog = lazy(() => import("./mealShare/MealShareDialog").then((m) => ({ default: m.MealShareDialog })));
@@ -204,8 +204,11 @@ export function NutritionTab({ patient }: { patient: PatientDetail }) {
                     ) : null}
                     {meal.notes ? <p className="mt-2 whitespace-pre-line break-words text-xs text-muted-foreground" data-testid="meal-notes">Observação: {meal.notes}</p> : null}
                   </div>
-                  {meal.calories != null ? (
-                    <span className="shrink-0 text-sm font-medium text-foreground">{formatNumber(Number(meal.calories), 1)} kcal</span>
+                  {mealKcal(meal) != null ? (
+                    <span className="shrink-0 text-right text-sm font-medium text-foreground">
+                      {formatNumber(Number(mealKcal(meal)), 1)} kcal
+                      {meal.calories == null ? <span className="block text-xs font-normal text-muted-foreground">parcial</span> : null}
+                    </span>
                   ) : null}
                 </CardContent>
               </Card>
