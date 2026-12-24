@@ -89,7 +89,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
       }
       else await sendAgreements(encounter.id, sendText);
       setSendOpen(false);
-      setMsg({ kind: "ok", text: byChannels ? "Combinados salvos no app do paciente. Veja abaixo por onde o aviso foi." : "Combinados enviados ao app do paciente." });
+      setMsg({ kind: "ok", text: byChannels ? "Combinados salvos no app do paciente. Em “Por onde foi” aparece cada envio." : "Combinados enviados ao app do paciente." });
       await Promise.all([
         qc.invalidateQueries({ queryKey: clinicalKeys.sends(encounter.id) }),
         qc.invalidateQueries({ queryKey: clinicalKeys.encounter(encounter.id) }),
@@ -229,7 +229,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Enviar combinados ao paciente</DialogTitle>
-            <DialogDescription>O texto abaixo chega como notificação no app do paciente. Revise antes de enviar.</DialogDescription>
+            <DialogDescription>{byChannels ? "O texto abaixo fica salvo no app do paciente. Revise antes de enviar." : "O texto abaixo chega como notificação no app do paciente. Revise antes de enviar."}</DialogDescription>
           </DialogHeader>
           <DialogBody className={byChannels ? "space-y-3" : undefined}>
             <Textarea value={sendText} onChange={(e) => setSendText(e.target.value)} rows={8} aria-label="Texto dos combinados" />

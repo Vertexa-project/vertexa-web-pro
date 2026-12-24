@@ -1,4 +1,5 @@
 // Fechamento estruturado da consulta (Quadro #3428, opção por clínica).
+import { useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 
@@ -7,6 +8,7 @@ import { ExamRequestButton } from "@/components/exams/ExamRequestButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { useClosing } from "@/hooks/useClosing";
 import { listEncounterExams } from "@/lib/api/closing";
 import { closingAsRecord, EMPTY_CLOSING, RETURN_OPTIONS, type ClosingData } from "@/lib/domain/closing";
@@ -33,6 +35,23 @@ function ExamList({ exams }: { exams: Array<{ id: string; title: string; items: 
   );
 }
 
+/** Começa com uma linha e cresce com o texto: no celular a conduta aparece inteira. */
+function GrowingField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [value]);
+  return <Textarea ref={ref} rows={1} aria-label={label} className="min-h-10 min-w-0 flex-1 resize-none overflow-hidden" maxLength={500} value={value} onChange={(e) => onChange(e.target.value)} />;
+}
+
 function ItemRows<T extends { text: string }>({ title, add, items, blank, onChange, extra }: {
   title: string;
   add: string;
@@ -47,8 +66,8 @@ function ItemRows<T extends { text: string }>({ title, add, items, blank, onChan
       <legend className="mb-1 text-sm font-medium">{title}</legend>
       {items.map((item, i) => (
         <div key={i} className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Input aria-label={`${title} ${i + 1}`} className="min-w-0 flex-1" maxLength={500} value={item.text} onChange={(e) => patch(i, { text: e.target.value } as Partial<T>)} />
+          <div className="flex items-start gap-2">
+            <GrowingField label={`${title} ${i + 1}`} value={item.text} onChange={(text) => patch(i, { text } as Partial<T>)} />
             <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={`Remover ${title.toLowerCase()} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
