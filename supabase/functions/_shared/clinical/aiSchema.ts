@@ -60,6 +60,8 @@ export function validateAiOutput(
   return { ok: true, fields: out };
 }
 
+const IMPRESSION_KEY = "avaliacao.impressao_clinica";
+
 const aiSections = (sections: TemplateSection[]) => sections.filter((x) => !x.system && x.fields.length > 0);
 
 /**
@@ -87,8 +89,14 @@ export function buildJsonSchema(sections: TemplateSection[]): Record<string, unk
   return {
     type: "object",
     additionalProperties: false,
-    required: ["filled"],
-    properties: { filled: { type: "object", additionalProperties: false, required: Object.keys(props), properties: props } },
+    required: ["said_hypotheses", "filled"],
+    properties: {
+      said_hypotheses: {
+        type: "array",
+        items: { type: "object", additionalProperties: false, required: ["value", "sources"], properties: { value: { type: "string" }, sources: { type: "array", items: { type: "integer" } } } },
+      },
+      filled: { type: "object", additionalProperties: false, required: Object.keys(props), properties: props },
+    },
   };
 }
 
@@ -107,6 +115,13 @@ export function expandFilled(raw: unknown, sections: TemplateSection[]): unknown
       ? { value: `${prev.value}\n${e.value}`, sources: [...new Set([...prev.sources, ...e.sources])] }
       : { value: e.value, sources: e.sources };
     seen.add(e.key);
+  }
+  // Hipótese dita na consulta não pode sumir: se a IA a listou e deixou a avaliação toda vazia, ela entra lá.
+  const said = (raw as { said_hypotheses?: unknown }).said_hypotheses;
+  if (Array.isArray(said) && said.length > 0 && IMPRESSION_KEY in fields && !Object.keys(fields).some((k) => k.startsWith("avaliacao.") && fields[k].value !== "")) {
+    const list = said as Array<{ value?: unknown; sources?: unknown } | null>;
+    if (!list.every((h) => typeof h?.value === "string" && Array.isArray(h.sources))) return { fields: null };
+    fields[IMPRESSION_KEY] = { value: list.map((h) => h!.value).join("\n"), sources: [...new Set(list.flatMap((h) => h!.sources as unknown[]))] };
   }
   return { fields };
 }

@@ -52,18 +52,26 @@ describe("envio em cascata", () => {
   });
   it.each(["app", null])("canal %s: nenhuma função externa é chamada", async (next) => {
     answers.clinical_send_agreements_channels = sent(next);
-    await sendAgreementsByChannels("e", SECRET);
+    await (await sendAgreementsByChannels("e", SECRET)).notice;
     expect(h.invoke).not.toHaveBeenCalled();
+  });
+  it("confirma o que foi salvo sem esperar o aviso sair", async () => {
+    answers.clinical_send_agreements_channels = sent("email", "log1");
+    let done: (v: unknown) => void = () => undefined;
+    h.invoke.mockImplementationOnce(() => new Promise((r) => { done = r; }));
+    const { notice } = await sendAgreementsByChannels("e", SECRET);   // resolve com o e-mail ainda em andamento
+    done({ status: "sent" });
+    await notice;
   });
   it("e-mail: chama a função só com o registro, sem o texto dos combinados", async () => {
     answers.clinical_send_agreements_channels = sent("email", "log1");
-    await sendAgreementsByChannels("e", SECRET);
+    await (await sendAgreementsByChannels("e", SECRET)).notice;
     expect(h.invoke.mock.calls).toEqual([["comm-email", { log_id: "log1" }]]);
   });
   it.each([false, true])("WhatsApp (janela aberta: %s): sem dado clínico e com o envio como chave", async (open) => {
     answers.clinical_send_agreements_channels = sent("whatsapp");
     answers.clinical_agreement_whatsapp_lead = { lead_id: "l", window_open: open };
-    await sendAgreementsByChannels("e", SECRET);
+    await (await sendAgreementsByChannels("e", SECRET)).notice;
     const [fn, body] = h.invoke.mock.calls[0];
     expect([fn, body.request_id, body.kind]).toEqual(["whatsapp-admin", "s", open ? "text" : "template"]);
     expect(JSON.stringify(body)).not.toContain("metformina");
@@ -74,7 +82,7 @@ describe("envio em cascata", () => {
     answers.clinical_send_agreements_channels = sent("whatsapp");
     answers.clinical_agreement_whatsapp_result = { email_log_id: "log2" };
     h.invoke.mockRejectedValueOnce(new Error("WA_TEMPLATE_NOT_APPROVED"));
-    await sendAgreementsByChannels("e", SECRET);
+    await (await sendAgreementsByChannels("e", SECRET)).notice;
     expect(h.rpc).toHaveBeenCalledWith("clinical_agreement_whatsapp_result", { p_send: "s", p_reason: expect.stringContaining("aviso_vertexa") });
     expect(h.invoke.mock.calls[1]).toEqual(["comm-email", { log_id: "log2" }]);
   });

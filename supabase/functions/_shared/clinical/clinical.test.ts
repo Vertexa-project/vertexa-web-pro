@@ -94,6 +94,15 @@ describe("validação do JSON da IA", () => {
     expect(v.fields["habitos.sono"]).toEqual({ value: "5 h", sources: [1] });
     expect(Object.values(v.fields).filter((f) => f.value !== "")).toHaveLength(1);
   });
+  it("hipótese dita entra na avaliação quando a IA deixou a seção vazia, sem trocar a que já veio", () => {
+    const said_hypotheses = [{ value: "Pode ser apneia do sono", sources: [2] }];
+    const lost = validateAiOutput(expandFilled({ said_hypotheses, filled: { avaliacao: [] } }, DEFAULT_SECTIONS), keys, ords);
+    expect(lost.ok && lost.fields["avaliacao.impressao_clinica"]).toEqual({ value: "Pode ser apneia do sono", sources: [2] });
+    const kept = validateAiOutput(expandFilled({ said_hypotheses, filled: { avaliacao: [{ key: "avaliacao.impressao_clinica", value: "Apneia?", sources: [1] }] } }, DEFAULT_SECTIONS), keys, ords);
+    expect(kept.ok && kept.fields["avaliacao.impressao_clinica"].value).toBe("Apneia?");
+    const invented = expandFilled({ said_hypotheses: [{ value: "Gripe", sources: [] }], filled: { avaliacao: [] } }, DEFAULT_SECTIONS);
+    expect(validateAiOutput(invented, keys, ords).ok).toBe(false);
+  });
   it("campo citado duas vezes junta as linhas; campo desconhecido ou item quebrado é recusado", () => {
     const two = expandFilled({ filled: { habitos: [{ key: "habitos.sono", value: "5 h", sources: [1] }, { key: "habitos.sono", value: "Acorda", sources: [2] }] } }, DEFAULT_SECTIONS);
     const v = validateAiOutput(two, keys, ords);

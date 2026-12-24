@@ -42,8 +42,13 @@ async function sendWhatsapp(sent: Sent): Promise<string | null> {
   }
 }
 
-export async function sendAgreementsByChannels(encounterId: string, text: string): Promise<void> {
+/** Resolve quando os combinados estão salvos; `notice` termina depois, com o aviso por WhatsApp ou e-mail. */
+export async function sendAgreementsByChannels(encounterId: string, text: string): Promise<{ notice: Promise<void> }> {
   const sent = await rpc<Sent>("clinical_send_agreements_channels", { p_encounter: encounterId, p_text: text });
+  return { notice: sendNotice(sent) };
+}
+
+async function sendNotice(sent: Sent): Promise<void> {
   let emailLog = sent.email_log_id;
   if (sent.next === "whatsapp") {
     const reason = await sendWhatsapp(sent);
