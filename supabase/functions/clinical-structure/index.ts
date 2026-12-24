@@ -9,6 +9,8 @@ import { aiKey, canAccessEncounter, requireUser, UUID_RE } from "../_shared/clin
 import { buildJsonSchema, expandFilled, validateAiOutput } from "../_shared/clinical/aiSchema.ts";
 import { demoStructure } from "../_shared/clinical/demoScript.ts";
 import { openaiStructure } from "../_shared/clinical/openai.ts";
+import { settleAiFields } from "../_shared/clinical/settle.ts";
+import { buildTimeline } from "../_shared/clinical/transcript.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/clinical/prompt.ts";
 import { listFieldKeys, type TemplateSection } from "../_shared/clinical/template.ts";
 import type { AiFields, RecordFields } from "../_shared/clinical/record.ts";
@@ -61,12 +63,14 @@ Deno.serve(async (req: Request) => {
     const chunks = ctx ? (await admin.from("clinical_audio_chunks").select("id,seq,status").eq("encounter_id", encId).order("seq")).data ?? [] : [];
     const system = buildSystemPrompt(Boolean(ctx));
     const user = buildUserPrompt(sections, segments, current, ctx ? { vocabulary: ctx.vocabulary, chunks } : undefined);
+    const hasGap = segments.some((s) => /n[ãa]o identificad|inaud[ií]vel/i.test(s.text)) || (ctx !== null && buildTimeline(segments, chunks).some((e) => e.kind === "gap"));
     let ok = false;
     for (let attempt = 0; attempt < 2 && !ok; attempt++) {
       try {
-        const v = validateAiOutput(expandFilled(await openaiStructure(key, system, user, schema), sections), validKeys, validOrds);
+        const raw = await openaiStructure(key, system, user, schema);
+        const v = validateAiOutput(expandFilled(raw, sections), validKeys, validOrds);
         if (v.ok) {
-          proposal = v.fields;
+          proposal = settleAiFields(v.fields, { segments, said: (raw as { said_hypotheses?: unknown }).said_hypotheses, hasGap });
           ok = true;
         }
       } catch (_e) {

@@ -4,7 +4,12 @@ import { fieldKey } from "./template.ts";
 import type { RecordFields } from "./record.ts";
 import { buildTimeline, GAP_TEXT, type TimelineChunk } from "./transcript.ts";
 
-export const STRUCTURE_PROMPT_VERSION = "v3-2026-12";
+export const STRUCTURE_PROMPT_VERSION = "v4-2026-12";
+
+/** Campo que a IA preenchia por aproximação: a instrução vai junto do nome dele. */
+const FIELD_HINT: Record<string, string> = {
+  "historia.fatores_desencadeantes": "só se alguém DISSE o que causou, provocou ou disparou o problema; sintoma, duração e data de início não são fator e ficam na queixa principal",
+};
 
 export interface PromptSegment {
   ord: number;
@@ -20,7 +25,7 @@ export function buildSystemPrompt(interpreted = false): string {
   const extra = interpreted
     ? [
         "13. Falante só vem escrito quando alguém da equipe confirmou. Trecho sem falante: não suponha se foi o profissional ou o paciente.",
-        "14. Onde houver 'não identificado', não complete nem adivinhe. Se um campo depende desse trecho, escreva 'não identificado' no lugar do que faltou.",
+        "14. Onde houver 'não identificado', não complete nem adivinhe. Se um campo depende desse trecho, escreva 'não identificado' no lugar do que faltou. Assunto que ninguém comentou não é 'não identificado': deixe o campo fora da resposta.",
         "15. Nunca crie diagnóstico, hipótese ou dose que não tenham sido ditos. A lista de nomes serve só para escrever certo o que foi falado, nunca para acrescentar item.",
       ]
     : [];
@@ -37,7 +42,7 @@ export function buildSystemPrompt(interpreted = false): string {
     "8. Registre \"Nega\" apenas quando o paciente negou explicitamente. Em uso de medicações/suplementos separe uso atual de uso anterior.",
     "9. A seção 'profissional' é preenchida pelo sistema: nunca a preencha.",
     "10. Responda apenas com o JSON do esquema pedido.",
-    "11. Não conclua um fato a partir de outro (ex.: usar creatina não informa a atividade física). Nunca escreva 'implícito', 'provável' ou 'sugere' por conta própria. Já a hipótese ou suspeita que alguém DISSE na consulta (ex.: 'pode ser X') é informação: registre na avaliação/impressão clínica, com a mesma incerteza da fala.",
+    "11. Não conclua um fato a partir de outro (ex.: usar creatina não informa a atividade física; tomar losartana não informa hipertensão). Nunca escreva 'implícito', 'provável' ou 'sugere' por conta própria. Já a hipótese ou suspeita que alguém DISSE na consulta (ex.: 'pode ser X') é informação: registre na avaliação/impressão clínica, com a mesma incerteza da fala.",
     "12. Hábitos, história e uso atual são o que o paciente já faz ou tem. O que o profissional orienta, pede ou recomenda na consulta vai só em conduta, orientações, exames, combinados e retorno.",
     ...extra,
     `(prompt ${STRUCTURE_PROMPT_VERSION}${interpreted ? "-c10" : ""})`,
@@ -51,7 +56,10 @@ export function buildUserPrompt(
   interpreted?: Interpreted,
 ): string {
   const schemaLines = sections.filter((s) => !s.system).flatMap((s) =>
-    s.fields.map((f) => `- ${fieldKey(s.id, f.id)}: ${s.title} / ${f.label}`),
+    s.fields.map((f) => {
+      const key = fieldKey(s.id, f.id);
+      return `- ${key}: ${s.title} / ${f.label}${FIELD_HINT[key] ? ` (${FIELD_HINT[key]})` : ""}`;
+    }),
   );
   const line = (g: PromptSegment) => `[${g.ord}] ${g.speaker ? g.speaker + ": " : ""}${g.text}`;
   // Pedaço sem texto entra sem [ord]: não pode ser citado como origem de nada.

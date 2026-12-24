@@ -60,6 +60,11 @@ export function validateAiOutput(
   return { ok: true, fields: out };
 }
 
+/** Campo em que a IA só avisa que ninguém tocou no assunto. "Nega" fica de fora: é informação. */
+export const saysNothing = (value: string) => /^((n[ãa]o|nada) (foi |foram )?(informad|relatad|mencionad|referid|abordad|discutid|declarad)[oa]s?( na (consulta|conversa|transcri[çc][ãa]o))?|sem informa[çc](ão|ao|ões|oes)|n\/a|-)\.?$/i.test(value.trim());
+
+export const isUnidentified = (value: string) => /^n[ãa]o identificad[oa]s?\.?$/i.test(value.trim());
+
 const IMPRESSION_KEY = "avaliacao.impressao_clinica";
 
 const aiSections = (sections: TemplateSection[]) => sections.filter((x) => !x.system && x.fields.length > 0);
@@ -109,6 +114,8 @@ export function expandFilled(raw: unknown, sections: TemplateSection[]): unknown
   const seen = new Set<string>();
   for (const e of Object.values(filled).flat() as Array<{ key?: unknown; value?: unknown; sources?: unknown } | null>) {
     if (!e || typeof e.key !== "string") return { fields: null };
+    // "Não informado" e "não identificado" sem citar trecho não informam nada: não podem derrubar a resposta inteira.
+    if (typeof e.value === "string" && Array.isArray(e.sources) && e.sources.length === 0 && (isUnidentified(e.value) || saysNothing(e.value))) continue;
     const prev = fields[e.key];
     // O mesmo campo citado duas vezes: junta as linhas, não perde nenhuma.
     fields[e.key] = seen.has(e.key) && typeof prev.value === "string" && typeof e.value === "string" && Array.isArray(prev.sources) && Array.isArray(e.sources)
