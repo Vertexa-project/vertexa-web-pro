@@ -10,7 +10,7 @@ import { PatientReportDoc, type PatientReportPhotos } from "./PatientReport";
 import { getActivityDates } from "@/lib/api/activityDays";
 import { buildPatientReportModel } from "./patientReportModel";
 import { registerReportFonts } from "./fonts";
-import { urlToDataUri } from "./images";
+import { resolvePhotoUri } from "./photoUri";
 import { loadReportBrand } from "./reportBrand";
 import { cropOf, type Crop } from "@/lib/domain/photoFrame";
 import { buildPairs, POSE_LABEL } from "@/lib/domain/photoPose";
@@ -18,9 +18,6 @@ import { exportPatientReport, type ReportExportInput, type ReportExportResponse 
 import { supabase } from "@/lib/supabase";
 import { formatDate } from "@/lib/domain/format";
 import { windowStart } from "@/lib/domain/reportPeriod";
-
-const PROGRESS_PHOTOS_BUCKET = "progress-photos";
-const SIGNED_URL_TTL_SECONDS = 600;
 
 function slugify(name: string): string {
   return (
@@ -36,39 +33,6 @@ function slugify(name: string): string {
 export function patientReportFilename(patientName: string, now: Date): string {
   const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return `relatorio-${slugify(patientName)}-${ymd}.pdf`;
-}
-
-/** Resolve a URL assinada de uma foto do bucket privado (fallback ao photo_url legado). */
-async function resolvePhotoUriUncached(storagePath: string | null, photoUrl: string | null, crop: Crop | null): Promise<string | null> {
-  if (storagePath) {
-    try {
-      const { data } = await supabase.storage.from(PROGRESS_PHOTOS_BUCKET).createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
-      const signed = data?.signedUrl ? await urlToDataUri(data.signedUrl, { crop }) : null;
-      if (signed) return signed;
-    } catch {
-      /* cai para a URL legada */
-    }
-  }
-  return urlToDataUri(photoUrl, { crop });
-}
-
-// Foto já reduzida para o PDF, por caminho (D236: baixar e reduzir as fotos levava ~1 s depois do clique). O pré-carregamento
-// da ficha (prefetchReportPhotos) e a geração usam o mesmo cache; falha (null) sai do cache para a próxima tentativa buscar de novo.
-const photoCache = new Map<string, { at: number; p: Promise<string | null> }>();
-const PHOTO_CACHE_MS = 10 * 60_000;
-
-function resolvePhotoUri(storagePath: string | null, photoUrl: string | null, crop: Crop | null = null): Promise<string | null> {
-  const file = storagePath ?? photoUrl;
-  if (!file) return Promise.resolve(null);
-  const key = crop ? `${file}#${crop.x},${crop.y},${crop.zoom}` : file;
-  const hit = photoCache.get(key);
-  if (hit && Date.now() - hit.at < PHOTO_CACHE_MS) return hit.p;
-  const p = resolvePhotoUriUncached(storagePath, photoUrl, crop).then((uri) => {
-    if (!uri) photoCache.delete(key);
-    return uri;
-  });
-  photoCache.set(key, { at: Date.now(), p });
-  return p;
 }
 
 /**

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 
+import { AnalysisReportDialog } from "@/components/patient/AnalysisReportDialog";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -134,6 +135,7 @@ export function ExportPatientReportButton({ patientId }: { patientId: string }) 
           {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
           {generating ? "Gerando…" : "Relatório completo (PDF)"}
         </Button>
+        <AnalysisReportDialog patientId={patientId} />
       </div>
       {!sinceLast.enabled && !lastConsult.isLoading ? (
         <p className="max-w-full text-xs text-muted-foreground">“{SINCE_LAST_LABEL}” indisponível: {sinceLast.hint}</p>
