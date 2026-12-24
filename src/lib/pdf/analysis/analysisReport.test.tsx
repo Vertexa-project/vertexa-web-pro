@@ -22,6 +22,10 @@ describe("relatório de análise no arquivo gerado", () => {
     }
   }, 120000);
 
+  it("próximos passos sai uma vez em cada versão", async () => {
+    for (const name of ["20-analise-visual", "21-analise-tecnica"]) expect(text(await render(doc(name))).match(/Próximos passos/g)?.length, name).toBe(1);
+  }, 120000);
+
   it("trocar o par de fotos muda o PDF", async () => {
     const photos = analysisPhotos();
     const other = photos.map((p) => ({ ...p, before: { ...p.before!, date: "2026-11-05" } }));

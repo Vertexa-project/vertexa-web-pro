@@ -99,7 +99,6 @@ export function VisualReport(props: VersionProps) {
         );
       },
     },
-    steps(props),
     goals(props),
     { key: "retorno", title: "Data do retorno", has: next.returnOn != null, node: () => <Block title="Seu retorno"><Text style={{ fontSize: 16, fontWeight: 300, lineHeight: 1.3 }}>{brDate(next.returnOn!)}</Text></Block> },
     { key: "assinatura", title: "Revisão", has: true, node: () => <Signature {...model.professional} /> },
