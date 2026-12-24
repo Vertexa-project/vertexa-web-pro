@@ -9,6 +9,7 @@
 --     public.ag_quick_patient(uuid,text,text,text,date,text,text,text,uuid,boolean), public.ag_search_patients(uuid,text),
 --     public.ag_add_block_series(uuid,uuid,jsonb,text,text), public.ag_remove_block_series(uuid), public.ag_calendar_extras(uuid,timestamptz,timestamptz),
 --     public.ag_save_reminder(uuid,uuid,text,timestamptz,uuid,uuid), public.ag_delete_reminder(uuid), private.ag_can_schedule(uuid);
+--   recriar public.my_data_export() de 20261103090000 (antes de tirar as colunas);
 --   alter table public.patients drop column phone, drop column phone_key, drop column cpf, drop column postal_code, drop column address;
 --   alter table public.ag_blocks drop column series_id;
 --   alter table public.secretary_tasks drop column starts_at, drop column professional_id;
@@ -242,6 +243,29 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
   delete from public.secretary_tasks where id = p_id;
+end $$;
+
+-- LGPD: a cópia dos dados que o próprio paciente baixa traz também o contato novo (mesmo acesso de antes)
+create or replace function public.my_data_export()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_pat uuid; v_out jsonb; t text;
+  tabs text[] := array['weight_logs','meal_logs','activity_events','activity_sessions','sleep_logs','supplements','supplement_intakes',
+    'body_assessments','nutrition_plans','workout_plans','workout_session_logs','rest_days','progress_photos','patient_achievements',
+    'notifications','weekly_team_notes','media_consents','patient_documents'];
+  rows jsonb;
+begin
+  select p.id into v_pat from public.patients p where p.profile_id = private.current_profile_id() limit 1;
+  if v_pat is null then raise exception 'not a patient' using errcode = '42501'; end if;
+  select jsonb_build_object(
+      'exportado_em', now(),
+      'perfil', (select to_jsonb(x) from (select pr.full_name, pr.email, pr.created_at from public.profiles pr where pr.id = private.current_profile_id()) x),
+      'cadastro', (select to_jsonb(x) from (select birth_date, sex, height_cm, goal, start_date, start_weight, current_weight, target_weight, phone, cpf, postal_code, address from public.patients where id = v_pat) x))
+    into v_out;
+  foreach t in array tabs loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x where x.patient_id = $1', t) into rows using v_pat;
+    v_out := v_out || jsonb_build_object(t, rows);
+  end loop;
+  return v_out;
 end $$;
 
 -- ───────────────────────── 8) Permissões
