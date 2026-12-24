@@ -22,6 +22,8 @@ export interface SourceMeal {
   kind?: "refeicao" | "complemento";
   /** Itens estruturados (meal_option_items) por option_index (1 = a própria refeição; 2.. = options[0..]). Têm prioridade sobre o texto. */
   structured?: Record<number, StructuredItem[]> | null;
+  /** Soma dos alimentos por opção na montagem do rascunho (ShareBaseMeal). */
+  calc?: number[];
 }
 
 /** Linha de meal_option_items como o plano ativo grava (quantidade decimal, unidade e g por unidade quando conhecidos). */

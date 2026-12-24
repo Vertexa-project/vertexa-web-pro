@@ -74,3 +74,12 @@ describe("treino ditado (Quadro #3428, C08)", () => {
     expect(days[0].items[1]).toMatchObject({ sets: 3, reps: null, load: null });
   });
 });
+
+it("zona fora da escala não entra e a Conferência diz por quê (Quadro #3428, D304)", () => {
+  const f = (t: string) => textReadResult(parseWorkoutText(t), LIB, "demo").fields.find((x) => x.key.endsWith(".intensity"));
+  expect(f("Treino A: esteira 20 min zona 9")).toMatchObject({ value: null, uncertain: true });
+  expect(f("Treino A: esteira 20 min zona 9")?.reason).toContain("Zona 9 não existe");
+  expect(f("Treino A: esteira 20 min zona 3")).toMatchObject({ value: "Zona 3", uncertain: false });
+  const ia = normalizeTextModel({ days: [{ title: "Treino A", items: [{ kind: "cardio", said: "esteira", minutes: 20, intensity: "zona 9" }] }] }, "Treino A: esteira 20 min zona 9", LIB)!;
+  expect(ia[0].items[0]).toMatchObject({ intensity: null, badZone: "Zona 9" });
+});
