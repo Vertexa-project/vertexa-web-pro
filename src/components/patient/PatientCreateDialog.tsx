@@ -26,6 +26,8 @@ import { upsertPatientReminder } from "@/lib/api/patientReminders";
 import { DEFAULT_TEMPLATES, EMPTY_RETURN_REMINDER, validateReminderInput, type ReturnReminderForm } from "@/lib/domain/patientReminders";
 import { ReturnReminderFields } from "./ReturnReminderFields";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
+import { useClinicFeature } from "@/hooks/useClinicFeatures";
+import { registerConsent } from "@/lib/api/followup";
 import type { CreatePatientInput } from "@/lib/api/patients";
 
 // Form concentra TODOS os inputs do cadastro: identificação, objetivo/antropometria
@@ -104,11 +106,14 @@ export function PatientCreateDialog({ open, onOpenChange, onCreated, initialFull
   const create = useCreatePatient();
   // Profissional atuante → isolamento por clínica + vínculo.
   const { data: professional } = useCurrentProfessional();
+  const askConsent = useClinicFeature(professional?.clinicId, "followup_rules");
+  const [consent, setConsent] = useState(false);
 
   useEffect(() => {
     if (open) {
       setForm(initialFullName ? { ...EMPTY, fullName: initialFullName } : EMPTY);
       setRet(EMPTY_RETURN_REMINDER);
+      setConsent(false);
       setError(null);
       create.reset();
     }
@@ -170,6 +175,8 @@ export function PatientCreateDialog({ open, onOpenChange, onCreated, initialFull
             message: ret.message.trim() === DEFAULT_TEMPLATES.return ? "" : ret.message, notifyPatient: ret.notify,
           }).catch(() => undefined);
         }
+        // Consentimento marcado no cadastro (só com a régua ligada). Se falhar, dá para registrar na ficha.
+        if (askConsent && consent) void registerConsent(patientId, true).catch(() => undefined);
         onOpenChange(false);
         onCreated(patientId);
       },
@@ -355,6 +362,13 @@ export function PatientCreateDialog({ open, onOpenChange, onCreated, initialFull
           </section>
 
           <ReturnReminderFields value={ret} onChange={setRet} patientName={form.fullName} />
+
+          {askConsent ? (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>O paciente aceitou receber mensagens automáticas de acompanhamento</span>
+            </label>
+          ) : null}
 
           {error || create.isError ? (
             <p id="np-form-error" className="text-sm text-destructive" role="alert">

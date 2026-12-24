@@ -2,7 +2,9 @@
 // Substitui a tela de Retenção: as coortes de adesão seguem na aba "Adesão" (só para quem tem acesso clínico).
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 
+import { FollowupAlerts } from "@/components/followup/FollowupAlerts";
 import { FollowupDetail } from "@/components/followup/FollowupDetail";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { LoadingState } from "@/components/feedback/LoadingState";
@@ -38,7 +40,9 @@ export function FollowupPage() {
 
   return (
     <div className="min-w-0 space-y-6">
-      <PageHeader title="Acompanhamento" description="Quem precisa de ação hoje. A situação é calculada sozinha." />
+      <PageHeader title="Acompanhamento" description="Quem precisa de ação hoje. A situação é calculada sozinha."
+        actions={data?.can_configure ? <Button asChild variant="outline" className="h-11"><Link to="/acompanhamento/regua">Régua automática{data.rules_on ? " (ligada)" : " (desligada)"}</Link></Button> : undefined} />
+      {clinicId && data?.clinical ? <FollowupAlerts clinicId={clinicId} /> : null}
       {data?.clinical ? (
         <div className="flex gap-2" role="tablist" aria-label="Acompanhamento">
           {([["lista", "Pacientes"], ["adesao", "Adesão"]] as const).map(([k, label]) => (
@@ -112,7 +116,7 @@ export function FollowupPage() {
           </div>
         </>
       )}
-      {open && clinicId ? <FollowupDetail row={open} clinicId={clinicId} onClose={() => setOpen(null)} /> : null}
+      {open ? <FollowupDetail row={open} onClose={() => setOpen(null)} /> : null}
     </div>
   );
 }

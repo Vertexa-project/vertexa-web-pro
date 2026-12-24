@@ -94,6 +94,8 @@ const PayoutSimulatorTab = lazy(() => import("@/pages/finance/payout/PayoutSimul
 const PatientPackagesTab = lazy(() => import("@/pages/finance/PatientPackagesTab").then((m) => ({ default: m.PatientPackagesTab })));
 const UnitsPage = lazy(() => import("@/pages/UnitsPage").then((m) => ({ default: m.UnitsPage })));
 const FollowupPage = lazy(() => import("@/pages/FollowupPage").then((m) => ({ default: m.FollowupPage })));
+const FollowupRulesPage = lazy(() => import("@/pages/FollowupRulesPage").then((m) => ({ default: m.FollowupRulesPage })));
+const PublicNoticesPage = lazy(() => import("@/pages/PublicNoticesPage").then((m) => ({ default: m.PublicNoticesPage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const BillingProfilePage = lazy(() =>
   import("@/pages/BillingProfilePage").then((m) => ({ default: m.BillingProfilePage })),
@@ -245,6 +247,15 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<LoadingState />}>
               <DataDeletionPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Saída das mensagens e resposta pelo link do e-mail (Quadro #3428, C20): SEM login.
+          path: "/avisos/:token",
+          element: (
+            <Suspense fallback={<LoadingState />}>
+              <PublicNoticesPage />
             </Suspense>
           ),
         },
@@ -462,6 +473,7 @@ export const router = createBrowserRouter(
               ],
             },
             { path: "acompanhamento", element: <FollowupPage /> },
+            { path: "acompanhamento/regua", element: <FollowupRulesPage /> },
             { path: "retencao", element: <Navigate to="/acompanhamento" replace /> },
             { path: "configuracoes", element: <SettingsPage /> },
             { path: "configuracoes/faturamento", element: <BillingProfilePage /> },

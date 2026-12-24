@@ -4,6 +4,7 @@ import { Mail, MessageSquare, Send, Smartphone } from "lucide-react";
 
 import { EmailModeNotice } from "./EmailModeNotice";
 import { SendReminderDialog } from "./SendReminderDialog";
+import { ConsentRow } from "@/components/followup/ConsentRow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +66,7 @@ export function CommunicationsTab({ patientId, patientName, clinicId }: { patien
             <span>Aceita receber e-mail</span>
           </label>
         </div>
+        <ConsentRow patientId={patientId} clinicId={clinicId} />
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
         {isLoading ? <Skeleton className="h-20 w-full" /> : isError ? (
           <p className="text-sm text-muted-foreground">Não foi possível carregar. <button type="button" className="underline" onClick={() => refetch()}>Tentar de novo</button></p>

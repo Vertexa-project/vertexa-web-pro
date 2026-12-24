@@ -16,14 +16,19 @@ const row = { patient_id: "p1", name: "Paciente Um", situation: "retorno_vencido
   exam_total: 0, exam_received: 0, paused: false, paused_reason: null, channel: "sem_canal", consent: null, imported_no_login: false, next_step: null, next_on: null, sent_count: 0, last_sent_at: null };
 const list = (clinical: boolean) => ({ today: "2026-12-24", clinical, can_configure: clinical, rules_on: false, total: 1, counts: { retorno_vencido: 1 }, items: [row] });
 
+const rules = { rules_on: true, consent: null, opted_out_by_patient: false, week_count: 1, channel: "app", replies: [], exams_to_analyze: [],
+  next: { step: "r0", label: "Dia do retorno", due_on: "2026-12-24", edited: false, subject: "Dia do seu retorno", body: "Olá, Paciente!" } };
+let alerts: unknown[] = [];
+
 function show(clinical = true) {
   rpc.mockImplementation((fn: string) => Promise.resolve({
-    data: fn === "followup_list" ? list(clinical) : fn === "followup_detail" ? { clinical, history: [], patient: { ...row, full_name: row.name, closed: false } } : null, error: null }));
+    data: fn === "followup_list" ? list(clinical) : fn === "followup_detail" ? { clinical, history: [], patient: { ...row, full_name: row.name, closed: false } }
+      : fn === "followup_rules_detail" ? rules : fn === "followup_alerts_list" ? alerts : null, error: null }));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FollowupPage /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("Acompanhamento", () => {
-  beforeEach(() => rpc.mockReset());
+  beforeEach(() => { rpc.mockReset(); alerts = []; });
 
   it("mostra a situação calculada, o canal que falta e filtra no servidor", async () => {
     show();
@@ -46,6 +51,23 @@ describe("Acompanhamento", () => {
     show(false);
     await screen.findByText("Paciente Um");
     expect(screen.queryByRole("tab", { name: "Adesão" })).not.toBeInTheDocument();
+  });
+
+  it("envia agora pelo servidor: sem editar manda o modelo, editado manda o texto", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Ver Paciente Um" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Enviar agora" }));
+    expect(rpc).toHaveBeenCalledWith("followup_send_now", { p_patient: "p1", p_subject: null, p_body: null });
+    await userEvent.type(screen.getByLabelText("Mensagem"), " Vamos?");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar texto" }));
+    expect(rpc).toHaveBeenCalledWith("followup_save_draft", { p_patient: "p1", p_step: "r0", p_subject: "Dia do seu retorno", p_body: "Olá, Paciente! Vamos?" });
+  });
+
+  it("mostra o aviso de dificuldade e resolve pelo servidor", async () => {
+    alerts = [{ id: "a1", kind: "dificuldade", patient_id: "p1", patient_name: "Paciente Um", at: "2026-12-24T12:00:00Z", item_id: null }];
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Resolvido" }));
+    expect(rpc).toHaveBeenCalledWith("followup_alert_resolve", { p_alert: "a1" });
   });
 
   it("traduz o erro do servidor", () => {

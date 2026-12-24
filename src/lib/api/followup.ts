@@ -28,3 +28,27 @@ export const followupList = (clinicId: string, filters: FollowupFilters, limit: 
 export const followupDetail = (patientId: string) => rpc<FollowupDetailData>("followup_detail", { p_patient: patientId });
 export const followupAction = (patientId: string, action: "pause" | "resume" | "close" | "reopen") =>
   rpc<void>("followup_action", { p_patient: patientId, p_action: action });
+
+// Régua (C20)
+export interface RulesDetail {
+  rules_on: boolean; consent: boolean | null; opted_out_by_patient: boolean; week_count: number; channel: string;
+  next: { step: string | null; label: string | null; due_on: string | null; edited: boolean; subject: string; body: string };
+  replies: { at: string; answer: string }[];
+  exams_to_analyze: { id: string; name: string; received_at: string }[];
+}
+export interface RuleStep { key: string; label: string; days: number; audience: "patient" | "staff"; subject: string; body: string; enabled: boolean }
+export interface RulesConfig {
+  enabled: boolean; activated_at: string | null; can_switch: boolean; email_enabled: boolean; whatsapp_connected: boolean; consented: number; patients: number; steps: RuleStep[];
+}
+export interface FollowupAlert { id: string; kind: string; patient_id: string; patient_name: string; at: string; item_id: string | null }
+
+export const rulesDetail = (patientId: string) => rpc<RulesDetail>("followup_rules_detail", { p_patient: patientId });
+export const sendNow = (patientId: string, subject: string | null, body: string | null) => rpc<{ channel: string }>("followup_send_now", { p_patient: patientId, p_subject: subject, p_body: body });
+export const saveDraft = (patientId: string, step: string, subject: string, body: string) => rpc<void>("followup_save_draft", { p_patient: patientId, p_step: step, p_subject: subject, p_body: body });
+export const registerConsent = (patientId: string, granted: boolean) => rpc<void>("followup_consent_register", { p_patient: patientId, p_granted: granted });
+export const rulesConfig = (clinicId: string) => rpc<RulesConfig>("followup_config_get", { p_clinic: clinicId });
+export const saveRulesConfig = (clinicId: string, enabled: boolean, steps: RuleStep[] | null) =>
+  rpc<void>("followup_config_save", { p_clinic: clinicId, p_enabled: enabled, p_steps: steps });
+export const alertsList = (clinicId: string) => rpc<FollowupAlert[]>("followup_alerts_list", { p_clinic: clinicId });
+export const resolveAlert = (alertId: string) => rpc<void>("followup_alert_resolve", { p_alert: alertId });
+export const examAnalyzed = (itemId: string) => rpc<void>("followup_exam_analyzed", { p_item: itemId });
