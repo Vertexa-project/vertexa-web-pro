@@ -14,7 +14,7 @@ import { usePublicPageAdmin } from "@/hooks/usePublicBooking";
 import { publicLink } from "@/lib/domain/publicBooking";
 import { downloadBlob } from "@/lib/domain/tableExport";
 import { drawPromo } from "@/lib/promo/draw";
-import { PROMO_FORMATS, PROMO_TEXT, promoFileName, siteButton, siteFrame, validReviewLink, type PromoFormat, type PromoPurpose } from "@/lib/promo/promo";
+import { PROMO_FORMATS, PROMO_TEXT, promoFileName, siteButton, siteFrame, validPromoName, validPromoRegistry, validReviewLink, type PromoFormat, type PromoPurpose } from "@/lib/promo/promo";
 
 const FALLBACK = "#FF4D1F";
 type Loaded = { el: HTMLImageElement; w: number; h: number };
@@ -46,7 +46,8 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
   const [title, setTitle] = useState(PROMO_TEXT.agendar.title);
   const [body, setBody] = useState(PROMO_TEXT.agendar.body);
   const booklet = useBookletProfile(clinicId).data;
-  const [typedPro, setProLine] = useState<string | null>(null);
+  const [typedName, setName] = useState<string | null>(null);
+  const [typedRegistry, setRegistry] = useState<string | null>(null);
   const [review, setReview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
@@ -59,9 +60,13 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
   const clinicName = brand?.name ?? page?.clinic_name ?? "";
   const info = PROMO_FORMATS[format];
   // nome e registro já cadastrados em Cartilhas e documentos; a pessoa pode trocar
-  const proLine = typedPro ?? (booklet?.professional ? [booklet.professional, booklet.registry].filter(Boolean).join(" · ") : "");
+  const proName = typedName ?? booklet?.professional ?? "";
+  const registry = typedRegistry ?? booklet?.registry ?? "";
+  const proLine = [proName.trim(), registry.trim()].filter(Boolean).join(" · ");
   // o CFM exige nome e registro na peça; o QR sozinho não é peça
-  const proMissing = format !== "qr" && !/\p{L}{2,}.*\d/u.test(proLine);
+  const badName = !validPromoName(proName);
+  const badRegistry = !validPromoRegistry(registry);
+  const proMissing = format !== "qr" && (badName || badRegistry);
 
   useEffect(() => {
     if (!link || !ready || !preview.current) return;
@@ -135,8 +140,14 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
               <div className="space-y-1.5"><Label htmlFor="promo-body">Texto</Label><Input id="promo-body" maxLength={140} value={body} onChange={(e) => setBody(e.target.value)} /></div>
               <div className="space-y-1.5">
                 <Label htmlFor="promo-pro">Profissional responsável</Label>
-                <Input id="promo-pro" maxLength={140} placeholder="Nome · CRM-UF 0000 · RQE 0000" aria-invalid={proMissing} value={proLine} onChange={(e) => setProLine(e.target.value)} />
-                {proMissing ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o nome e o registro do profissional (ex.: CRM-UF 0000) para baixar. Para vir preenchido, salve em Configurações › Cartilhas e documentos.</p> : null}
+                <Input id="promo-pro" maxLength={80} placeholder="Nome de quem responde pelo material" aria-invalid={badName} value={proName} onChange={(e) => setName(e.target.value)} />
+                {badName ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o nome do profissional para baixar. O registro vai no campo de baixo.</p> : null}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="promo-registry">Registro</Label>
+                <Input id="promo-registry" maxLength={60} placeholder="CRM-UF 0000 · RQE 0000" aria-invalid={badRegistry} value={registry} onChange={(e) => setRegistry(e.target.value)} />
+                {badRegistry ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o conselho e o número (ex.: CRM-UF 0000) para baixar.</p> : null}
+                {badName || badRegistry ? <p className="text-xs text-muted-foreground">Para vir preenchido, salve em Configurações › Cartilhas e documentos.</p> : null}
                 <p className="text-xs text-muted-foreground">O CFM pede nome e CRM no material, e o RQE quando citar especialidade. Não use promessa de resultado, preço promocional nem depoimento de paciente.</p>
               </div>
             </>

@@ -56,3 +56,8 @@ export function brandVars(hex: string | null | undefined): CSSProperties | undef
   const hsl = `${Math.round(h * 60)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
   return { "--primary": hsl, "--ring": hsl, "--primary-foreground": inkOn(hex) === "#FFFFFF" ? "0 0% 100%" : "0 0% 7%" } as CSSProperties;
 }
+
+// Nome e registro na peça (regra do CFM; os outros conselhos pedem o mesmo). Um campo para cada: num só, "CRM 123" passava por nome.
+const COUNCIL = /\b(CRM|CRN|CRP|CRF|CRO|CREF|CREFITO|CRBM|CRFA|CRESS|COREN)\b/i;
+export const validPromoName = (v: string): boolean => !COUNCIL.test(v) && !/\bRQE\b/i.test(v) && /\p{L}{2,}/u.test(v.trim().replace(/^(dra?|profa?)\b\.?/iu, ""));
+export const validPromoRegistry = (v: string): boolean => COUNCIL.test(v) && /\d{3,}/.test(v.replace(/\./g, ""));

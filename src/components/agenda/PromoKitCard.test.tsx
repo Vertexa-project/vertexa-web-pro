@@ -7,10 +7,16 @@ vi.mock("@/hooks/useClinicBrand", () => ({ useClinicBrand: () => ({ data: { clin
 vi.mock("@/hooks/useAgendaMessages", () => ({ useMessageConfig: () => ({ data: { settings: { review_url: h.review } } }) }));
 vi.mock("@/hooks/useClinicLibrary", () => ({ useBookletProfile: () => ({ data: h.booklet }) }));
 vi.mock("@/lib/promo/draw", () => ({ drawPromo: h.draw }));
+import { validPromoName, validPromoRegistry } from "@/lib/promo/promo";
 import { PromoKitCard } from "./PromoKitCard";
 
 beforeEach(() => { h.page = { slug: "clinica-teste", enabled: true, clinic_name: "Clínica Teste" }; h.review = null; h.booklet = { professional: "Dra. Teste", registry: "CRM-AM 0000" }; h.draw.mockClear(); });
 const last = () => h.draw.mock.calls.at(-1)![2] as { link: string; title: string; clinicName: string };
+
+describe("Nome e registro da peça", () => {
+  it.each([["Dra. Ana", true], ["Dr. Zé Li", true], ["Dra.", false], ["CRM-AM 0000", false], ["Ana CRM 123", false], ["123", false], ["", false]])("nome %s: %s", (v, ok) => expect(validPromoName(v)).toBe(ok));
+  it.each([["CRM-AM 0000", true], ["CRM/SP 12.345 · RQE 678", true], ["CRN 1234", true], ["CRM", false], ["0000", false], ["RQE 0000", false], ["", false]])("registro %s: %s", (v, ok) => expect(validPromoRegistry(v)).toBe(ok));
+});
 
 describe("Material de divulgação", () => {
   it("agendar: o QR leva à página pública da própria clínica", () => {
@@ -20,10 +26,20 @@ describe("Material de divulgação", () => {
   });
   it("nome e registro vêm do cadastro; sem eles a peça não baixa, só o QR (D323)", () => {
     const { unmount } = render(<PromoKitCard clinicId="c1" />);
-    expect(screen.getByLabelText("Profissional responsável")).toHaveValue("Dra. Teste · CRM-AM 0000");
-    fireEvent.change(screen.getByLabelText("Profissional responsável"), { target: { value: "Dra. Teste" } });
-    expect(screen.getByRole("alert")).toHaveTextContent("registro do profissional");
+    expect(screen.getByLabelText("Profissional responsável")).toHaveValue("Dra. Teste");
+    expect(screen.getByLabelText("Registro")).toHaveValue("CRM-AM 0000");
+    expect(last()).toMatchObject({ proLine: "Dra. Teste · CRM-AM 0000" });
+    const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    set("Registro", ""); // só o nome
+    expect(screen.getByRole("alert")).toHaveTextContent("conselho e o número");
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
+    set("Registro", "CRM-AM 0000"); set("Profissional responsável", ""); // só o registro (D325)
+    expect(screen.getByRole("alert")).toHaveTextContent("nome do profissional");
+    expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
+    set("Profissional responsável", "CRM 12345"); // registro no campo do nome
+    expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
+    set("Profissional responsável", "Dra. Teste 1");
+    expect(screen.getByRole("button", { name: /Baixar/ })).toBeEnabled();
     unmount(); h.booklet = null;
     render(<PromoKitCard clinicId="c1" />);
     expect(screen.getByRole("button", { name: /Baixar/ })).toBeDisabled();
