@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 import { toInsertRows, toUpdateRow, type AppointmentInput } from "@/lib/api/appointments";
-import { appointmentTitle, endAfter, servicePrice, shiftEnd } from "./appointmentBooking";
+import { appointmentTitle, endAfter, pickAttending, servicePrice, shiftEnd } from "./appointmentBooking";
 
 const base: AppointmentInput = { clinicId: "c", title: "Consulta", startsAt: "2027-01-10T12:00:00.000Z", endsAt: "2027-01-10T13:00:00.000Z", patientId: "p", professionalId: "pr", notes: null, type: "consulta", situation: "confirmada" };
 
@@ -47,5 +47,16 @@ describe("término acompanha o início", () => {
     expect(shiftEnd("09:00", "", "10:00")).toBe("");
     expect(shiftEnd("09:00", "10:00", "")).toBe("10:00");
     expect(shiftEnd("09:00", "11:00", "22:30")).toBe("11:00");
+  });
+});
+
+describe("profissional do compromisso novo", () => {
+  const pros = [{ id: "a" }, { id: "b" }];
+  it("quem não atende nunca vira o profissional; o único do serviço ou da clínica já vem escolhido", () => {
+    expect(pickAttending("a", pros)).toBe("a");
+    expect(pickAttending("recepcao", pros)).toBeNull();
+    expect(pickAttending("recepcao", pros, ["b"])).toBe("b");
+    expect(pickAttending("recepcao", [{ id: "a" }])).toBe("a");
+    expect(pickAttending("recepcao", pros, ["fora"])).toBeNull();
   });
 });

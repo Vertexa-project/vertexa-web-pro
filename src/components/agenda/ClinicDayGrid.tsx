@@ -16,6 +16,7 @@ interface Props {
   onDay: (d: Date) => void;
   items: AgendaItem[];
   professionals: { id: string; name: string }[];
+  emptyText?: string;
   selfId: string | null;
   classesOf: (item: AgendaItem) => string[];
   onSelect: (item: AgendaItem) => void;
@@ -23,7 +24,7 @@ interface Props {
 }
 
 /** "Clínica inteira" (Quadro #3428, C17): o dia com uma coluna por profissional. Grade própria; no celular rola de lado. */
-export function ClinicDayGrid({ day, onDay, items, professionals, selfId, classesOf, onSelect, onCreateAt }: Props) {
+export function ClinicDayGrid({ day, onDay, items, professionals, emptyText = "Nenhum profissional que atende nesta clínica.", selfId, classesOf, onSelect, onCreateAt }: Props) {
   const columns = useMemo(() => clinicDayColumns(items, professionals, day, selfId), [items, professionals, day, selfId]);
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = HOUR_PX; }, []);
@@ -38,7 +39,7 @@ export function ClinicDayGrid({ day, onDay, items, professionals, selfId, classe
         <input type="date" aria-label="Dia da agenda" className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={format(day, "yyyy-MM-dd")} onChange={(e) => e.target.value && onDay(parseISO(e.target.value))} />
         <span className="inline-block text-sm font-medium first-letter:uppercase">{format(day, "EEEE, d 'de' MMMM", { locale: ptBR })}</span>
       </div>
-      {columns.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum profissional que atende nesta clínica.</p> : (
+      {columns.length === 0 ? <p className="text-sm text-muted-foreground">{emptyText}</p> : (
         <div ref={scroll} className="h-[720px] overflow-auto rounded-md border" data-testid="clinica-inteira">
           <div className="grid min-w-full w-max" style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(10rem, 1fr))` }}>
             <div className="sticky left-0 top-0 z-30 border-b border-r bg-card" />

@@ -15,17 +15,19 @@ interface Props {
   clinicId: string;
   existing: CalendarReminder | null;
   initialStart?: Date | null;
+  /** Coluna em que a pessoa clicou na Clínica inteira. */
+  defaultProfessionalId?: string | null;
   tabs?: ReactNode;
 }
 
 /** Aba Lembrete (Quadro #3428, C17): tarefa interna da equipe, com ou sem paciente. Nada é enviado ao paciente. */
-export function ReminderDialog({ onClose, clinicId, existing, initialStart = null, tabs }: Props) {
+export function ReminderDialog({ onClose, clinicId, existing, initialStart = null, defaultProfessionalId = null, tabs }: Props) {
   const start = existing?.starts_at ? parseISO(existing.starts_at) : existing?.due_on ? parseISO(`${existing.due_on}T09:00`) : (initialStart ?? new Date(new Date().setHours(9, 0, 0, 0)));
   const [title, setTitle] = useState(existing?.title ?? "");
   const [date, setDate] = useState(format(start, "yyyy-MM-dd"));
   const [time, setTime] = useState(format(start, "HH:mm"));
   const [patientId, setPatientId] = useState<string | null>(existing?.patient_id ?? null);
-  const [pro, setPro] = useState(existing?.professional_id ?? "");
+  const [pro, setPro] = useState(existing ? (existing.professional_id ?? "") : (defaultProfessionalId ?? ""));
   const [error, setError] = useState<string | null>(null);
   const pros = useAgendaPros(clinicId).data ?? [];
   const { patients, onSearch } = useAgendaPatients(clinicId, existing?.patient_id ? { id: existing.patient_id, profile: { full_name: existing.patient_name } } : null);

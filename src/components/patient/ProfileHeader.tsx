@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { professionalTypeLabel } from "@/lib/domain/format";
 import { statusLabel } from "@/lib/domain/vri";
+import { phoneText } from "@/lib/domain/quickPatient";
 import { cn } from "@/lib/utils";
 import type { AdherenceSnapshot, PatientDetail } from "@/types/db";
 
@@ -50,7 +51,7 @@ export function ProfileHeader({ patient, snapshot }: ProfileHeaderProps) {
             <div>
               <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">{name}</h1>
               {patient.goal ? <p className="text-sm text-muted-foreground">{patient.goal}</p> : null}
-              {patient.phone ? <p className="text-sm text-muted-foreground">{patient.phone}</p> : null}
+              {patient.phone ? <p className="text-sm text-muted-foreground">{phoneText(patient.phone)}</p> : null}
               {prof ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   {prof.full_name} · {professionalTypeLabel(prof.type)}

@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import type { CalendarExtras } from "@/lib/domain/agendaExtras";
 import type { BlockKind } from "@/lib/domain/agendaOnline";
-import type { QuickPatient } from "@/lib/domain/quickPatient";
+import { phoneText, type QuickPatient } from "@/lib/domain/quickPatient";
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -14,7 +14,7 @@ export interface FoundPatient { id: string; name: string; phone: string | null }
 
 export const quickPatient = (i: { clinicId: string; patient: QuickPatient; professionalId: string | null; allowDuplicate: boolean }) =>
   rpc<QuickPatientResult>("ag_quick_patient", {
-    p_clinic: i.clinicId, p_name: i.patient.name.trim(), p_phone: i.patient.phone.trim(), p_email: i.patient.email.trim() || null,
+    p_clinic: i.clinicId, p_name: i.patient.name.trim(), p_phone: phoneText(i.patient.phone), p_email: i.patient.email.trim() || null,
     p_birth_date: i.patient.birthDate || null, p_cpf: i.patient.cpf.trim() || null, p_postal_code: i.patient.postalCode.trim() || null,
     p_address: i.patient.address.trim() || null, p_professional: i.professionalId, p_allow_duplicate: i.allowDuplicate,
   });

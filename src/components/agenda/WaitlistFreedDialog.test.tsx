@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({ schedule: vi.fn(), fail: false }));
-vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [{ id: "pr1", fullName: "Dra. Juliana", type: "medico" }, { id: "pr2", fullName: "Nutri Ana", type: "nutricionista" }] }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaPros: () => ({ data: [{ id: "pr1", name: "Dra. Juliana" }, { id: "pr2", name: "Nutri Ana" }] }) }));
 vi.mock("@/hooks/useAgendaE2", () => ({
   useWaitlistMutations: () => ({ schedule: { isPending: false, mutate: (v: unknown, o: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { h.schedule(v); if (h.fail) o.onError?.(new Error("SLOT_UNAVAILABLE")); else o.onSuccess?.(); } } }),
 }));

@@ -9,7 +9,7 @@ vi.mock("@/hooks/useAppointments", () => ({
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: [], isLoading: false }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }), useCurrentProfessional: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [] }), useSituationHistory: () => ({ data: [] }), useSituationMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }), usePatientSearch: () => ({ data: [] }) }));
-vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaServices: () => ({ data: [] }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaServices: () => ({ data: [] }), useAgendaPros: () => ({ data: [{ id: "pr1", name: "Ana" }, { id: "pr2", name: "Bia" }] }) }));
 vi.mock("@/hooks/usePublicBooking", () => ({
   usePublicRequest: () => ({ data: { id: "r1", name: "Maria da Silva", phone: "(11) 98888-7777", email: "maria@exemplo.com", birth_date: "1990-05-17", status: "novo", linked_existing: false, patient_id: null, patient_name: null, created_at: "2026-12-10T12:00:00Z" }, isLoading: false }),
   usePublicRequestMutation: () => ({ mutate: vi.fn(), isPending: false }),

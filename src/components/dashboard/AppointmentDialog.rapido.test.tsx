@@ -9,7 +9,7 @@ vi.mock("@/hooks/useAppointments", () => ({
 }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }) }));
 vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: h.locations }) }));
-vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaServices: () => ({ data: [] }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaServices: () => ({ data: [] }), useAgendaPros: () => ({ data: [{ id: "pr1", name: "Ana" }, { id: "pr2", name: "Bia" }] }) }));
 vi.mock("@/hooks/useAgendaQuick", () => ({ useAgendaPatients: (_c: string, extra: unknown) => ({ patients: extra ? [extra] : [], onSearch: vi.fn() }), useAgendaQuickMutations: () => ({ addPatient: { mutate: h.add, isPending: false } }) }));
 import { AppointmentDialog } from "./AppointmentDialog";
 
@@ -37,6 +37,10 @@ describe("Paciente novo no compromisso", () => {
     save();
     expect(h.add.mock.calls[0][0]).toMatchObject({ clinicId: "c1", professionalId: "pr1", allowDuplicate: false, patient: { name: "João Novo", phone: "(92) 99999-1111", email: "" } });
     expect(h.create.mock.calls[0][0]).toMatchObject({ patientId: "novo", title: "Consulta · João Novo", unitId: "u1" });
+  });
+  it("Recepção: não marca no próprio nome; sem saber quem atende, deixa para escolher", () => {
+    render(<AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId="recepcao" />);
+    expect(screen.getByLabelText("Profissional")).toHaveTextContent("Sem profissional");
   });
   it("sem telefone não cadastra nem marca", () => {
     open();

@@ -1,5 +1,6 @@
 // Cadastro rápido do paciente dentro do compromisso (Quadro #3428, C17). Puro.
 import { isValidCpf, phoneKey } from "./patientImport";
+import { maskPhone } from "./publicBooking";
 
 export interface QuickPatient { name: string; phone: string; email: string; birthDate: string; cpf: string; postalCode: string; address: string }
 export const EMPTY_QUICK: QuickPatient = { name: "", phone: "", email: "", birthDate: "", cpf: "", postalCode: "", address: "" };
@@ -11,6 +12,12 @@ export function quickPatientError(p: QuickPatient): string | null {
   if (p.cpf.trim() && !isValidCpf(p.cpf)) return "CPF inválido.";
   if (p.postalCode.trim() && p.postalCode.replace(/\D/g, "").length !== 8) return "CEP inválido.";
   return null;
+}
+
+/** Telefone como se lê, (92) 90000-1234; o que não é número do Brasil fica como foi digitado. */
+export function phoneText(raw: string | null | undefined): string {
+  const key = phoneKey(raw ?? "");
+  return key ? maskPhone(key) : (raw ?? "").trim();
 }
 
 const MESSAGES: [string, string][] = [

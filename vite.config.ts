@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), pngSyncPlugin()],
     resolve: {
+      // Formulário e lista precisam da MESMA cópia: com duas, fechar a lista fecha o formulário e a tela trava (Quadro #3428).
+      dedupe: ["@radix-ui/react-dismissable-layer", "@radix-ui/react-focus-scope"],
       alias: {
         "@": path.resolve(projectRoot, "src"),
       },

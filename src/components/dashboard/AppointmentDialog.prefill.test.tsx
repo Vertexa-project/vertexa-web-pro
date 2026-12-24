@@ -11,7 +11,7 @@ vi.mock("@/hooks/useAppointments", () => ({
 }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: [{ id: "pt1", profile: { full_name: "Marina Paciente" } }], isLoading: false }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }), useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "p1" } }) }));
-vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true } }), useAgendaRequests: () => ({ data: [] }), useAgendaServices: () => ({ data: [] }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: { can_manage: true, is_admin: true, professional_id: "p1", can_config_own: true } }), useAgendaRequests: () => ({ data: [] }), useAgendaServices: () => ({ data: [] }), useAgendaPros: () => ({ data: [{ id: "pr1", name: "Ana" }, { id: "pr2", name: "Bia" }] }) }));
 vi.mock("@/components/dashboard/AgendaCard", () => ({ AgendaCard: (p: { prefill?: unknown }) => { h.prefill = p.prefill; h.all.push(p.prefill); return <div data-testid="calendario" />; } }));
 
 import { AppointmentDialog } from "./AppointmentDialog";
