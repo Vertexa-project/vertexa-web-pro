@@ -3,7 +3,10 @@ export interface PublicUnit { id: string; name: string; address: string | null; 
 export interface PublicService { id: string; name: string; duration_min: number }
 export interface PublicPage {
   available: boolean;
-  clinic?: { name: string };
+  clinic?: { name: string; logo_path?: string | null; color?: string | null };
+  /** Quem atende online: nome, tipo e registro no conselho. */
+  professionals?: Array<{ name: string; type: string; registry: string | null }>;
+  review_url?: string | null;
   notice?: string | null;
   rules?: { min_notice_hours: number; max_window_days: number };
   units?: PublicUnit[];
