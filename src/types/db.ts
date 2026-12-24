@@ -417,6 +417,9 @@ export interface Appointment {
   payment_method?: PaymentMethod | null;
   payment_status?: PaymentStatus | null;
   series_id?: string | null;
+  // Quadro #3428 (C23): sala (opcional) e "este perfil não vê o valor desta consulta" (só na leitura do painel).
+  room_id?: string | null;
+  money_hidden?: boolean;
 }
 export type PaymentMethod = "pix" | "cartao" | "dinheiro" | "transferencia" | "convenio" | "outro";
 export type PaymentStatus = "pendente" | "pago" | "isento";

@@ -2,10 +2,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
+vi.mock("@/hooks/useClinicRooms", () => ({ useRooms: () => ({ data: [] }), useRoomBusy: () => ({ data: [] }) }));
 vi.mock("@/hooks/useAppointments", () => ({ useAgenda: () => ({ items: [], isFetching: false, isError: false, googleError: false, refetch: vi.fn() }), useUpdateAppointment: () => ({ mutateAsync: vi.fn(), isError: false }) }));
 vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [] }), useTeleIds: () => ({ data: [] }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [] }) }));
-vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaPros: () => ({ data: [{ id: "a", name: "Ana" }, { id: "b", name: "Bia" }] }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaServices: () => ({ data: [] }), useAgendaPros: () => ({ data: [{ id: "a", name: "Ana" }, { id: "b", name: "Bia" }] }) }));
 vi.mock("@/hooks/useAgendaQuick", () => ({ useCalendarExtras: () => ({ data: { blocks: [], reminders: [] }, isError: false }) }));
 vi.mock("@/components/calendar/IntegrationsMenu", () => ({ IntegrationsMenu: () => null }));
 vi.mock("@/components/agenda/WaitlistFreedDialog", () => ({ WaitlistFreedDialog: () => null }));

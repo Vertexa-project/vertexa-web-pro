@@ -36,6 +36,8 @@ import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
 import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessagesPanel";
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
+import { useRoomBusy, useRooms } from "@/hooks/useClinicRooms";
+import { roomOptions } from "@/lib/domain/clinicRooms";
 import { useAgendaPros, useAgendaServices } from "@/hooks/useAgendaOnline";
 import { addDaysSameTime, appointmentTitle, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, pickAttending, REPEAT_OPTIONS, servicePrice, shiftEnd } from "@/lib/domain/appointmentBooking";
 import { centsToInput, parseBRL } from "@/lib/domain/finance";
@@ -72,6 +74,7 @@ interface FormState {
   /** Só ao criar: depois, a situação muda pelos botões da consulta. */
   situation: AppointmentSituation;
   unitId: string;
+  roomId: string;
   serviceId: string;
   price: string;
   paymentStatus: PaymentStatus | typeof NONE;
@@ -99,6 +102,7 @@ function fromExisting(
       type: "consulta",
       situation: "agendada",
       unitId: NONE,
+      roomId: NONE,
       serviceId: NONE,
       price: "",
       paymentStatus: NONE,
@@ -119,6 +123,7 @@ function fromExisting(
     type: appt.type,
     situation: appt.situation ?? "agendada",
     unitId: appt.unit_id ?? NONE,
+    roomId: appt.room_id ?? NONE,
     serviceId: appt.service_id ?? NONE,
     price: centsToInput(appt.price_cents),
     paymentStatus: appt.payment_status ?? NONE,
@@ -237,6 +242,18 @@ export function AppointmentDialog({
     if (open && onlyOffice) setForm((f) => (f.unitId === NONE ? { ...f, unitId: onlyOffice } : f));
   }, [open, onlyOffice]);
 
+  // sala: só aparece para clínica que cadastrou salas
+  const rooms = useRooms(clinicId).data ?? [];
+  const roomChoices = roomOptions(rooms, form.unitId === NONE ? null : form.unitId, existing?.room_id ?? null);
+  const roomId = roomChoices.some((r) => r.id === form.roomId) ? form.roomId : NONE;
+  const moneyHidden = Boolean(existing?.money_hidden);
+  const startISO = combine(form.date, form.startTime);
+  const endISO = combine(form.date, form.endTime);
+  const slotDays = [0, ...(existing ? [] : form.repeat)];
+  const busy = useRoomBusy(clinicId, open && roomId !== NONE && startISO ? roomId : null,
+    startISO ? slotDays.map((d) => (d ? addDaysSameTime(startISO, d) : startISO)) : [],
+    slotDays.map((d) => (endISO && d ? addDaysSameTime(endISO, d) : endISO)), existing?.id ?? null).data ?? [];
+
   const repeatStart = combine(form.date, form.startTime);
   const repeatText = repeatStart && form.repeat.length ? `Cria também em ${[...form.repeat].sort((a, b) => a - b).map((d) => format(parseISO(addDaysSameTime(repeatStart, d)), "dd/MM/yyyy")).join(", ")}, no mesmo horário.` : "";
 
@@ -297,9 +314,13 @@ export function AppointmentDialog({
       situation: form.situation,
       unitId: form.unitId === NONE ? null : form.unitId,
       serviceId: form.serviceId === NONE ? null : form.serviceId,
-      priceCents,
-      paymentStatus: form.paymentStatus === NONE ? null : form.paymentStatus,
-      paymentMethod: form.paymentMethod === NONE ? null : form.paymentMethod,
+      // sem acesso ao valor desta consulta: não manda (senão apagaria o que não apareceu)
+      ...(moneyHidden ? {} : {
+        priceCents,
+        paymentStatus: form.paymentStatus === NONE ? null : form.paymentStatus,
+        paymentMethod: form.paymentMethod === NONE ? null : form.paymentMethod,
+      }),
+      ...(rooms.length > 0 ? { roomId: roomId === NONE ? null : roomId } : {}),
       ...(existing ? {} : { repeatDays: form.repeat }),
     };
     const patientError = newPatient ? quickPatientError(newPatient) : null;
@@ -472,6 +493,26 @@ export function AppointmentDialog({
             </div>
           </div>
 
+          {roomChoices.length > 0 ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="ap-room">Sala (opcional)</Label>
+              <Select value={roomId} onValueChange={(v) => setForm((f) => ({ ...f, roomId: v, unitId: rooms.find((r) => r.id === v)?.unit_id ?? f.unitId }))}>
+                <SelectTrigger id="ap-room"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Sem sala</SelectItem>
+                  {roomChoices.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>{r.name}{form.unitId === NONE && locations.length > 1 ? ` · ${locations.find((l) => l.id === r.unit_id)?.name ?? ""}` : ""}{r.is_active ? "" : " (desativada)"}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {busy.length > 0 ? (
+                <p role="alert" className="rounded-md border border-diet/40 bg-diet-bg px-3 py-2 text-sm text-diet">
+                  Atenção: a sala já está ocupada em {busy.map((b) => `${format(parseISO(b.starts_at), "dd/MM HH:mm")}${b.ends_at ? `–${format(parseISO(b.ends_at), "HH:mm")}` : ""}${b.professional_name ? ` (${b.professional_name})` : ""}`).join(", ")}. Você pode salvar mesmo assim.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ap-service">Serviço</Label>
@@ -484,32 +525,36 @@ export function AppointmentDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ap-price">Valor (R$)</Label>
-              <Input id="ap-price" inputMode="decimal" placeholder="Ex.: 350,00" value={form.price} onChange={(e) => set("price", e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ap-pay">Pagamento</Label>
-              <Select value={form.paymentStatus} onValueChange={(v) => set("paymentStatus", v as FormState["paymentStatus"])}>
-                <SelectTrigger id="ap-pay"><SelectValue placeholder="Selecione" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Não informado</SelectItem>
-                  {(Object.keys(PAYMENT_STATUS_LABEL) as PaymentStatus[]).map((k) => <SelectItem key={k} value={k}>{PAYMENT_STATUS_LABEL[k]}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ap-method">Forma</Label>
-              <Select value={form.paymentMethod} onValueChange={(v) => set("paymentMethod", v as FormState["paymentMethod"])}>
-                <SelectTrigger id="ap-method"><SelectValue placeholder="Selecione" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Não informada</SelectItem>
-                  {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((k) => <SelectItem key={k} value={k}>{PAYMENT_METHOD_LABEL[k]}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+            {moneyHidden ? null : (
+              <>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap-price">Valor (R$)</Label>
+                <Input id="ap-price" inputMode="decimal" placeholder="Ex.: 350,00" value={form.price} onChange={(e) => set("price", e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap-pay">Pagamento</Label>
+                <Select value={form.paymentStatus} onValueChange={(v) => set("paymentStatus", v as FormState["paymentStatus"])}>
+                  <SelectTrigger id="ap-pay"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Não informado</SelectItem>
+                    {(Object.keys(PAYMENT_STATUS_LABEL) as PaymentStatus[]).map((k) => <SelectItem key={k} value={k}>{PAYMENT_STATUS_LABEL[k]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap-method">Forma</Label>
+                <Select value={form.paymentMethod} onValueChange={(v) => set("paymentMethod", v as FormState["paymentMethod"])}>
+                  <SelectTrigger id="ap-method"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Não informada</SelectItem>
+                    {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((k) => <SelectItem key={k} value={k}>{PAYMENT_METHOD_LABEL[k]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              </>
+            )}
           </div>
-          <p className="text-xs text-muted-foreground">O pagamento aqui é só controle da agenda. Para lançar no caixa, use o Financeiro.</p>
+          <p className="text-xs text-muted-foreground">{moneyHidden ? "Valor e pagamento desta consulta aparecem só para quem atende e para quem cuida da agenda ou do financeiro." : "O pagamento aqui é só controle da agenda. Para lançar no caixa, use o Financeiro."}</p>
 
           {isEdit ? null : (
             <div role="group" aria-labelledby="ap-repeat" className="space-y-1.5">
@@ -557,7 +602,9 @@ export function AppointmentDialog({
 
           {error || failed ? (
             <p className="text-sm text-destructive" role="alert">
-              {error ?? "Não foi possível salvar o compromisso. Tente novamente."}
+              {error ?? (String((update.error as { message?: string } | null)?.message ?? "").includes("MONEY_LOCKED")
+                ? "Esta consulta tem valor lançado por outro profissional: só ele, o administrador ou a Recepção podem trocar quem atende."
+                : "Não foi possível salvar o compromisso. Tente novamente.")}
             </p>
           ) : null}
         </DialogBody>

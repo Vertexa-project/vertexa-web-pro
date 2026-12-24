@@ -136,6 +136,11 @@ export function canSeeDashboard(a: FinAccess): boolean {
   return a.isAdmin || finCan(a, "dash");
 }
 
+/** Resumo do mês (C23): a clínica para quem vê o painel; o profissional vê a própria linha. */
+export function canSeeMonthSummary(a: FinAccess): boolean {
+  return canSeeDashboard(a) || a.can.own_share === true;
+}
+
 export interface FinanceTab { to: string; label: string; end?: boolean }
 /** Abas do Financeiro pela matriz de papéis (Entrega 2 inclui Vendas, Títulos e Caixa). */
 export function financeTabs(a: FinAccess): FinanceTab[] {
@@ -146,6 +151,7 @@ export function financeTabs(a: FinAccess): FinanceTab[] {
     ...(canSeeAppointments(a) ? [{ to: "/financeiro/atendimentos", label: "Atendimentos" }] : []),
     ...(canSeePatientPackages(a) ? [{ to: "/financeiro/pacotes", label: "Pacotes dos pacientes" }] : []),
     ...(canSeePayout(a) ? [{ to: "/financeiro/repasse", label: "Repasse" }] : []),
+    ...(canSeeMonthSummary(a) ? [{ to: "/financeiro/resumo", label: "Resumo do mês" }] : []),
     ...(canSeeReceivables(a) ? [{ to: "/financeiro/titulos", label: "Títulos" }] : []),
     ...(canSeeCash(a) ? [{ to: "/financeiro/caixa", label: "Caixa" }] : []),
     ...(canSeeFinanceCadastros(a) || a.isAdmin ? [{ to: "/financeiro/cadastros", label: "Cadastros" }] : []),

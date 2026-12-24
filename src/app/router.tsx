@@ -84,6 +84,7 @@ const StockTransfersTab = lazy(() => import("@/pages/stock/StockTransfersTab").t
 const StockAlertsTab = lazy(() => import("@/pages/stock/StockAlertsTab").then((m) => ({ default: m.StockAlertsTab })));
 const StockReportsTab = lazy(() => import("@/pages/stock/StockReportsTab").then((m) => ({ default: m.StockReportsTab })));
 const AppointmentsTab = lazy(() => import("@/pages/finance/AppointmentsTab").then((m) => ({ default: m.AppointmentsTab })));
+const MonthSummaryTab = lazy(() => import("@/pages/finance/MonthSummaryTab").then((m) => ({ default: m.MonthSummaryTab })));
 const DashboardTab = lazy(() => import("@/pages/finance/dash/DashboardTab").then((m) => ({ default: m.DashboardTab })));
 const PayoutLayout = lazy(() => import("@/pages/finance/payout/PayoutLayout").then((m) => ({ default: m.PayoutLayout })));
 const PayoutLinesTab = lazy(() => import("@/pages/finance/payout/PayoutLinesTab").then((m) => ({ default: m.PayoutLinesTab })));
@@ -429,6 +430,7 @@ export const router = createBrowserRouter(
                   children: [
                     { index: true, element: <FinanceMensalidades /> },
                     { path: "painel", element: <DashboardTab /> },
+                    { path: "resumo", element: <MonthSummaryTab /> },
                     { path: "vendas", element: <SalesTab /> },
                     { path: "atendimentos", element: <AppointmentsTab /> },
                     { path: "pacotes", element: <PatientPackagesTab /> },
