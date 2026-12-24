@@ -441,6 +441,12 @@ function Thread({ patient, saved, onSave, pendingText, onPendingTaken }: ThreadP
               Enviar lembrete
             </Button>
             {blockedAiText ? <span className="mt-1 block whitespace-pre-line break-words">Texto da Vertexa IA, não enviado: “{blockedAiText}”</span> : null}
+            {pendingText && !blockedAiText ? (
+              <span className="mt-2 block whitespace-pre-line break-words">
+                O rascunho da Vertexa IA não entra nesta conversa e não foi enviado: “{pendingText}”. Ele continua guardado: escolha a conversa de um
+                paciente da sua equipe.
+              </span>
+            ) : null}
           </p>
         ) : fromAi && draft ? (
           <p className="mb-2 rounded-md bg-success/10 px-2.5 py-1.5 text-xs font-medium text-success" role="status">

@@ -120,9 +120,12 @@ describe("Mensagens · achados D270", () => {
     expect(field().value).toBe("");
     expect(screen.getByText(/Escolha a conversa/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Descartar texto" })).toBeTruthy();
+    // A própria conversa bloqueada explica por que o rascunho não entrou (D298).
+    expect(screen.getByText(/não entra nesta conversa e não foi enviado: “Oi! Tudo bem\?”/)).toBeTruthy();
     fireEvent.click(convo("Mariana Teste"));
     expect(field().value).toBe("Oi! Tudo bem?");
     expect(screen.queryByText(/Escolha a conversa/)).toBeNull();
+    expect(screen.queryByText(/não entra nesta conversa/)).toBeNull();
   });
 
   it("D274: o texto não enviado continua na conversa dele quando a pessoa troca e volta", () => {
