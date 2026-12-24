@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pdf } from "@react-pdf/renderer";
 
-import { AgendaReportPdf, agendaListPdf } from "./AgendaReportPdf";
+import { AgendaReportPdf, agendaListPdf, listPages } from "./AgendaReportPdf";
 import type { PlanPdfContext } from "./PlanPdfs";
 import type { ReportList, ReportSummary } from "@/lib/domain/agendaReports";
 import { pdfBrandOf } from "@/lib/domain/deliveries";
@@ -54,6 +54,12 @@ describe("PDF do resumo da agenda", () => {
     const noV = agendaListPdf(list(false));
     expect(noV.columns.map((c) => c.label)).not.toContain("Valor e pagamento");
     expect(JSON.stringify(noV.rows)).not.toMatch(/R\$/);
+  });
+  it("a divisão em páginas não perde, repete nem troca a ordem das consultas", () => {
+    const { columns, rows } = agendaListPdf(list(true, 189));
+    const split = listPages(columns, rows);
+    expect(split.flat()).toEqual(rows);
+    expect(split.every((x) => x.length > 0)).toBe(true);
   });
   it("o PDF com a lista tem mais páginas e pagina uma lista longa", async () => {
     const base = await render(<AgendaReportPdf ctx={ctx} summary={summary(true)} unitName="x" professionalName="y" />);
