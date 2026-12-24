@@ -14,7 +14,7 @@ export function DiagnosisChoices({ source, content, onChange }: Props) {
     <div className="space-y-2">
       {source.diagnoses.map((d) => (
         <label key={d.id} className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={content.visibleDx.includes(d.id)} onChange={(e) => onChange(toggleDiagnosis(content, d.id, e.target.checked))} />
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-primary" checked={content.visibleDx.includes(d.id)} onChange={(e) => onChange(toggleDiagnosis(content, d.id, e.target.checked))} />
           <span className="min-w-0 break-words">Visível ao paciente: {d.text}{d.cid ? ` (CID ${d.cid})` : ""}</span>
         </label>
       ))}

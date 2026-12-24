@@ -18,7 +18,7 @@ export function ModuleList({ blocks, onToggle }: { blocks: Block[]; onToggle: (k
           <input
             type="checkbox"
             id={`plano-mod-${b.def.key}`}
-            className="mt-0.5 h-5 w-5 shrink-0"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
             checked={b.on}
             disabled={b.def.mode === "core"}
             onChange={(e) => onToggle(b.def.key, e.target.checked)}

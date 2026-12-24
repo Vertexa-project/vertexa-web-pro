@@ -29,4 +29,11 @@ describe("PdfPagesPreview — prévia do PDF sem iframe", () => {
     expect(pdf.render).toHaveBeenCalledTimes(3);
     expect(document.querySelector("iframe")).toBeNull();
   });
+
+  it("com maxPages mostra o documento inteiro (plano de consulta)", async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as never;
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => "data:image/png;base64,AAA");
+    render(<PdfPagesPreview bytes={new ArrayBuffer(8)} maxPages={30} label="Plano" />);
+    await waitFor(() => expect(screen.getAllByAltText(/^Plano, página/)).toHaveLength(5));
+  });
 });

@@ -4,6 +4,7 @@ import { isoDateBRText } from "../patientReminders";
 import { energyLabel, mealKcal, planEnergy } from "../planEnergy";
 import type { SupplementInput } from "../returnReport";
 import { blockSummary, kindOf, weeklyText, BLOCK_KIND_LABEL, type WeekBlock } from "../trainingBlocks";
+import { norm } from "./rules";
 import type { ModuleKey, PlanContent, PlanSource } from "./types";
 
 const num = (n: number, d = 1): string => formatNumber(Math.round(n * 10 ** d) / 10 ** d, d);
@@ -38,13 +39,30 @@ function composition(s: PlanSource): string[] {
 
 const EXAM_STATUS: Record<string, string> = { received: "resultado já entregue", pending: "ainda pendente" };
 
+/** O mesmo exame pedido duas vezes e ainda pendente aparece uma vez, com o pedido mais novo. */
+function openOnce(list: PlanSource["exams"]): PlanSource["exams"] {
+  const newest = new Map<string, string>();
+  for (const e of list) if (e.status === "pending") {
+    const k = norm(clean(e.name));
+    if ((e.orderDate ?? "") >= (newest.get(k) ?? "")) newest.set(k, e.orderDate ?? "");
+  }
+  const seen = new Set<string>();
+  return list.filter((e) => {
+    if (e.status !== "pending") return true;
+    const k = norm(clean(e.name));
+    if (seen.has(k) || (e.orderDate ?? "") !== newest.get(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 function exams(s: PlanSource): string[] {
   const out: string[] = [];
   for (const d of s.examDocs) {
     out.push(`${clean(d.title) || "Exame"}${d.date ? `, ${br(d.date)}` : ""}`);
     for (const r of s.readings) if (r.docId === d.id) out.push(...r.lines.map((l) => `Leitura: ${clean(l)}`));
   }
-  for (const e of s.exams) if (EXAM_STATUS[e.status]) out.push(`${clean(e.name)}: ${EXAM_STATUS[e.status]}${e.orderDate ? ` (pedido de ${br(e.orderDate)})` : ""}`);
+  for (const e of openOnce(s.exams)) if (EXAM_STATUS[e.status]) out.push(`${clean(e.name)}: ${EXAM_STATUS[e.status]}${e.orderDate ? ` (pedido de ${br(e.orderDate)})` : ""}`);
   out.push(...(s.facts.Achados ?? []).map(clean));
   return out;
 }
@@ -93,7 +111,7 @@ function diagnoses(s: PlanSource, visibleDx: readonly string[]): string[] {
 function timeline(s: PlanSource): string[] {
   return [
     ...[...s.applications].sort((a, b) => a.on.localeCompare(b.on)).slice(0, 8).map((a) => `${br(a.on)}: aplicação de ${clean(a.name)}${a.dose ? `, ${a.dose}` : ""}`),
-    ...s.pendingExams.map((n) => `Pendente: fazer ${clean(n)}`),
+    ...s.pendingExams.map(clean).filter((n, i, all) => all.findIndex((x) => norm(x) === norm(n)) === i).map((n) => `Pendente: fazer ${n}`),
     ...(s.body.length === 0 ? ["Pendente: nova avaliação corporal"] : []),
   ];
 }
