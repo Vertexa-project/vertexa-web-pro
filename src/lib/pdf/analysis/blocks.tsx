@@ -184,14 +184,14 @@ export function WeekBars({ weeks, planned, since }: { weeks: Array<{ label: stri
   return (
     <View>
       {/* o número fica numa linha própria, acima das barras: o traço do previsto nunca passa por ele */}
-      <View style={{ flexDirection: "row", marginBottom: 2 }}>
+      <View style={{ flexDirection: "row", marginTop: 5, marginBottom: 2 }}>
         {weeks.map((w) => <Text key={w.label} style={{ ...small, flex: 1, fontSize: 6.4, textAlign: "center" }}>{String(w.done)}</Text>)}
       </View>
       <View style={{ flexDirection: "row", alignItems: "flex-end", height: H + 1 }}>
         {weeks.map((w) => (
           <View key={w.label} style={{ flex: 1, height: H + 1, alignItems: "center", justifyContent: "flex-end" }}>
-            {planned && w.planned ? <View style={{ position: "absolute", left: 0, right: 0, bottom: (planned / top) * H, borderTopWidth: 0.8, borderTopColor: TOKENS.inverse }} /> : null}
             <View style={{ width: "60%", height: (w.done / top) * H, backgroundColor: brand.brand }} />
+            {planned && w.planned ? <View style={{ position: "absolute", left: 0, right: 0, bottom: (planned / top) * H, borderTopWidth: 0.8, borderTopColor: TOKENS.inverse }} /> : null}
           </View>
         ))}
       </View>
