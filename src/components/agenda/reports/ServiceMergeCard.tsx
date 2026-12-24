@@ -16,6 +16,7 @@ export function ServiceMergeCard({ clinicId }: { clinicId: string }) {
   const [keep, setKeep] = useState("");
   const [drop, setDrop] = useState("");
   const [preview, setPreview] = useState<MergePreview | null>(null);
+  const [allPast, setAllPast] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function ServiceMergeCard({ clinicId }: { clinicId: string }) {
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {data.data?.merges.length ? (
           <ul aria-label="Unificações feitas" className="divide-y text-sm">
-            {data.data.merges.map((m) => (
+            {data.data.merges.slice(0, allPast ? undefined : 5).map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 break-words">{dateBRText(todayBR(new Date(m.created_at)))} · {m.from_name} → {m.to_name} · {m.appointments} consulta(s)</span>
                 {m.undone_at ? <span className="text-muted-foreground">desfeita</span>
@@ -81,6 +82,7 @@ export function ServiceMergeCard({ clinicId }: { clinicId: string }) {
             ))}
           </ul>
         ) : null}
+        {!allPast && (data.data?.merges.length ?? 0) > 5 ? <Button type="button" variant="outline" className="min-h-11" onClick={() => setAllPast(true)}>Ver unificações anteriores ({(data.data?.merges.length ?? 0) - 5})</Button> : null}
       </CardContent>
     </Card>
   );

@@ -27,9 +27,9 @@ import { AgendaReportsPage } from "./AgendaReportsPage";
 const sum = (values: boolean, total = 10): ReportSummary => ({
   can_values: values, from: "2026-12-01", to: "2026-12-31", ...reportExtras(values),
   totals: { total, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 1, em_consulta: 0, realizada_sem_servico: 0, no_show_rate: 12.5, cancel_rate: 20, earned_cents: values ? 145000 : null, forecast_cents: values ? 55000 : null },
-  by_unit: [{ id: "u1", name: "Consultório", total: 6, realizada: 5, faltou: 1, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: values ? 120000 : null, forecast_cents: values ? 30000 : null }, { id: null, name: "Sem local", total: 1, realizada: 1, faltou: 0, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: values ? 0 : null, forecast_cents: values ? 0 : null }],
-  by_service: [{ id: "s1", name: "Clínica Médica", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: values ? 145000 : null }],
-  by_day: [{ day: "2026-12-01", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: values ? 115000 : null }],
+  by_unit: [{ id: "u1", name: "Consultório", total: 6, consultas: 5, a_vir: 0, realizada: 5, faltou: 1, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: values ? 120000 : null, forecast_cents: values ? 30000 : null }, { id: null, name: "Sem local", total: 1, consultas: 1, a_vir: 0, realizada: 1, faltou: 0, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: values ? 0 : null, forecast_cents: values ? 0 : null }],
+  by_service: [{ id: "s1", name: "Clínica Médica", total: 8, consultas: 5, a_vir: 0, realizada: 5, faltou: 1, canceladas: 2, earned_cents: values ? 145000 : null }],
+  by_day: [{ day: "2026-12-01", total: 8, consultas: 5, a_vir: 0, realizada: 5, faltou: 1, canceladas: 2, earned_cents: values ? 115000 : null }],
 });
 const page = (url = "/agenda/relatorios") => render(<MemoryRouter initialEntries={[url]}><AgendaReportsPage /></MemoryRouter>);
 const last = () => h.filters.at(-1) as { from: string; to: string; unitId: string | null; professionalId: string | null };
@@ -82,6 +82,11 @@ describe("Agenda › Relatórios", () => {
     fireEvent.click(screen.getByRole("button", { name: "Todas" }));
     expect(last()).toMatchObject({ from: "", to: "" }); expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/Período: Todas as datas/)).toBeInTheDocument();
+  });
+  it("nas tabelas, falta e cancelada não contam como consulta (D322)", () => {
+    page();
+    const row = screen.getAllByText("Clínica Médica").map((e) => e.closest("tr")).find(Boolean)!;
+    expect([...row.querySelectorAll("td")].slice(1, 6).map((c) => c.textContent)).toEqual(["5", "0", "5", "1", "2"]);
   });
   it("sem consultas, carregando e erro têm estado próprio", () => {
     h.summary = sum(true, 0); page(); expect(screen.getByText("Nenhuma consulta neste período")).toBeInTheDocument();

@@ -82,7 +82,7 @@ export function AgendaReportsPage() {
         const list = await getAgendaReportList(clinicId, filters);
         const cols = listColumns(list.can_values);
         if (kind === "csv") downloadBlob(toCsv(cols, list.rows), `${base}.csv`, CSV_MIME);
-        else downloadBlob(toXlsxSheets([...summarySheets(s, { unitName, professionalName: proName }), xlsxSheet("Consultas", cols, list.rows)]) as BlobPart, `${base}.xlsx`, XLSX_MIME);
+        else downloadBlob(toXlsxSheets([...summarySheets(s, { unitName, professionalName: proName }), xlsxSheet("Agendamentos", cols, list.rows)]) as BlobPart, `${base}.xlsx`, XLSX_MIME);
         if (list.truncated) setExportError("A lista foi cortada em 20.000 consultas. Escolha um período menor para ter todas.");
       }
     } catch {
@@ -153,7 +153,7 @@ export function AgendaReportsPage() {
           <h2 className="font-display text-lg font-medium">Por local</h2>
           <FinTable label="Consultas por local" rows={s.by_unit} rowKey={(r) => r.id ?? "sem-local"} columns={[
             { header: "Local", role: "title", cell: (r) => r.name },
-            { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou },
+            { header: "Consultas", cell: (r) => r.consultas }, { header: "Por vir", cell: (r) => r.a_vir }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou },
             { header: "Canceladas", cell: (r) => `${r.cancelada_profissional + r.cancelada_paciente} (${r.cancelada_profissional} prof. · ${r.cancelada_paciente} pac.)` },
             ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }, { header: "Previsto", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.forecast_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
@@ -161,7 +161,7 @@ export function AgendaReportsPage() {
           <h2 className="font-display text-lg font-medium">Por serviço</h2>
           <FinTable label="Consultas por serviço" rows={s.by_service} rowKey={(r) => r.id ?? "sem-servico"} columns={[
             { header: "Serviço", role: "title", cell: (r) => r.name },
-            { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
+            { header: "Consultas", cell: (r) => r.consultas }, { header: "Por vir", cell: (r) => r.a_vir }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
             ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_service[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
@@ -173,7 +173,7 @@ export function AgendaReportsPage() {
           <h2 className="font-display text-lg font-medium">{days!.byMonth ? "Por mês" : "Por dia"}</h2>
           <FinTable label={days!.byMonth ? "Consultas por mês" : "Consultas por dia"} rows={days!.rows} rowKey={(r) => r.day} columns={[
             { header: days!.byMonth ? "Mês" : "Dia", role: "title", cell: (r) => days!.byMonth ? monthLabel(r.day) : <span className={cn(r.day === today && "text-brand")}>{dayLabel(r.day)} · {dateBRText(r.day)}</span> },
-            { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
+            { header: "Consultas", cell: (r) => r.consultas }, { header: "Por vir", cell: (r) => r.a_vir }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
             ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_day[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 

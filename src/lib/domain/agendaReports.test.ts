@@ -11,9 +11,9 @@ import { toCsv, toXlsxSheets, xlsxSheet } from "./tableExport";
 const summary = (can_values: boolean): ReportSummary => ({
   can_values, from: "2026-12-01", to: "2026-12-31", ...reportExtras(can_values),
   totals: { total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 1, em_consulta: 0, realizada_sem_servico: 1, no_show_rate: 12.5, cancel_rate: 20, earned_cents: can_values ? 145000 : null, forecast_cents: can_values ? 55000 : null },
-  by_unit: [{ id: "u1", name: "Consultório", total: 6, realizada: 5, faltou: 1, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: can_values ? 120000 : null, forecast_cents: can_values ? 30000 : null }],
-  by_service: [{ id: "s1", name: "Clínica Médica", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: can_values ? 145000 : null }],
-  by_day: [{ day: "2026-12-01", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: can_values ? 115000 : null }],
+  by_unit: [{ id: "u1", name: "Consultório", total: 6, consultas: 5, a_vir: 0, realizada: 5, faltou: 1, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: can_values ? 120000 : null, forecast_cents: can_values ? 30000 : null }],
+  by_service: [{ id: "s1", name: "Clínica Médica", total: 8, consultas: 5, a_vir: 0, realizada: 5, faltou: 1, canceladas: 2, earned_cents: can_values ? 145000 : null }],
+  by_day: [{ day: "2026-12-01", total: 8, consultas: 5, a_vir: 0, realizada: 5, faltou: 1, canceladas: 2, earned_cents: can_values ? 115000 : null }],
 });
 const row: ReportListRow = { ...rowExtras, id: "a1", starts_at: "2026-12-01T02:30:00Z", patient_name: "Mariana Teste", unit_name: "Telemedicina", service_name: "Clínica Médica", situation: "realizada", value_cents: 70000 };
 
@@ -88,7 +88,7 @@ describe("relatórios da agenda — domínio", () => {
   it("sem desfecho e agrupamento por mês quando há muitos dias", () => {
     expect(statusText({ situation: "agendada", upcoming: false })).toBe("Sem desfecho");
     expect(statusText({ situation: "agendada", upcoming: true })).not.toBe("Sem desfecho");
-    const days = Array.from({ length: 70 }, (_, i) => ({ day: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), total: 1, realizada: 1, faltou: 0, canceladas: 0, earned_cents: 100 }));
+    const days = Array.from({ length: 70 }, (_, i) => ({ day: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), total: 1, consultas: 1, a_vir: 0, realizada: 1, faltou: 0, canceladas: 0, earned_cents: 100 }));
     const grouped = periodRows(days);
     expect(grouped.byMonth).toBe(true); expect(grouped.rows.map((r) => [r.day, r.total, r.earned_cents])).toEqual([["2026-01", 31, 3100], ["2026-02", 28, 2800], ["2026-03", 11, 1100]]);
     expect(periodRows(days.slice(0, 62)).byMonth).toBe(false); expect(days[0].total).toBe(1);

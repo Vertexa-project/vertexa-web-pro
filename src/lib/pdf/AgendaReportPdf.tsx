@@ -99,20 +99,20 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, l
   const v = s.can_values;
   const num = (n: number) => String(n);
   const unitCols: Column[] = [
-    { key: "name", label: "Local", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
+    { key: "name", label: "Local", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "next", label: "Por vir", align: "right", flex: 0.8 }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
     ...(v ? [{ key: "earned", label: "Realizadas (R$)", align: "right" as const, flex: 1.3 }] : []),
   ];
   const svcCols: Column[] = [
-    { key: "name", label: "Serviço", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
+    { key: "name", label: "Serviço", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "next", label: "Por vir", align: "right", flex: 0.8 }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
     ...(v ? [{ key: "earned", label: "Realizadas (R$)", align: "right" as const, flex: 1.3 }] : []),
   ];
   const days = periodRows(s.by_day);
   const dayCols: Column[] = [
-    { key: "name", label: days.byMonth ? "Mês" : "Dia", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
+    { key: "name", label: days.byMonth ? "Mês" : "Dia", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "next", label: "Por vir", align: "right", flex: 0.8 }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
     ...(v ? [{ key: "earned", label: "Realizadas (R$)", align: "right" as const, flex: 1.3 }] : []),
   ];
   const cards = indicators(s).map((i) => ({ label: i.label, value: i.value, sub: i.hint }));
-  const serviceBars = s.by_service.map((r) => ({ name: r.name, total: r.total }));
+  const serviceBars = s.by_service.map((r) => ({ name: r.name, total: r.consultas })).filter((r) => r.total > 0);
   const shell = { brand: ctx.brand, eyebrow: "Relatório da agenda", patientName: "Consultas do período", clinicName: ctx.clinicName, emittedAt: isoDateBRText(ctx.emittedIso), footerLabel: "Relatório da agenda" };
   // A lista vai em páginas próprias, um bloco por página: numa página só, a paginação refaz a conta do que sobra a cada
   // quebra e 200 linhas passavam de 5 s. De quebra, o cabeçalho das colunas se repete em todas.
@@ -129,20 +129,20 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, l
         <Bars title="Consultas por serviço" rows={serviceBars} />
         <Bars title="Consultas por dia da semana" rows={weekdayRows(s)} />
         <Bars title="Frequência por paciente" rows={frequencyRows(s.indicators)} />
-        <Bars title={days.byMonth ? "Consultas por mês" : "Consultas por dia"} rows={days.rows.map((r) => ({ name: days.byMonth ? monthLabel(r.day) : `${dayLabel(r.day)}`, total: r.total }))} />
+        <Bars title={days.byMonth ? "Consultas por mês" : "Consultas por dia"} rows={days.rows.map((r) => ({ name: days.byMonth ? monthLabel(r.day) : `${dayLabel(r.day)}`, total: r.consultas })).filter((r) => r.total > 0)} />
         <SectionTitle title="Por local" />
-        <DataTable columns={unitCols} rows={s.by_unit.map((r) => ({ name: r.name, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.cancelada_profissional + r.cancelada_paciente), earned: moneyOrDash(r.earned_cents) }))} />
+        <DataTable repeatHeader columns={unitCols} rows={s.by_unit.map((r) => ({ name: r.name, total: num(r.consultas), next: num(r.a_vir), real: num(r.realizada), falt: num(r.faltou), canc: num(r.cancelada_profissional + r.cancelada_paciente), earned: moneyOrDash(r.earned_cents) }))} />
         <SectionTitle title="Por serviço" />
-        <DataTable columns={svcCols} rows={s.by_service.map((r) => ({ name: r.name, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
+        <DataTable repeatHeader columns={svcCols} rows={s.by_service.map((r) => ({ name: r.name, total: num(r.consultas), next: num(r.a_vir), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
         <SectionTitle title={days.byMonth ? "Por mês" : "Por dia"} />
-        <DataTable columns={dayCols} rows={days.rows.map((r) => ({ name: days.byMonth ? monthLabel(r.day) : `${dayLabel(r.day)} (${dateBRText(r.day)})`, total: num(r.total), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
+        <DataTable repeatHeader columns={dayCols} rows={days.rows.map((r) => ({ name: days.byMonth ? monthLabel(r.day) : `${dayLabel(r.day)} (${dateBRText(r.day)})`, total: num(r.consultas), next: num(r.a_vir), real: num(r.realizada), falt: num(r.faltou), canc: num(r.canceladas), earned: moneyOrDash(r.earned_cents) }))} />
         {list && list.rows.length > PDF_LIST_MAX ? <Text style={st.note}>{`As ${list.rows.length.toLocaleString("pt-BR")} consultas, uma por linha, estão na planilha (Excel). Este PDF traz o resumo; para ter a lista nele, escolha um período com até ${PDF_LIST_MAX} consultas.`}</Text> : null}
         {list && list.rows.length === 0 ? <Text style={st.note}>Nenhuma consulta no período.</Text> : null}
         {definitionsFor(v).map((d) => <Text key={d} style={st.note}>{d}</Text>)}
       </ReportShell>
       {pages.map((rows, n) => (
         <ReportShell key={n} {...shell} hero={false} identity={[]}>
-          <SectionTitle title={n === 0 ? `Consultas do período (${table?.rows.length ?? 0})` : "Consultas do período (continuação)"} />
+          <SectionTitle title={n === 0 ? `Agendamentos do período (${table?.rows.length ?? 0})` : "Agendamentos do período (continuação)"} />
           <DataTable columns={table?.columns ?? []} rows={rows} />
         </ReportShell>
       ))}

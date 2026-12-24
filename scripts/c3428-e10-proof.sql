@@ -46,6 +46,10 @@ select ok(j #>> '{indicators,revenue_cents}' = '220000' and j #>> '{indicators,r
 select ok(j #>> '{totals,faltou}' = '1' and j #>> '{totals,cancelada_paciente}' = '1' and j #>> '{totals,sem_desfecho}' = '1' and j #>> '{totals,total}' = '8', 'totais sem outros/previsão/clínica B: ' || (j -> 'totals')::text) from r;
 select ok((select sum((e ->> 'total')::int) from jsonb_array_elements(j -> 'by_weekday') e) = 6, 'dia da semana soma as consultas') from r;
 select ok(j #>> '{messages,sent}' = '0' and j #>> '{messages,recovered}' is null and j #>> '{messages,answered}' is null, 'sem mensagens: recuperados sem registro') from r;
+select ok((select sum((x ->> 'consultas')::int) from jsonb_array_elements(j -> t) x) = (j #>> '{indicators,consultas}')::int
+      and (select bool_and((x ->> 'total')::int = (x ->> 'consultas')::int + (x ->> 'a_vir')::int + (x ->> 'faltou')::int + coalesce((x ->> 'canceladas')::int, (x ->> 'cancelada_profissional')::int + (x ->> 'cancelada_paciente')::int)) from jsonb_array_elements(j -> t) x)
+      and (j #>> '{indicators,consultas}')::int < (j #>> '{totals,total}')::int, 'tabela ' || t || ' bate com o cartão de consultas')
+  from (select ag_report_summary(:A, null, null) j) s, unnest(array['by_unit', 'by_service', 'by_day']) t;
 select ok(ag_report_summary(:A, null, null) #>> '{totals,total}' = '9' and ag_report_summary(:A, null, null) ->> 'from' = '2025-01-10', 'todas: sem limite de 366 dias');
 select ok(ag_report_summary(:A, '2020-01-01', '2026-12-31') #>> '{indicators,consultas}' = '6', 'período de 7 anos aceito');
 select ok(ag_report_summary(:A, '2019-01-01', '2019-12-31') #>> '{indicators,return_rate}' is null and ag_report_summary(:A, '2019-01-01', '2019-12-31') #>> '{indicators,free_count}' is null, 'vazio: nulo, nunca zero por cento');

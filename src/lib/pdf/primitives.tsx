@@ -457,10 +457,11 @@ const alignOf = (a?: Column["align"]) => (a === "right" ? "right" : a === "cente
 const itemsOf = (a?: Column["align"]) => (a === "right" ? "flex-end" : a === "center" ? "center" : "flex-start");
 
 const colSize = (c: Column) => (c.width ? { width: c.width } : { flex: c.flex ?? 1 });
-export function Table({ columns, rows }: { columns: Column[]; rows: Array<Record<string, ReactNode>> }) {
+/** `repeatHeader`: o nome das colunas volta em cada página que a tabela ocupar. */
+export function Table({ columns, rows, repeatHeader = false }: { columns: Column[]; rows: Array<Record<string, ReactNode>>; repeatHeader?: boolean }) {
   return (
     <View>
-      <View style={[s.thRow, { borderBottomColor: TOKENS.line }]} wrap={false}>
+      <View style={[s.thRow, { borderBottomColor: TOKENS.line }]} wrap={false} fixed={repeatHeader}>
         {columns.map((c) => (
           <View key={c.key} style={{ ...colSize(c), paddingVertical: 7, paddingHorizontal: 6 }}>
             <Text style={[s.th, { textAlign: alignOf(c.align) }]}>{c.label}</Text>
@@ -633,8 +634,8 @@ export function KpiRow({ items }: { items: Kpi[] }) {
   );
 }
 
-export function DataTable({ columns, rows }: { columns: Column[]; rows: Array<Record<string, ReactNode>> }) {
-  return <Table columns={columns} rows={rows} />;
+export function DataTable(props: { columns: Column[]; rows: Array<Record<string, ReactNode>>; repeatHeader?: boolean }) {
+  return <Table {...props} />;
 }
 
 // ---- DeltaBadge ----

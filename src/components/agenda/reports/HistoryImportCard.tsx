@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Loader2 } from "lucide-react";
 
 import { Field, NativeSelect } from "@/components/fin/FinUi";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { getHistoryImports, importHistory, undoHistoryImport, type HistoryResult } from "@/lib/api/agendaReports";
+import { getHistoryImports, importHistory, undoHistoryImport, type HistoryImport, type HistoryResult } from "@/lib/api/agendaReports";
 import { HISTORY_TEMPLATE, readHistoryFile, type HistoryFile } from "@/lib/domain/agendaHistoryImport";
 import { dateBRText, todayBR } from "@/lib/domain/agendaReports";
 import { ImportFileError } from "@/lib/domain/patientImportFile";
@@ -15,6 +16,8 @@ import { CSV_MIME, downloadBlob } from "@/lib/domain/tableExport";
 const STATUS = { novo: "Nova", repetido: "Repetida", problema: "Com problema" } as const;
 const ORDER = { problema: 0, repetido: 1, novo: 2 } as const;
 const PAGE = 100;
+/** Importações mostradas de início; as anteriores ficam a um clique. */
+const PAST = 5;
 
 export function HistoryImportCard({ clinicId, professionals, defaultProfessionalId }: { clinicId: string; professionals: Array<{ id: string; fullName: string | null }>; defaultProfessionalId: string }) {
   const qc = useQueryClient();
@@ -24,6 +27,8 @@ export function HistoryImportCard({ clinicId, professionals, defaultProfessional
   const [file, setFile] = useState<{ name: string; data: HistoryFile } | null>(null);
   const [preview, setPreview] = useState<HistoryResult | null>(null);
   const [shown, setShown] = useState(PAGE);
+  const [ask, setAsk] = useState<HistoryImport | null>(null);
+  const [allPast, setAllPast] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,15 +113,28 @@ export function HistoryImportCard({ clinicId, professionals, defaultProfessional
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {history.data?.length ? (
           <ul aria-label="Importações feitas" className="divide-y text-sm">
-            {history.data.map((h) => (
+            {history.data.slice(0, allPast ? undefined : PAST).map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 break-words">{dateBRText(todayBR(new Date(h.created_at)))} · {h.filename} · {h.appointments} consulta(s), {h.patients} paciente(s)</span>
                 {h.undone_at ? <span className="text-muted-foreground">desfeita</span>
-                  : <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={`Desfazer importação ${h.filename}`} onClick={() => void undo(h.id)}>Desfazer</Button>}
+                  : <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={`Desfazer importação ${h.filename}`} onClick={() => setAsk(h)}>Desfazer</Button>}
               </li>
             ))}
           </ul>
         ) : null}
+        {!allPast && (history.data?.length ?? 0) > PAST ? <Button type="button" variant="outline" className="min-h-11" onClick={() => setAllPast(true)}>Ver importações anteriores ({(history.data?.length ?? 0) - PAST})</Button> : null}
+        <AlertDialog open={ask !== null} onOpenChange={(o) => { if (!o) setAsk(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Desfazer esta importação?</AlertDialogTitle>
+              <AlertDialogDescription>{ask ? `Apaga ${ask.appointments} consulta(s) e ${ask.patients} paciente(s) que vieram de ${ask.filename}. O que já estiver em uso fica. Para voltar atrás, será preciso importar a planilha de novo.` : ""}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { if (ask) void undo(ask.id); }}>Apagar e desfazer</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );

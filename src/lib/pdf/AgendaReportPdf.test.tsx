@@ -17,9 +17,9 @@ const ctx: PlanPdfContext = (() => {
 const summary = (v: boolean): ReportSummary => ({
   can_values: v, from: "2026-12-01", to: "2026-12-31", ...reportExtras(v),
   totals: { total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 0, em_consulta: 0, realizada_sem_servico: 0, no_show_rate: 12.5, cancel_rate: 20, earned_cents: v ? 145000 : null, forecast_cents: v ? 55000 : null },
-  by_unit: [{ id: "u1", name: "Consultório", total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, earned_cents: v ? 145000 : null, forecast_cents: v ? 55000 : null }],
-  by_service: [{ id: "s1", name: "Clínica Médica", total: 10, realizada: 7, faltou: 1, canceladas: 2, earned_cents: v ? 145000 : null }],
-  by_day: Array.from({ length: 40 }, (_, i) => ({ day: `2026-12-${String(i % 28 + 1).padStart(2, "0")}`, total: 1, realizada: 1, faltou: 0, canceladas: 0, earned_cents: v ? 70000 : null })),
+  by_unit: [{ id: "u1", name: "Consultório", total: 10, consultas: 7, a_vir: 0, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, earned_cents: v ? 145000 : null, forecast_cents: v ? 55000 : null }],
+  by_service: [{ id: "s1", name: "Clínica Médica", total: 10, consultas: 7, a_vir: 0, realizada: 7, faltou: 1, canceladas: 2, earned_cents: v ? 145000 : null }],
+  by_day: Array.from({ length: 40 }, (_, i) => ({ day: `2026-12-${String(i % 28 + 1).padStart(2, "0")}`, total: 1, consultas: 1, a_vir: 0, realizada: 1, faltou: 0, canceladas: 0, earned_cents: v ? 70000 : null })),
 });
 async function render(doc: React.ReactElement): Promise<Buffer> {
   const stream = await pdf(doc as never).toBuffer();
