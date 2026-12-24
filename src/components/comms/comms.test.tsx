@@ -99,7 +99,12 @@ describe("SendReminderDialog — escolha de canal", () => {
   });
   it("lembrete manual sem data pede a data", async () => {
     dlg({ dateIso: null, source: "manual", refId: null });
-    expect(await screen.findByLabelText(/Data do compromisso/)).toBeTruthy();
+    const data = await screen.findByLabelText(/Data do compromisso/);
+    const texto = () => (screen.getByLabelText("Mensagem") as HTMLTextAreaElement).value;
+    // Sem data, o texto não afirma um compromisso; com data, volta o modelo da clínica (D296).
+    expect(texto()).toBe("Olá, Ana! Passando para lembrar do seu acompanhamento com a Clínica Aurora. Qualquer dúvida, fale com a gente pelo app.");
+    fireEvent.change(data, { target: { value: "2026-12-20" } });
+    expect(texto()).toBe("Oi Ana, é 20/12/2026 na Clínica Aurora.");
   });
 });
 

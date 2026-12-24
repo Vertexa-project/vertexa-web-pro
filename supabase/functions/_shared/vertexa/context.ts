@@ -25,7 +25,7 @@ export interface RawPatient {
   /** Medidas de weight_logs (a função ignora pendente/rejeitada e fora de 20–400 kg). */
   weights: Array<{ kg: number; at: string; review: string | null }>;
 }
-export interface RawAppointment { id: string; title: string; startsAt: string; patientId: string | null; patientName: string | null; type: string | null }
+export interface RawAppointment { id: string; title: string; startsAt: string; patientId: string | null; patientName: string | null; type: string | null; missed?: boolean }
 
 export const fmtNum = (n: number, digits = 1) =>
   new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: digits }).format(n);
@@ -71,7 +71,7 @@ export function appointmentFacts(appts: RawAppointment[], when = "hoje", range =
   for (const a of appts.slice(0, AGENDA_MAX)) {
     out.push({
       key: `agenda:${a.id}`,
-      label: `${range ? `${fmtDay(a.startsAt)} ` : ""}${fmtTime(a.startsAt)} · ${a.title}`,
+      label: `${range ? `${fmtDay(a.startsAt)} ` : ""}${fmtTime(a.startsAt)} · ${a.title}${a.missed ? " (faltou)" : ""}`,
       value: a.patientName ?? "Sem paciente",
       source: "Agenda",
       patientId: a.patientId,

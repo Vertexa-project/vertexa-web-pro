@@ -18,6 +18,8 @@ export function detectIntent(message: string): Intent {
   if (/agenda|compromisso|consultas? de hoje|marcad[oa]s? hoje|remarc/.test(n)) return "agenda_hoje";
   // "Tenho consulta amanhã?", "Quem vem na sexta?": é a agenda daquele dia (D293).
   if ((DAY_WORDS.test(n) || /\btenho (alguma |algum )?(consulta|atendimento)|consultas? marcad/.test(n)) && /\b(consultas?|atendimentos?|atendo|quem vem|horarios?)\b/.test(n) && !/retorno|resum|prepar|mensagem|lembrete|rascunh|escrev|respond|avis/.test(n)) return "agenda_hoje";
+  // "O que tenho na sexta?", "Como está minha semana?" (D296). O que há para fazer é outra pergunta.
+  if (DAY_WORDS.test(n) && /\bo que (eu )?(tenho|tem|tive|teve)\b|\btenho (algo|alguma coisa|alguem|algum paciente|pacientes?)\b|\bcomo (esta|vai ser|ficou|foi) (a )?(minha|meu)\b/.test(n) && !/fazer|resolver|pendent|pendenc|registr|retorno|resum|prepar|mensagem|lembrete|rascunh|escrev|respond|avis|exame|treino|dieta|peso/.test(n)) return "agenda_hoje";
   if (/retorno|resum|prepar/.test(n)) return "resumo_retorno";
   if (/mensagem|lembrete|rascunh|escrev|respond|avis/.test(n)) return "rascunho_mensagem";
   return "ajuda";

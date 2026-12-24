@@ -24,21 +24,22 @@ describe("de que dia é a agenda pedida (Quadro #2660, D293)", () => {
     expect(at("agenda de anteontem")?.label).toBe("anteontem (21/12)");
   });
   it("dia da semana: o próximo, ou o da semana citada", () => {
-    expect(at("agenda de sexta")?.label).toBe("sexta-feira (25/12)");
-    expect(at("agenda de segunda")?.label).toBe("segunda-feira (28/12)");
+    expect(at("agenda de sexta")?.label).toBe("na sexta-feira (25/12)");
+    expect(at("agenda de segunda")?.label).toBe("na segunda-feira (28/12)");
     expect(at("agenda de quarta")?.label).toBe("hoje");
-    expect(at("agenda da próxima quarta")?.label).toBe("quarta-feira (30/12)");
-    expect(at("agenda de sexta da semana que vem")?.label).toBe("sexta-feira (01/01)");
-    expect(at("agenda da sexta passada")?.label).toBe("sexta-feira (18/12)");
-    expect(at("agenda da quarta passada")?.label).toBe("quarta-feira (16/12)");
+    expect(at("agenda da próxima quarta")?.label).toBe("na quarta-feira (30/12)");
+    expect(at("agenda de sexta da semana que vem")?.label).toBe("na sexta-feira (01/01)");
+    expect(at("agenda da sexta passada")?.label).toBe("na sexta-feira (18/12)");
+    expect(at("agenda da quarta passada")?.label).toBe("na quarta-feira (16/12)");
   });
-  it("semanas, de segunda a domingo", () => {
-    expect(at("Agenda da semana")).toMatchObject({ label: "de 21/12 a 27/12", range: true });
-    expect(at("agenda da próxima semana")?.label).toBe("de 28/12 a 03/01");
-    expect(at("agenda da semana passada")?.label).toBe("de 14/12 a 20/12");
+  it("semanas, de domingo a sábado como na Agenda", () => {
+    expect(at("Agenda da semana")).toMatchObject({ label: "de 20/12 a 26/12", range: true });
+    expect(at("agenda da próxima semana")?.label).toBe("de 27/12 a 02/01");
+    expect(at("agenda da semana passada")?.label).toBe("de 13/12 a 19/12");
     expect(at("agenda do fim de semana")?.label).toBe("de 26/12 a 27/12");
+    expect(at("agenda do fim de semana", Date.parse("2026-12-27T15:00:00Z"))?.label).toBe("de 26/12 a 27/12");
     expect(at("próximos compromissos")?.label).toBe("de 23/12 a 29/12");
-    expect(at("agenda da semana", Date.parse("2026-12-27T15:00:00Z"))?.label).toBe("de 21/12 a 27/12");
+    expect(at("agenda da semana", Date.parse("2026-12-27T15:00:00Z"))?.label).toBe("de 27/12 a 02/01");
   });
   it("datas, com virada de mês e de ano; data que não existe não vira outro dia", () => {
     expect(start("agenda do dia 30")).toBe("2026-12-30T03");
@@ -78,6 +79,14 @@ describe("resposta da agenda", () => {
     expect(detectIntent("Prepara o retorno da consulta de amanhã")).toBe("resumo_retorno");
     expect(detectIntent("Escreve um lembrete da consulta de amanhã")).toBe("rascunho_mensagem");
     expect(detectIntent("Quem eu devo ligar hoje?")).toBe("quem_hoje");
+  });
+  it("o que tenho no dia é agenda; o que há para fazer não (D296)", () => {
+    for (const m of ["O que tenho na sexta?", "O que eu tenho amanhã?", "Tenho algo na segunda?", "Como está minha semana?"]) expect(detectIntent(m)).toBe("agenda_hoje");
+    for (const m of ["O que tenho para fazer hoje?", "O que tenho pendente hoje?", "O que a Mariana tem hoje?"]) expect(detectIntent(m)).not.toBe("agenda_hoje");
+    expect(reply([], "O que tenho na sexta?").text).toBe("Nenhum compromisso na sexta-feira (25/12).");
+  });
+  it("quem faltou aparece marcado", () => {
+    expect(reply([{ ...appt("a", "2026-12-21T13:00:00Z"), missed: true }], "Agenda da semana").items[0].text).toBe("21/12 10:00 · Retorno (faltou) · Paulo Teste");
   });
   it("nome interno do pedido não aparece", () => {
     expect(plainText("Não há dados nos fatos fornecidos.")).toBe("Não há dados nos dados do sistema.");
