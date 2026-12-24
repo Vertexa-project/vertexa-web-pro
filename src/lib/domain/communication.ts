@@ -11,6 +11,8 @@ export const COMM_TOKENS = ["{nome}", "{data}", "{clinica}"] as const;
 export const DEFAULT_COMM_TEMPLATE = "Olá, {nome}! Passando para lembrar do seu compromisso com a {clinica}, em {data}. Qualquer dúvida, fale com a gente pelo app.";
 /** Exames pendentes não são um compromisso marcado. O servidor (comm_send, origem "secretary") usa o mesmo texto. */
 export const PENDING_COMM_TEMPLATE = "Olá, {nome}! Passando para lembrar que há uma pendência sua com a {clinica}. Qualquer dúvida, fale com a gente pelo app.";
+/** Lembrete manual sem data: não afirma um compromisso que pode não existir (Quadro #2660, D296). */
+export const NO_DATE_COMM_TEMPLATE = "Olá, {nome}! Passando para lembrar do seu acompanhamento com a {clinica}. Qualquer dúvida, fale com a gente pelo app.";
 export const EMAIL_SIMULATED_NOTICE = "E-mail em teste: nada sai até a clínica ligar o envio.";
 export const MAX_TEMPLATE_LENGTH = 500;
 

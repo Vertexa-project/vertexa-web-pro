@@ -85,7 +85,7 @@ function toRawPatient(r: Row): RawPatient | null {
 
 const toAppt = (a: Row): RawAppointment => ({
   id: a.id, title: a.title, startsAt: a.starts_at, patientId: a.patient_id ?? null,
-  patientName: a.patient?.profile?.full_name ?? null, type: a.type ?? null,
+  patientName: a.patient?.profile?.full_name ?? null, type: a.type ?? null, missed: a.situation === "faltou",
 });
 
 Deno.serve(async (req: Request) => {
@@ -186,7 +186,7 @@ Deno.serve(async (req: Request) => {
     const [acc, { data: apptRows }, { data: patientRows }] = await Promise.all([
       access,
       user.from("appointments")
-        .select("id, title, starts_at, patient_id, type, patient:patients ( profile:profiles ( full_name ) )")
+        .select("id, title, starts_at, patient_id, type, situation, patient:patients ( profile:profiles ( full_name ) )")
         .eq("clinic_id", clinicId).neq("status", "desmarcado").gte("starts_at", from).lt("starts_at", to).order("starts_at", { ascending: true }).limit(500),
       latestOnly(user.from("patients").select(PATIENT_SELECT)).order("start_date", { ascending: false }).limit(500),
     ]);

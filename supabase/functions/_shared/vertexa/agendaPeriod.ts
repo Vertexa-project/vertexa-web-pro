@@ -15,7 +15,7 @@ export interface AgendaPeriod {
 const DAY = 86_400_000;
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const WEEK = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
-const WEEK_LABEL = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const WEEK_LABEL = ["no domingo", "na segunda-feira", "na terça-feira", "na quarta-feira", "na quinta-feira", "na sexta-feira", "no sábado"];
 const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 /** O pedido cita um dia ou período? Usado para reconhecer "Tenho consulta amanhã?" como pergunta de agenda. */
@@ -64,23 +64,24 @@ export function agendaPeriod(message: string, now: number): AgendaPeriod | null 
   if (/\bamanha\b/.test(n)) return one(today + DAY, "amanhã");
   if (/\b(anteontem|antes de ontem)\b/.test(n)) return one(today - 2 * DAY, "anteontem");
   if (/\bontem\b/.test(n)) return one(today - DAY, "ontem");
-  const monday = today - ((weekday + 6) % 7) * DAY;
-  if (/\bfim de semana\b/.test(n)) return many(monday + 5 * DAY, 2);
+  // No domingo, "fim de semana" é o que está acabando.
+  if (/\bfim de semana\b/.test(n)) return many(today + (weekday === 0 ? -1 : 6 - weekday) * DAY, 2);
+  // A semana vai de domingo a sábado, como na tela Agenda (D296).
+  const sunday = today - weekday * DAY;
   // Dia da semana antes de "semana": "sexta da semana que vem" é um dia só.
   const wd = WEEK.findIndex((w) => new RegExp(`\\b${w}s?\\b`).test(n));
   const nextWeek = /\b(proxima semana|semana que vem|outra semana)\b/.test(n);
   const lastWeek = /\bsemana passada\b/.test(n);
   if (wd >= 0) {
-    const inWeek = (wd + 6) % 7;
-    if (nextWeek) return one(monday + (7 + inWeek) * DAY, WEEK_LABEL[wd]);
-    if (lastWeek) return one(monday + (inWeek - 7) * DAY, WEEK_LABEL[wd]);
+    if (nextWeek) return one(sunday + (7 + wd) * DAY, WEEK_LABEL[wd]);
+    if (lastWeek) return one(sunday + (wd - 7) * DAY, WEEK_LABEL[wd]);
     if (/\bpassad[ao]\b/.test(n)) return one(today - (((weekday - wd + 6) % 7) + 1) * DAY, WEEK_LABEL[wd]);
     const ahead = (wd - weekday + 7) % 7;
     return one(today + (ahead === 0 && /\b(proxim[ao]|que vem)\b/.test(n) ? 7 : ahead) * DAY, WEEK_LABEL[wd]);
   }
-  if (nextWeek) return many(monday + 7 * DAY, 7);
-  if (lastWeek) return many(monday - 7 * DAY, 7);
-  if (/\bsemana\b/.test(n)) return many(monday, 7);
+  if (nextWeek) return many(sunday + 7 * DAY, 7);
+  if (lastWeek) return many(sunday - 7 * DAY, 7);
+  if (/\bsemana\b/.test(n)) return many(sunday, 7);
   if (/\bproxim[ao]s?\b/.test(n)) return many(today, 7);
   return one(today);
 }
