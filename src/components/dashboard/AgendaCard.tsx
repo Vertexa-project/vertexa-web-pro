@@ -241,7 +241,7 @@ export function AgendaCard({
 
   return (
     <Card className="flex flex-col">
-      <CardHeader className="gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+      <CardHeader className="gap-3 space-y-0">
         <div className="space-y-1">
           <CardTitle>Agenda</CardTitle>
           {/* Resumo da faixa visível (densidade útil) — número + rótulo, discreto. */}
@@ -256,33 +256,33 @@ export function AgendaCard({
             </div>
           ) : null}
           {!wholeClinic && (agendaPros ?? []).some((p) => p.id === defaultProfessionalId) ? (
-            <select aria-label="Filtrar por profissional" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
+            <select aria-label="Filtrar por profissional" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-52" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
               <option value={defaultProfessionalId ?? ""}>Só as minhas consultas</option>
               <option value="todos">Minhas e de pacientes compartilhados</option>
             </select>
           ) : (agendaPros ?? []).length > 1 ? (
-            <select aria-label="Filtrar por profissional" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
+            <select aria-label="Filtrar por profissional" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-52" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
               <option value="todos">Todos os profissionais</option>
               {(agendaPros ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               <option value="sem">Sem profissional</option>
             </select>
           ) : null}
           {services.length > 0 ? (
-            <select aria-label="Filtrar por serviço" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
+            <select aria-label="Filtrar por serviço" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-52" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
               <option value="todos">Todos os serviços</option>
               {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               <option value="sem">Sem serviço</option>
             </select>
           ) : null}
           {rooms.length > 0 ? (
-            <select aria-label="Filtrar por sala" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)}>
+            <select aria-label="Filtrar por sala" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-52" value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)}>
               <option value="todos">Todas as salas</option>
               {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}{locations.length > 1 ? ` · ${unitNames[r.unit_id] ?? ""}` : ""}{r.is_active ? "" : " (desativada)"}</option>)}
               <option value="sem">Sem sala</option>
             </select>
           ) : null}
           {locations.length > 0 ? (
-            <select aria-label="Filtrar por local" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
+            <select aria-label="Filtrar por local" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-52" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
               <option value="todos">Todos os locais</option>
               {locations.filter((l) => l.is_active).map((l) => <option key={l.id} value={l.id}>{l.name}{l.is_telemedicine ? " (online)" : ""}</option>)}
               <option value="sem">Sem local</option>

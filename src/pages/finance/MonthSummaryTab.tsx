@@ -110,7 +110,7 @@ export function MonthSummaryTab() {
                 { header: "Receita gerada", cell: (r) => money(r.current.revenue_cents ?? 0, r.previous.revenue_cents ?? 0) },
                 { header: "Material", cell: (r) => money(r.current.material_cents ?? 0, r.previous.material_cents ?? 0) },
                 { header: "Repasse", cell: (r) => money(rep(r.current), rep(r.previous)) },
-                { header: "Sobra para a clínica", cell: (r) => money(proResult(r.current), proResult(r.previous)) },
+                ...(own ? [] : [{ header: "Sobra para a clínica", cell: (r: MonthSummary["professionals"][number]) => money(proResult(r.current), proResult(r.previous)) }]),
               ]}
             />
           )}
