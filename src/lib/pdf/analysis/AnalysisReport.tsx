@@ -32,8 +32,9 @@ export function AnalysisDocument({ model, brand, kind, pages, heading }: {
         >
           {i === 0 ? heading : <Text style={{ fontSize: 19, fontWeight: 300, lineHeight: 1.2 }}>{p.title}</Text>}
           {i === 0 && model.truncated ? <Text style={{ fontSize: 8.4, lineHeight: 1.4 }}>Relatório parcial: há registros demais no período e alguns ficaram de fora.</Text> : null}
-          {p.modules.map((m) => <View key={m.key}>{m.node()}</View>)}
+          {p.modules.filter((m) => m.key !== "assinatura").map((m) => <View key={m.key}>{m.node()}</View>)}
           {p.missing.length ? <Missing titles={p.missing} /> : null}
+          {p.modules.filter((m) => m.key === "assinatura").map((m) => <View key={m.key}>{m.node()}</View>)}
         </PageShell>
       ))}
     </Document>
