@@ -19,7 +19,8 @@ export function useSaveOptionItems(patientId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { mealId: string; optionIndex: number; items: OptionItemInput[] }) => saveMealOptionItems(v.mealId, v.optionIndex, v.items),
-    onSuccess: () => qc.invalidateQueries({ queryKey: simulationRoot(patientId) }),
+    // o cartão do plano e o PDF somam os mesmos itens
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: simulationRoot(patientId) }), qc.invalidateQueries({ queryKey: qk.nutritionPlan(patientId) }), qc.invalidateQueries({ queryKey: ["mealShare", "optionItems"] })]),
   });
 }
 

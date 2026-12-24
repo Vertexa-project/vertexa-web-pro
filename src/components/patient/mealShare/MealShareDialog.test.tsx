@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_FOODS } from "@/lib/domain/mealShare/fixtures";
@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   share: vi.fn(),
   draft: null as unknown,
   optionItems: {} as Record<string, unknown>,
+  fresh: vi.fn(),
 }));
 h.foods = SAMPLE_FOODS;
 h.models = [{ id: "mod1", name: "Gestação", is_seed: true, orientations: [{ emoji: "💧", titulo: "Água", texto: "Beba [X] L por dia." }, { emoji: "📞", titulo: "Quando falar com a equipe", texto: "Fome persistente." }] } satisfies GuidanceModel];
@@ -32,6 +33,7 @@ vi.mock("@/hooks/useMealShare", () => ({
   useDeleteGuidanceModel: () => ({ mutate: vi.fn() }),
   useCreateLabelFood: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("@/lib/api/plans", () => ({ getNutritionPlan: () => h.fresh() }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { id: "pr1", clinicId: "c1" } }), useCurrentProfessionalName: () => ({ data: "Dra. Teste" }) }));
 vi.mock("@/hooks/usePatientDocs", () => ({ usePdocProfile: () => ({ data: { registry_number: "CRN 123" } }) }));
 vi.mock("@/lib/pdf/generatePlanPdf", () => ({ loadContext: async () => ({ clinicName: "Clínica Teste", brand: { logoUri: null, color: null } }) }));
@@ -52,7 +54,11 @@ const plan = {
 // sem calorias salvas: o total vem dos alimentos
 const semKcal = { ...plan, meals: plan.meals.map((m) => ({ ...m, calories: null })) } as NutritionPlanFull;
 
-const renderIt = (p: NutritionPlanFull = plan) => {
+const renderIt = (p: NutritionPlanFull = plan, saved: NutritionPlanFull = p) => {
+  h.fresh.mockReset().mockResolvedValue(saved);
+  return renderItRaw(p);
+};
+const renderItRaw = (p: NutritionPlanFull = plan) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -282,6 +288,7 @@ describe("editor do plano compartilhável", () => {
   it("itens do plano com a quantidade no nome chegam com quantidade e unidade preenchidas", async () => {
     const p2 = { ...plan, meals: [{ id: "m9", nutrition_plan_id: "np1", time: "07:00", name: "Café da manhã", calories: null, order_index: 0, items: ["Leite integral 200 mL", "Banana 65 g"] }] } as unknown as NutritionPlanFull;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    h.fresh.mockReset().mockResolvedValue(p2);
     render(
       <QueryClientProvider client={qc}>
         <MealShareDialog open onOpenChange={() => {}} patient={patient} plan={p2} />
@@ -301,5 +308,22 @@ describe("calorias salvas no plano (Quadro #3428, D268)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
     await waitFor(() => expect(h.build).toHaveBeenCalled());
     expect(h.build.mock.calls[0][0].savedMeals).toEqual(plan.meals);
+  });
+
+  it("logo depois de salvar, monta com o plano gravado e não com o que a tela ainda tinha (D303)", async () => {
+    const saved = { ...semKcal, id: "np2", meals: semKcal.meals.map((m) => (m.id === "m2" ? { ...m, items: ["200 g de arroz cozido", "100 g de frango grelhado"] } : m)) } as NutritionPlanFull;
+    renderIt(semKcal, saved);
+    await screen.findAllByTestId("share-meal");
+    expect(kcal()).toBe(Math.round(146 + 60 + 256 + 159).toLocaleString("pt-BR"));
+  });
+
+  it("sem conseguir ler o plano atual, avisa e deixa tentar de novo, sem montar PDF velho", async () => {
+    renderIt();
+    h.fresh.mockReset().mockRejectedValueOnce(new Error("x")).mockResolvedValue(plan);
+    cleanup();
+    renderItRaw();
+    expect(await screen.findByText("Não foi possível carregar o plano atual.")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Tentar de novo"));
+    expect(await screen.findAllByTestId("share-meal")).toHaveLength(2);
   });
 });

@@ -39,7 +39,7 @@ export function withPartialKcal({ meal_option_items: rows, ...meal }: MealRow): 
 export async function getNutritionPlan(patientId: string): Promise<NutritionPlanFull | null> {
   const { data, error } = await supabase
     .from("nutrition_plans")
-    .select(`*, meals ( *, meal_option_items ( option_index, name, quantity, unit, grams_per_unit, kcal_100g, optional ) )`)
+    .select(`*, meals ( *, meal_option_items ( option_index, name, quantity, unit, grams_per_unit, kcal_100g, optional, created_at ) )`)
     .eq("patient_id", patientId)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -48,6 +48,9 @@ export async function getNutritionPlan(patientId: string): Promise<NutritionPlan
   if (!data) return null;
 
   const plan = data as unknown as NutritionPlanFull;
+  // o simulador troca os alimentos de uma opção sem gravar o plano de novo: a data do conteúdo é a mais nova das duas
+  const itemDates = (plan.meals ?? []).flatMap((m) => ((m as { meal_option_items?: Array<{ created_at?: string }> }).meal_option_items ?? []).map((i) => i.created_at ?? ""));
+  plan.content_at = [plan.created_at, ...itemDates].reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
   plan.meals = [...(plan.meals ?? [])].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0)).map(withPartialKcal);
   return plan;
 }
