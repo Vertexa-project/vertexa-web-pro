@@ -21,14 +21,15 @@ import { PatientDocumentPdf } from "../PatientDocumentPdf";
 import { PatientReportDoc } from "../PatientReport";
 import { NutritionPlanPdf, WorkoutPlanPdf } from "../PlanPdfs";
 import { PointsReportDoc } from "../PointsReport";
-import { ReturnReportPdf } from "../ReturnReportPdf";
+import { CarePlanPdf } from "../CarePlanPdf";
+import { previewSections } from "./carePlan";
 import { StockReportPdf } from "../StockReportPdf";
 import { TechnicalReport } from "../analysis/TechnicalReport";
 import { VisualReport } from "../analysis/VisualReport";
 import { analysisInput, analysisModel, analysisPhotos, emptyAnalysisInput } from "./analysisFixtures";
 import { GuiaIcPdf } from "../guiaIc/GuiaIcPdf";
 import { diskIllustration, guiaDocFicticio, LIB as GUIA_LIB } from "../guiaIc/preview";
-import { buildReturnReportDraft, DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
+import { DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
 import * as F from "./fixtures";
 
 // Avatar do mapa muscular lido do disco (no app ele vem do pacote do Vite).
@@ -84,8 +85,8 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
   },
   { name: "12-prontuario", guide: "12-prontuario", element: () => <EncounterReportDoc data={F.encounterData()} brand={brand()} /> },
   {
-    name: "13-relatorio-de-retorno", guide: "13-relatorio-de-retorno",
-    element: () => <ReturnReportPdf ctx={F.planCtx()} content={buildReturnReportDraft(F.RETURN_SOURCE, F.NOW_ISO)} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />,
+    name: "13-plano-de-consulta-e-retorno", guide: "13-relatorio-de-retorno",
+    element: () => <CarePlanPdf ctx={F.planCtx()} sections={previewSections()} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />,
   },
   { name: "14-historico-de-atendimentos", guide: null, element: () => <HistoryPrintDoc data={F.historyData()} brand={brand()} /> },
   {

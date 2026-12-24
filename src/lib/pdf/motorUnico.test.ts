@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { buildPatientReportModel } from "./patientReportModel";
 import { adherenceDetail, adherenceValue, type AdherenceAreaRow } from "@/lib/domain/adherenceAreas";
 import { energyLabel, planEnergy } from "@/lib/domain/planEnergy";
-import { buildReturnReportDraft, type ReturnReportSource } from "@/lib/domain/returnReport";
+import { mealLines } from "@/lib/domain/carePlan/sourceLines";
+import type { ReturnReportSource } from "@/lib/domain/returnReport";
 import { durationText } from "@/lib/domain/workoutHistory";
 import type { ReportExportResponse } from "@/lib/api/report";
 
@@ -52,6 +53,6 @@ describe("motor único: relatório, retorno e telas", () => {
     const label = energyLabel(planEnergy(meals));
     expect(label).toBe("≈ 1.335 kcal/dia · 2 de 3 refeições com calorias");
     const src = { patientName: "Teste", goal: null, weightKg: null, targetKg: null, heightCm: null, weights: [], exams: [], examDocs: [], facts: {}, periodFrom: null, workout: null, supplements: [], nutrition: { title: "P", meals: meals.map((m) => ({ ...m, time: null })) } } as unknown as ReturnReportSource;
-    expect(buildReturnReportDraft(src, "2026-12-01").sections.find((s) => s.key === "alimentacao")!.text).toContain(`Total: ${label}`);
+    expect(mealLines(src)[0]).toContain(`Total: ${label}`);
   });
 });

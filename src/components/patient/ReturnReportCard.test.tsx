@@ -1,30 +1,30 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ q: { isLoading: false, isError: false, data: { draft: null as unknown, lastIssuedOn: null as string | null } } }));
 vi.mock("@/hooks/useReturnReport", () => ({ useReturnReportState: () => h.q }));
-vi.mock("./ReturnReportDialog", () => ({ ReturnReportDialog: ({ open, encounterId }: { open: boolean; encounterId: string | null }) => (open ? <div data-testid="dlg">{String(encounterId)}</div> : null) }));
 
 import { ReturnReportCard } from "./ReturnReportCard";
 
+const draw = (encounterId?: string) => render(<MemoryRouter><ReturnReportCard patientId="p1" encounterId={encounterId} /></MemoryRouter>);
 beforeEach(() => { h.q.isError = false; h.q.isLoading = false; h.q.data = { draft: null, lastIssuedOn: null }; });
 
 describe("ReturnReportCard", () => {
   it("quem não tem acesso clínico (a leitura recusa) não vê o bloco", () => {
     h.q.isError = true;
-    const { container } = render(<ReturnReportCard patientId="p1" patientName="Mariana Teste" />);
+    const { container } = draw();
     expect(container).toBeEmptyDOMElement();
   });
-  it("sem rascunho oferece gerar; abre o diálogo com o atendimento de origem", () => {
-    render(<ReturnReportCard patientId="p1" patientName="Mariana Teste" encounterId="e7" />);
-    fireEvent.click(screen.getByRole("button", { name: "Gerar relatório de retorno" }));
-    expect(screen.getByTestId("dlg")).toHaveTextContent("e7");
+  it("leva à tela de revisão, com o atendimento de origem", () => {
+    draw("e7");
+    expect(screen.getByRole("link", { name: "Revisar o plano" })).toHaveAttribute("href", "/pacientes/p1/plano?atendimento=e7");
   });
-  it("com rascunho e relatório anterior avisa e oferece continuar", () => {
+  it("com rascunho e versão anterior avisa e oferece continuar", () => {
     h.q.data = { draft: { id: "r1" }, lastIssuedOn: "2026-11-03" };
-    render(<ReturnReportCard patientId="p1" patientName="Mariana Teste" />);
+    draw();
     expect(screen.getByText(/rascunho salvo/)).toBeInTheDocument();
-    expect(screen.getByText("Último relatório emitido em 03/11/2026.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continuar o relatório" })).toBeInTheDocument();
+    expect(screen.getByText("Último plano aprovado em 03/11/2026.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continuar o plano" })).toHaveAttribute("href", "/pacientes/p1/plano");
   });
 });

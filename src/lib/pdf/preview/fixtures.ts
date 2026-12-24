@@ -9,7 +9,7 @@ import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { ReportExportResponse } from "@/lib/api/report";
 import type { ClosingRow, StatementItem } from "@/lib/domain/finClosing";
 import type { IssuedExamBlock } from "@/lib/domain/examRequest";
-import type { ReturnReportSource } from "@/lib/domain/returnReport";
+import type { PlanSource } from "@/lib/domain/carePlan/types";
 import type { ReportColumn, Row } from "@/lib/domain/stockReports";
 import type { ReportList, ReportSummary } from "@/lib/domain/agendaReports";
 import type { ClosingTotals, StatementView } from "@/lib/api/finClosing";
@@ -200,17 +200,29 @@ export const MEALS: NutritionPdfMeal[] = [
   { time: "20:00", name: "Jantar", items: ["Omelete de 3 ovos", "Legumes no vapor"], calories: 540, options: [{ items: ["Sopa de legumes com frango"], calories: 420 }] },
 ];
 
-// ----------------------------------------------------------------------------- 13 retorno
-export const RETURN_SOURCE: ReturnReportSource = {
+// ----------------------------------------------------------------------------- 13 plano de consulta e retorno
+export const PLAN_SOURCE: PlanSource = {
   patientName: PATIENT, goal: "Reduzir gordura e ganhar condicionamento", weightKg: 78.9, targetKg: 72, heightCm: 165,
   weights: [{ kg: 82, at: "2026-09-21T10:00:00Z" }, { kg: 78.9, at: "2026-12-07T08:00:00Z" }],
   exams: [{ name: "Hemograma completo", status: "received", orderDate: "2026-11-20T12:00:00Z" }, { name: "Perfil lipídico", status: "pending", orderDate: "2026-11-20T12:00:00Z" }],
-  examDocs: [{ title: "Hemograma completo", date: "2026-11-27" }],
+  examDocs: [{ id: "doc-1", title: "Hemograma completo", date: "2026-11-27" }],
   facts: { "Plano e condutas": ["Manter a dieta atual e reavaliar em 4 semanas", "Aumentar a caminhada para 40 minutos"], Achados: ["Hemograma dentro do esperado (valores de teste)"] },
   workout: { title: "ABC", days: [{ letter: "A", name: "Peito, ombro e tríceps", exercises: 4 }, { letter: "B", name: "Costas e bíceps", exercises: 3 }], weekBlocks: [{ name: "Caminhada", kind: "cardio", duration_seconds: 2400, intensity: "Leve", times_per_week: 3 }] },
   nutrition: { title: "Plano de 1.800 kcal", meals: [{ name: "Café da manhã", time: "07:30", items: ["2 ovos", "Pão integral"], calories: 420 }] },
   supplements: [{ name: "Whey protein", dose: "30 g", timeLabel: "Pós-treino", kind: "supplement", startsOn: null, endsOn: null, notes: null }],
   periodFrom: "2026-09-21",
+  prescriptions: [
+    { name: "Whey protein", kind: "supplement", text: "Whey protein: 30 g · Pós-treino", time: "Pós-treino" },
+    { name: "Creatina", kind: "supplement", text: "Creatina: 5 g · Manhã", time: "08:00" },
+    { name: "Medicamento fictício A", kind: "medication", text: "Medicamento fictício A: 2,5 mg · subcutânea · 1x por semana", time: null },
+  ],
+  applications: [{ name: "Medicamento fictício A", on: "2026-12-21", dose: "2,5 mg" }, { name: "Medicamento fictício A", on: "2026-12-28", dose: "2,5 mg" }],
+  diagnoses: [{ id: "dx1", text: "Obesidade grau I", cid: "E66.0" }],
+  visibleHypotheses: ["Resistência à insulina"],
+  hidden: ["Síndrome fictícia oculta"],
+  readings: [{ docId: "doc-1", lines: ["Série vermelha dentro da faixa do laudo (valores de teste)."] }],
+  body: ["Gordura corporal: 31,2% (avaliação de 07/12/2026)", "Massa muscular: 27,4 kg (avaliação de 07/12/2026)", "Gordura visceral: 9 (avaliação de 07/12/2026)"],
+  pendingExams: ["Perfil lipídico"],
 };
 
 // ----------------------------------------------------------------------------- 06 a 10 documentos clínicos

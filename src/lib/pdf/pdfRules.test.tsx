@@ -318,9 +318,10 @@ describe("segundo PDF da mesma sessão (cache de glifo do fontkit, Quadro #3180 
 import { EncounterReportDoc } from "./EncounterReport";
 import { HistoryPrintDoc } from "./HistoryPrint";
 import { PatientReportDoc } from "./PatientReport";
-import { ReturnReportPdf } from "./ReturnReportPdf";
+import { CarePlanPdf } from "./CarePlanPdf";
+import { previewSections } from "./preview/carePlan";
 import { buildPatientReportModel } from "./patientReportModel";
-import { buildReturnReportDraft, DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
+import { DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
 
 describe("parte 2: relatórios do paciente no modelo do cliente", () => {
   it("evolução: herói com a variação validada e o peso atual, mosaico VRI/gordura/qualidade, tabela de pesagens e fotos em página própria", async () => {
@@ -401,14 +402,17 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
     expect(flat(await render(<PointsReportDoc data={d} />))).toMatch(/VRI 92 com adesão semanal de 0%/);
   }, 120000);
 
-  it("retorno: herói com a frase e o próximo marco, ponto de partida e próximos passos em datas", async () => {
-    const el = <ReturnReportPdf ctx={F.planCtx()} content={buildReturnReportDraft(F.RETURN_SOURCE, F.NOW_ISO)} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />;
-    const t = flat(await render(el));
-    expect(t).toContain("Mariana, seu próximo passo.");
-    expect(t).toMatch(/PRÓXIMO MARCO/i);
-    expect(t).toContain("Perda no período");
-    expect(t).toContain("Seus próximos passos");
-    expect(t).toMatch(/HOJE/i);
+  it("plano de consulta e retorno: capa, módulos, cronograma com datas e assinatura; hipótese oculta fora e nenhuma página vazia", async () => {
+    const pages = await render(<CarePlanPdf ctx={F.planCtx()} sections={previewSections()} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />);
+    const t = flat(pages);
+    expect(t).toContain("Mariana, seu plano até o retorno.");
+    expect(t).toContain("Suplementação");
+    expect(t).toContain("Cronograma e pendências");
+    expect(t).toContain("Rotina em uma página");
+    expect(t).toMatch(/Revisado por Dra\. Juliana Teste/);
+    expect(t).toContain("Obesidade grau I");
+    expect(t).not.toMatch(/fictícia oculta/);
+    expect(pages.every((p) => p.lines.length > 5)).toBe(true);
   }, 120000);
 
   it("prontuário e histórico: papel branco com número do documento, duração e assinatura com o código", async () => {

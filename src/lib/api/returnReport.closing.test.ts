@@ -24,7 +24,6 @@ vi.mock("@/lib/api/weight", () => ({ getWeightSeries: async () => [] }));
 vi.mock("@/lib/api/plans", () => ({ getWorkoutPlan: async () => null, getNutritionPlan: async () => null }));
 vi.mock("@/lib/api/supplements", () => ({ listPatientSupplements: async () => [] }));
 
-import { buildReturnReportDraft } from "@/lib/domain/returnReport";
 import { fetchReturnReportSource } from "./returnReport";
 
 h.tables = {
@@ -40,12 +39,10 @@ h.tables = {
 describe("relatório de retorno a partir do fechamento", () => {
   it("leva a conduta e a hipótese visível; diagnóstico e hipótese oculta ficam fora", async () => {
     const src = await fetchReturnReportSource({ patientId: "p1", patientName: "T", encounterId: "e1", periodFrom: null });
-    const s = buildReturnReportDraft(src, "2026-12-22").sections.find((x) => x.key === "condutas")!;
-    expect(s.items).toContain("Ajustar o plano");
-    expect(s.text).toContain("Hipótese visível");
-    const all = JSON.stringify(s);
-    expect(all).not.toContain("Obesidade");
-    expect(all).not.toContain("Hipótese oculta");
+    expect(src.closingConducts).toEqual(["Ajustar o plano"]);
+    expect(src.visibleHypotheses).toEqual(["Hipótese visível"]);
+    expect(JSON.stringify(src)).not.toContain("Obesidade");
+    expect(JSON.stringify(src)).not.toContain("Hipótese oculta");
     expect(src.closingReturn).toEqual({ encounterId: "e1", dueOn: "2027-01-21" });
   });
   it("atendimento de demonstração: o fechamento preenchido à mão entra e a anotação simulada fica fora (D280)", async () => {

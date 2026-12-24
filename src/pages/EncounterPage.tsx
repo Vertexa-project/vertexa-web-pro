@@ -204,7 +204,7 @@ export function EncounterPage() {
           {finalized ? (
             <FinalizedActions encounter={enc} fields={fields} people={peopleQ.data} patientName={patientName} clinicName={clinicQ.data?.name ?? "Clínica"} />
           ) : null}
-          {finalized ? <ReturnReportCard patientId={patientId} patientName={patientName} encounterId={enc.id} compact /> : null}
+          {finalized ? <ReturnReportCard patientId={patientId} encounterId={enc.id} compact /> : null}
           {enc.status === "cancelado" ? <p className="text-sm text-muted-foreground">Atendimento cancelado.</p> : null}
           {enc.status !== "cancelado" ? <ClinicalDocumentsPanel patientId={patientId} patientName={patientName} encounterId={enc.id} heading="Documentos deste atendimento" /> : null}
           </div>

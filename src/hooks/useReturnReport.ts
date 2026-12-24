@@ -1,26 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { fetchPlanSource } from "@/lib/api/carePlan";
 import {
-  discardReturnReport, fetchReturnReportSource, getReturnReport, saveReturnReport, uploadAndIssue, type IssueInput,
+  checkReturnReport, getReturnReport, listPlanVersions, saveReturnReport, uploadAndIssue, type IssueInput,
 } from "@/lib/api/returnReport";
-import type { ReportMilestone, ReturnReportContent } from "@/lib/domain/returnReport";
+import type { PlanContent } from "@/lib/domain/carePlan/types";
+import type { ReportMilestone } from "@/lib/domain/returnReport";
 import { qk } from "@/lib/queryKeys";
 
-/** Rascunho salvo + data do último relatório emitido. Sem acesso clínico a RPC recusa (erro): a tela esconde o bloco. */
+/** Rascunho salvo + data do último plano aprovado. Sem acesso clínico a RPC recusa (erro): a tela esconde o bloco. */
 export const useReturnReportState = (patientId: string) =>
   useQuery({ queryKey: qk.patientReturnReport(patientId), queryFn: () => getReturnReport(patientId), enabled: Boolean(patientId), retry: false });
 
-/** O que a ficha já tem (para montar o rascunho por regras). Só lê quando o diálogo abre e ainda não há rascunho. */
-export const useReturnReportSource = (args: { patientId: string; patientName: string; encounterId: string | null; periodFrom: string | null; enabled: boolean }) =>
+/** As fontes do plano; relidas sempre que a tela abre ou volta ao foco, para acusar o que mudou. */
+export const usePlanSource = (args: { patientId: string; patientName: string; encounterId: string | null; periodFrom: string | null; enabled: boolean }) =>
   useQuery({
     queryKey: [...qk.patientReturnReport(args.patientId), "source", args.encounterId, args.periodFrom],
-    queryFn: () => fetchReturnReportSource(args),
+    queryFn: () => fetchPlanSource(args),
     enabled: args.enabled && Boolean(args.patientId),
     staleTime: 0,
-    gcTime: 0,
   });
 
-/** Emitir mexe em vários lugares: relatório, documentos, entregas ao app, cronograma e fila do Hoje, lembretes. */
+export const usePlanVersions = (patientId: string) =>
+  useQuery({ queryKey: [...qk.patientReturnReport(patientId), "versions"], queryFn: () => listPlanVersions(patientId), enabled: Boolean(patientId), retry: false });
+
+/** Aprovar mexe em vários lugares: plano, documentos, entregas ao app, cronograma e fila do Hoje, lembretes. */
 function useRefresh(patientId: string) {
   const qc = useQueryClient();
   return () => {
@@ -37,15 +41,20 @@ function useRefresh(patientId: string) {
 export function useSaveReturnReport(patientId: string) {
   const done = useRefresh(patientId);
   return useMutation({
-    mutationFn: (v: { encounterId: string | null; content: ReturnReportContent; milestones: ReportMilestone[] }) => saveReturnReport(patientId, v.encounterId, v.content, v.milestones),
+    mutationFn: (v: { encounterId: string | null; content: PlanContent; milestones: ReportMilestone[] }) => saveReturnReport(patientId, v.encounterId, v.content, v.milestones),
     onSuccess: done,
   });
 }
-export function useDiscardReturnReport(patientId: string) {
+
+export function useApprovePlan(patientId: string) {
   const done = useRefresh(patientId);
-  return useMutation({ mutationFn: (id: string) => discardReturnReport(id), onSuccess: done });
-}
-export function useIssueReturnReport(patientId: string) {
-  const done = useRefresh(patientId);
-  return useMutation({ mutationFn: (i: IssueInput) => uploadAndIssue(i), onSuccess: done, onError: done });
+  return useMutation({
+    /** `build` só roda depois de o banco aceitar o conteúdo salvo. */
+    mutationFn: async (i: Omit<IssueInput, "blob"> & { build: () => Promise<Blob> }) => {
+      if ((await checkReturnReport(i.reportId)).already) return { documentId: "", milestones: 0, already: true };
+      return uploadAndIssue({ ...i, blob: await i.build() });
+    },
+    onSuccess: done,
+    onError: done,
+  });
 }

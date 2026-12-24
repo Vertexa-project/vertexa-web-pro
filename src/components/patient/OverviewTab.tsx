@@ -81,7 +81,7 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
 
       <RemindersCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
 
-      <ReturnReportCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
+      <ReturnReportCard patientId={patient.id} />
 
       <ExamOrdersCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
 
