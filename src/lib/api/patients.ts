@@ -265,7 +265,11 @@ export interface UpdatePatientRegistrationInput {
   targetWeight: number | null;
   /** Nulo = manter a data atual. */
   startDate: string | null;
+  /** Contato, gravado na mesma transação. Vazio limpa o campo; ausente não mexe no contato. */
+  contact?: PatientContact;
 }
+
+export interface PatientContact { phone: string; cpf: string; postalCode: string; address: string }
 
 export interface UpdatePatientRegistrationResult {
   patientId: string;
@@ -279,7 +283,7 @@ export async function updatePatientRegistration(
   const fullName = input.fullName.trim();
   if (!fullName) throw new Error("Nome do paciente é obrigatório.");
 
-  const { data, error } = await supabase.rpc("update_patient_registration", {
+  const { data, error } = await supabase.rpc(input.contact ? "save_patient_registration" : "update_patient_registration", {
     p_patient_id: input.patientId,
     p_full_name: fullName,
     p_email: input.email?.trim() || null,
@@ -290,6 +294,14 @@ export async function updatePatientRegistration(
     p_start_weight: input.startWeight ?? null,
     p_target_weight: input.targetWeight ?? null,
     p_start_date: input.startDate || null,
+    ...(input.contact
+      ? {
+          p_phone: input.contact.phone.trim() || null,
+          p_cpf: input.contact.cpf.trim() || null,
+          p_postal_code: input.contact.postalCode.trim() || null,
+          p_address: input.contact.address.trim() || null,
+        }
+      : {}),
   });
   if (error) throw error;
 

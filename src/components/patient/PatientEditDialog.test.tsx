@@ -151,6 +151,27 @@ describe("PatientEditDialog — e-mail SEM conta de acesso", () => {
   });
 });
 
+describe("PatientEditDialog — contato (Quadro #3428, E6)", () => {
+  it("mostra o contato gravado e envia o novo", async () => {
+    open(patient({ phone: "(92) 91111-0000", cpf: "52998224725", postal_code: "69000000", address: "Rua A, 10" }));
+    expect(screen.getByLabelText("CPF")).toHaveValue("529.982.247-25");
+    expect(screen.getByLabelText("CEP")).toHaveValue("69000-000");
+    const tel = screen.getByLabelText("Telefone (WhatsApp)");
+    await userEvent.clear(tel);
+    await userEvent.type(tel, "(92) 98888-7777");
+    await userEvent.click(screen.getByRole("button", { name: /salvar alterações/i }));
+    expect(state.mutate.mock.calls[0][0]).toMatchObject({ contact: { phone: "(92) 98888-7777", cpf: "529.982.247-25", postalCode: "69000-000", address: "Rua A, 10" } });
+  });
+
+  it.each([["Telefone (WhatsApp)", "9888", /DDD/], ["CPF", "11111111111", /CPF inválido/], ["CEP", "123", /CEP inválido/]])("%s errado não salva", async (label, value, msg) => {
+    open();
+    await userEvent.type(screen.getByLabelText(label), value);
+    await userEvent.click(screen.getByRole("button", { name: /salvar alterações/i }));
+    expect(state.mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(msg);
+  });
+});
+
 describe("PatientEditDialog — e-mail COM conta de acesso", () => {
   beforeEach(() => {
     state.access = linked;

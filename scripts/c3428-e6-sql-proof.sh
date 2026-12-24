@@ -22,14 +22,17 @@ SEC="$M/20261201180000_c2114_e6_secretaria_hoje.sql"
   sed -n '/^create or replace function public.create_secretary_task/,/^end \$\$;/p' "$SEC"
   sed -n '/^create or replace function private.import_phone_key/,/^\$\$;/p' "$M/20261120100000_redesign_p4_importar_exportar_pacientes.sql"
   sed -n '/^create or replace function private.cpf_is_valid/,/^end \$\$;/p' "$M/20261201170000_c2114_e5_import_duplicados_lote.sql"
+  sed -n '/^create table if not exists public.patient_registration_events/,/^);/p;/^create or replace function public.update_patient_registration/,/^\$\$;/p' "$M/20260926120000_wp_patient_admin_edit_01_update_registration.sql"
+  echo 'grant select on public.patient_registration_events to authenticated;'
 } > "$D/real.sql"; chmod 644 "$D/real.sql"
 for f in "$T/fin_local_stub.sql" "$M/20261113100000_fin_e1_base.sql" "$T/a3_stub.sql" "$T/c2055_e7_stub.sql" "$M/20261124100000_auto_a1_pre_consulta.sql" \
   "$M/20261204170000_c2055_e7_autoagenda.sql" "$M/20261210100000_c2570_e2_agenda.sql" "$T/c3428_e6_stub.sql" "$D/real.sql" "$S/c3428-e6-backfill.sql" \
-  "$M/20261224110000_c3428_e6_agenda_servico_valor.sql" "$M/20261224120000_c3428_e6_agenda_cadastro_bloqueio_lembrete.sql" "$M/20261224120000_c3428_e6_agenda_cadastro_bloqueio_lembrete.sql"; do
+  "$M/20261224110000_c3428_e6_agenda_servico_valor.sql" "$M/20261224120000_c3428_e6_agenda_cadastro_bloqueio_lembrete.sql" "$M/20261224120000_c3428_e6_agenda_cadastro_bloqueio_lembrete.sql" \
+  "$M/20261224140000_c3428_e6_contato_na_ficha.sql" "$M/20261224140000_c3428_e6_contato_na_ficha.sql"; do
   "${P[@]}" -d e6 -f "$f" >/dev/null 2>"$D/err" || { echo "falhou aplicar $f" >&2; cat "$D/err" >&2; exit 1; }
 done
-GOT="$("${P[@]}" -d e6 -At -c "select string_agg(pr.full_name || '=' || coalesce(pt.phone_key, '-'), ',' order by pr.full_name) from public.patients pt join public.profiles pr on pr.id = pt.profile_id")"
-WANT="importado=92911110000,nao_verificado=-,pedido=92922220000,removido=-"
+GOT="$("${P[@]}" -d e6 -At -c "select string_agg(pr.full_name || '=' || coalesce(pt.phone_key, '-') || coalesce('/' || pt.cpf, ''), ',' order by pr.full_name) from public.patients pt join public.profiles pr on pr.id = pt.profile_id")"
+WANT="importado=92911110000/52998224725,nao_verificado=-,pedido=92922220000,removido=-"
 [ "$GOT" = "$WANT" ] && echo "PREENCHIMENTO OK: $GOT" || { echo "PREENCHIMENTO DIFERENTE: $GOT" >&2; exit 1; }
 OUT="$("${P[@]}" -d e6 -At -F '|' -f "$S/c3428-e6-proof.sql" 2>&1)" || true
 if echo "$OUT" | tail -1 | grep -q '|0$'; then echo "PROVA SQL OK (C3428 E6): $(echo "$OUT" | tail -1 | cut -d'|' -f1) asserções, 0 falhas"; else echo "PROVA SQL COM FALHAS" >&2; echo "$OUT" | tail -30 >&2; exit 1; fi

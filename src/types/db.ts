@@ -71,6 +71,11 @@ export interface Patient {
   start_weight: number | null;
   current_weight: number | null;
   target_weight: number | null;
+  /** Contato (Quadro #3428, E6). */
+  phone?: string | null;
+  cpf?: string | null;
+  postal_code?: string | null;
+  address?: string | null;
 }
 
 export interface ProfessionalPatientLink {

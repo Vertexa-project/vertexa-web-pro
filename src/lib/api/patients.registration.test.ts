@@ -60,6 +60,13 @@ describe("updatePatientRegistration — só a RPC canônica", () => {
     expect(res).toEqual({ patientId: "pat-1", changedFields: ["email"], loginEmailLocked: false });
   });
 
+  it("com contato, grava tudo numa chamada só; vazio limpa o campo", async () => {
+    rpc.mockResolvedValue({ data: {}, error: null });
+    await updatePatientRegistration({ ...base, contact: { phone: " (92) 98888-7777 ", cpf: "", postalCode: "69000-000", address: " Rua A " } });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("save_patient_registration", expect.objectContaining({ p_full_name: "Maria", p_phone: "(92) 98888-7777", p_cpf: null, p_postal_code: "69000-000", p_address: "Rua A" }));
+  });
+
   it("nunca escreve por .from() (nem profiles, nem patients)", async () => {
     rpc.mockResolvedValue({ data: {}, error: null });
     await updatePatientRegistration(base);

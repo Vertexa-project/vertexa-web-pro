@@ -50,6 +50,7 @@ export function ProfileHeader({ patient, snapshot }: ProfileHeaderProps) {
             <div>
               <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">{name}</h1>
               {patient.goal ? <p className="text-sm text-muted-foreground">{patient.goal}</p> : null}
+              {patient.phone ? <p className="text-sm text-muted-foreground">{patient.phone}</p> : null}
               {prof ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   {prof.full_name} · {professionalTypeLabel(prof.type)}

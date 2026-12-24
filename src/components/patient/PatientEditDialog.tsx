@@ -25,6 +25,7 @@ import {
 import { usePatientRegistrationAccess, useUpdatePatientRegistration } from "@/hooks/usePatients";
 import {
   parseDecimalField,
+  patientContactError,
   patientRegistrationErrorMessage,
   resolvePatientAccessUi,
   validatePatientEmail,
@@ -44,6 +45,10 @@ interface FormState {
   startWeight: string;
   targetWeight: string;
   startDate: string;
+  phone: string;
+  cpf: string;
+  postalCode: string;
+  address: string;
 }
 
 const SEX_OPTIONS = [
@@ -65,6 +70,10 @@ function initialForm(patient: PatientDetail): FormState {
     startWeight: numToStr(patient.start_weight),
     targetWeight: numToStr(patient.target_weight),
     startDate: patient.start_date ?? "",
+    phone: patient.phone ?? "",
+    cpf: (patient.cpf ?? "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"),
+    postalCode: (patient.postal_code ?? "").replace(/^(\d{5})(\d{3})$/, "$1-$2"),
+    address: patient.address ?? "",
   };
 }
 
@@ -143,6 +152,9 @@ export function PatientEditDialog({ patient, open, onOpenChange, onSaved, onDele
     if (!startW.ok) return setError("Peso inicial inválido. Use apenas números.");
     if (!targetW.ok) return setError("Meta de peso inválida. Use apenas números.");
 
+    const contactError = patientContactError(form);
+    if (contactError) return setError(contactError);
+
     const today = todayIso();
     if (form.birthDate && form.birthDate > today) return setError("A data de nascimento não pode ser futura.");
     if (form.startDate && form.startDate > today) return setError("A data de início não pode ser futura.");
@@ -163,6 +175,7 @@ export function PatientEditDialog({ patient, open, onOpenChange, onSaved, onDele
         startWeight: startW.value,
         targetWeight: targetW.value,
         startDate: form.startDate || null,
+        contact: { phone: form.phone, cpf: form.cpf, postalCode: form.postalCode, address: form.address },
       },
       {
         onSuccess: () => {
@@ -282,6 +295,28 @@ export function PatientEditDialog({ patient, open, onOpenChange, onSaved, onDele
                   value={form.startDate}
                   onChange={(e) => set("startDate", e.target.value)}
                 />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <h3 className="text-sm font-semibold text-foreground">Contato</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="pe-phone">Telefone (WhatsApp)</Label>
+                <Input id="pe-phone" type="tel" inputMode="tel" maxLength={30} placeholder="(00) 00000-0000" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pe-cpf">CPF</Label>
+                <Input id="pe-cpf" inputMode="numeric" maxLength={14} value={form.cpf} onChange={(e) => set("cpf", e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pe-cep">CEP</Label>
+                <Input id="pe-cep" inputMode="numeric" maxLength={9} value={form.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="pe-address">Endereço</Label>
+                <Input id="pe-address" maxLength={240} value={form.address} onChange={(e) => set("address", e.target.value)} />
               </div>
             </div>
           </section>

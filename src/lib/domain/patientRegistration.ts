@@ -2,6 +2,8 @@
 // O servidor (RPC update_patient_registration) é a autoridade; aqui só validação de UX e
 // tradução de erros de domínio para mensagens humanas.
 
+import { isValidCpf, phoneKey } from "./patientImport";
+
 /** Mesma regra do servidor: trim + lowercase para COMPARAR. Sem heurística de Gmail
  *  (john.smith@gmail.com e johnsmith@gmail.com NÃO são o mesmo e-mail). */
 export function normalizePatientEmail(raw: string | null | undefined): string {
@@ -30,6 +32,13 @@ export function validatePatientEmail(raw: string, hadEmail: boolean): EmailValid
   return { ok: true, value: v };
 }
 
+export function patientContactError(c: { phone: string; cpf: string; postalCode: string }): string | null {
+  if (c.phone.trim() && !phoneKey(c.phone)) return MESSAGES.PATIENT_PHONE_INVALID;
+  if (c.cpf.trim() && !isValidCpf(c.cpf)) return MESSAGES.PATIENT_CPF_INVALID;
+  if (c.postalCode.trim() && c.postalCode.replace(/\D/g, "").length !== 8) return MESSAGES.PATIENT_POSTAL_CODE_INVALID;
+  return null;
+}
+
 export type DecimalParse = { ok: true; value: number | null } | { ok: false };
 
 /** "72,5" → 72.5; "" → null; texto não numérico → ok:false (NUNCA vira null em silêncio). */
@@ -54,6 +63,10 @@ const MESSAGES: Record<string, string> = {
     "Este paciente já possui uma conta de acesso vinculada. O e-mail de login não pode ser alterado pelo cadastro.",
   PATIENT_EMAIL_INVALID: "Informe um e-mail válido.",
   PATIENT_NAME_REQUIRED: "Informe o nome do paciente.",
+  PATIENT_PHONE_INVALID: "Informe o telefone com DDD.",
+  PATIENT_CPF_INVALID: "CPF inválido.",
+  PATIENT_POSTAL_CODE_INVALID: "CEP inválido.",
+  PATIENT_ADDRESS_INVALID: "Endereço muito longo. Use até 240 letras.",
   PATIENT_FIELD_INVALID: "Confira os dados informados (datas, medidas e sexo).",
   PATIENT_EDIT_ADMIN_REQUIRED: "Somente administradores da clínica podem editar o cadastro do paciente.",
   CLINIC_NOT_OPERATIONAL: "A clínica não está operacional no momento.",

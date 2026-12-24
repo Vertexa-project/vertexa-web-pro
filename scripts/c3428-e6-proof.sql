@@ -43,7 +43,7 @@ begin
 end $t$;
 
 do $t$
-declare r jsonb; v_id uuid; v_id2 uuid; j jsonb; t0 timestamptz := date_trunc('day', now()) + interval '10 days 13 hours'; n int;
+declare r jsonb; v_id uuid; v_id2 uuid; j jsonb; t0 timestamptz := date_trunc('day', now()) + interval '10 days 13 hours'; n int; kk text;
 begin
   -- cadastro rápido: recepção só com nome e telefone, escolhendo o profissional
   perform pg_temp.as_user('recep');
@@ -125,8 +125,28 @@ begin
   perform pg_temp.chk('apaga', public.ag_calendar_extras(pg_temp.f('c'), t0 - interval '1 day', t0 + interval '3 days')->'reminders' = '[]'::jsonb);
   perform pg_temp.su();
 
+  -- contato na ficha
+  perform pg_temp.as_user('owner');
+  r := public.save_patient_registration(v_id, 'João Ávila', (select email from public.profiles p join public.patients pt on pt.profile_id = p.id where pt.id = v_id),
+    p_phone => '(92) 98888-7777', p_cpf => '529.982.247-25', p_postal_code => '69000-000', p_address => ' Rua A, 10 ');
+  perform pg_temp.chk('ficha grava o contato', (select phone = '(92) 98888-7777' and phone_key = '92988887777' and cpf = '52998224725' and postal_code = '69000000' and address = 'Rua A, 10' from public.patients where id = v_id), r::text);
+  perform pg_temp.chk('diz o que mudou', r->'changed_fields' @> '["phone","cpf"]', r::text);
+  perform pg_temp.chk('auditoria só com nomes dos campos', exists (select 1 from public.patient_registration_events where patient_id = v_id and 'phone' = any(changed_fields)));
+  perform pg_temp.chk('importação compara com a ficha', (select k->>'phone_key' = '92988887777' and k->>'cpf_key' = '52998224725' from jsonb_array_elements(public.patient_import_dedupe_keys(pg_temp.f('c'))) k where k->>'patient_id' = v_id::text));
+  perform pg_temp.denied('CPF inválido desfaz tudo', '22023', format($q$select public.save_patient_registration(%L, 'Outro Nome', p_cpf => '11111111111')$q$, v_id));
+  perform pg_temp.denied('telefone sem DDD', '22023', format($q$select public.save_patient_registration(%L, 'Outro Nome', p_phone => '9888')$q$, v_id));
+  perform pg_temp.chk('nome não mudou', (select p.full_name = 'João Ávila' from public.profiles p join public.patients pt on pt.profile_id = p.id where pt.id = v_id));
+  foreach kk in array array['recep','medico','fin','other'] loop
+    perform pg_temp.as_user(kk);
+    perform pg_temp.denied('só administrador edita (' || kk || ')', '42501', format($q$select public.save_patient_registration(%L, 'X Y', p_phone => '92911112222')$q$, v_id));
+  end loop;
+  perform pg_temp.su();
+  perform pg_temp.chk('linha da planilha bate por telefone e CPF', (select array_agg(m.reason order by m.reason) from private.import_dup_matches(pg_temp.f('c'), null, '52998224725', '92988887777', null, null) m where m.patient_id = v_id) = array['cpf','telefone']);
+  perform pg_temp.chk('outra clínica não bate', not exists (select 1 from private.import_dup_matches(pg_temp.f('c2'), null, '52998224725', '92988887777', null, null)));
+
   -- telefone dos próximos: importação e pedido conferido
-  insert into public.patient_import_origin values (pg_temp.f('pac'), pg_temp.f('c'), '(92) 3333-4444', '9233334444');
+  insert into public.patient_import_origin values (pg_temp.f('pac'), pg_temp.f('c'), '(92) 3333-4444', '9233334444', '11144477735');
+  perform pg_temp.chk('importação preenche o CPF vazio', (select cpf from public.patients where id = pg_temp.f('pac')) = '11144477735');
   perform pg_temp.chk('importação preenche o telefone vazio', (select phone_key from public.patients where id = pg_temp.f('pac')) = '9233334444');
   update public.profiles set full_name = 'Paciente removido', status = 'inactive' where id = pg_temp.f('prof_pac');
   perform pg_temp.chk('anonimização apaga o contato', (select phone is null and phone_key is null from public.patients where id = pg_temp.f('pac')));
