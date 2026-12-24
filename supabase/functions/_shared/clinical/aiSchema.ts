@@ -60,29 +60,53 @@ export function validateAiOutput(
   return { ok: true, fields: out };
 }
 
-/** JSON Schema (modo estrito de saída estruturada) para o mesmo contrato. */
+const aiSections = (sections: TemplateSection[]) => sections.filter((x) => !x.system && x.fields.length > 0);
+
+/**
+ * JSON Schema (modo estrito). A IA passa por TODAS as seções, mas em cada uma devolve só os campos que têm
+ * informação: repetir as dezenas de campos vazios era quase todo o tempo de espera (Quadro #3428 C10).
+ * Lista única, sem as seções, fazia a IA pular a avaliação e perder a hipótese dita na consulta.
+ */
 export function buildJsonSchema(sections: TemplateSection[]): Record<string, unknown> {
   const props: Record<string, unknown> = {};
-  const required: string[] = [];
-  for (const s of sections.filter((x) => !x.system)) {
-    for (const f of s.fields) {
-      const key = fieldKey(s.id, f.id);
-      props[key] = {
+  for (const s of aiSections(sections)) {
+    props[s.id] = {
+      type: "array",
+      items: {
         type: "object",
         additionalProperties: false,
-        required: ["value", "sources"],
+        required: ["key", "value", "sources"],
         properties: {
+          key: { type: "string", enum: s.fields.map((f) => fieldKey(s.id, f.id)) },
           value: { type: "string" },
           sources: { type: "array", items: { type: "integer" } },
         },
-      };
-      required.push(key);
-    }
+      },
+    };
   }
   return {
     type: "object",
     additionalProperties: false,
-    required: ["fields"],
-    properties: { fields: { type: "object", additionalProperties: false, required, properties: props } },
+    required: ["filled"],
+    properties: { filled: { type: "object", additionalProperties: false, required: Object.keys(props), properties: props } },
   };
+}
+
+/** Resposta por seção → mapa completo do contrato: campo que a IA não citou volta vazio, como antes. */
+export function expandFilled(raw: unknown, sections: TemplateSection[]): unknown {
+  const filled = (raw as { filled?: unknown } | null)?.filled;
+  if (!filled || typeof filled !== "object" || !Object.values(filled).every(Array.isArray)) return { fields: null };
+  const fields: Record<string, { value: unknown; sources: unknown }> = {};
+  for (const s of aiSections(sections)) for (const f of s.fields) fields[fieldKey(s.id, f.id)] = { value: "", sources: [] };
+  const seen = new Set<string>();
+  for (const e of Object.values(filled).flat() as Array<{ key?: unknown; value?: unknown; sources?: unknown } | null>) {
+    if (!e || typeof e.key !== "string") return { fields: null };
+    const prev = fields[e.key];
+    // O mesmo campo citado duas vezes: junta as linhas, não perde nenhuma.
+    fields[e.key] = seen.has(e.key) && typeof prev.value === "string" && typeof e.value === "string" && Array.isArray(prev.sources) && Array.isArray(e.sources)
+      ? { value: `${prev.value}\n${e.value}`, sources: [...new Set([...prev.sources, ...e.sources])] }
+      : { value: e.value, sources: e.sources };
+    seen.add(e.key);
+  }
+  return { fields };
 }

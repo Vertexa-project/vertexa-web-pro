@@ -42,7 +42,7 @@ describe("pedaços sem texto", () => {
     const user = buildUserPrompt(DEFAULT_SECTIONS, [{ ord: 0, speaker: null, text: "a" }], {});
     expect(user).not.toContain("não identificado");
     expect(user).not.toContain("Nomes de remédios");
-    expect(buildSystemPrompt()).not.toContain("11.");
+    expect(buildSystemPrompt()).not.toContain("Falante só vem escrito");
   });
 });
 

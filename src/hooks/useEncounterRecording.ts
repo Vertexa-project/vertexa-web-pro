@@ -48,7 +48,7 @@ export function useEncounterRecording(encounter: Encounter, chunks: ChunkRow[], 
 
   const recorderRef = useRef<ChunkedRecorder | null>(null);
   const pipelineRef = useRef<ChunkPipeline | null>(null);
-  const structRef = useRef<{ running: boolean; dirty: boolean; promise: Promise<void> | null }>({ running: false, dirty: false, promise: null });
+  const structRef = useRef<{ running: boolean; dirty: boolean; failed: boolean; promise: Promise<void> | null }>({ running: false, dirty: false, failed: false, promise: null });
   const baseMsRef = useRef(0);
   const encId = encounter.id;
   const clinicId = encounter.clinic_id;
@@ -76,7 +76,9 @@ export function useEncounterRecording(encounter: Encounter, chunks: ChunkRow[], 
           st.dirty = false;
           try {
             await structureEncounter(encId);
+            st.failed = false;
           } catch {
+            st.failed = true;
             // o aviso aparece na tela pelo ai_warning / próximo ciclo
           }
           refresh();
@@ -181,7 +183,11 @@ export function useEncounterRecording(encounter: Encounter, chunks: ChunkRow[], 
       return false;
     }
     setWorking("Organizando o prontuário…");
-    await runStructure();
+    // O último pedaço transcrito já começou uma organização com a conversa inteira: espera essa,
+    // sem pedir outra igual. Só roda de novo se ela falhou ou se nenhuma está em andamento.
+    const current = structRef.current.promise;
+    if (current) await current;
+    if (!current || structRef.current.failed) await runStructure();
     await setEncounterStatus(encId, "rascunho");
     setWorking(null);
     refresh();
