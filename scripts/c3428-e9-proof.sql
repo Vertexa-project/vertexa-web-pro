@@ -199,6 +199,19 @@ select ok(err(format('select followup_save_draft(%L, ''r0'', ''a'', %L)', pid(30
 select ok(err(format('select followup_save_draft(%L, ''r0'', ''a'', %L)', pid(30), 'Oi! ' || (followup_rules_detail(pid(30)) -> 'next' ->> 'body'))) = 'sem erro', 'editar o texto mostrado e salvar');
 select ok((select draft_body like 'Oi! %{link}%' and draft_body not like '%https:%' from patient_followup_state where patient_id = pid(30)), 'rascunho guarda {link}, não o endereço');
 select ok(err(format('select private.followup_check_text(private.followup_relink(%L, %L))', pid(30), 'veja https://outro.site/x')) like '%LINK_NOT_ALLOWED%', 'endereço de fora segue recusado');
+-- D319: termos de saúde e endereço sem http
+select ok(err(format('select private.followup_check_text(%L)', x)) like '%CLINICAL_TERM%', 'recusa: ' || x) from unnest(array['Seu exame de glicose deu 180, diabetes.', 'Sua pressão arterial subiu', 'Tome o Ozempic', 'Seus remédios chegaram',
+  'Você está com 82 kg', 'A medida foi 12 por 8', 'Seu exame deu 180', 'Sobre a sua hipertensão', 'Traga a semaglutida', 'RESULTADOS prontos', 'Sua injeção é amanhã']) x;
+select ok(err(format('select private.followup_check_text(%L)', x)) like '%LINK_NOT_ALLOWED%', 'recusa endereço: ' || x) from unnest(array['exemplo-externo.com.br/promo', 'bit.ly/abc123', 'veja clinica.com.br', 'WWW.X.COM', 'ftp://a', 'wa.me/5592']) x;
+select ok(err(format('select private.followup_check_text(%L)', x)) = 'sem erro', 'aceita: ' || x) from unnest(array['Olá, {nome}! Seu retorno é 15/01/2027 às 14:30.', 'Traga seus exames.Até breve!', 'Ligue (92) 99999-0000', 'Treine 3x por semana', 'Dra. Ana e equipe', 'Sem pressão, no seu tempo']) x;
+select ok((select bool_and(err(format('select private.followup_check_text(%L)', d.subject || ' ' || d.body)) = 'sem erro') from private.followup_defaults() d), 'os textos padrão passam na trava');
+update clinics set name = 'Centro de Obesidade Teste' where id = :c;
+select ok(err(format('select followup_save_draft(%L, ''r0'', %L, %L)', pid(30), 'Centro de Obesidade Teste', 'Oi do Centro de Obesidade Teste')) = 'sem erro', 'nome da clínica não conta como dado de saúde');
+update clinics set name = 'Clínica Teste' where id = :c;
+select followup_save_draft(pid(30), 'r0', 'Oi', 'Olá, {nome}! Agende na {clinica}: {link}');
+select ok(err(format('select followup_config_save(%L, null, %L)', :c, s)) like '%INVALID_DAYS%', 'dias recusados: ' || s) from unnest(array['[{"key":"d15","days":null}]', '[{"key":"d15","days":0}]', '[{"key":"d15","days":""}]', '[{"key":"r0","days":366}]', '[{"key":"r0","days":1.5}]']) s;
+select ok(err(format('select followup_config_save(%L, null, %L)', :c, '[{"key":"r0","days":0}]')) = 'sem erro', 'dia do retorno aceita 0');
+select ok(followup_rules_detail(pid(8)) -> 'next' ->> 'step' is not null or followup_rules_detail(pid(8)) -> 'next' ->> 'body' not like '%ainda não foi marcado%', 'quem tem horário marcado não lê que falta marcar');
 select ok(not exists (select 1 from private.followup_defaults() d where d.body ~* '\m(hoje|ontem|amanhã)\M'), 'texto padrão não afirma dia');
 select asp(:rec);
 select ok(err(format('select followup_save_draft(%L, ''r0'', ''a'', ''b'')', pid(30))) like '42501%', 'recepção não escreve texto');

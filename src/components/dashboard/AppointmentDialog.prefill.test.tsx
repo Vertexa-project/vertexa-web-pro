@@ -1,11 +1,13 @@
 // Botão «Agendar» do WhatsApp (Quadro #2577): /agenda?agendar=<paciente>&titulo=<texto> abre o «Novo compromisso» já preenchido.
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 const h = vi.hoisted(() => ({ prefill: undefined as unknown, all: [] as unknown[] }));
 vi.mock("@/hooks/useClinicRooms", () => ({ useRooms: () => ({ data: [] }), useRoomBusy: () => ({ data: [] }) }));
+const search = vi.hoisted(() => vi.fn(async (_c: string, q: string) => (q === "pt9" ? [{ id: "pt9", name: "Paciente da Recepção", phone: null }] : [])));
+vi.mock("@/lib/api/agendaQuick", async (orig) => ({ ...(await orig<Record<string, unknown>>()), searchAgendaPatients: search }));
 vi.mock("@/hooks/useAppointments", () => ({
   useCreateAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }), useUpdateAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
   useDeleteAppointment: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
@@ -36,6 +38,11 @@ describe("Agendar a partir do WhatsApp", () => {
     render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} prefill={{ patientId: "pt1", title: "Consulta · Maria" }} /></QueryClientProvider>);
     expect(screen.getByDisplayValue("Consulta · Maria")).toBeInTheDocument();
     expect(screen.getByLabelText("Paciente")).toHaveValue("Marina Paciente");
+  });
+  it("paciente fora da lista (Recepção) é buscado pelo código e o nome aparece (D319)", async () => {
+    render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} prefill={{ patientId: "pt9", title: null }} /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByLabelText("Paciente")).toHaveValue("Paciente da Recepção"));
+    expect(search).toHaveBeenCalledWith("c1", "pt9");
   });
   it("sem prefill o título começa vazio (como sempre)", () => {
     render(<QueryClientProvider client={qc()}><AppointmentDialog open onOpenChange={() => {}} clinicId="c1" existing={null} defaultProfessionalId={null} /></QueryClientProvider>);

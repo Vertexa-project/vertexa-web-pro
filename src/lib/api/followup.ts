@@ -36,7 +36,7 @@ export interface RulesDetail {
   replies: { at: string; answer: string }[];
   exams_to_analyze: { id: string; name: string; received_at: string }[];
 }
-export interface RuleStep { key: string; label: string; days: number; audience: "patient" | "staff"; subject: string; body: string; enabled: boolean }
+export interface RuleStep { key: string; label: string; /** null = campo apagado na tela */ days: number | null; audience: "patient" | "staff"; subject: string; body: string; enabled: boolean }
 export interface RulesConfig {
   enabled: boolean; activated_at: string | null; can_switch: boolean; email_enabled: boolean; whatsapp_connected: boolean; consented: number; patients: number; steps: RuleStep[];
 }

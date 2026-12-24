@@ -31,11 +31,27 @@ describe("Régua automática", () => {
   it("nasce desligada, explica os canais e só liga com confirmação", async () => {
     show("/regua");
     expect(await screen.findByRole("heading", { name: "Desligada" })).toBeInTheDocument();
-    expect(screen.getByText("Não disponível.")).toBeInTheDocument();
+    expect(screen.getByText(/Não disponível: falta contratar/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Ligar a régua" }));
     expect(rpc).not.toHaveBeenCalledWith("followup_config_save", expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Confirmar: ligar o envio automático" }));
     expect(rpc).toHaveBeenCalledWith("followup_config_save", { p_clinic: "c1", p_enabled: true, p_steps: null });
+  });
+
+  it("dias apagados ou mensagem em branco não são salvos (D319)", async () => {
+    show("/regua");
+    const days = await screen.findByLabelText("Dias depois do retorno");
+    await userEvent.clear(days);
+    await userEvent.click(screen.getByRole("button", { name: "Salvar passos" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Dia do retorno: preencha os dias, de 0 a 365.");
+    await userEvent.type(days, "0");
+    await userEvent.clear(screen.getByLabelText("Mensagem"));
+    await userEvent.click(screen.getByRole("button", { name: "Salvar passos" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("escreva o assunto e a mensagem");
+    expect(rpc).not.toHaveBeenCalledWith("followup_config_save", expect.anything());
+    await userEvent.type(screen.getByLabelText("Mensagem"), "Oi");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar passos" }));
+    expect(rpc).toHaveBeenCalledWith("followup_config_save", expect.objectContaining({ p_steps: [expect.objectContaining({ days: 0, body: "Oi" })] }));
   });
 
   it("link do e-mail: responde com um toque e para com um toque, sem login", async () => {

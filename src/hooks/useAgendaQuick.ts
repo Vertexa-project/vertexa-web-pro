@@ -18,10 +18,10 @@ export function useCalendarExtras(clinicId: string | null, fromISO: string | nul
 
 /**
  * Pacientes do campo de busca: a lista que a pessoa já tem, mais o que o banco acha por nome ou telefone
- * (a Recepção não recebe a lista completa). `extra` = quem acabou de ser cadastrado.
+ * (a Recepção não recebe a lista completa). `extra` = quem acabou de ser cadastrado; `chosenId` = já escolhido ao abrir.
  */
-export function useAgendaPatients(clinicId: string, extra: PickerPatient | null = null) {
-  const list = useListPatients().data;
+export function useAgendaPatients(clinicId: string, extra: PickerPatient | null = null, chosenId: string | null = null) {
+  const { data: list, isLoading: listLoading } = useListPatients();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -34,10 +34,14 @@ export function useAgendaPatients(clinicId: string, extra: PickerPatient | null 
     enabled: query.length >= 2,
     placeholderData: keepPreviousData,
   }).data;
+  // vindo do Acompanhamento ou do WhatsApp: quem não está na lista é buscado pelo código, para o nome aparecer no campo
+  const missing = chosenId && !listLoading && !list?.some((p) => p.id === chosenId) ? chosenId : null;
+  const chosen = useQuery({ queryKey: ["agendaPatients", clinicId, "id", missing], queryFn: () => searchAgendaPatients(clinicId, missing as string), enabled: Boolean(missing) }).data;
   const [seen, setSeen] = useState<Record<string, PickerPatient>>({});
   useEffect(() => {
-    if (found?.length) setSeen((s) => ({ ...s, ...Object.fromEntries(found.map((f) => [f.id, { id: f.id, phone: f.phone, profile: { full_name: f.name } }])) }));
-  }, [found]);
+    const all = [...(found ?? []), ...(chosen ?? [])];
+    if (all.length) setSeen((s) => ({ ...s, ...Object.fromEntries(all.map((f) => [f.id, { id: f.id, phone: f.phone, profile: { full_name: f.name } }])) }));
+  }, [found, chosen]);
   const patients = useMemo(() => {
     const byId = new Map<string, PickerPatient>((list ?? []).map((p) => [p.id, p]));
     for (const p of [...Object.values(seen), ...(extra ? [extra] : [])]) byId.set(p.id, { ...p, ...byId.get(p.id), phone: p.phone });

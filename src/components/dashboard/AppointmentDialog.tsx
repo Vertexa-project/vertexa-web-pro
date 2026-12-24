@@ -173,7 +173,7 @@ export function AppointmentDialog({
   const [newPatient, setNewPatient] = useState<QuickPatient | null>(null);
   const [duplicates, setDuplicates] = useState<QuickPatientResult["duplicates"] | null>(null);
   const [registered, setRegistered] = useState<PickerPatient | null>(null);
-  const { patients, onSearch } = useAgendaPatients(clinicId, registered);
+  const { patients, onSearch } = useAgendaPatients(clinicId, registered, open && !existing ? (prefill?.patientId ?? null) : null);
   const { addPatient } = useAgendaQuickMutations();
   const pros = useAgendaPros(clinicId).data;
   const services = useAgendaServices(clinicId).data ?? [];

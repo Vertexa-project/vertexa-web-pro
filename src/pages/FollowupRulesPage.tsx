@@ -28,20 +28,32 @@ export function FollowupRulesPage() {
   const [steps, setSteps] = useState<RuleStep[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => { if (q.data) setSteps(q.data.steps); }, [q.data]);
   const save = useMutation({
     mutationFn: (v: { enabled: boolean; steps: RuleStep[] | null }) => saveRulesConfig(clinicId as string, v.enabled, v.steps),
     onMutate: () => setNotice(null),
     onSuccess: (_r, v) => { setConfirming(false); setNotice(v.steps ? "Passos salvos." : v.enabled ? "Régua ligada. Ela vale a partir de hoje." : "Régua desligada."); void qc.invalidateQueries({ queryKey: ["followup"] }); },
   });
-  const patch = (key: string, p: Partial<RuleStep>) => { setNotice(null); setSteps((cur) => cur.map((s) => (s.key === key ? { ...s, ...p } : s))); };
+  // campo vazio não pode virar 0 dia nem voltar ao texto padrão sem aviso
+  function stepsProblem(): string | null {
+    for (const s of steps) {
+      const min = s.key === "r0" ? 0 : 1;
+      if (s.days === null || !Number.isInteger(s.days) || s.days < min || s.days > 365) return `${s.label}: preencha os dias, de ${min} a 365.`;
+      if (s.audience === "patient" && (!s.subject.trim() || !s.body.trim())) return `${s.label}: escreva o assunto e a mensagem.`;
+    }
+    return null;
+  }
+  const patch = (key: string, p: Partial<RuleStep>) => { setNotice(null); setProblem(null); setSteps((cur) => cur.map((s) => (s.key === key ? { ...s, ...p } : s))); };
   const d = q.data;
+  const denied = q.isError && /FORBIDDEN/.test(String((q.error as { message?: string } | null)?.message ?? ""));
 
   return (
     <div className="min-w-0 space-y-6">
       <PageHeader title="Régua automática" description="Mensagens que saem sozinhas depois da consulta, no retorno e nos exames."
         actions={<Button asChild variant="outline" className="h-11"><Link to="/acompanhamento">Voltar ao acompanhamento</Link></Button>} />
-      {q.isError ? <ErrorState description={followupErrorText(q.error)} onRetry={() => void q.refetch()} /> : !d ? <LoadingState /> : (
+      {q.isError ? (denied ? <ErrorState title="Só para administrador e gestor" description="A régua automática é ajustada pelo administrador ou pelo gestor da clínica." />
+        : <ErrorState description={followupErrorText(q.error)} onRetry={() => void q.refetch()} />) : !d ? <LoadingState /> : (
         <>
           <section aria-label="Ligar a régua" className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
             <h2 className="text-base font-semibold text-foreground">{d.enabled ? `Ligada desde ${dayBr(d.activated_at)}` : "Desligada"}</h2>
@@ -55,7 +67,7 @@ export function FollowupRulesPage() {
               <div><dt className="font-medium">App</dt><dd className="text-muted-foreground">Para quem tem conta.</dd></div>
               <div><dt className="font-medium">E-mail</dt><dd className="text-muted-foreground">{d.email_enabled ? "Ligado na clínica, para quem aceita." : "Desligado na clínica."}</dd></div>
               <div><dt className="font-medium">WhatsApp</dt><dd className="text-muted-foreground">Desligado: {d.whatsapp_connected ? "falta modelo de mensagem aprovado pela Meta." : "falta número conectado e modelo aprovado pela Meta."}</dd></div>
-              <div><dt className="font-medium">SMS</dt><dd className="text-muted-foreground">Não disponível.</dd></div>
+              <div><dt className="font-medium">SMS</dt><dd className="text-muted-foreground">Não disponível: falta contratar um serviço de envio de SMS.</dd></div>
             </dl>
             {d.can_switch ? (
               d.enabled ? <Button variant="outline" className="h-11" disabled={save.isPending} onClick={() => save.mutate({ enabled: false, steps: null })}>Desligar a régua</Button>
@@ -69,7 +81,7 @@ export function FollowupRulesPage() {
                 <h3 className="text-sm font-semibold text-foreground">{s.label}</h3>
                 <CheckField id={`${s.key}-on`} label={s.audience === "staff" ? "Avisar a equipe" : "Enviar este passo"} checked={s.enabled} onChange={(v) => patch(s.key, { enabled: v })} />
                 <Field label={DAYS_LABEL[s.key] ?? "Dias"} htmlFor={`${s.key}-days`}>
-                  <Input id={`${s.key}-days`} type="number" inputMode="numeric" min={0} max={365} className="h-11 w-28" value={s.days} onChange={(e) => patch(s.key, { days: Number(e.target.value) })} />
+                  <Input id={`${s.key}-days`} type="number" inputMode="numeric" min={0} max={365} className="h-11 w-28" value={s.days ?? ""} aria-invalid={Boolean(problem?.startsWith(s.label))} onChange={(e) => patch(s.key, { days: e.target.value === "" ? null : Number(e.target.value) })} />
                 </Field>
                 {s.audience === "patient" ? (
                   <>
@@ -81,8 +93,9 @@ export function FollowupRulesPage() {
             ))}
           </div>
           {notice ? <p role="status" className="text-sm text-success">{notice}</p> : null}
-          {save.isError ? <p role="alert" className="text-sm text-destructive">{followupErrorText(save.error)}</p> : null}
-          <Button className="h-11" disabled={save.isPending} onClick={() => save.mutate({ enabled: d.enabled, steps })}>Salvar passos</Button>
+          {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
+          {save.isError && !problem ? <p role="alert" className="text-sm text-destructive">{followupErrorText(save.error)}</p> : null}
+          <Button className="h-11" disabled={save.isPending} onClick={() => { const e = stepsProblem(); setNotice(null); setProblem(e); if (!e) save.mutate({ enabled: d.enabled, steps }); }}>Salvar passos</Button>
         </>
       )}
     </div>

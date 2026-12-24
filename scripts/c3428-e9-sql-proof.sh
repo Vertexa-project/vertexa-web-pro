@@ -23,7 +23,7 @@ fn() { sed -n "/^create or replace function $1(/,/\$\$;[[:space:]]*\r\?\$/p" "$2
   C="$M/20261025090000_wp_campaigns_a.sql"; fn private.campaign_render "$C"; fn private.patient_last_activity_day "$C"; fn private.broadcast_recipients "$C"
   F="$M/20261222180000_c3428_e3_prontuario_desfecho.sql"; fn private.clinic_feature_on "$F"; fn public.clinic_feature_set "$F"
 } > "$D/real.sql"; chmod 644 "$D/real.sql"
-NEW=(20261224200000_c3428_e9_acompanhamento.sql 20261224210000_c3428_e9_regua.sql 20261224220000_c3428_e9_resumo_diario.sql 20261224270000_c3428_e9_contagem_ativos.sql 20261224280000_c3428_e9_editar_mensagem.sql)
+NEW=(20261224200000_c3428_e9_acompanhamento.sql 20261224210000_c3428_e9_regua.sql 20261224220000_c3428_e9_resumo_diario.sql 20261224270000_c3428_e9_contagem_ativos.sql 20261224280000_c3428_e9_editar_mensagem.sql 20261224300000_c3428_e9_trava_texto_dias.sql)
 
 run() { # $1 = banco; $2 = pasta das migrações novas
   "${P[@]}" -c "drop database if exists $1" -c "create database $1 encoding 'UTF8' template template0" >/dev/null
@@ -70,3 +70,5 @@ mut "outra clínica vê o paciente" "${NEW[0]}" "when 'all' then true when 'rece
 mut "importado sem login recebe" "$R" "where not x.closed and x.paused_reason is null and not x.imported_no_login" "where not x.closed and x.paused_reason is null"
 mut "resumo vazio é enviado" "${NEW[2]}" "continue when c is null or coalesce((c ->> 'total')::int, 0) = 0;" "continue when c is null;"
 mut "texto editado com o link trava" "${NEW[4]}" "'  v_body := private.followup_relink(p_patient, v_body);'" "'  v_body := v_body; -- followup_relink'"
+mut "dias vazios viram padrão" "${NEW[5]}" "if it ? 'days' and coalesce" "if false and coalesce" "then 0 else 1 end" "then 0 else 0 end"
+mut "endereço sem http passa" "${NEW[5]}" "or v ~ '\m[a-z0-9-]+\.[a-z]{2,}/\S'" "or false"

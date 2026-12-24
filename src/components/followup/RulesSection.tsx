@@ -30,6 +30,10 @@ export function RulesSection({ patientId, clinical }: { patientId: string; clini
   const channelNote = d.channel === "sem_canal" ? "Sem canal: o paciente não usa o app e o e-mail não está disponível."
     : `Vai por ${d.channel === "app" ? "aviso no app" : "e-mail"}.`;
 
+  // envios feitos à mão em outras telas (combinados, lembretes) também contam, por isso pode passar de 2
+  const weekText = `${d.week_count === 1 ? "1 mensagem" : `${d.week_count} mensagens`} nos últimos 7 dias${d.week_count >= 2 ? ". O limite é 2: a próxima só depois." : ", de no máximo 2."}`;
+  const empty = !text.subject.trim() || !text.body.trim();
+
   return (
     <>
       <section aria-label="Próxima mensagem" className="min-w-0 space-y-3 rounded-lg border p-3">
@@ -37,17 +41,18 @@ export function RulesSection({ patientId, clinical }: { patientId: string; clini
           <h3 className="text-sm font-semibold text-foreground">Próxima mensagem</h3>
           <p className="text-xs text-muted-foreground">
             {d.next.step ? `${d.next.label}, prevista para ${dayBr(d.next.due_on)}${d.next.edited ? " (texto editado)" : ""}.` : d.rules_on ? "Nenhum passo previsto. Este é o texto padrão." : "Régua desligada: nada sai sozinho. Você ainda pode enviar agora."}
-            {" "}{channelNote} {d.week_count} de 2 mensagens nos últimos 7 dias.
+            {" "}{channelNote} {weekText}
           </p>
         </div>
         <Field label="Assunto" htmlFor="fu-subject"><Input id="fu-subject" className="h-11" maxLength={120} readOnly={!clinical} value={text.subject} onChange={(e) => setEdit({ ...text, subject: e.target.value })} /></Field>
-        <Field label="Mensagem" htmlFor="fu-body" hint={clinical ? "Sem dado de saúde no texto." : "A recepção envia o modelo da clínica, sem alterar o texto."}>
+        <Field label="Mensagem" htmlFor="fu-body" hint={clinical ? "Sem dado de saúde no texto. O sistema barra os termos mais comuns; confira antes de enviar." : "A recepção envia o modelo da clínica, sem alterar o texto."}>
           <Textarea id="fu-body" rows={4} maxLength={500} readOnly={!clinical} value={text.body} onChange={(e) => setEdit({ ...text, body: e.target.value })} />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Button className="h-11" disabled={send.isPending || d.channel === "sem_canal" || d.consent === false} onClick={() => send.mutate()}>Enviar agora</Button>
-          {clinical && d.next.step ? <Button variant="outline" className="h-11" disabled={!edit || save.isPending} onClick={() => save.mutate(d.next.step as string)}>Salvar texto</Button> : null}
+          <Button className="h-11" disabled={empty || send.isPending || d.channel === "sem_canal" || d.consent === false} onClick={() => send.mutate()}>Enviar agora</Button>
+          {clinical && d.next.step ? <Button variant="outline" className="h-11" disabled={!edit || empty || save.isPending} onClick={() => save.mutate(d.next.step as string)}>Salvar texto</Button> : null}
         </div>
+        {empty ? <p role="alert" className="text-sm text-destructive">Escreva o assunto e a mensagem.</p> : null}
         {notice ? <p role="status" className="text-sm text-success">{notice}</p> : null}
         {error ? <p role="alert" className="text-sm text-destructive">{followupErrorText(error)}</p> : null}
         <CheckField id="fu-consent" label="Paciente aceitou receber mensagens automáticas" checked={d.consent === true} disabled={d.opted_out_by_patient || consent.isPending}
