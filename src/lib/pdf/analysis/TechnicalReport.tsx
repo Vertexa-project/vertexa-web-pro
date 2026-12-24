@@ -7,6 +7,7 @@ import { Text } from "../pdfText";
 import { TOKENS } from "../theme";
 import { useBrand } from "../primitives";
 import { AnalysisDocument, type Module, type VersionProps } from "./AnalysisReport";
+import { VERSUS_PREVIOUS } from "@/lib/domain/analysis/delta";
 import { Block, List, Metrics, MuscleMap, PeriodChips, Photos, Rows, Signature, Small, WeekBars } from "./blocks";
 import { frontPhoto, goals, hasValue, mapSummary, numbers, rings, schedule, steps } from "./modules";
 
@@ -66,7 +67,7 @@ export function TechnicalReport(props: VersionProps) {
       key: "bio", title: "Bioimpedância comparativa", has: body.bioRows.length > 0,
       node: () => (
         <Block title="Bioimpedância comparativa">
-          <Rows max={13} columns={[{ key: "label", label: "Medida", flex: 2.4 }, { key: "before", label: bioDate(body.bioDates.before), align: "right" }, { key: "after", label: bioDate(body.bioDates.after), align: "right" }, { key: "change", label: "Contra o período anterior", flex: 2.8, align: "right" }]} rows={body.bioRows.map((r) => ({ ...r }))} />
+          <Rows max={13} columns={[{ key: "label", label: "Medida", flex: 2.4 }, { key: "before", label: bioDate(body.bioDates.before), align: "right" }, { key: "after", label: bioDate(body.bioDates.after), align: "right" }, { key: "change", label: "Contra o período anterior", flex: 2.8, align: "right" }]} rows={body.bioRows.map((r) => ({ ...r, change: (r.change ?? "").replace(VERSUS_PREVIOUS, "") }))} />
         </Block>
       ),
     },
@@ -97,7 +98,7 @@ export function TechnicalReport(props: VersionProps) {
         </Block>
       ),
     },
-    { key: "semanas", title: "Previstos e feitos por semana", has: training.weeks.length > 0, node: () => <Block title="Treinos previstos e feitos por semana"><WeekBars weeks={training.weeks} planned={training.plannedPerWeek} /></Block> },
+    { key: "semanas", title: "Previstos e feitos por semana", has: training.weeks.length > 0, node: () => <Block title="Treinos previstos e feitos por semana"><WeekBars weeks={training.weeks} planned={training.plannedPerWeek} since={training.planSince} /></Block> },
   ];
 
   const habits = [
