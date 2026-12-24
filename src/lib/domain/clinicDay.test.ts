@@ -17,6 +17,9 @@ describe("Clínica inteira: uma coluna por profissional", () => {
     const semPro = clinicDayColumns([appt("2", null, at(9)), appt("3", "desconhecido", at(11))], pros, day, null);
     expect(semPro.map((c) => c.id)).toEqual(["a", "b", "sem"]);
     expect(semPro[2].events).toHaveLength(2);
+    const antiga = appt("4", "rec", at(9));
+    antiga.appointment!.professional_name = "Recepção";
+    expect(clinicDayColumns([antiga], pros, day, null).map((c) => c.name)).toEqual(["Ana", "Bia", "Recepção"]);
   });
   it("bloqueio da clínica toda vai em todas; o de um profissional só na dele; férias de vários dias são cortadas no dia", () => {
     const items = extrasToItems({ blocks: [block("geral", null, at(12), at(13)), block("ferias", "b", at(0, 0, 1), at(0, 0, 20))], reminders: [] }, { b: "Bia" });

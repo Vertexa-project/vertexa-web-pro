@@ -22,11 +22,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useClinicProfessionals } from "@/hooks/useCurrentProfessional";
 import { useCreateAppointment, useDeleteAppointment, useUpdateAppointment } from "@/hooks/useAppointments";
 import { useAgendaPatients, useAgendaQuickMutations } from "@/hooks/useAgendaQuick";
 import type { AppointmentInput } from "@/lib/api/appointments";
-import { professionalTypeLabel } from "@/lib/domain/format";
 import { TYPE_META } from "@/lib/domain/agenda";
 import { whenBR } from "@/lib/domain/agendaOnline";
 import { AppointmentSituationPanel } from "@/components/agenda/AppointmentSituationPanel";
@@ -38,8 +36,8 @@ import { PublicRequestPanel } from "@/components/agenda/PublicRequestPanel";
 import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessagesPanel";
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
-import { useAgendaServices } from "@/hooks/useAgendaOnline";
-import { addDaysSameTime, appointmentTitle, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REPEAT_OPTIONS, servicePrice, shiftEnd } from "@/lib/domain/appointmentBooking";
+import { useAgendaPros, useAgendaServices } from "@/hooks/useAgendaOnline";
+import { addDaysSameTime, appointmentTitle, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, pickAttending, REPEAT_OPTIONS, servicePrice, shiftEnd } from "@/lib/domain/appointmentBooking";
 import { centsToInput, parseBRL } from "@/lib/domain/finance";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
 import type { AppointmentSituation, AppointmentType, AppointmentView, PaymentMethod, PaymentStatus } from "@/types/db";
@@ -172,7 +170,7 @@ export function AppointmentDialog({
   const [registered, setRegistered] = useState<PickerPatient | null>(null);
   const { patients, onSearch } = useAgendaPatients(clinicId, registered);
   const { addPatient } = useAgendaQuickMutations();
-  const { data: professionals } = useClinicProfessionals(clinicId);
+  const pros = useAgendaPros(clinicId).data;
   const services = useAgendaServices(clinicId).data ?? [];
   const locations = (useLocations(clinicId).data ?? []).filter((l) => l.is_active || l.id === existing?.unit_id);
 
@@ -197,6 +195,14 @@ export function AppointmentDialog({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, existing, defaultProfessionalId, initialStart, defaultUnitId, prefill]);
+
+  // Só quem atende recebe consulta: a Recepção não entra como profissional dela mesma.
+  const [proTouched, setProTouched] = useState(false);
+  useEffect(() => { if (open) setProTouched(false); }, [open, existing, defaultProfessionalId, initialStart]);
+  const autoPro = !existing && pros ? pickAttending(defaultProfessionalId, pros, services.find((s) => s.id === form.serviceId)?.professional_ids) : undefined;
+  useEffect(() => {
+    if (open && !proTouched && autoPro !== undefined) setForm((f) => (f.professionalId === (autoPro ?? NONE) ? f : { ...f, professionalId: autoPro ?? NONE }));
+  }, [open, proTouched, autoPro]);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -398,19 +404,19 @@ export function AppointmentDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ap-prof">Profissional</Label>
-              <Select value={form.professionalId} onValueChange={(v) => set("professionalId", v)}>
+              <Select value={form.professionalId} onValueChange={(v) => { setProTouched(true); set("professionalId", v); }}>
                 <SelectTrigger id="ap-prof">
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>Sem profissional</SelectItem>
-                  {(professionals ?? []).map((pr) => (
-                    <SelectItem key={pr.id} value={pr.id}>
-                      {pr.fullName ?? "Profissional"} · {professionalTypeLabel(pr.type)}
-                    </SelectItem>
-                  ))}
+                  {existing && form.professionalId !== NONE && !(pros ?? []).some((pr) => pr.id === form.professionalId) ? (
+                    <SelectItem value={form.professionalId}>{existing.professional_name ?? "Outro profissional"}</SelectItem>
+                  ) : null}
+                  {(pros ?? []).map((pr) => <SelectItem key={pr.id} value={pr.id}>{pr.name}</SelectItem>)}
                 </SelectContent>
               </Select>
+              {!isEdit && pros && form.professionalId === NONE ? <p className="text-xs text-muted-foreground">Escolha quem vai atender: o nome aparece para o paciente.</p> : null}
             </div>
           </div>
 

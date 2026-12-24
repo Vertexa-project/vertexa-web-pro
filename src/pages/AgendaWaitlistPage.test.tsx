@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   save: vi.fn(), remove: vi.fn(), failRemove: false, failSave: false, patients: [{ id: "p1", name: "Mariana Teste" }, { id: "p2", name: "Paciente Dois" }],
 }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({ useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "pr1" } }), useClinicProfessionals: () => ({ data: [] }) }));
-vi.mock("@/hooks/useAgendaOnline", () => ({
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaPros: () => ({ data: [{ id: "pr1", name: "Dra. Juliana" }, { id: "p1", name: "Dra. Juliana" }] }),
   useAgendaAccess: () => ({ data: h.access, isLoading: false }), useAgendaRequests: () => ({ data: [] }),
   useAgendaServices: () => ({ data: [{ id: "s1", name: "Consulta Clínica Médica" }, { id: "s2", name: "Consulta de Retorno" }] }),
 }));

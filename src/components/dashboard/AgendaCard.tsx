@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAgenda, useUpdateAppointment } from "@/hooks/useAppointments";
-import { useClinicProfessionals } from "@/hooks/useCurrentProfessional";
 import { useLocations, useTeleIds } from "@/hooks/useAgendaE2";
 import type { AppointmentInput } from "@/lib/api/appointments";
 import { GOOGLE_META, SITUATION_LEGEND, SITUATION_META, SITUATION_ORDER, TYPE_LEGEND, situationOf } from "@/lib/domain/agenda";
@@ -102,7 +101,6 @@ export function AgendaCard({
   const [googleView, setGoogleView] = useState<AgendaItem | null>(null);
   const [unitFilter, setUnitFilter] = useState<string>("todos");
   const [profFilter, setProfFilter] = useState<string>("todos");
-  const professionals = useClinicProfessionals(clinicId).data ?? [];
   const [freed, setFreed] = useState<{ appt: AppointmentView; entries: WaitlistEntry[] } | null>(null);
   const locationsData = useLocations(clinicId).data;
   const locations = useMemo(() => locationsData ?? [], [locationsData]);
@@ -248,10 +246,10 @@ export function AgendaCard({
               ))}
             </div>
           ) : null}
-          {professionals.length > 1 ? (
+          {(agendaPros ?? []).length > 1 ? (
             <select aria-label="Filtrar por profissional" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
               <option value="todos">Todos os profissionais</option>
-              {professionals.map((p) => <option key={p.id} value={p.id}>{p.fullName ?? "Profissional"}</option>)}
+              {(agendaPros ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               <option value="sem">Sem profissional</option>
             </select>
           ) : null}
@@ -309,6 +307,7 @@ export function AgendaCard({
             onDay={setDay}
             items={items}
             professionals={columnsPros}
+            emptyText={profFilter === "sem" ? "Nada sem profissional neste dia." : undefined}
             selfId={defaultProfessionalId}
             classesOf={(it) => agendaItemClasses(it, teleIds)}
             onSelect={(it) => (it.appointment ? onSelectInternal(it.appointment) : it.source === "google" ? setGoogleView(it) : setExtraOpen(it))}
@@ -363,7 +362,7 @@ export function AgendaCard({
           defaultProfessionalId={createProf ?? (profFilter !== "todos" && profFilter !== "sem" ? profFilter : defaultProfessionalId)} onClose={() => setDialogOpen(false)} />
       ) : null}
       {clinicId && dialogOpen && entryTab === "lembrete" ? (
-        <ReminderDialog clinicId={clinicId} existing={null} initialStart={createStart} tabs={<EntryTabs value={entryTab} onChange={setEntryTab} />} onClose={() => setDialogOpen(false)} />
+        <ReminderDialog clinicId={clinicId} existing={null} initialStart={createStart} defaultProfessionalId={createProf} tabs={<EntryTabs value={entryTab} onChange={setEntryTab} />} onClose={() => setDialogOpen(false)} />
       ) : null}
       {clinicId && extraOpen?.block ? <BlockDialog clinicId={clinicId} existing={extraOpen.block} wholeClinic={wholeClinic} defaultProfessionalId={null} onClose={() => setExtraOpen(null)} /> : null}
       {clinicId && extraOpen?.reminder ? <ReminderDialog clinicId={clinicId} existing={extraOpen.reminder} onClose={() => setExtraOpen(null)} /> : null}

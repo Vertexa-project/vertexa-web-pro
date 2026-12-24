@@ -30,6 +30,7 @@ import {
   resolvePatientAccessUi,
   validatePatientEmail,
 } from "@/lib/domain/patientRegistration";
+import { phoneText } from "@/lib/domain/quickPatient";
 import type { PatientDetail } from "@/types/db";
 
 // Campos do cadastro que o schema atual realmente tem (nada inventado): nome, e-mail, nascimento,
@@ -70,7 +71,7 @@ function initialForm(patient: PatientDetail): FormState {
     startWeight: numToStr(patient.start_weight),
     targetWeight: numToStr(patient.target_weight),
     startDate: patient.start_date ?? "",
-    phone: patient.phone ?? "",
+    phone: phoneText(patient.phone),
     cpf: (patient.cpf ?? "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"),
     postalCode: (patient.postal_code ?? "").replace(/^(\d{5})(\d{3})$/, "$1-$2"),
     address: patient.address ?? "",
@@ -175,7 +176,7 @@ export function PatientEditDialog({ patient, open, onOpenChange, onSaved, onDele
         startWeight: startW.value,
         targetWeight: targetW.value,
         startDate: form.startDate || null,
-        contact: { phone: form.phone, cpf: form.cpf, postalCode: form.postalCode, address: form.address },
+        contact: { phone: phoneText(form.phone), cpf: form.cpf, postalCode: form.postalCode, address: form.address },
       },
       {
         onSuccess: () => {

@@ -50,6 +50,11 @@ export function clinicDayColumns(items: AgendaItem[], pros: { id: string; name: 
   const bucket = new Map(all.map((p) => [p.id, { id: p.id, name: p.name, events: [] as DayEvent[], allDay: [] as AgendaItem[] }]));
   for (const item of items) {
     const own = item.source === "google" ? selfId : proOf(item);
+    // consulta antiga em nome de quem não atende: coluna com o nome da pessoa, não "Sem profissional"
+    if (own && !known.has(own) && item.source === "internal" && item.appointment?.professional_name) {
+      known.add(own);
+      bucket.set(own, { id: own, name: item.appointment.professional_name, events: [], allDay: [] });
+    }
     const targets = item.source === "block" && !own ? (pros.length ? pros.map((p) => p.id) : [NO_PRO]) : [own && known.has(own) ? own : NO_PRO];
     if (item.all_day) {
       if (sameDate(item.starts_at.slice(0, 10), day)) for (const t of targets) bucket.get(t)!.allDay.push(item);

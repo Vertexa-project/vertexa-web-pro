@@ -14,9 +14,8 @@ vi.mock("@/hooks/useAgendaE2", () => ({
   useLocations: () => ({ data: [{ id: "u1", name: "Telemedicina", is_telemedicine: true, is_active: true }, { id: "u2", name: "Consultório", is_telemedicine: false, is_active: true }, { id: "u3", name: "Antigo", is_telemedicine: false, is_active: false }] }),
   useTeleIds: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/useCurrentProfessional", () => ({ useClinicProfessionals: () => ({ data: [{ id: "pr1", fullName: "Ana", type: "medico" }, { id: "pr2", fullName: "Bia", type: "nutricionista" }] }) }));
 vi.mock("@/hooks/useAgendaQuick", () => ({ useCalendarExtras: () => ({ data: undefined, isError: false }) }));
-vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaPros: () => ({ data: [] }) }));
+vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaPros: () => ({ data: [{ id: "pr1", name: "Ana" }, { id: "pr2", name: "Bia" }] }) }));
 vi.mock("@/components/agenda/BlockDialog", () => ({ BlockDialog: () => null }));
 vi.mock("@/components/agenda/ReminderDialog", () => ({ ReminderDialog: () => null }));
 vi.mock("@/components/calendar/IntegrationsMenu", () => ({ IntegrationsMenu: () => null }));

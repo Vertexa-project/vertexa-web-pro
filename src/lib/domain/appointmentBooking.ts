@@ -26,6 +26,13 @@ export function endAfter(start: string, minutes: number | null | undefined): str
 }
 
 /** Título em branco: serviço (ou tipo) e o nome do paciente, para a agenda dizer quem é. */
+/** Profissional do compromisso novo: o sugerido, se atende; senão o único do serviço ou da clínica; senão ninguém (a pessoa escolhe). */
+export function pickAttending(suggested: string | null, attending: readonly { id: string }[], serviceProIds: readonly string[] = []): string | null {
+  if (suggested && attending.some((p) => p.id === suggested)) return suggested;
+  const forService = serviceProIds.length ? attending.filter((p) => serviceProIds.includes(p.id)) : attending;
+  return forService.length === 1 ? forService[0].id : null;
+}
+
 export function appointmentTitle(typed: string, service: string | undefined, typeLabel: string, patient: string): string {
   return typed.trim() || (patient ? `${service ?? typeLabel} · ${patient}` : (service ?? ""));
 }
