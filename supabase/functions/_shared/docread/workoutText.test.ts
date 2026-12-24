@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { matchWorkout, buildWorkouts, conferenceStatus, initConference, attachMatches, markChecked, setExerciseLink, LINK_NONE } from "@/lib/domain/docImport";
 import { UNCLASSIFIED, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
-import { normalizeSpoken, normalizeTextModel, parseWorkoutText, textReadResult, type TextLibraryItem } from "./workoutText";
+import { normalizeSpoken, normalizeTextModel, parseWorkoutText, textReadResult, workoutTextIsComplete, type TextLibraryItem } from "./workoutText";
 
 const L = (id: string, name: string, muscle: string | null, aliases: string[] = [], modality = "forca", hasGif = true): TextLibraryItem => ({ id, name, muscle, aliases, modality, hasGif, rank: 1 });
 const LIB = [
@@ -82,4 +82,24 @@ it("zona fora da escala não entra e a Conferência diz por quê (Quadro #3428, 
   expect(f("Treino A: esteira 20 min zona 3")).toMatchObject({ value: "Zona 3", uncertain: false });
   const ia = normalizeTextModel({ days: [{ title: "Treino A", items: [{ kind: "cardio", said: "esteira", minutes: 20, intensity: "zona 9" }] }] }, "Treino A: esteira 20 min zona 9", LIB)!;
   expect(ia[0].items[0]).toMatchObject({ intensity: null, badZone: "Zona 9" });
+});
+
+it("nome dito com a prescrição junto: só o exercício vira nome, mesmo mantido como digitado (D305)", () => {
+  const text = "Treino A: Esteira 20 min zona 9";
+  const ia = normalizeTextModel({ days: [{ title: "Treino A", items: [{ kind: "cardio", said: "Esteira 20 min zona 9", minutes: 20, intensity: null }] }] }, text, LIB)!;
+  expect(ia[0].items[0]).toMatchObject({ name: "Esteira", minutes: 20, intensity: null, badZone: "Zona 9" });
+  const ok = normalizeTextModel({ days: [{ title: "Treino A", items: [{ kind: "cardio", said: "Esteira 20 min zona 3", minutes: 20, intensity: null }] }] }, "Esteira 20 min zona 3", LIB)!;
+  expect(ok[0].items[0]).toMatchObject({ name: "Esteira", intensity: "Zona 3" });
+});
+
+it("texto claro não precisa da IA; dúvida, número sobrando ou nome desconhecido vão para ela (D305)", () => {
+  const c = (t: string) => workoutTextIsComplete(parseWorkoutText(t), t, LIB);
+  expect(c("Treino A: leg press 3x12 RIR 2, cadeira extensora 3x10 PSE 7, esteira 20 min zona 9")).toBe(true);
+  expect(c(EXAMPLE)).toBe(true);
+  expect(c("Treino A: leg press 3x12 descanso 2 minutos")).toBe(true);
+  expect(c("Treino A: leg press")).toBe(false);
+  expect(c("Treino A: agachamento búlgaro 3x12")).toBe(false);
+  expect(c("Treino A: leg press 3x12, fazer com cuidado no joelho")).toBe(false);
+  expect(c("Treino A: leg press 3x12 cadência 4 0 1")).toBe(false);
+  expect(c("Treino A: leg press 3x12, mobilidade de quadril 2x10")).toBe(false);
 });

@@ -40,6 +40,8 @@ export interface ShareOption {
   incluida: boolean;
   ordem: number;
   itens: ShareItem[];
+  /** Posição da opção no plano de origem: acompanha a opção quando ela muda de letra. Ausente na opção criada no rascunho. */
+  origem?: number;
 }
 
 export interface ShareMeal {
@@ -54,6 +56,8 @@ export interface ShareMeal {
   aviso?: string;
   /** Refeição extra (ex.: leite livre): não tem página própria, vai em "Na sua rotina" e entra no total do dia. */
   extra?: boolean;
+  /** Posição em base.refeicoes: continua certa quando o nome ou o horário mudam no rascunho. */
+  origem?: number;
 }
 
 export interface ShareGuidance {

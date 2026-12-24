@@ -13,6 +13,7 @@ import { runChecks } from "@/lib/domain/mealShare/checks";
 import { preparePlan } from "@/lib/domain/mealShare/validatePlan";
 import { addMeal, moveMeal, removeMeal, updateFooter, updatePlanFields } from "@/lib/domain/mealShare/editPlan";
 import { buildInitialPlan, type InitialResult } from "@/lib/domain/mealShare/initialPlan";
+import { matchSavedMeals } from "@/lib/domain/mealShare/savedKcal";
 import type { SourceMeal } from "@/lib/domain/mealShare/splitPlan";
 import type { Food, SharePlan } from "@/lib/domain/mealShare/types";
 import { buildView } from "@/lib/domain/mealShare/view";
@@ -181,6 +182,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const deferred = useDeferredValue(plan);
   const view = useMemo(() => (deferred ? buildView(deferred, index, baseMeals(deferred)) : null), [deferred, index]);
   const checks = useMemo(() => (plan ? runChecks(plan, index, baseMeals(plan)) : []), [plan, index]);
+  const matched = useMemo(() => matchSavedMeals(plan?.refeicoes ?? [], plan ? baseMeals(plan) : []), [plan]);
   const dirty = plan != null && JSON.stringify(plan) !== savedJson;
 
   const update = (fn: (p: SharePlan) => SharePlan) => setPlan((p) => (p ? fn(p) : p));
@@ -316,7 +318,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
                   </Field>
                 </div>
                 <p className="text-sm text-muted-foreground" data-testid="share-day-total">
-                  {view.kcalDia ? `Soma do dia com as opções A: ${view.kcalDia} kcal${view.kcalNota ? ` (${view.kcalNota})` : ""}.` : "Sem valores calculados ainda."}
+                  {view.kcalDia ? `Soma do dia com ${view.todasA ? "as opções A" : "a primeira opção de cada refeição"}: ${view.kcalDia} kcal${view.kcalNota ? ` (${view.kcalNota})` : ""}.` : "Sem valores calculados ainda."}
                 </p>
               </section>
 
@@ -338,6 +340,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
                       last={i === arr.length - 1}
                       foods={allFoods}
                       index={index}
+                      source={matched.get(m.id)}
                       update={update}
                       onMove={(dir) => update((p) => moveMeal(p, m.id, dir))}
                       onRemove={() => update((p) => removeMeal(p, m.id))}

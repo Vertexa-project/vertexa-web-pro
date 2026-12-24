@@ -23,7 +23,7 @@ import { isDocKind, NOTICE_NO_TEXT, NOTICE_PHOTO_NEEDS_AI, NOTICE_UNREADABLE, ty
 import { isSupplementsKind, MAX_PASTED_TEXT, readSupplementsDemo, SUPPLEMENTS_KIND, type SuppReadResult, type SupplementsKind } from "../_shared/docread/supplements.ts";
 import { normalizeSupplementsOutput, unreadableSupplements } from "../_shared/docread/supplementsModel.ts";
 import { openaiReadSupplements, openaiReadWorkoutText } from "../_shared/docread/openai.ts";
-import { MAX_WORKOUT_TEXT, normalizeTextModel, parseWorkoutText, textReadResult, WORKOUT_TEXT_SCHEMA, workoutTextPrompt, type TextLibraryItem } from "../_shared/docread/workoutText.ts";
+import { MAX_WORKOUT_TEXT, normalizeTextModel, parseWorkoutText, textReadResult, WORKOUT_TEXT_SCHEMA, workoutTextIsComplete, workoutTextPrompt, type TextLibraryItem } from "../_shared/docread/workoutText.ts";
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -214,7 +214,11 @@ Deno.serve(async (req: Request) => {
     let days = null;
     let mode: "demo" | "openai" = "demo";
     const key = aiKey();
-    if (key) {
+    const rules = parseWorkoutText(text);
+    if (key && workoutTextIsComplete(rules, text, library)) {
+      days = rules; // texto claro: as regras leem exato e na hora
+      mode = "openai";
+    } else if (key) {
       try {
         days = normalizeTextModel(await openaiReadWorkoutText(key, workoutTextPrompt(), text, library.map((l) => l.name), WORKOUT_TEXT_SCHEMA), text, library);
         if (days?.length) mode = "openai";
@@ -222,7 +226,7 @@ Deno.serve(async (req: Request) => {
         days = null; // IA fora do ar: segue pelas regras
       }
     }
-    const result = textReadResult(days?.length ? days : parseWorkoutText(text), library, mode);
+    const result = textReadResult(days?.length ? days : rules, library, mode);
     const readId = crypto.randomUUID();
     background(admin.from("vertexa_doc_reads").insert({
       id: readId, clinic_id: me.clinic_id, patient_id: pid, kind: "treino", mode: result.mode, status: "lido", uploaded_by: me.profile_id, doc_path: null,

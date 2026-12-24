@@ -130,7 +130,7 @@ function MealPage({ m, color }: { m: ViewMeal; color: string }) {
         {m.kcalA ? (
           <div style={{ textAlign: "right" }}>
             <b style={{ display: "block", fontSize: 30, fontWeight: 300, letterSpacing: "-.03em", lineHeight: 1 }}>{m.kcalA}</b>
-            <span style={{ fontSize: 9.5 }}>kcal na opção A{m.kcalANota ? ` · ${m.kcalANota}` : ""}</span>
+            <span style={{ fontSize: 9.5 }}>kcal na opção {m.letraA}{m.kcalANota ? ` · ${m.kcalANota}` : ""}</span>
           </div>
         ) : null}
       </Orange>
@@ -186,7 +186,7 @@ function CoverPage({ v, color }: { v: ViewPlan; color: string }) {
         <h1 style={{ margin: 0, fontSize: 26, fontWeight: 300, letterSpacing: "-.03em" }}>{v.saudacao || "Seu plano alimentar"}</h1>
         <p style={{ margin: "6px 0 0", fontSize: 12, lineHeight: 1.45 }}>
           {v.faixa ? `Faixa inicial de ${v.faixa} kcal por dia. ` : ""}
-          {multi ? "Siga a opção A ou troque por outra da mesma refeição." : "Siga as refeições nos horários indicados."}
+          {multi ? `Siga a ${v.todasA ? "opção A" : "primeira opção"} ou troque por outra da mesma refeição.` : "Siga as refeições nos horários indicados."}
         </p>
       </div>
       <div style={{ background: color, color: "#fff", borderRadius: "0 0 8px 8px", padding: "6px 16px 14px" }}>
@@ -196,7 +196,7 @@ function CoverPage({ v, color }: { v: ViewPlan; color: string }) {
             <b style={{ fontSize: 56, fontWeight: 300, letterSpacing: "-.05em", lineHeight: 1 }} data-testid="preview-kcal">
               {v.kcalDia}
             </b>
-            <em style={{ fontStyle: "normal", fontSize: 11, marginTop: 14 }}>/ dia com as opções A{v.kcalNota ? ` · ${v.kcalNota}` : ""}</em>
+            <em style={{ fontStyle: "normal", fontSize: 11, marginTop: 14 }}>/ dia com {v.todasA ? "as opções A" : "a 1ª opção de cada refeição"}{v.kcalNota ? ` · ${v.kcalNota}` : ""}</em>
           </div>
         ) : (
           <div style={{ fontSize: 18, fontWeight: 300, margin: "8px 0 4px" }}>Sem valores calculados</div>
