@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 const patients = vi.hoisted(() => ({
   list: [] as unknown[],
 }));
+vi.mock("@/components/followup/DigestCard", () => ({ DigestNotice: () => null })); // Quadro #3428, C21: tem teste próprio
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: patients.list, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useAppointments", () => ({ useAgenda: () => ({ items: [], isLoading: false, isError: false, refetch: vi.fn() }) }));

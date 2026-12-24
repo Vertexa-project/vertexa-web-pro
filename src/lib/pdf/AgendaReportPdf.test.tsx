@@ -5,6 +5,7 @@ import { AgendaReportPdf, agendaListPdf } from "./AgendaReportPdf";
 import type { PlanPdfContext } from "./PlanPdfs";
 import type { ReportList, ReportSummary } from "@/lib/domain/agendaReports";
 import { pdfBrandOf } from "@/lib/domain/deliveries";
+import { reportExtras, rowExtras } from "@/lib/domain/agendaReports.fixtures";
 import { registerDiskFonts } from "./preview/diskFonts";
 
 registerDiskFonts();
@@ -14,7 +15,7 @@ const ctx: PlanPdfContext = (() => {
   return { brand: { logoUri: b.logoUri, color: b.color }, clinicName: b.clinicName, patientName: "Relatório da agenda", professionalName: null, emittedIso: "2026-12-10" };
 })();
 const summary = (v: boolean): ReportSummary => ({
-  can_values: v, from: "2026-12-01", to: "2026-12-31",
+  can_values: v, from: "2026-12-01", to: "2026-12-31", ...reportExtras(v),
   totals: { total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 0, em_consulta: 0, realizada_sem_servico: 0, no_show_rate: 12.5, cancel_rate: 20, earned_cents: v ? 145000 : null, forecast_cents: v ? 55000 : null },
   by_unit: [{ id: "u1", name: "Consultório", total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, earned_cents: v ? 145000 : null, forecast_cents: v ? 55000 : null }],
   by_service: [{ id: "s1", name: "Clínica Médica", total: 10, realizada: 7, faltou: 1, canceladas: 2, earned_cents: v ? 145000 : null }],
@@ -39,17 +40,19 @@ describe("PDF do resumo da agenda", () => {
   });
   const list = (v: boolean, n = 3): ReportList => ({
     can_values: v, truncated: false,
-    rows: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, starts_at: "2026-12-11T13:30:00Z", patient_name: i === 0 ? "Maria (pedido pela página)" : `Paciente ${i}`, unit_name: "Consultório", service_name: "Clínica Médica", situation: "agendada" as const, value_cents: v ? 70000 : null })),
+    rows: Array.from({ length: n }, (_, i) => ({ ...rowExtras, id: `a${i}`, starts_at: "2026-12-11T13:30:00Z", patient_name: i === 0 ? "Maria (pedido pela página)" : `Paciente ${i}`, unit_name: "Consultório", service_name: "Clínica Médica", situation: "agendada" as const, value_cents: v ? 70000 : null })),
   });
   const pages = (b: Buffer) => (b.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
   it("lista de consultas: colunas do CSV, nome do solicitante e valor só com permissão", () => {
     const withV = agendaListPdf(list(true));
-    expect(withV.columns.map((c) => c.label)).toEqual(["Data", "Hora", "Paciente", "Local", "Serviço", "Situação", "Valor"]);
-    expect(withV.rows[0].c2).toBe("Maria (pedido pela página)");
-    expect(withV.rows[0].c1).toBe("10:30");
-    expect(withV.rows[0].c6).toContain("700");
+    expect(withV.columns.map((c) => c.label)).toEqual(["Data", "Paciente", "Serviço e local", "Profissional", "Valor e pagamento", "Status e origem"]);
+    expect(withV.rows[0].who).toBe("Maria (pedido pela página)");
+    expect(withV.rows[0].when).toBe("11/12/2026\n10:30");
+    expect(withV.rows[0].what).toBe("Clínica Médica\nConsultório");
+    expect(withV.rows[0].value).toContain("700");
+    expect(withV.rows[0].status).toBe("Sem desfecho\nPainel");
     const noV = agendaListPdf(list(false));
-    expect(noV.columns.map((c) => c.label)).not.toContain("Valor");
+    expect(noV.columns.map((c) => c.label)).not.toContain("Valor e pagamento");
     expect(JSON.stringify(noV.rows)).not.toMatch(/R\$/);
   });
   it("o PDF com a lista tem mais páginas e pagina uma lista longa", async () => {
@@ -58,5 +61,7 @@ describe("PDF do resumo da agenda", () => {
     const longa = await render(<AgendaReportPdf ctx={ctx} summary={summary(true)} unitName="x" professionalName="y" list={list(true, 300)} />);
     expect(curta.length).toBeGreaterThan(base.length);
     expect(pages(longa)).toBeGreaterThan(pages(curta) + 3);
+    const enorme = await render(<AgendaReportPdf ctx={ctx} summary={summary(true)} unitName="x" professionalName="y" list={list(true, 601)} />);
+    expect(pages(enorme)).toBe(pages(base));
   }, 60000);
 });

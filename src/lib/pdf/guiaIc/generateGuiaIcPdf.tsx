@@ -3,7 +3,8 @@ import { pdf } from "@react-pdf/renderer";
 
 import type { Biblioteca, GuiaDoc } from "../../../../supabase/functions/_shared/guiaIc/types";
 import { guiaIlustracaoUrl } from "@/lib/domain/guiaIc";
-import { loadContext } from "../generatePlanPdf";
+import { getBookletProfile } from "@/lib/api/clinicLibrary";
+import { cachedBrand, loadContext } from "../generatePlanPdf";
 import { registerReportFonts } from "../fonts";
 import { GuiaIcPdf } from "./GuiaIcPdf";
 
@@ -17,7 +18,10 @@ export interface GuiaIcPdfInput {
 
 export async function buildGuiaIcPdf(i: GuiaIcPdfInput): Promise<Blob> {
   registerReportFonts();
-  const ctx = await loadContext({ patientName: "", professionalName: i.doc.profissional_nome || null, now: i.now });
+  const [ctx, profile] = await Promise.all([
+    loadContext({ patientName: "", professionalName: i.doc.profissional_nome || null, now: i.now }),
+    cachedBrand().then((b) => (b?.clinicId ? getBookletProfile(b.clinicId) : null)),
+  ]);
   const d = i.now ?? new Date();
   const emittedAt = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return pdf(
@@ -25,6 +29,7 @@ export async function buildGuiaIcPdf(i: GuiaIcPdfInput): Promise<Blob> {
       doc={i.doc}
       lib={i.lib}
       clinicName={ctx.clinicName}
+      profile={profile}
       logoUri={ctx.brand.logoUri}
       color={ctx.brand.color}
       illustrationSrc={(id) => guiaIlustracaoUrl(i.lib, id)}

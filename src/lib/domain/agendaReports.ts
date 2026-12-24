@@ -13,14 +13,29 @@ export interface ReportTotals {
 export interface ReportUnitRow { id: string | null; name: string; total: number; realizada: number; faltou: number; cancelada_profissional: number; cancelada_paciente: number; earned_cents: number | null; forecast_cents: number | null }
 export interface ReportServiceRow { id: string | null; name: string; total: number; realizada: number; faltou: number; canceladas: number; earned_cents: number | null }
 export interface ReportDayRow { day: string; total: number; realizada: number; faltou: number; canceladas: number; earned_cents: number | null }
-export interface ReportSummary { can_values: boolean; from: string; to: string; totals: ReportTotals; by_unit: ReportUnitRow[]; by_service: ReportServiceRow[]; by_day: ReportDayRow[] }
-export interface ReportListRow { id: string; starts_at: string; patient_name: string; unit_name: string; service_name: string; situation: AppointmentSituation; value_cents: number | null }
+/** Indicadores (Quadro #3428 · C22). null = sem registro ou a pessoa não vê valores. */
+export interface ReportIndicators {
+  consultas: number; primeiras: number; retornos: number; sem_paciente: number; pacientes: number; voltaram: number; freq_1: number; freq_2: number; freq_3: number;
+  return_rate: number | null; median_days: number | null; revenue_cents: number | null; revenue_no_value: number | null; free_count: number | null;
+}
+export interface ReportMessages { sent: number; answered: number | null; return_cycles: number; recovered: number | null }
+export interface ReportWeekdayRow { dow: number; total: number }
+export interface ReportSummary {
+  can_values: boolean; from: string | null; to: string | null; totals: ReportTotals; indicators: ReportIndicators; messages: ReportMessages;
+  by_weekday: ReportWeekdayRow[]; by_unit: ReportUnitRow[]; by_service: ReportServiceRow[]; by_day: ReportDayRow[];
+}
+export type ReportOrigin = "painel" | "paciente" | "pedido" | "pagina_publica" | "doctoralia" | "planilha";
+export interface ReportListRow {
+  id: string; starts_at: string; patient_name: string; unit_name: string; service_name: string; professional_name: string; situation: AppointmentSituation; upcoming: boolean; is_return: boolean;
+  value_cents: number | null; payment_method: string | null; payment_status: string | null; origin: ReportOrigin;
+}
 export interface ReportList { can_values: boolean; truncated: boolean; rows: ReportListRow[] }
+/** from e to vazios ("") = todas as datas. */
 export interface ReportFilters { from: string; to: string; unitId: string | null; professionalId: string | null }
 
-export type PeriodPreset = "7d" | "mes" | "mes_anterior" | "personalizado";
-export const PRESET_LABEL: Record<PeriodPreset, string> = { "7d": "Últimos 7 dias", mes: "Este mês", mes_anterior: "Mês anterior", personalizado: "Personalizado" };
-export const MAX_RANGE_DAYS = 366;
+export type PeriodPreset = "7d" | "mes" | "mes_anterior" | "3m" | "12m" | "todas" | "personalizado";
+export const PRESET_LABEL: Record<PeriodPreset, string> = { "7d": "Últimos 7 dias", mes: "Este mês", mes_anterior: "Mês anterior", "3m": "3 meses", "12m": "12 meses", todas: "Todas", personalizado: "Personalizado" };
+export const isPreset = (v: string | null): v is PeriodPreset => v !== null && Object.prototype.hasOwnProperty.call(PRESET_LABEL, v);
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
@@ -33,21 +48,26 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 export function presetRange(preset: Exclude<PeriodPreset, "personalizado">, today: string): { from: string; to: string } {
   const [y, m] = today.split("-").map(Number);
   if (preset === "7d") return { from: addDays(today, -6), to: today };
+  if (preset === "todas") return { from: "", to: "" };
+  if (preset === "3m" || preset === "12m") {
+    const back = preset === "3m" ? 3 : 12;
+    const total = y * 12 + (m - 1) - back; const py2 = Math.floor(total / 12); const pm2 = (total % 12) + 1;
+    return { from: addDays(iso(py2, pm2, Math.min(Number(today.slice(8, 10)), lastDay(py2, pm2))), 1), to: today };
+  }
   if (preset === "mes") return { from: iso(y, m, 1), to: iso(y, m, lastDay(y, m)) };
   const py = m === 1 ? y - 1 : y; const pm = m === 1 ? 12 : m - 1;
   return { from: iso(py, pm, 1), to: iso(py, pm, lastDay(py, pm)) };
 }
 
 export function rangeError(from: string, to: string): string | null {
+  if (from === "" && to === "") return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return "Informe as duas datas do período.";
   if (to < from) return "A data final precisa ser igual ou depois da inicial.";
-  const days = (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000;
-  if (days > MAX_RANGE_DAYS) return "Escolha um período de até 1 ano.";
   return null;
 }
 
 export const dateBRText = (isoDate: string): string => isoDate.split("-").reverse().join("/");
-export const periodText = (from: string, to: string): string => (from === to ? dateBRText(from) : `${dateBRText(from)} a ${dateBRText(to)}`);
+export const periodText = (from: string | null, to: string | null): string => (!from || !to ? "Todas as datas" : from === to ? dateBRText(from) : `${dateBRText(from)} a ${dateBRText(to)}`);
 export const rateText = (v: number | null | undefined): string => (v === null || v === undefined ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 })}%`);
 export const moneyOrDash = (cents: number | null | undefined): string => (cents === null || cents === undefined ? "—" : formatBRL(cents));
 export const canceledCount = (t: Pick<ReportTotals, "cancelada_profissional" | "cancelada_paciente">): number => t.cancelada_profissional + t.cancelada_paciente;
@@ -65,55 +85,125 @@ const dateTimeParts = (isoTs: string) => {
   };
 };
 export const situationText = (s: string): string => SITUATION_META[s as AppointmentSituation]?.label ?? s;
+/** Situação da linha: agendada ou confirmada que já passou é "Sem desfecho". */
+export const statusText = (r: Pick<ReportListRow, "situation" | "upcoming">): string => (!r.upcoming && (r.situation === "agendada" || r.situation === "confirmada") ? "Sem desfecho" : situationText(r.situation));
+export const ORIGIN_LABEL: Record<ReportOrigin, string> = { painel: "Painel", paciente: "App do paciente", pedido: "Pedido online", pagina_publica: "Página pública", doctoralia: "Doctoralia", planilha: "Planilha importada" };
+const PAYMENT_METHOD: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", transferencia: "Transferência", convenio: "Convênio", outro: "Outro" };
+const PAYMENT_STATUS: Record<string, string> = { pendente: "pendente", pago: "pago", isento: "isento" };
+export function paymentText(method: string | null, status: string | null): string {
+  const parts = [method ? PAYMENT_METHOD[method] ?? method : "", status ? PAYMENT_STATUS[status] ?? status : ""].filter(Boolean);
+  return parts.join(" · ") || "sem registro";
+}
+
+export const NO_DATA = "sem registro";
+const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+export const weekdayRows = (s: ReportSummary): Array<{ name: string; total: number }> => s.by_weekday.map((r) => ({ name: WEEKDAYS[r.dow] ?? "", total: r.total }));
+export const frequencyRows = (i: ReportIndicators): Array<{ name: string; total: number }> =>
+  i.pacientes > 0 ? [{ name: "Uma vez", total: i.freq_1 }, { name: "Duas vezes", total: i.freq_2 }, { name: "Três ou mais", total: i.freq_3 }] : [];
+
+export type IndicatorKey = "consultas" | "taxa" | "mediana" | "frequencia" | "receita" | "gratis" | "previsto" | "realizadas" | "sem_desfecho" | "faltas" | "canceladas" | "mensagens" | "recuperados";
+export interface Indicator { key: IndicatorKey; label: string; value: string; hint?: string }
+const int = (n: number) => n.toLocaleString("pt-BR");
+const share = (part: number, whole: number) => rateText(Math.round((part * 1000) / whole) / 10);
+
+/** Os mesmos números e textos na tela, no PDF e na planilha. Sem dado = "sem registro", nunca zero por cento. */
+export function indicators(s: ReportSummary): Indicator[] {
+  const t = s.totals; const i = s.indicators; const m = s.messages; const v = s.can_values;
+  const canceled = canceledCount(t);
+  const out: Array<Indicator | null> = [
+    { key: "consultas", label: "Consultas", value: int(i.consultas), hint: `${int(i.primeiras)} primeiras · ${int(i.retornos)} retornos${t.a_vir > 0 ? ` · ${int(t.a_vir)} ainda vão acontecer` : ""}` },
+    { key: "taxa", label: "Taxa de retorno", value: i.return_rate === null ? NO_DATA : rateText(i.return_rate), hint: i.pacientes > 0 ? `${int(i.voltaram)} de ${int(i.pacientes)} pacientes com 2 ou mais consultas` : "pacientes com 2 ou mais consultas ÷ pacientes atendidos" },
+    { key: "mediana", label: "Tempo até voltar (mediana)", value: i.median_days === null ? NO_DATA : `${i.median_days.toLocaleString("pt-BR")} ${i.median_days === 1 ? "dia" : "dias"}`, hint: "entre duas consultas do mesmo paciente" },
+    { key: "frequencia", label: "Frequência por paciente", value: i.pacientes > 0 ? `${int(i.freq_1)} / ${int(i.freq_2)} / ${int(i.freq_3)}` : NO_DATA, hint: "uma vez / duas / três ou mais" },
+    v ? { key: "receita", label: "Receita estimada", value: i.revenue_cents === null ? NO_DATA : moneyOrDash(i.revenue_cents), hint: i.revenue_no_value ? `${int(i.revenue_no_value)} consulta(s) sem valor ficaram fora` : "soma do valor das consultas" } : null,
+    v ? { key: "gratis", label: "Retornos sem cobrança", value: i.free_count === null || i.consultas === 0 ? NO_DATA : int(i.free_count), hint: i.free_count === null || i.consultas === 0 ? "consultas com valor zero ÷ total" : `${share(i.free_count, i.consultas)} das consultas têm valor zero` } : null,
+    v ? { key: "previsto", label: "Previsto", value: t.forecast_cents === null ? NO_DATA : moneyOrDash(t.forecast_cents), hint: "agendadas e confirmadas que ainda vão acontecer" } : null,
+    { key: "realizadas", label: "Realizadas", value: int(t.realizada), hint: v && t.earned_cents !== null ? `${moneyOrDash(t.earned_cents)} em realizadas` : "marcadas como realizada" },
+    { key: "sem_desfecho", label: "Sem desfecho", value: int(t.sem_desfecho), hint: "já passaram sem marcar realizada ou falta" },
+    { key: "faltas", label: "Faltas", value: t.realizada + t.faltou > 0 ? int(t.faltou) : NO_DATA, hint: `Taxa de falta ${t.no_show_rate === null ? NO_DATA : rateText(t.no_show_rate)}` },
+    { key: "canceladas", label: "Canceladas", value: int(canceled), hint: `${int(t.cancelada_profissional)} pela profissional · ${int(t.cancelada_paciente)} pelo paciente${t.cancel_rate === null ? "" : ` · ${rateText(t.cancel_rate)}`}` },
+    { key: "mensagens", label: "Mensagens enviadas", value: m.sent > 0 ? int(m.sent) : NO_DATA, hint: `da clínica toda${m.answered === null ? "" : ` · ${int(m.answered)} respondida(s) no acompanhamento`}` },
+    { key: "recuperados", label: "Retornos recuperados", value: m.recovered === null ? NO_DATA : int(m.recovered), hint: m.recovered === null ? "nenhuma mensagem de retorno atrasado no período" : `de ${int(m.return_cycles)} retorno(s) atrasado(s) avisado(s)` },
+  ];
+  return out.filter((x): x is Indicator => x !== null);
+}
+
+/** Por dia vira por mês quando há mais de 62 dias com consulta (lista curta sem perder nada). */
+export function periodRows(rows: ReportDayRow[]): { byMonth: boolean; rows: ReportDayRow[] } {
+  if (rows.length <= 62) return { byMonth: false, rows };
+  const months = new Map<string, ReportDayRow>();
+  for (const r of rows) {
+    const k = r.day.slice(0, 7); const m = months.get(k);
+    if (!m) months.set(k, { ...r, day: k });
+    else {
+      m.total += r.total; m.realizada += r.realizada; m.faltou += r.faltou; m.canceladas += r.canceladas;
+      if (r.earned_cents !== null) m.earned_cents = (m.earned_cents ?? 0) + r.earned_cents;
+    }
+  }
+  return { byMonth: true, rows: [...months.values()] };
+}
+export const monthLabel = (month: string): string => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
 export const DEFINITIONS = [
-  "Ganhos estimados: soma do preço do serviço das consultas realizadas (preço do local, quando houver; senão o preço padrão do serviço). É estimativa da agenda, não o que foi recebido.",
+  "Consulta: consulta ou retorno que já passou, sem falta nem cancelamento (as sem desfecho contam). Bloqueios e previsões de retorno não entram.",
+  "Retorno: marcada como retorno ou com serviço de retorno; as demais contam como primeira consulta.",
+  "Taxa de retorno: pacientes com 2 ou mais consultas no período ÷ pacientes atendidos no período.",
+  "Tempo até voltar: mediana dos dias entre duas consultas seguidas do mesmo paciente, dentro do período.",
+  "Receita estimada: soma do valor combinado em cada consulta; sem ele, o preço do serviço no local ou o preço padrão. É estimativa da agenda, não o que foi recebido.",
   "Previsto: o mesmo cálculo para consultas agendadas ou confirmadas que ainda vão acontecer.",
-  "Taxa de falta: faltas ÷ (realizadas + faltas). Taxa de cancelamento: canceladas (pela profissional e pelo paciente) ÷ todas as consultas do período.",
+  "Retornos sem cobrança: consultas com valor zero ÷ todas as consultas.",
+  "Retornos recuperados: retorno atrasado em que o paciente recebeu mensagem do acompanhamento e marcou consulta em até 30 dias.",
+  "Taxa de falta: faltas ÷ (realizadas + faltas). Cancelamento: canceladas ÷ todos os agendamentos do período.",
   "Os dias seguem o horário de Brasília.",
 ];
+export const definitionsFor = (canValues: boolean): string[] => DEFINITIONS.filter((d) => canValues || !/^(Receita|Previsto|Retornos sem cobrança)/.test(d));
 
-// ───────────── Exportação (só nome do paciente, data, local, serviço, situação e valor — nenhum dado clínico)
+// ───────────── Exportação: uma linha por consulta (sem dado clínico); valor e pagamento só para quem vê valores
 export function listColumns(canValues: boolean): ExportColumn<ReportListRow>[] {
   return [
     { header: "Data", value: (r) => dateTimeParts(r.starts_at).date },
     { header: "Hora", value: (r) => dateTimeParts(r.starts_at).time },
     { header: "Paciente", value: (r) => r.patient_name },
-    { header: "Local", value: (r) => r.unit_name },
     { header: "Serviço", value: (r) => r.service_name },
-    { header: "Situação", value: (r) => situationText(r.situation) },
-    ...(canValues ? [{ header: "Valor (R$)", value: (r: ReportListRow) => r.value_cents, kind: "money" as const }] : []),
+    { header: "Local", value: (r) => r.unit_name },
+    { header: "Profissional", value: (r) => r.professional_name },
+    ...(canValues ? [
+      { header: "Valor (R$)", value: (r: ReportListRow) => r.value_cents, kind: "money" as const },
+      { header: "Pagamento", value: (r: ReportListRow) => paymentText(r.payment_method, r.payment_status) },
+    ] : []),
+    { header: "Origem", value: (r) => ORIGIN_LABEL[r.origin] ?? r.origin },
+    { header: "Status", value: (r) => statusText(r) },
   ];
 }
 
 interface KV { a: string; b: string | number | null }
 const kv = (a: string, b: string | number | null): KV => ({ a, b });
 
-/** Aba "Resumo": filtros, totais, taxas e ganhos, seguida das quebras por local, serviço e dia. */
+/** Aba "Resumo": filtros e indicadores, seguida das quebras por local, serviço, dia da semana, frequência e dia. */
 export function summarySheets(s: ReportSummary, f: { unitName: string; professionalName: string }): XlsxSheet<unknown>[] {
-  const t = s.totals; const v = s.can_values;
+  const v = s.can_values;
   const head: KV[] = [
     kv("Período", periodText(s.from, s.to)), kv("Local", f.unitName), kv("Profissional", f.professionalName), kv("", null),
-    kv("Total de consultas", t.total), kv("Realizadas", t.realizada), kv("Faltas", t.faltou), kv("Canceladas pela profissional", t.cancelada_profissional), kv("Canceladas pelo paciente", t.cancelada_paciente),
-    kv("A acontecer (agendadas/confirmadas)", t.a_vir), kv("Passadas sem desfecho registrado", t.sem_desfecho),
-    kv("Taxa de falta", rateText(t.no_show_rate)), kv("Taxa de cancelamento", rateText(t.cancel_rate)),
-    ...(v ? [kv("Ganhos estimados (realizadas)", moneyOrDash(t.earned_cents)), kv("Previsto (agendadas/confirmadas futuras)", moneyOrDash(t.forecast_cents))] : []),
+    ...indicators(s).map((i) => kv(i.label, i.hint ? `${i.value} (${i.hint})` : i.value)),
+    kv("", null), ...definitionsFor(v).map((d) => kv("Como é calculado", d)),
   ];
   const resumo = xlsxSheet<KV>("Resumo", [{ header: "Indicador", value: (r) => r.a }, { header: "Valor", value: (r) => r.b }], head);
+  const count = (name: string, title: string, rows: Array<{ name: string; total: number }>) =>
+    xlsxSheet<{ name: string; total: number }>(name, [{ header: title, value: (r) => r.name }, { header: "Consultas", value: (r) => r.total, kind: "qty" }], rows);
   const porLocal = xlsxSheet<ReportUnitRow>("Por local", [
     { header: "Local", value: (r) => r.name }, { header: "Consultas", value: (r) => r.total, kind: "qty" }, { header: "Realizadas", value: (r) => r.realizada, kind: "qty" }, { header: "Faltas", value: (r) => r.faltou, kind: "qty" },
     { header: "Canceladas pela profissional", value: (r) => r.cancelada_profissional, kind: "qty" }, { header: "Canceladas pelo paciente", value: (r) => r.cancelada_paciente, kind: "qty" },
-    ...(v ? [{ header: "Ganhos estimados (R$)", value: (r: ReportUnitRow) => r.earned_cents, kind: "money" as const }, { header: "Previsto (R$)", value: (r: ReportUnitRow) => r.forecast_cents, kind: "money" as const }] : []),
+    ...(v ? [{ header: "Valor das realizadas (R$)", value: (r: ReportUnitRow) => r.earned_cents, kind: "money" as const }, { header: "Previsto (R$)", value: (r: ReportUnitRow) => r.forecast_cents, kind: "money" as const }] : []),
   ], s.by_unit);
   const porServico = xlsxSheet<ReportServiceRow>("Por serviço", [
     { header: "Serviço", value: (r) => r.name }, { header: "Consultas", value: (r) => r.total, kind: "qty" }, { header: "Realizadas", value: (r) => r.realizada, kind: "qty" }, { header: "Faltas", value: (r) => r.faltou, kind: "qty" }, { header: "Canceladas", value: (r) => r.canceladas, kind: "qty" },
-    ...(v ? [{ header: "Ganhos estimados (R$)", value: (r: ReportServiceRow) => r.earned_cents, kind: "money" as const }] : []),
+    ...(v ? [{ header: "Valor das realizadas (R$)", value: (r: ReportServiceRow) => r.earned_cents, kind: "money" as const }] : []),
   ], s.by_service);
   const porDia = xlsxSheet<ReportDayRow>("Por dia", [
     { header: "Dia", value: (r) => dateBRText(r.day) }, { header: "Consultas", value: (r) => r.total, kind: "qty" }, { header: "Realizadas", value: (r) => r.realizada, kind: "qty" }, { header: "Faltas", value: (r) => r.faltou, kind: "qty" }, { header: "Canceladas", value: (r) => r.canceladas, kind: "qty" },
-    ...(v ? [{ header: "Ganhos estimados (R$)", value: (r: ReportDayRow) => r.earned_cents, kind: "money" as const }] : []),
+    ...(v ? [{ header: "Valor das realizadas (R$)", value: (r: ReportDayRow) => r.earned_cents, kind: "money" as const }] : []),
   ], s.by_day);
-  return [resumo, porLocal, porServico, porDia];
+  return [resumo, porLocal, porServico, count("Por dia da semana", "Dia da semana", weekdayRows(s)), count("Frequência", "Consultas no período", frequencyRows(s.indicators)), porDia];
 }
 
-export const reportFileName = (from: string, to: string): string => `relatorio-agenda-${from}-a-${to}`;
+export const reportFileName = (from: string, to: string): string => (from && to ? `relatorio-agenda-${from}-a-${to}` : "relatorio-agenda-todas");

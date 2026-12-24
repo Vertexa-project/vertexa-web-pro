@@ -5,12 +5,16 @@ import type { ReactElement, ReactNode } from "react";
 
 import { medLinha } from "../../../../supabase/functions/_shared/guiaIc/plano";
 import type { Biblioteca, GuiaDoc, PlanoCampo } from "../../../../supabase/functions/_shared/guiaIc/types";
+import type { BookletProfile } from "@/lib/api/clinicLibrary";
+import { QrPdf } from "../QrPdf";
 import { Text } from "../pdfText";
 import { useBrand } from "../primitives";
 import { FONT, RADIUS, TOKENS } from "../theme";
 import { BigTile, Box, Bullets, Eyebrow, Icon, IconTile, Img, inkOf, Para, PlanField, Rich, Ruled, Step, Title, useZoom, ZoomCtx, type Tone } from "./blocks";
 
 export interface Ctx {
+  /** Dados da clínica para a última página (contatos e QR); nulo = nada cadastrado. */
+  profile: BookletProfile | null;
   lib: Biblioteca;
   doc: GuiaDoc;
   clinicName: string;
@@ -439,20 +443,27 @@ function MeuPlano({ c, d }: { c: Ctx; d: D }) {
 // ---------------------------------------------------------------- 17 informação e acompanhamento
 function Contracapa({ c, d }: { c: Ctx; d: D }) {
   const z = useZoom();
+  // nada fixo: tudo vem dos dados da própria clínica; em branco não aparece
+  const p = c.profile, sign = [p?.professional ?? c.doc.profissional_nome, p?.professional ? p.registry : c.doc.profissional_registro].filter(Boolean).join(" · ");
+  const em = (c.lib as { personalizado?: { em: string } }).personalizado?.em;
+  const edited = em ? new Date(em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null;
   return (
     <View>
       <Title size={29.1}>{d.titulo}</Title>
       <Box tone="dark" style={{ paddingVertical: 15, marginBottom: 18 }}><Rich text={d.faixa} style={{ color: TOKENS.white, fontWeight: 500, fontSize: z(13.8) }} /></Box>
-      <View style={{ alignItems: "center", marginBottom: 6 }}>
-        <Img src={c.src(c.ilustracao)} w={165} h={165} fit="contain" radius={0} />
-        <Rich text={d.legenda_qr} style={{ marginTop: 6 }} />
-        <Text style={{ fontFamily: FONT.body, fontWeight: 600, fontSize: z(12.7), marginTop: 3 }}>{d.instagram}</Text>
-      </View>
+      {p?.qr_link ? (
+        <View style={{ alignItems: "center", marginBottom: 6 }}>
+          <QrPdf text={p.qr_link} size={165} />
+          {p.qr_caption ? <Rich text={p.qr_caption} style={{ marginTop: 6 }} /> : null}
+        </View>
+      ) : null}
       <View style={{ borderTopWidth: 0.8, borderTopColor: TOKENS.line, marginTop: 14, paddingTop: 14 }}>
-        {d.assinatura.map((l: string, i: number) => <Text key={l} style={{ fontFamily: FONT.body, fontWeight: i === 0 ? 600 : 400, fontSize: i === 0 ? 11.5 : 10, marginBottom: 4 }}>{l}</Text>)}
-        <Text style={{ fontFamily: FONT.body, fontWeight: 600, fontSize: z(12), marginTop: 6, marginBottom: 6 }}>{d.site}</Text>
-        <Rich text={d.especialidades} style={{ marginBottom: 4 }} />
+        <Text style={{ fontFamily: FONT.body, fontWeight: 600, fontSize: 11.5, marginBottom: 4 }}>{c.clinicName}</Text>
+        {sign ? <Text style={{ fontFamily: FONT.body, fontSize: 10, marginBottom: 4 }}>{sign}</Text> : null}
+        {p?.specialties ? <Rich text={p.specialties} style={{ marginBottom: 4 }} /> : null}
+        {[p?.contact, p?.site, p?.instagram].map((l, i) => (l ? <Text key={i} style={{ fontFamily: FONT.body, fontWeight: 600, fontSize: z(10.5), marginBottom: 4 }}>{l}</Text> : null))}
         <Rich text={d.atualizado} style={{ fontSize: z(10.1), color: TOKENS.muted }} />
+        {edited ? <Rich text={`Texto personalizado por ${c.clinicName} em ${edited}.`} style={{ fontSize: z(10.1), color: TOKENS.muted }} /> : null}
       </View>
       <Rich text={d.referencias} style={{ fontSize: z(9.4), color: TOKENS.muted, marginTop: 16, lineHeight: 1.4 }} />
     </View>

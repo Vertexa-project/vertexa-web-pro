@@ -1,9 +1,11 @@
-// Agenda › Relatórios (Quadro #2570 · E6): consultas, faltas, cancelamentos e ganhos estimados por período, local e profissional, com resumo exportável.
+// Agenda › Relatórios (Quadro #2570 · E6 e #3428 · C22): consultas e estatísticas por período, local e profissional, com download e ferramentas do administrador.
 // Os números vêm prontos de uma RPC (ag_report_summary); a Recepção recebe só as contagens (o servidor devolve os valores como null).
 import { useMemo, useState } from "react";
-import { BarChart3, CalendarCheck, CalendarX2, CheckCircle2, Download, Loader2, Percent, ShieldAlert, UserX, Wallet } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { BarChart3, CalendarCheck, CalendarX2, CheckCircle2, CircleHelp, Clock, Download, Gift, Loader2, MessageSquare, Percent, Repeat, ShieldAlert, Undo2, UserX, Users, Wallet, type LucideIcon } from "lucide-react";
 
 import { AgendaTabs } from "@/components/agenda/AgendaTabs";
+import { ReportTools } from "@/components/agenda/reports/ReportTools";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
@@ -20,13 +22,14 @@ import { useClinicProfessionals, useCurrentProfessional } from "@/hooks/useCurre
 import { getAgendaReportList } from "@/lib/api/agendaReports";
 import { agendaTabsFor } from "@/lib/domain/agendaOnline";
 import {
-  DEFINITIONS, PRESET_LABEL, canceledCount, dateBRText, dayLabel, listColumns, moneyOrDash, periodText, presetRange, rangeError, rateText, reportFileName, summarySheets, todayBR,
-  type PeriodPreset, type ReportFilters,
+  PRESET_LABEL, dateBRText, dayLabel, definitionsFor, indicators, isPreset, listColumns, moneyOrDash, monthLabel, periodRows, periodText, presetRange, rangeError, reportFileName, summarySheets, todayBR, weekdayRows,
+  type IndicatorKey, type PeriodPreset, type ReportFilters,
 } from "@/lib/domain/agendaReports";
 import { CSV_MIME, XLSX_MIME, downloadBlob, toCsv, toXlsxSheets, xlsxSheet } from "@/lib/domain/tableExport";
 import { cn } from "@/lib/utils";
 
-const PRESETS: PeriodPreset[] = ["7d", "mes", "mes_anterior", "personalizado"];
+const PRESETS: PeriodPreset[] = ["7d", "mes", "mes_anterior", "3m", "12m", "todas", "personalizado"];
+const ICONS: Record<IndicatorKey, LucideIcon> = { consultas: CalendarCheck, taxa: Percent, mediana: Clock, frequencia: Users, receita: Wallet, gratis: Gift, previsto: Wallet, realizadas: CheckCircle2, sem_desfecho: CircleHelp, faltas: UserX, canceladas: CalendarX2, mensagens: MessageSquare, recuperados: Undo2 };
 type Kind = "xlsx" | "csv" | "pdf";
 
 export function AgendaReportsPage() {
@@ -41,14 +44,17 @@ export function AgendaReportsPage() {
   const pros = useClinicProfessionals(allowed ? clinicId : null).data ?? [];
 
   const today = useMemo(() => todayBR(), []);
-  const [preset, setPreset] = useState<PeriodPreset>("mes");
+  const [params] = useSearchParams();
+  const fromLink = params.get("periodo");
+  const [preset, setPreset] = useState<PeriodPreset>(isPreset(fromLink) ? fromLink : "mes");
   const [custom, setCustom] = useState(() => presetRange("mes", today));
   const [unitId, setUnitId] = useState("");
   const [proId, setProId] = useState("");
   const range = preset === "personalizado" ? custom : presetRange(preset, today);
+  const emptyCustom = preset === "personalizado" && (!custom.from || !custom.to);
   const filters: ReportFilters = { from: range.from, to: range.to, unitId: unitId || null, professionalId: proId || null };
-  const rangeProblem = rangeError(filters.from, filters.to);
-  const report = useAgendaReport(allowed ? clinicId : null, filters);
+  const rangeProblem = emptyCustom ? "Informe as duas datas do período." : rangeError(filters.from, filters.to);
+  const report = useAgendaReport(allowed && !emptyCustom ? clinicId : null, filters);
   const [busy, setBusy] = useState<Kind | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -78,11 +84,12 @@ export function AgendaReportsPage() {
     } finally { setBusy(null); }
   }
 
-  const head = <PageHeader title="Agenda" description="Relatórios: consultas, faltas, cancelamentos e ganhos estimados por período e local." />;
+  const head = <PageHeader title="Agenda" description="Consultas e estatísticas por período, local e profissional." />;
   if (access.isLoading || !clinicId) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Verificando seu acesso…</CardContent></Card></div>;
   if (!allowed) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não acessa os relatórios da agenda.</CardContent></Card></div>;
 
   const s = report.data; const t = s?.totals; const v = s?.can_values === true;
+  const days = s ? periodRows(s.by_day) : null;
   return (
     <div className="min-w-0 space-y-6">
       {head}
@@ -114,7 +121,7 @@ export function AgendaReportsPage() {
             </NativeSelect>
           </Field>
         </div>
-        <p className="text-sm text-muted-foreground">Período: {periodText(filters.from, filters.to)} · horário de Brasília</p>
+        <p className="text-sm text-muted-foreground">Período: {periodText(filters.from || null, filters.to || null)} · horário de Brasília</p>
         {rangeProblem ? <p role="alert" className="text-sm text-destructive">{rangeProblem}</p> : null}
       </section>
 
@@ -123,23 +130,15 @@ export function AgendaReportsPage() {
       ) : (
         <>
           <section aria-label="Resumo do período" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard icon={CalendarCheck} label="Consultas no período" value={t.total} hint={t.a_vir > 0 ? `${t.a_vir} ainda vão acontecer` : undefined} />
-            <StatCard icon={CheckCircle2} label="Realizadas" value={t.realizada} tone="success" />
-            <StatCard icon={UserX} label="Faltas" value={t.faltou} tone="warning" hint={`Taxa de falta ${rateText(t.no_show_rate)}`} />
-            <StatCard icon={CalendarX2} label="Canceladas" value={canceledCount(t)} tone="destructive" hint={`${t.cancelada_profissional} pela profissional · ${t.cancelada_paciente} pelo paciente`} />
-            <StatCard icon={Percent} label="Taxa de cancelamento" value={rateText(t.cancel_rate)} />
-            {v ? <StatCard icon={Wallet} label="Ganhos estimados" value={moneyOrDash(t.earned_cents)} tone="primary" hint="consultas realizadas" /> : null}
-            {v ? <StatCard icon={Wallet} label="Previsto" value={moneyOrDash(t.forecast_cents)} hint="agendadas e confirmadas que ainda vão acontecer" /> : null}
+            {indicators(s).map((i) => <StatCard key={i.key} icon={ICONS[i.key] ?? Repeat} label={i.label} value={i.value} hint={i.hint} compact={i.value.length > 6} />)}
           </section>
-          {t.sem_desfecho > 0 ? <p className="text-sm text-muted-foreground">{t.sem_desfecho} consulta(s) do período já passaram e ainda estão como agendada ou confirmada: marque realizada ou falta na agenda para entrarem nos números.</p> : null}
-          {v && t.realizada_sem_servico > 0 ? <p className="text-sm text-muted-foreground">{t.realizada_sem_servico} consulta(s) realizada(s) sem serviço escolhido entram com valor zero.</p> : null}
           {!v ? <p className="text-sm text-muted-foreground">Seu perfil vê as contagens; os valores ficam com o Gestor, o Financeiro e o Admin.</p> : null}
 
           <div role="group" aria-label="Exportar" className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium text-muted-foreground">Exportar:</span>
             {(["xlsx", "csv", "pdf"] as Kind[]).map((k) => (
               <Button key={k} type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void exportAs(k)}>
-                {busy === k ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {k === "xlsx" ? "Planilha (Excel)" : k === "csv" ? "CSV" : "PDF do resumo"}
+                {busy === k ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {k === "xlsx" ? "Planilha (Excel)" : k === "csv" ? "CSV" : "PDF com gráficos"}
               </Button>
             ))}
           </div>
@@ -150,28 +149,35 @@ export function AgendaReportsPage() {
             { header: "Local", role: "title", cell: (r) => r.name },
             { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou },
             { header: "Canceladas", cell: (r) => `${r.cancelada_profissional + r.cancelada_paciente} (${r.cancelada_profissional} prof. · ${r.cancelada_paciente} pac.)` },
-            ...(v ? [{ header: "Ganhos estimados", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }, { header: "Previsto", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.forecast_cents), className: "text-right", headClassName: "text-right" }] : []),
+            ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }, { header: "Previsto", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.forecast_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
           <h2 className="font-display text-lg font-medium">Por serviço</h2>
           <FinTable label="Consultas por serviço" rows={s.by_service} rowKey={(r) => r.id ?? "sem-servico"} columns={[
             { header: "Serviço", role: "title", cell: (r) => r.name },
             { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
-            ...(v ? [{ header: "Ganhos estimados", cell: (r: typeof s.by_service[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
+            ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_service[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
-          <h2 className="font-display text-lg font-medium">Por dia</h2>
-          <FinTable label="Consultas por dia" rows={s.by_day} rowKey={(r) => r.day} columns={[
-            { header: "Dia", role: "title", cell: (r) => <span className={cn(r.day === today && "text-brand")}>{dayLabel(r.day)} · {dateBRText(r.day)}</span> },
+          <h2 className="font-display text-lg font-medium">Por dia da semana</h2>
+          <FinTable label="Consultas por dia da semana" rows={weekdayRows(s)} rowKey={(r) => r.name} columns={[
+            { header: "Dia da semana", role: "title", cell: (r) => r.name }, { header: "Consultas", cell: (r) => r.total },
+          ]} />
+
+          <h2 className="font-display text-lg font-medium">{days!.byMonth ? "Por mês" : "Por dia"}</h2>
+          <FinTable label={days!.byMonth ? "Consultas por mês" : "Consultas por dia"} rows={days!.rows} rowKey={(r) => r.day} columns={[
+            { header: days!.byMonth ? "Mês" : "Dia", role: "title", cell: (r) => days!.byMonth ? monthLabel(r.day) : <span className={cn(r.day === today && "text-brand")}>{dayLabel(r.day)} · {dateBRText(r.day)}</span> },
             { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
-            ...(v ? [{ header: "Ganhos estimados", cell: (r: typeof s.by_day[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
+            ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_day[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
           <ul className="space-y-1 text-xs text-muted-foreground">
-            {DEFINITIONS.filter((d) => v || !/^(Ganhos|Previsto)/.test(d)).map((d) => <li key={d}>{d}</li>)}
+            {definitionsFor(v).map((d) => <li key={d}>{d}</li>)}
           </ul>
         </>
       )}
+
+      <ReportTools clinicId={clinicId} professionals={pros} defaultProfessionalId={me?.id ?? ""} />
     </div>
   );
 }

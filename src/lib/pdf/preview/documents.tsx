@@ -29,9 +29,11 @@ import { VisualReport } from "../analysis/VisualReport";
 import { analysisInput, analysisModel, analysisPhotos, emptyAnalysisInput } from "./analysisFixtures";
 import { GuiaIcPdf } from "../guiaIc/GuiaIcPdf";
 import { diskIllustration, guiaDocFicticio, LIB as GUIA_LIB } from "../guiaIc/preview";
+import { LibraryDocPdf } from "../LibraryDocPdf";
 import { DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
 import * as F from "./fixtures";
 
+const LIB_PROFILE = { professional: "Dra. Teste Hefesto", registry: "CRM-AM 0000 · RQE 0000", specialties: "Clínica médica", contact: "(92) 3000-0000 · Rua de Teste, 10", site: "www.clinicateste.com.br", instagram: "@clinicateste", qr_link: "https://app.vertexa.app.br/agendar/clinica-teste", qr_caption: "Agende sua consulta" };
 // Avatar do mapa muscular lido do disco (no app ele vem do pacote do Vite).
 const body = (side: "front" | "back") => `data:image/png;base64,${readFileSync(`src/assets/body/Body_${side}.png`).toString("base64")}`;
 const analysis = () => ({ images: { front: body("front"), back: body("back") }, brand: brand() });
@@ -102,9 +104,10 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
   { name: "17-fechamento", guide: null, element: () => <ClosingPdf period="2026-11" rows={F.CLOSING_ROWS} totals={F.CLOSING_TOTALS} brand={brand()} /> },
   {
     name: "19-guia-insuficiencia-cardiaca", guide: null,
-    element: () => <GuiaIcPdf doc={guiaDocFicticio()} lib={GUIA_LIB} clinicName={F.planCtx().clinicName} logoUri={null} color={F.BRAND_COLOR} illustrationSrc={diskIllustration} emittedAt="16/12/2026" codeSeed="guia-ic|preview|1" />,
+    element: () => <GuiaIcPdf doc={guiaDocFicticio()} lib={GUIA_LIB} clinicName={F.planCtx().clinicName} profile={LIB_PROFILE} logoUri={null} color={F.BRAND_COLOR} illustrationSrc={diskIllustration} emittedAt="16/12/2026" codeSeed="guia-ic|preview|1" />,
   },
   { name: "18-extrato", guide: null, element: () => <StatementPdf v={F.STATEMENT_VIEW} items={F.STATEMENT_ITEMS} brand={brand()} /> },
+  { name: "24-documento-da-clinica", guide: null, element: () => <LibraryDocPdf title="Orientações para o preparo do exame" typeLabel="Orientação" clinicName={F.planCtx().clinicName} brand={{ logoUri: null, color: F.BRAND_COLOR }} profile={LIB_PROFILE} code="VTX-TESTE" emittedAt="24/12/2026" pages={[{ src: body("front"), w: 1240, h: 1754 }, { src: body("back"), w: 1754, h: 1240 }]} /> },
   { name: "20-analise-visual", guide: null, element: () => <VisualReport model={analysisModel(analysisInput())} photos={analysisPhotos()} {...analysis()} /> },
   { name: "21-analise-tecnica", guide: null, element: () => <TechnicalReport model={analysisModel(analysisInput())} photos={analysisPhotos()} {...analysis()} /> },
   { name: "22-analise-quase-sem-dados", guide: null, element: () => <VisualReport model={analysisModel(emptyAnalysisInput())} photos={[]} {...analysis()} /> },

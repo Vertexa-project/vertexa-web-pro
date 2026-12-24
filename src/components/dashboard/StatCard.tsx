@@ -11,6 +11,8 @@ interface StatCardProps {
   value: string | number;
   hint?: string;
   tone?: Tone;
+  /** Valor comprido (dinheiro, "56 / 15 / 28"): corpo menor, para caber sem cortar. */
+  compact?: boolean;
 }
 
 const toneClasses: Record<Tone, string> = {
@@ -21,7 +23,7 @@ const toneClasses: Record<Tone, string> = {
   destructive: "bg-danger-bg text-danger",
 };
 
-export function StatCard({ icon: Icon, label, value, hint, tone = "default" }: StatCardProps) {
+export function StatCard({ icon: Icon, label, value, hint, tone = "default", compact = false }: StatCardProps) {
   return (
     <Card className="transition-shadow duration-200 hover:shadow-elevated">
       <CardContent className="flex items-start gap-3 p-4 sm:p-5">
@@ -35,7 +37,7 @@ export function StatCard({ icon: Icon, label, value, hint, tone = "default" }: S
             {label}
           </p>
           {/* Valor em palavras ("Sem registro") não cabe no tamanho de número (#2660, D281). */}
-          <p className={cn("mt-1 text-foreground", typeof value === "string" && !/\d/.test(value) ? "text-lg font-semibold leading-snug" : "t-numero")}>
+          <p className={cn("mt-1 break-words text-foreground", compact || (typeof value === "string" && !/\d/.test(value)) ? "text-lg font-semibold leading-snug" : "t-numero")}>
             {value}
           </p>
           {hint ? <p className="mt-1 text-xs leading-tight text-muted-foreground">{hint}</p> : null}

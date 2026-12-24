@@ -16,6 +16,7 @@ vi.mock("@/hooks/useAgendaE2", () => ({
     saveNotice: { isPending: false, mutate: (v: unknown, o: { onSuccess?: () => void }) => { h.saveNotice(v); o.onSuccess?.(); } },
   }),
 }));
+vi.mock("@/components/agenda/PromoKitCard", () => ({ PromoKitCard: () => null }));
 vi.mock("@/components/agenda/PublicPageCard", () => ({ PublicPageCard: () => <section aria-label="Página pública de agendamento" /> }));
 import { AgendaLocationsPage } from "./AgendaLocationsPage";
 

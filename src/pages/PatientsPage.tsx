@@ -231,6 +231,9 @@ export function PatientsPage() {
         description="Acompanhe status, adesão e atividade dos seus pacientes."
         actions={
           <>
+            <Button variant="outline" className="h-11" onClick={() => navigate("/acompanhamento")}>
+              Acompanhamento
+            </Button>
             {canBatchReport ? (
               <Button variant="outline" onClick={() => navigate("/relatorios/lote")}>
                 <Download className="h-4 w-4" />

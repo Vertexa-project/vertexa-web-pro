@@ -84,6 +84,7 @@ const StockTransfersTab = lazy(() => import("@/pages/stock/StockTransfersTab").t
 const StockAlertsTab = lazy(() => import("@/pages/stock/StockAlertsTab").then((m) => ({ default: m.StockAlertsTab })));
 const StockReportsTab = lazy(() => import("@/pages/stock/StockReportsTab").then((m) => ({ default: m.StockReportsTab })));
 const AppointmentsTab = lazy(() => import("@/pages/finance/AppointmentsTab").then((m) => ({ default: m.AppointmentsTab })));
+const MonthSummaryTab = lazy(() => import("@/pages/finance/MonthSummaryTab").then((m) => ({ default: m.MonthSummaryTab })));
 const DashboardTab = lazy(() => import("@/pages/finance/dash/DashboardTab").then((m) => ({ default: m.DashboardTab })));
 const PayoutLayout = lazy(() => import("@/pages/finance/payout/PayoutLayout").then((m) => ({ default: m.PayoutLayout })));
 const PayoutLinesTab = lazy(() => import("@/pages/finance/payout/PayoutLinesTab").then((m) => ({ default: m.PayoutLinesTab })));
@@ -93,7 +94,9 @@ const PayoutRulesTab = lazy(() => import("@/pages/finance/payout/PayoutRulesTab"
 const PayoutSimulatorTab = lazy(() => import("@/pages/finance/payout/PayoutSimulatorTab").then((m) => ({ default: m.PayoutSimulatorTab })));
 const PatientPackagesTab = lazy(() => import("@/pages/finance/PatientPackagesTab").then((m) => ({ default: m.PatientPackagesTab })));
 const UnitsPage = lazy(() => import("@/pages/UnitsPage").then((m) => ({ default: m.UnitsPage })));
-const RetentionPage = lazy(() => import("@/pages/RetentionPage").then((m) => ({ default: m.RetentionPage })));
+const FollowupPage = lazy(() => import("@/pages/FollowupPage").then((m) => ({ default: m.FollowupPage })));
+const FollowupRulesPage = lazy(() => import("@/pages/FollowupRulesPage").then((m) => ({ default: m.FollowupRulesPage })));
+const PublicNoticesPage = lazy(() => import("@/pages/PublicNoticesPage").then((m) => ({ default: m.PublicNoticesPage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const BillingProfilePage = lazy(() =>
   import("@/pages/BillingProfilePage").then((m) => ({ default: m.BillingProfilePage })),
@@ -110,6 +113,7 @@ const JourneyBoardPage = lazy(() =>
 const JourneyColumnsAdminPage = lazy(() =>
   import("@/pages/JourneyColumnsAdminPage").then((m) => ({ default: m.JourneyColumnsAdminPage })),
 );
+const ClinicLibraryPage = lazy(() => import("@/pages/ClinicLibraryPage").then((m) => ({ default: m.ClinicLibraryPage })));
 const PatientDocTemplatesPage = lazy(() => import("@/pages/PatientDocTemplatesPage").then((m) => ({ default: m.PatientDocTemplatesPage })));
 const ExamTemplatesPage = lazy(() => import("@/pages/ExamTemplatesPage").then((m) => ({ default: m.ExamTemplatesPage })));
 const CarePlanPage = lazy(() => import("@/pages/CarePlanPage").then((m) => ({ default: m.CarePlanPage })));
@@ -245,6 +249,15 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<LoadingState />}>
               <DataDeletionPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Saída das mensagens e resposta pelo link do e-mail (Quadro #3428, C20): SEM login.
+          path: "/avisos/:token",
+          element: (
+            <Suspense fallback={<LoadingState />}>
+              <PublicNoticesPage />
             </Suspense>
           ),
         },
@@ -418,6 +431,7 @@ export const router = createBrowserRouter(
                   children: [
                     { index: true, element: <FinanceMensalidades /> },
                     { path: "painel", element: <DashboardTab /> },
+                    { path: "resumo", element: <MonthSummaryTab /> },
                     { path: "vendas", element: <SalesTab /> },
                     { path: "atendimentos", element: <AppointmentsTab /> },
                     { path: "pacotes", element: <PatientPackagesTab /> },
@@ -461,7 +475,9 @@ export const router = createBrowserRouter(
                 { path: "estoque/relatorios", element: <StockReportsTab /> },
               ],
             },
-            { path: "retencao", element: <RetentionPage /> },
+            { path: "acompanhamento", element: <FollowupPage /> },
+            { path: "acompanhamento/regua", element: <FollowupRulesPage /> },
+            { path: "retencao", element: <Navigate to="/acompanhamento" replace /> },
             { path: "configuracoes", element: <SettingsPage /> },
             { path: "configuracoes/faturamento", element: <BillingProfilePage /> },
             // Volta do checkout de cartão do Asaas (success | cancel | expired): mesma tela de faturamento.
@@ -476,6 +492,7 @@ export const router = createBrowserRouter(
             { path: "configuracoes/agenda-online", element: <AgendaOnlineSettingsPage /> },
             { path: "configuracoes/modelos-prontuario", element: <ClinicalTemplatesPage /> },
             { path: "configuracoes/modelos-exame", element: <ExamTemplatesPage /> },
+            { path: "configuracoes/cartilhas", element: <ClinicLibraryPage /> },
             { path: "configuracoes/modelos-documento", element: <PatientDocTemplatesPage /> },
             { path: "relatorios/lote", element: <BatchReportPage /> },
             { path: "*", element: <NotFoundPage /> },

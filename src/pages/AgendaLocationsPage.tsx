@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, MapPin, Pencil, Plus, ShieldAlert } from "lucide-react";
 
 import { AgendaTabs } from "@/components/agenda/AgendaTabs";
+import { PromoKitCard } from "@/components/agenda/PromoKitCard";
 import { PublicPageCard } from "@/components/agenda/PublicPageCard";
+import { RoomsCard } from "@/components/agenda/RoomsCard";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { LoadingState } from "@/components/feedback/LoadingState";
@@ -122,8 +124,10 @@ export function AgendaLocationsPage() {
           ]}
         />
       )}
+      {a?.is_admin ? <RoomsCard clinicId={clinicId} locations={rows} /> : null}
       <ClinicNoticeCard clinicId={clinicId} />
       <PublicPageCard clinicId={clinicId} />
+      <PromoKitCard clinicId={clinicId} />
       <LocationForm key={editing === "new" ? "new" : editing?.id ?? "none"} clinicId={clinicId} location={editing} onClose={() => setEditing(null)} />
     </div>
   );

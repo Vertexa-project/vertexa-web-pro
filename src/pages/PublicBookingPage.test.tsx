@@ -12,6 +12,7 @@ vi.mock("@/hooks/usePublicBooking", () => ({
   usePublicSlots: (_s: string, service: string | null, unit: string | null) => ({ data: service && unit ? h.slots : undefined, isLoading: false, isError: false, refetch: h.slotsRefetch }),
   usePublicBook: () => ({ isPending: false, mutate: (v: unknown, o: { onSuccess?: (r: unknown) => void; onError?: (e: unknown) => void }) => { h.book(v); if (h.bookError) o.onError?.(h.bookError); else o.onSuccess?.({ id: "a1", starts_at: "2026-12-15T12:00:00Z", service_name: "Consulta", unit_name: "Consultório", unit_address: "Rua A, 10", is_telemedicine: false }); } }),
 }));
+vi.mock("@/lib/api/clinicBrand", () => ({ clinicLogoUrl: (p?: string | null) => (p ? `https://x.test/${p}` : null) }));
 import { PublicBookingPage } from "./PublicBookingPage";
 
 const unit = (o: Record<string, unknown>) => ({ id: "u1", name: "Consultório", address: "Rua A, 10", is_telemedicine: false, notice: null, ...o });
@@ -50,6 +51,15 @@ describe("Página pública de agendamento", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Consulta/ }));
     expect(screen.getByText("Escolha o dia e o horário")).toBeInTheDocument();
     expect(screen.queryByLabelText("Nome completo")).toBeNull();
+  });
+  it("mostra o logo, quem atende com o registro e o link de avaliação, sem depoimento", () => {
+    h.page = { ...h.page, clinic: { name: "Clínica da Dra. Juliana", logo_path: "c1/logo.png", color: "#0E7490" }, review_url: "https://g.page/r/x/review",
+      professionals: [{ name: "Dra. Teste", type: "doctor", registry: "CRM-AM 1234" }] };
+    const { container } = view();
+    expect(container.querySelector("header img")?.getAttribute("src")).toContain("c1/logo.png");
+    expect(screen.getByRole("list", { name: "Quem atende" })).toHaveTextContent("Dra. Teste · Médico(a) · CRM-AM 1234");
+    expect(screen.getByRole("link", { name: /Avalie a clínica/ })).toHaveAttribute("href", "https://g.page/r/x/review");
+    expect((container.firstChild as HTMLElement).style.getPropertyValue("--primary")).toMatch(/^19\d \d+% \d+%$/);
   });
   it("com um local e um serviço só, pula direto para os horários", () => {
     h.page = { ...h.page, units: [unit({})], services: [svc({})] };

@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { medLinha } from "../../../../supabase/functions/_shared/guiaIc/plano";
+import type { BookletProfile } from "@/lib/api/clinicLibrary";
 import { registerDiskFonts } from "../preview/diskFonts";
 import { inspectPdf, renderBytes } from "../preview/pdfInspect";
 import { GuiaIcPdf } from "./GuiaIcPdf";
@@ -18,8 +19,8 @@ const CLINIC = "#0E7490";
 const ORANGE = "#FF4D1F";
 const NOME = "Clínica Coração Teste";
 const norm = (s: string): string => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
-const render = async (doc = guiaDocFicticio(), color: string | null = CLINIC) =>
-  inspectPdf(await renderBytes(<GuiaIcPdf doc={doc} lib={LIB} clinicName={NOME} logoUri={null} color={color} illustrationSrc={diskIllustration} emittedAt="16/12/2026" codeSeed="guia-ic|teste|1" />));
+const render = async (doc = guiaDocFicticio(), color: string | null = CLINIC, profile: BookletProfile | null = null) =>
+  inspectPdf(await renderBytes(<GuiaIcPdf doc={doc} lib={LIB} clinicName={NOME} profile={profile} logoUri={null} color={color} illustrationSrc={diskIllustration} emittedAt="16/12/2026" codeSeed="guia-ic|teste|1" />));
 const pageText = (p: { lines: string[] }): string => norm(p.lines.join(" "));
 const leaves = (v: unknown, out: string[] = []): string[] => {
   if (typeof v === "string") out.push(v);
@@ -52,7 +53,9 @@ describe("guia de IC: PDF A4 fiel ao original", () => {
     const secoes = LIB.secoes;
     secoes.forEach((s, i) => {
       const t = pageText(pages[i]!);
-      for (const leaf of leaves(s.dados)) {
+      // o contato fixo da autora não sai mais: a última página usa os dados da própria clínica
+      const { assinatura: _a, instagram: _i, site: _s, especialidades: _e, legenda_qr: _l, ...fixos } = s.dados as Record<string, unknown>;
+      for (const leaf of leaves(fixos)) {
         const frase = norm(leaf);
         if (frase.length < 4) continue;
         // cabeçalhos de tabela saem em caixa alta (mono) e o leitor parte endereços em itens: compara sem diferenciar caixa e sem espaços
@@ -60,6 +63,17 @@ describe("guia de IC: PDF A4 fiel ao original", () => {
         expect(sem(t), `p${i + 1} ${s.id}: "${frase.slice(0, 60)}"`).toContain(sem(frase));
       }
     });
+  }, 120000);
+
+  it("outra clínica: a cartilha não mostra nenhum dado da Dra. Juliana; QR e contatos são os dela", async () => {
+    const doc = { ...guiaDocFicticio(), profissional_nome: "Dr. Outro Teste", profissional_registro: "CRM-AM 1" };
+    const semDados = (await render(doc, CLINIC, null)).map(pageText).join(" ");
+    expect(semDados).not.toMatch(/juliana|santiago|272\.?043|10\.?664|6\.?211/i);
+    const profile = { professional: "Dr. Outro Teste", registry: "CRM-AM 1 · RQE 2", specialties: "Clínica médica", contact: "Rua de Teste, 10", site: "outra.test", instagram: "@outra", qr_link: "https://outra.test/q", qr_caption: "Fale com a gente" };
+    const fim = pageText((await render(doc, CLINIC, profile))[16]!);
+    for (const t of ["CRM-AM 1 · RQE 2", "Rua de Teste, 10", "outra.test", "@outra", "Fale com a gente"]) expect(fim.replace(/\s+/g, ""), t).toContain(t.replace(/\s+/g, "")); // o leitor separa o "@" da palavra
+    expect(fim).toContain("Referências:");
+    expect(fim).not.toMatch(/juliana|santiago/i);
   }, 120000);
 
   it("Meu plano individual traz cada campo do documento e os medicamentos da prescrição; a página da causa e as de preencher levam o valor", async () => {

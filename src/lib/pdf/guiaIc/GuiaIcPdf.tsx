@@ -1,5 +1,6 @@
 // PDF A4 do guia educativo de IC (Quadro #3183): "Coração em Equilíbrio" no padrão novo da Vertexa (Geist, cor e nome da clínica, nome e registro do
 // profissional no rodapé, "via VERTEXA"). Uma página A4 por seção incluída do documento; as páginas são as do guia original, na ordem do documento.
+import type { BookletProfile } from "@/lib/api/clinicLibrary";
 import { Document, PageShell } from "../primitives";
 import { docCode } from "../dataRules";
 import type { Biblioteca, GuiaDoc } from "../../../../supabase/functions/_shared/guiaIc/types";
@@ -9,6 +10,7 @@ export interface GuiaIcPdfProps {
   doc: GuiaDoc;
   lib: Biblioteca;
   clinicName: string;
+  profile: BookletProfile | null;
   /** Logo da clínica (data URI) e cor da marca; sem cor vale o laranja Vertexa. */
   logoUri: string | null;
   color: string | null;
@@ -20,14 +22,14 @@ export interface GuiaIcPdfProps {
   codeSeed: string;
 }
 
-export function GuiaIcPdf({ doc, lib, clinicName, logoUri, color, illustrationSrc, emittedAt, codeSeed }: GuiaIcPdfProps) {
+export function GuiaIcPdf({ doc, lib, clinicName, profile, logoUri, color, illustrationSrc, emittedAt, codeSeed }: GuiaIcPdfProps) {
   const secoes = doc.secoes.filter((s) => s.incluir);
   const code = docCode(codeSeed);
   const brand = { logoUri, color, clinicName };
   return (
     <Document title={`${lib.modelo.titulo} · ${clinicName}`} author={doc.profissional_nome || clinicName} subject={lib.modelo.nome}>
       {secoes.map((s) => {
-        const ctx: Ctx = { lib, doc, clinicName, ilustracao: s.ilustracao_id, src: (id) => (id ? illustrationSrc(id) : null) };
+        const ctx: Ctx = { profile, lib, doc, clinicName, ilustracao: s.ilustracao_id, src: (id) => (id ? illustrationSrc(id) : null) };
         return (
           <PageShell
             key={s.id_biblioteca}

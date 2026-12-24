@@ -12,8 +12,10 @@ import { Label } from "@/components/ui/label";
 import { usePublicBook, usePublicPage, usePublicSlots } from "@/hooks/usePublicBooking";
 import {
   birthToISO, brtDayPlus, dayLabel, dayShort, groupSlotsByDay, maskBirth, maskPhone, newIdemKey, PUBLIC_WINDOW_DAYS, publicBookingErrorText, slotTime, validateRequester, whenLabel,
-  type PublicBooking, type PublicSlot, type RequesterErrors,
+  type PublicBooking, type PublicPage, type PublicSlot, type RequesterErrors,
 } from "@/lib/domain/publicBooking";
+import { clinicLogoUrl } from "@/lib/api/clinicBrand";
+import { brandVars } from "@/lib/promo/promo";
 import { cn } from "@/lib/utils";
 
 const choice = (on: boolean) => cn("flex w-full min-w-0 items-start gap-3 rounded-lg border p-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50");
@@ -29,27 +31,39 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function Shell({ clinicName, children }: { clinicName?: string; children: React.ReactNode }) {
+const PRO_TYPE: Record<string, string> = { doctor: "Médico(a)", nutritionist: "Nutricionista", trainer: "Educador(a) físico(a)", physio: "Fisioterapeuta", physiotherapist: "Fisioterapeuta", psychologist: "Psicólogo(a)" };
+
+/** Marca da clínica: logo (ou nome) no topo e a cor dela nos botões. */
+function Shell({ info, children }: { info?: PublicPage; children: React.ReactNode }) {
+  const clinicName = info?.clinic?.name;
+  const logo = clinicLogoUrl(info?.clinic?.logo_path);
+  const pros = info?.professionals ?? [];
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-screen bg-muted/30" style={brandVars(info?.clinic?.color)}>
       <div className="mx-auto w-full min-w-0 max-w-xl space-y-5 px-4 py-6 sm:py-10">
         <header className="flex min-w-0 items-center gap-3">
-          <BrandMark className="h-10 w-10" />
+          {logo ? <img src={logo} alt="" className="h-12 w-auto max-w-[9rem] shrink-0 object-contain" /> : clinicName ? null : <BrandMark className="h-10 w-10" />}
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Agendamento online</p>
             <h1 className="break-words text-xl font-bold leading-tight text-foreground">{clinicName ?? "Agendar consulta"}</h1>
           </div>
         </header>
+        {pros.length ? (
+          <ul aria-label="Quem atende" className="space-y-1 text-sm">
+            {pros.map((p, i) => <li key={i} className="break-words text-muted-foreground"><span className="font-medium text-foreground">{p.name}</span>{[PRO_TYPE[p.type], p.registry].filter(Boolean).map((x) => ` · ${x}`).join("")}</li>)}
+          </ul>
+        ) : null}
         {children}
+        {info?.review_url ? <p className="text-center text-sm"><a href={info.review_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center underline underline-offset-2">Já é paciente? Avalie a clínica</a></p> : null}
         <p className="pt-2 text-center text-xs text-muted-foreground">Agendamento por Vertexa</p>
       </div>
     </div>
   );
 }
 
-function Confirmation({ booking, clinicName }: { booking: PublicBooking; clinicName: string }) {
+function Confirmation({ booking, info }: { booking: PublicBooking; info: PublicPage }) {
   return (
-    <Shell clinicName={clinicName}>
+    <Shell info={info}>
       <Card>
         <CardContent className="space-y-4 p-5" role="status">
           <div className="flex items-center gap-3">
@@ -108,8 +122,8 @@ export function PublicBookingPage() {
   if (page.isLoading) return <Shell><Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground" role="status"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Carregando…</CardContent></Card></Shell>;
   if (page.isError) return <Shell><Card><CardContent className="space-y-3 p-6 text-sm"><p role="alert" className="text-destructive">Não foi possível carregar a página agora.</p><Button variant="outline" onClick={() => void page.refetch()}>Tentar novamente</Button></CardContent></Card></Shell>;
   if (!info?.available) return <Shell><Card><CardContent className="p-6 text-sm text-muted-foreground">O agendamento online não está disponível neste endereço. Confira o link com a clínica.</CardContent></Card></Shell>;
-  if (done) return <Confirmation booking={done} clinicName={info.clinic?.name ?? ""} />;
-  if (units.length === 0 || services.length === 0) return <Shell clinicName={info.clinic?.name}><Card><CardContent className="p-6 text-sm text-muted-foreground">Não há horários para marcar online agora. Entre em contato diretamente com a clínica.</CardContent></Card></Shell>;
+  if (done) return <Confirmation booking={done} info={info} />;
+  if (units.length === 0 || services.length === 0) return <Shell info={info}><Card><CardContent className="p-6 text-sm text-muted-foreground">Não há horários para marcar online agora. Entre em contato diretamente com a clínica.</CardContent></Card></Shell>;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -130,8 +144,11 @@ export function PublicBookingPage() {
   }
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // a numeração segue só os passos que aparecem
+  const first = units.length > 1 ? 1 : 0, second = first + (services.length > 1 ? 1 : 0);
+
   return (
-    <Shell clinicName={info.clinic?.name}>
+    <Shell info={info}>
       <Card>
         <CardContent className="space-y-6 p-4 sm:p-5">
           {units.length > 1 ? (
@@ -148,7 +165,7 @@ export function PublicBookingPage() {
           ) : null}
 
           {unitId && services.length > 1 ? (
-            <Step n={2} title="Qual serviço?">
+            <Step n={first + 1} title="Qual serviço?">
               <div className="space-y-2" role="radiogroup" aria-label="Serviço">
                 {services.map((s) => (
                   <button key={s.id} type="button" role="radio" aria-checked={serviceId === s.id} className={choice(serviceId === s.id)} onClick={() => { setServiceId(s.id); resetFrom("service"); }}>
@@ -160,7 +177,7 @@ export function PublicBookingPage() {
           ) : null}
 
           {unitId && serviceId ? (
-            <Step n={3} title="Escolha o dia e o horário">
+            <Step n={second + 1} title="Escolha o dia e o horário">
               {slotsQ.isLoading ? <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Buscando horários livres…</p>
                 : slotsQ.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível buscar os horários. <button type="button" className="underline" onClick={() => void slotsQ.refetch()}>Tentar de novo</button></p>
                 : days.length === 0 ? <p className="text-sm text-muted-foreground">Sem horários livres nestas datas.</p>
@@ -192,7 +209,7 @@ export function PublicBookingPage() {
 
           {slot ? (
             <form onSubmit={submit} noValidate className="space-y-4">
-              <Step n={4} title="Seus dados">
+              <Step n={second + 2} title="Seus dados">
                 <p className="rounded-md bg-muted/50 px-3 py-2 text-sm text-foreground">{whenLabel(slot.starts_at)}{unit ? ` · ${unit.name}` : ""}</p>
                 <div className="space-y-1.5"><Label htmlFor="pb-name">Nome completo</Label><Input id="pb-name" autoComplete="name" value={form.name} maxLength={120} aria-invalid={Boolean(errors.name)} onChange={(e) => set("name", e.target.value)} />{errors.name ? <p role="alert" className="text-xs font-medium text-destructive">{errors.name}</p> : null}</div>
                 <div className="space-y-1.5"><Label htmlFor="pb-phone">Celular (com DDD)</Label><Input id="pb-phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(11) 91234-5678" value={form.phone} aria-invalid={Boolean(errors.phone)} onChange={(e) => set("phone", maskPhone(e.target.value))} />{errors.phone ? <p role="alert" className="text-xs font-medium text-destructive">{errors.phone}</p> : null}</div>
