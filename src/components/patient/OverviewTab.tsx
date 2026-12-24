@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { patientAdherenceQuery } from "@/hooks/patientAdherenceQuery";
+import { adherenceValue, NOT_RECORDED } from "@/lib/domain/adherenceAreas";
 import { AlertTriangle, CheckCircle2, Dumbbell, Target, Utensils } from "lucide-react";
 
 import { AdherenceByAreaCard } from "./AdherenceByAreaCard";
@@ -20,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLatestWeight } from "@/hooks/useBodyAssessments";
 import { useNutritionPlan, useWorkoutPlan } from "@/hooks/usePlans";
-import { formatPercent, formatWeight } from "@/lib/domain/format";
+import { formatWeight } from "@/lib/domain/format";
 import { streakLabel } from "@/lib/domain/plural";
 import { publicationOf } from "@/lib/domain/workoutPublish";
 import type { AdherenceSnapshot, PatientDetail } from "@/types/db";
@@ -47,6 +50,11 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
   const workout = useWorkoutPlan(patient.id);
   const nutrition = useNutritionPlan(patient.id);
 
+  // a mesma leitura do cartão de adesão logo abaixo: o cálculo guardado é diário e podia discordar dele
+  const week = useQuery(patientAdherenceQuery(patient.id, 7));
+  const training = week.data?.find((r) => r.area === "treino");
+  const weekTraining = week.isLoading ? "Carregando…" : week.isError ? "—" : training ? adherenceValue(training) : NOT_RECORDED;
+
   const risks = snapshot?.risk_factors ?? [];
   const positives = snapshot?.positive_factors ?? [];
 
@@ -64,7 +72,7 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
           value={latestWeight.isLoading ? "Carregando…" : `${formatWeight(latestWeight.current)} → ${formatWeight(patient.target_weight)}`}
         />
         <SummaryCard label="Sequência" value={streakLabel(snapshot?.streak)} />
-        <SummaryCard label="Treino na semana" value={snapshot?.weekly_completion_rate == null ? "não registrado" : formatPercent(snapshot.weekly_completion_rate)} />
+        <SummaryCard label="Treino na semana" value={weekTraining} />
       </div>
 
       <AdherenceByAreaCard patientId={patient.id} />

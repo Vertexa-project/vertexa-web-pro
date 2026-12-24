@@ -19,12 +19,26 @@ vi.mock("@/components/routine/PatientRoutineCards", () => ({ RoutineCard: () => 
 vi.mock("@/hooks/usePlans", () => ({ useWorkoutPlan: () => ({ data: null, isLoading: false }), useNutritionPlan: () => ({ data: null, isLoading: false }) }));
 vi.mock("@/hooks/useBodyAssessments", () => ({ useLatestWeight: () => ({ current: 117 }) }));
 
+const week = vi.hoisted(() => ({ q: {} as Record<string, unknown> }));
+vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), useQuery: () => week.q }));
+
 import { OverviewTab } from "./OverviewTab";
 
 const base = { id: "p", goal: "Emagrecer", target_weight: 100, sex: "masculino", clinic_id: "c" } as never;
 const snap = (streak: number) => ({ streak, weekly_completion_rate: 50, risk_factors: [], positive_factors: [] }) as never;
 
 describe("OverviewTab: textos", () => {
+  it("Treino na semana usa a mesma leitura da adesão, não o cálculo guardado (D316)", () => {
+    week.q = { data: [{ area: "treino", percentual: 100 }] };
+    const { unmount } = render(<OverviewTab patient={base} snapshot={snap(0)} onGoToTab={() => {}} />);
+    expect(screen.getByText("100%")).toBeInTheDocument();
+    expect(screen.queryByText("50%")).toBeNull();
+    unmount();
+    week.q = { data: [{ area: "treino", percentual: null }] };
+    render(<OverviewTab patient={base} snapshot={snap(0)} onGoToTab={() => {}} />);
+    expect(screen.getByText("não registrado")).toBeInTheDocument();
+    week.q = {};
+  });
   it("Sequência 0 => 'Sem sequência' e peso usa a fonte única", () => {
     render(<OverviewTab patient={base} snapshot={snap(0)} onGoToTab={() => {}} />);
     expect(screen.getByText("Sem sequência")).toBeInTheDocument();
