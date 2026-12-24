@@ -1,6 +1,6 @@
 // Um alimento do plano: nome com busca na base, quantidade, unidade, medida caseira e o valor calculado ao vivo.
 import { Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { calcItem, type FoodIndex } from "@/lib/domain/mealShare/calc";
@@ -28,6 +28,8 @@ export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegi
   const results = useMemo(() => (focus && !food ? searchFoods(item.nome, foods, 8) : []), [focus, food, item.nome, foods]);
   const suggestion = useMemo(() => (!food && item.nome.trim() ? matchFood(item.nome, foods) : null), [food, item.nome, foods]);
   const calc = calcItem(item, index);
+  const listId = useId();
+  const listOpen = focus && !food && item.nome.trim() !== "";
 
   return (
     <li className="space-y-2 rounded-md border bg-background p-3" data-testid="share-item">
@@ -42,6 +44,11 @@ export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegi
               onChange={(e) => onChange({ nome: e.target.value, ...(food ? { alimento_id: null } : {}) })}
               onFocus={() => setFocus(true)}
               onBlur={() => setTimeout(() => setFocus(false), 150)}
+              onKeyDown={(e) => { if (e.key === "Escape") setFocus(false); }}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={listOpen}
+              aria-controls={listId}
               aria-label="Nome do alimento"
             />
             <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={`Tirar ${item.nome || "alimento"}`}>
@@ -49,8 +56,8 @@ export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegi
             </Button>
           </div>
         </Field>
-        {focus && !food && item.nome.trim() ? (
-          <div role="listbox" aria-label="Alimentos da base" className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
+        {listOpen ? (
+          <div id={listId} role="listbox" aria-label="Alimentos da base" className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
             {results.map((f) => (
               <button key={f.id} type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => onLink(f)} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-accent">
                 <Emoji value={f.emoji ?? ""} />
