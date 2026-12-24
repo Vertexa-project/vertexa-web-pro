@@ -67,8 +67,6 @@ export function AgendaReportsPage() {
   }, [ready]);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  // só aparece quando existe consulta assim no período (ou já está escolhida)
-  const hasNoUnit = unitId === REPORT_NONE || (report.data?.by_unit.some((u) => u.id === null) ?? false);
   const unitName = unitId === REPORT_NONE ? "Sem local" : locations.find((l) => l.id === unitId)?.name ?? "Todos os locais";
   const proName = pros.find((p) => p.id === proId)?.name ?? "Todos os profissionais";
 
@@ -122,7 +120,7 @@ export function AgendaReportsPage() {
             <NativeSelect id="rp-unit" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
               <option value="">Todos os locais</option>
               {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              {hasNoUnit ? <option value={REPORT_NONE}>Sem local</option> : null}
+              <option value={REPORT_NONE}>Sem local</option>
             </NativeSelect>
           </Field>
           <Field label="Profissional" htmlFor="rp-pro">

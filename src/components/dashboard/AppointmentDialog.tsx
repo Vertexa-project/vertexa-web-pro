@@ -602,15 +602,16 @@ export function AppointmentDialog({
             />
           </div>
 
-          {error || failed ? (
-            <p className="text-sm text-destructive" role="alert">
-              {error ?? (String((update.error as { message?: string } | null)?.message ?? "").includes("MONEY_LOCKED")
-                ? "Esta consulta tem valor lançado por outro profissional: só ele, o administrador ou a Recepção podem trocar quem atende."
-                : "Não foi possível salvar o compromisso. Tente novamente.")}
-            </p>
-          ) : null}
         </DialogBody>
 
+        {/* fora da parte que rola: o motivo fica sempre à vista, ao lado do botão */}
+        {error || failed ? (
+          <p className="shrink-0 border-t px-6 py-3 text-sm font-medium text-destructive" role="alert">
+            {error ?? (String((update.error as { message?: string } | null)?.message ?? "").includes("MONEY_LOCKED")
+              ? "Esta consulta tem valor lançado por outro profissional: só ele, o administrador ou a Recepção podem trocar quem atende."
+              : "Não foi possível salvar o compromisso. Tente novamente.")}
+          </p>
+        ) : null}
         <DialogFooter>
           {isEdit ? (
             <Button
