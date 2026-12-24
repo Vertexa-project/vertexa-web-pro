@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
+import { useListInView } from "@/hooks/useListInView";
 import { cn } from "@/lib/utils";
 
 const LIMIT = 8;
@@ -32,6 +33,7 @@ export function PatientPicker({ id, patients, value, onChange, onSearch }: { id:
   const open = text !== null;
   const chosen = useMemo(() => patients.find((p) => p.id === value) ?? null, [patients, value]);
   const { found, more } = useMemo(() => searchPatients(patients, text ?? ""), [patients, text]);
+  const listRef = useListInView<HTMLUListElement>(open, found.length);
   const nameOf = (p: PickerPatient) => p.profile?.full_name ?? "Sem nome";
 
   function pick(p: PickerPatient | null) {
@@ -53,6 +55,7 @@ export function PatientPicker({ id, patients, value, onChange, onSearch }: { id:
         placeholder="Buscar por nome ou telefone"
         value={text ?? (chosen ? nameOf(chosen) : "")}
         onFocus={(e) => { setText(""); e.target.select(); }}
+        onClick={() => { if (!open) setText(""); }} // depois do Esc o campo segue com o foco: tocar de novo reabre
         onBlur={() => setText(null)}
         onChange={(e) => { setText(e.target.value); setActive(0); onSearch?.(e.target.value); }}
         onKeyDown={(e) => {
@@ -72,7 +75,7 @@ export function PatientPicker({ id, patients, value, onChange, onSearch }: { id:
       />
       {open ? (
         // preventDefault no mousedown: o campo não perde o foco antes do clique na opção
-        <ul id={listId} role="listbox" aria-label="Pacientes" onMouseDown={(e) => e.preventDefault()} className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+        <ul ref={listRef} id={listId} role="listbox" aria-label="Pacientes" onMouseDown={(e) => e.preventDefault()} className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md">
           {found.map((p, i) => (
             <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={p.id === value} onClick={() => pick(p)} className={cn("min-h-10 cursor-pointer break-words rounded-sm px-2 py-2 hover:bg-accent", i === active && "bg-accent")}>
               {nameOf(p)}

@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 
 import { ExerciseMedia } from "@/components/exercise/ExerciseMedia";
 import { Input } from "@/components/ui/input";
+import { useListInView } from "@/hooks/useListInView";
 import { searchExercises, type ExerciseLibraryItem } from "@/lib/domain/exerciseLibrary";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ export function ExerciseNameInput({
   const [active, setActive] = useState(0);
   const suggestions = useMemo(() => searchExercises(items, value, 8), [items, value]);
   const show = open && suggestions.length > 0 && !(suggestions.length === 1 && suggestions[0].name === value);
+  const listRef = useListInView<HTMLUListElement>(show, suggestions.length);
 
   function pick(item: ExerciseLibraryItem) {
     onPick(item);
@@ -42,6 +44,7 @@ export function ExerciseNameInput({
           setActive(0);
         }}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
           if (!show) return;
@@ -68,6 +71,7 @@ export function ExerciseNameInput({
       />
       {show ? (
         <ul
+          ref={listRef}
           id={listId}
           role="listbox"
           aria-label="Sugestões da Biblioteca"
