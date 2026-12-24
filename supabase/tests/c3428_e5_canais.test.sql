@@ -116,4 +116,25 @@ begin
   update public.clinical_encounters set status = 'finalizado';
   begin perform public.clinical_set_speaker(enc, s, 'Paciente'); raise exception 'FALHOU: mudou finalizado'; exception when others then if sqlerrm <> 'ENCOUNTER_NOT_EDITABLE' then raise; end if; end;
 end $$;
+-- entrega 6: o telefone da ficha vale antes do que veio da importação
+alter table public.patients add column phone_key text;
+create table if not exists public.schema_migration_log (version text primary key, filename text, description text, session text);
+\i supabase/migrations/20261224150000_c3428_e6_telefone_nos_combinados.sql
+do $$
+declare r jsonb; w jsonb; f jsonb;
+begin
+  perform set_config('t.access', '', true);
+  insert into public.features values ('agreements_channels') on conflict do nothing;
+  update public.clinical_encounters set status = 'finalizado', is_demo = false;
+  delete from public.wa_leads; delete from public.patient_import_origin;
+  f := public.comm_channel_facts('00000000-0000-0000-0000-000000000003');
+  perform pg_temp.check_(not (f ->> 'has_phone')::boolean, 'sem telefone em lugar nenhum');
+  insert into public.patient_import_origin values ('00000000-0000-0000-0000-000000000003', '17999990000');
+  update public.patients set phone_key = '92988887777';
+  f := public.comm_channel_facts('00000000-0000-0000-0000-000000000003');
+  perform pg_temp.check_((f ->> 'has_phone')::boolean, 'telefone da ficha conta');
+  r := pg_temp.send();
+  w := public.clinical_agreement_whatsapp_lead((r ->> 'send_id')::uuid);
+  perform pg_temp.check_((select wa_id from public.wa_leads where id = (w ->> 'lead_id')::uuid) = '5592988887777', 'conversa com o telefone da ficha');
+end $$;
 select 'PROVA OK' as resultado;
