@@ -13,7 +13,7 @@ import { supabaseUser } from "../_shared/supabaseUser.ts";
 import { aiKey, UUID_RE } from "../_shared/clinical/caller.ts";
 import { canReadDocFor, canReadSupplementsFor, DOCX_MIME, hasClinicalAccess, MAX_FILE_BYTES, sniffMime } from "../_shared/docread/access.ts";
 import { readDemo, readDietTable } from "../_shared/docread/demo.ts";
-import { readDietText } from "../_shared/docread/dietText.ts";
+import { dietItemsGlued, dietTextIsComplete, readDietText } from "../_shared/docread/dietText.ts";
 import { hasExerciseTable, layoutPagesForModel, layoutPagesForRules, toLayoutPage, type LayoutPage } from "../_shared/docread/pdfLayout.ts";
 import { betterWorkout, rulesReadIsComplete } from "../_shared/docread/workoutChoice.ts";
 import { normalizeModelOutput, unreadable } from "../_shared/docread/model.ts";
@@ -308,10 +308,13 @@ Deno.serve(async (req: Request) => {
     }
   } else if (isText && kind === "dieta") {
     result = readDietText(pasted);
-    if (key) {
+    if (key && dietTextIsComplete(result)) {
+      result = { ...result, mode: "openai" }; // texto claro: as regras leem exato e na hora
+    } else if (key) {
       try {
         const parsed = normalizeModelOutput(kind, await openaiRead(key, kind, null, pasted), { pages, today, patientName });
-        if (parsed) result = parsed;
+        if (parsed && !(result.legible && dietItemsGlued(parsed as DocReadResult))) result = parsed;
+        else if (parsed) result = { ...result, mode: "openai" };
       } catch (_e) {
         result.notice = result.notice ?? "A Vertexa IA não respondeu agora; li o texto pelas regras básicas. Confira tudo com atenção.";
       }

@@ -1,6 +1,6 @@
 import { verifyAgainstText } from "./validate.ts";
 import { describe, expect, it } from "vitest";
-import { freeTextToPlan, readDietText } from "./dietText.ts";
+import { dietItemsGlued, dietTextIsComplete, freeTextToPlan, readDietText } from "./dietText.ts";
 
 describe("texto livre → refeições (#3428 C07)", () => {
   it("parágrafo corrido vira refeições com horário e itens", () => {
@@ -23,5 +23,17 @@ describe("texto livre → refeições (#3428 C07)", () => {
       expect(verifyAgainstText(f(value), [text])[0].uncertain, `${text} → ${value}`).toBe(false);
     for (const [text, value] of [["Café às 7h: 2 ovos", "8:00"], ["Almoço: 1230 g", "19:15"], ["Lanche 17h", "7:00"]])
       expect(verifyAgainstText(f(value), [text])[0].uncertain, `${text} → ${value}`).toBe(true);
+  });
+
+  it("texto claro é lido só pelas regras; texto vago segue para a IA; alimentos colados são percebidos", () => {
+    const ok = readDietText("Café da manhã às 7h: 2 ovos, 1 fatia de pão integral e 1 banana.\nAlmoço às 12h30: 100 g de arroz, 1 concha de feijão e 120 g de frango.");
+    expect(ok.fields.filter((f) => /\.i\d+$/.test(f.key)).map((f) => `${f.label} ${f.value}`)).toEqual(["Ovos 2 un", "Pão integral 1 fatia", "Banana 1 un", "Arroz 100 g", "Feijão 1 concha", "Frango 120 g"]);
+    expect(dietTextIsComplete(ok)).toBe(true);
+    expect(dietItemsGlued(ok)).toBe(false);
+    expect(dietTextIsComplete(readDietText("Almoço: arroz à vontade, 120 g de frango"))).toBe(false);
+    expect(dietTextIsComplete(readDietText("quero algo leve"))).toBe(false);
+    const glue = (value: string) => ({ ...ok, fields: [{ ...ok.fields.find((f) => f.key === "m1.i0")!, value }] });
+    for (const v of ["100 g de arroz, 1 concha de feijão", "2 ovos e 1 banana"]) expect(dietItemsGlued(glue(v)), v).toBe(true);
+    for (const v of ["1,5 un", "100 g", "1/2 xícara", "2 a 3 un"]) expect(dietItemsGlued(glue(v)), v).toBe(false);
   });
 });

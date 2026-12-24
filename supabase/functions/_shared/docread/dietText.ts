@@ -43,8 +43,24 @@ export function freeTextToPlan(text: string): string {
 
 export const NOTICE_TEXT_NO_MEAL = "Não encontrei refeições. Escreva o nome de cada uma (café da manhã, almoço, jantar...) antes dos alimentos.";
 
+/** "1 concha" foi a própria pessoa que escreveu e ela revisa no editor: a medida caseira, sozinha, não segura o texto digitado (no PDF continua segurando). */
+const typedMeasure = (f: DocReadResult["fields"][number]) => (f.uncertain && f.reason?.startsWith("Medida caseira sem peso") ? { ...f, uncertain: false, reason: null } : f);
+
 export function readDietText(text: string): DocReadResult {
   const r = extractDiet([freeTextToPlan(text)]);
   if (r.fields.length === 0) return { kind: "dieta", mode: "demo", groups: [], fields: [], notice: NOTICE_TEXT_NO_MEAL, warnings: [], unrecognized: [], legible: false };
-  return { kind: "dieta", mode: "demo", groups: r.groups, fields: r.fields, notice: null, warnings: [], unrecognized: r.unrecognized, legible: true };
+  return { kind: "dieta", mode: "demo", groups: r.groups, fields: r.fields.map(typedMeasure), notice: null, warnings: [], unrecognized: r.unrecognized, legible: true };
+}
+
+/** As regras entenderam o texto inteiro? Toda refeição tem alimento, todo alimento tem quantidade e nada sobrou nem ficou em dúvida. Aí a IA não é chamada: ela às vezes junta dois alimentos num só. */
+export function dietTextIsComplete(r: DocReadResult): boolean {
+  const foods = r.fields.filter((f) => /\.i\d+$/.test(f.key));
+  return r.legible && r.unrecognized.length === 0 && foods.length > 0
+    && r.groups.every((g) => foods.some((f) => f.group === g.id))
+    && foods.every((f) => !f.uncertain && /\d/.test(f.value ?? "") && f.label.trim().length > 1);
+}
+
+/** A IA pôs dois alimentos no mesmo item ("100 g de arroz, 1 concha de feijão")? */
+export function dietItemsGlued(r: DocReadResult): boolean {
+  return r.fields.some((f) => /\.i\d+$/.test(f.key) && /\d[^,;+]*(?:,(?!\d)|;|\+|\se\s)\s*\d/.test(f.value ?? ""));
 }
