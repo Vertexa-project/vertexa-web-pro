@@ -58,7 +58,7 @@ describe("Agenda › Relatórios", () => {
     expect(screen.queryByText("Receita estimada")).toBeNull(); expect(screen.queryByText("Previsto")).toBeNull(); expect(screen.queryByText("Retornos sem cobrança")).toBeNull();
     expect(document.body.textContent).not.toMatch(/R\$/);
     expect(screen.getByText(/Seu perfil vê as contagens/)).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Consultas por local" })).not.toHaveTextContent("Ganhos estimados");
+    expect(screen.getByRole("table", { name: "Consultas por local" })).not.toHaveTextContent("Valor das realizadas");
   });
   it("padrão: mês atual inteiro; atalhos trocam o período; personalizado mostra as datas; filtros de local e profissional vão ao servidor", () => {
     page();

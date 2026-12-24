@@ -45,12 +45,14 @@ describe("PDF do resumo da agenda", () => {
   const pages = (b: Buffer) => (b.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
   it("lista de consultas: colunas do CSV, nome do solicitante e valor só com permissão", () => {
     const withV = agendaListPdf(list(true));
-    expect(withV.columns.map((c) => c.label)).toEqual(["Data", "Hora", "Paciente", "Serviço", "Local", "Profissional", "Valor", "Pagamento", "Origem", "Status"]);
-    expect(withV.rows[0].c2).toBe("Maria (pedido pela página)");
-    expect(withV.rows[0].c1).toBe("10:30");
-    expect(withV.rows[0].c6).toContain("700");
+    expect(withV.columns.map((c) => c.label)).toEqual(["Data", "Paciente", "Serviço e local", "Profissional", "Valor e pagamento", "Status e origem"]);
+    expect(withV.rows[0].who).toBe("Maria (pedido pela página)");
+    expect(withV.rows[0].when).toBe("11/12/2026\n10:30");
+    expect(withV.rows[0].what).toBe("Clínica Médica\nConsultório");
+    expect(withV.rows[0].value).toContain("700");
+    expect(withV.rows[0].status).toBe("Sem desfecho\nPainel");
     const noV = agendaListPdf(list(false));
-    expect(noV.columns.map((c) => c.label)).not.toContain("Valor");
+    expect(noV.columns.map((c) => c.label)).not.toContain("Valor e pagamento");
     expect(JSON.stringify(noV.rows)).not.toMatch(/R\$/);
   });
   it("o PDF com a lista tem mais páginas e pagina uma lista longa", async () => {

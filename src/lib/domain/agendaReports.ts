@@ -193,15 +193,15 @@ export function summarySheets(s: ReportSummary, f: { unitName: string; professio
   const porLocal = xlsxSheet<ReportUnitRow>("Por local", [
     { header: "Local", value: (r) => r.name }, { header: "Consultas", value: (r) => r.total, kind: "qty" }, { header: "Realizadas", value: (r) => r.realizada, kind: "qty" }, { header: "Faltas", value: (r) => r.faltou, kind: "qty" },
     { header: "Canceladas pela profissional", value: (r) => r.cancelada_profissional, kind: "qty" }, { header: "Canceladas pelo paciente", value: (r) => r.cancelada_paciente, kind: "qty" },
-    ...(v ? [{ header: "Ganhos estimados (R$)", value: (r: ReportUnitRow) => r.earned_cents, kind: "money" as const }, { header: "Previsto (R$)", value: (r: ReportUnitRow) => r.forecast_cents, kind: "money" as const }] : []),
+    ...(v ? [{ header: "Valor das realizadas (R$)", value: (r: ReportUnitRow) => r.earned_cents, kind: "money" as const }, { header: "Previsto (R$)", value: (r: ReportUnitRow) => r.forecast_cents, kind: "money" as const }] : []),
   ], s.by_unit);
   const porServico = xlsxSheet<ReportServiceRow>("Por serviço", [
     { header: "Serviço", value: (r) => r.name }, { header: "Consultas", value: (r) => r.total, kind: "qty" }, { header: "Realizadas", value: (r) => r.realizada, kind: "qty" }, { header: "Faltas", value: (r) => r.faltou, kind: "qty" }, { header: "Canceladas", value: (r) => r.canceladas, kind: "qty" },
-    ...(v ? [{ header: "Ganhos estimados (R$)", value: (r: ReportServiceRow) => r.earned_cents, kind: "money" as const }] : []),
+    ...(v ? [{ header: "Valor das realizadas (R$)", value: (r: ReportServiceRow) => r.earned_cents, kind: "money" as const }] : []),
   ], s.by_service);
   const porDia = xlsxSheet<ReportDayRow>("Por dia", [
     { header: "Dia", value: (r) => dateBRText(r.day) }, { header: "Consultas", value: (r) => r.total, kind: "qty" }, { header: "Realizadas", value: (r) => r.realizada, kind: "qty" }, { header: "Faltas", value: (r) => r.faltou, kind: "qty" }, { header: "Canceladas", value: (r) => r.canceladas, kind: "qty" },
-    ...(v ? [{ header: "Ganhos estimados (R$)", value: (r: ReportDayRow) => r.earned_cents, kind: "money" as const }] : []),
+    ...(v ? [{ header: "Valor das realizadas (R$)", value: (r: ReportDayRow) => r.earned_cents, kind: "money" as const }] : []),
   ], s.by_day);
   return [resumo, porLocal, porServico, count("Por dia da semana", "Dia da semana", weekdayRows(s)), count("Frequência", "Consultas no período", frequencyRows(s.indicators)), porDia];
 }

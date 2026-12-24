@@ -1,4 +1,4 @@
-// Agenda › Relatórios (Quadro #2570 · E6): consultas, faltas, cancelamentos e ganhos estimados por período, local e profissional, com resumo exportável.
+// Agenda › Relatórios (Quadro #2570 · E6 e #3428 · C22): consultas e estatísticas por período, local e profissional, com download e ferramentas do administrador.
 // Os números vêm prontos de uma RPC (ag_report_summary); a Recepção recebe só as contagens (o servidor devolve os valores como null).
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -130,7 +130,7 @@ export function AgendaReportsPage() {
       ) : (
         <>
           <section aria-label="Resumo do período" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {indicators(s).map((i) => <StatCard key={i.key} icon={ICONS[i.key] ?? Repeat} label={i.label} value={i.value} hint={i.hint} />)}
+            {indicators(s).map((i) => <StatCard key={i.key} icon={ICONS[i.key] ?? Repeat} label={i.label} value={i.value} hint={i.hint} compact={i.value.length > 6} />)}
           </section>
           {!v ? <p className="text-sm text-muted-foreground">Seu perfil vê as contagens; os valores ficam com o Gestor, o Financeiro e o Admin.</p> : null}
 
@@ -149,14 +149,14 @@ export function AgendaReportsPage() {
             { header: "Local", role: "title", cell: (r) => r.name },
             { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou },
             { header: "Canceladas", cell: (r) => `${r.cancelada_profissional + r.cancelada_paciente} (${r.cancelada_profissional} prof. · ${r.cancelada_paciente} pac.)` },
-            ...(v ? [{ header: "Ganhos estimados", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }, { header: "Previsto", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.forecast_cents), className: "text-right", headClassName: "text-right" }] : []),
+            ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }, { header: "Previsto", cell: (r: typeof s.by_unit[number]) => moneyOrDash(r.forecast_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
           <h2 className="font-display text-lg font-medium">Por serviço</h2>
           <FinTable label="Consultas por serviço" rows={s.by_service} rowKey={(r) => r.id ?? "sem-servico"} columns={[
             { header: "Serviço", role: "title", cell: (r) => r.name },
             { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
-            ...(v ? [{ header: "Ganhos estimados", cell: (r: typeof s.by_service[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
+            ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_service[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
           <h2 className="font-display text-lg font-medium">Por dia da semana</h2>
@@ -168,7 +168,7 @@ export function AgendaReportsPage() {
           <FinTable label={days!.byMonth ? "Consultas por mês" : "Consultas por dia"} rows={days!.rows} rowKey={(r) => r.day} columns={[
             { header: days!.byMonth ? "Mês" : "Dia", role: "title", cell: (r) => days!.byMonth ? monthLabel(r.day) : <span className={cn(r.day === today && "text-brand")}>{dayLabel(r.day)} · {dateBRText(r.day)}</span> },
             { header: "Consultas", cell: (r) => r.total }, { header: "Realizadas", cell: (r) => r.realizada }, { header: "Faltas", cell: (r) => r.faltou }, { header: "Canceladas", cell: (r) => r.canceladas },
-            ...(v ? [{ header: "Ganhos estimados", cell: (r: typeof s.by_day[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
+            ...(v ? [{ header: "Valor das realizadas", cell: (r: typeof s.by_day[number]) => moneyOrDash(r.earned_cents), className: "text-right", headClassName: "text-right" }] : []),
           ]} />
 
           <ul className="space-y-1 text-xs text-muted-foreground">

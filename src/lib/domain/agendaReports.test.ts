@@ -66,7 +66,7 @@ describe("relatórios da agenda — domínio", () => {
     for (const n of ["Resumo", "Por local", "Por serviço", "Por dia da semana", "Frequência", "Por dia", "Consultas"]) expect(full.wb).toContain(`name="${n}"`);
     expect(full.text).toContain("Receita estimada"); expect(full.text).toContain("Taxa de falta"); expect(full.text).toContain("12,5%"); expect(full.text).toContain("2 de 5 pacientes");
     const rec = build(false);
-    expect(rec.text).not.toMatch(/Ganhos|Previsto|Receita|sem cobrança|Valor \(R\$\)|Pagamento|700|1\.450|2\.150|145000/);
+    expect(rec.text).not.toMatch(/Ganhos|Valor das|Previsto|Receita|sem cobrança|Valor \(R\$\)|Pagamento|700|1\.450|2\.150|145000/);
     expect(rec.text).toContain("Taxa de retorno");
   });
   it("períodos de 3 e 12 meses terminam hoje; todas não manda data", () => {

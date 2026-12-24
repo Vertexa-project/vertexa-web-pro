@@ -1,5 +1,5 @@
-/** PDF do resumo dos relatórios da agenda (Quadro #2570 · E6): totais, taxas, ganhos (quando a pessoa vê valores) e quebras por local, serviço e dia.
- *  Marca da clínica pelo mesmo ReportShell dos demais relatórios. Traz também a lista de consultas do período (data, horário, paciente ou solicitante, local, serviço, situação; valor só com permissão). Sem dado clínico. */
+/** PDF dos relatórios da agenda (Quadro #2570 · E6 e #3428 · C22): indicadores, gráficos de barras, quebras por local, serviço e período, e a lista de consultas quando é curta.
+ *  Marca da clínica pelo mesmo ReportShell dos demais relatórios. Sem dado clínico. */
 import { StyleSheet, View } from "@react-pdf/renderer";
 import { Text } from "./pdfText";
 
@@ -41,15 +41,24 @@ function Bars({ title, rows }: { title: string; rows: Array<{ name: string; tota
 
 export interface AgendaReportPdfProps { ctx: PlanPdfContext; summary: ReportSummary; unitName: string; professionalName: string; list?: ReportList | null }
 
-/** Linhas da lista de consultas do PDF. Mesmas colunas e textos do CSV/planilha; a coluna de valor só existe quando a pessoa vê valores. */
+/** Linhas da lista de consultas do PDF: os mesmos dados da planilha, em menos colunas para caber na folha.
+ *  Valor e pagamento só quando a pessoa vê valores. */
 export function agendaListPdf(list: ReportList): { columns: Column[]; rows: Array<Record<string, string>> } {
-  const cols = listColumns(list.can_values);
-  const flex = list.can_values ? [1.2, 0.8, 1.8, 1.4, 1.2, 1.3, 1, 1.1, 1, 1.1] : [1.2, 0.8, 2, 1.5, 1.4, 1.5, 1.2, 1.2];
-  const columns: Column[] = cols.map((c, i) => ({ key: `c${i}`, label: c.header === "Valor (R$)" ? "Valor" : c.header, flex: flex[i] ?? 1, align: c.header === "Valor (R$)" ? "right" as const : undefined }));
-  const rows = list.rows.map((r) => Object.fromEntries(cols.map((c, i) => {
-    const raw = c.value(r);
-    return [`c${i}`, c.header === "Valor (R$)" ? moneyOrDash(r.value_cents) : raw == null || raw === "" ? "" : String(raw)];
-  })));
+  const v = list.can_values;
+  const cols = listColumns(v);
+  const columns: Column[] = [
+    { key: "when", label: "Data", flex: 1.1 }, { key: "who", label: "Paciente", flex: 2 }, { key: "what", label: "Serviço e local", flex: 1.8 }, { key: "pro", label: "Profissional", flex: 1.5 },
+    ...(v ? [{ key: "value", label: "Valor e pagamento", flex: 1.4 }] : []),
+    { key: "status", label: "Status e origem", flex: 1.5 },
+  ];
+  const rows = list.rows.map((r) => {
+    const get = Object.fromEntries(cols.map((c) => [c.header, c.value(r)])) as Record<string, string>;
+    return {
+      when: `${get["Data"]}\n${get["Hora"]}`, who: r.patient_name, what: `${r.service_name}\n${r.unit_name}`, pro: r.professional_name,
+      ...(v ? { value: `${r.value_cents === null ? "sem valor" : moneyOrDash(r.value_cents)}\n${get["Pagamento"]}` } : {}),
+      status: `${get["Status"]}\n${get["Origem"]}`,
+    };
+  });
   return { columns, rows };
 }
 
@@ -58,16 +67,16 @@ export function AgendaReportPdf({ ctx, summary: s, unitName, professionalName, l
   const num = (n: number) => String(n);
   const unitCols: Column[] = [
     { key: "name", label: "Local", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
-    ...(v ? [{ key: "earned", label: "Ganhos", align: "right" as const, flex: 1.3 }] : []),
+    ...(v ? [{ key: "earned", label: "Realizadas (R$)", align: "right" as const, flex: 1.3 }] : []),
   ];
   const svcCols: Column[] = [
     { key: "name", label: "Serviço", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
-    ...(v ? [{ key: "earned", label: "Ganhos", align: "right" as const, flex: 1.3 }] : []),
+    ...(v ? [{ key: "earned", label: "Realizadas (R$)", align: "right" as const, flex: 1.3 }] : []),
   ];
   const days = periodRows(s.by_day);
   const dayCols: Column[] = [
     { key: "name", label: days.byMonth ? "Mês" : "Dia", flex: 2 }, { key: "total", label: "Consultas", align: "right" }, { key: "real", label: "Realizadas", align: "right" }, { key: "falt", label: "Faltas", align: "right" }, { key: "canc", label: "Canceladas", align: "right" },
-    ...(v ? [{ key: "earned", label: "Ganhos", align: "right" as const, flex: 1.3 }] : []),
+    ...(v ? [{ key: "earned", label: "Realizadas (R$)", align: "right" as const, flex: 1.3 }] : []),
   ];
   const cards = indicators(s).map((i) => ({ label: i.label, value: i.value, sub: i.hint }));
   const serviceBars = s.by_service.map((r) => ({ name: r.name, total: r.total }));
