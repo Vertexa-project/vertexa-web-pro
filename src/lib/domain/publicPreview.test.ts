@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +11,8 @@ const call = async (slug: string) => {
   await handler({ headers: { host: "app.teste" }, query: { slug } }, res);
   return out;
 };
+// o jsdom não tem AbortSignal.timeout (o Node da Vercel tem)
+if (!("timeout" in AbortSignal)) Object.assign(AbortSignal, { timeout: () => undefined });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("prévia do link da página pública", () => {
