@@ -39,6 +39,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
   const [sendOpen, setSendOpen] = useState(false);
   const [sendText, setSendText] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
+  const [noticeBusy, setNoticeBusy] = useState(false);
   const [addendum, setAddendum] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [purgeBusy, setPurgeBusy] = useState(false);
@@ -76,7 +77,16 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
     setSendBusy(true);
     setMsg(null);
     try {
-      if (byChannels) await sendAgreementsByChannels(encounter.id, sendText);
+      const refreshDeliveries = () => qc.invalidateQueries({ queryKey: ["clinical", "deliveries"] });
+      if (byChannels) {
+        // Salvo já confirma na tela; o aviso fora do app leva alguns segundos e atualiza a lista quando sai.
+        const { notice } = await sendAgreementsByChannels(encounter.id, sendText);
+        setNoticeBusy(true);
+        void notice.catch(() => undefined).finally(() => {
+          setNoticeBusy(false);
+          void refreshDeliveries();
+        });
+      }
       else await sendAgreements(encounter.id, sendText);
       setSendOpen(false);
       setMsg({ kind: "ok", text: byChannels ? "Combinados salvos no app do paciente. Veja abaixo por onde o aviso foi." : "Combinados enviados ao app do paciente." });
@@ -84,7 +94,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
         qc.invalidateQueries({ queryKey: clinicalKeys.sends(encounter.id) }),
         qc.invalidateQueries({ queryKey: clinicalKeys.encounter(encounter.id) }),
         qc.invalidateQueries({ queryKey: clinicalKeys.versions(encounter.id) }),
-        qc.invalidateQueries({ queryKey: ["clinical", "deliveries"] }),
+        refreshDeliveries(),
       ]);
     } catch (e) {
       setMsg({ kind: "err", text: clinicalErrorMessage(e) });
@@ -157,6 +167,11 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
           </p>
         ) : null}
         {byChannels && lastSend ? <DeliveryHistory patientId={encounter.patient_id} sendIds={(sends.data ?? []).map((s) => s.id)} /> : null}
+        {noticeBusy ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Enviando o aviso ao paciente…
+          </p>
+        ) : null}
         {msg ? (
           <p role={msg.kind === "err" ? "alert" : "status"} className={msg.kind === "err" ? "text-sm text-destructive" : "text-sm text-success"}>
             {msg.text}

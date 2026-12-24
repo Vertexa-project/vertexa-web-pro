@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { buildJsonSchema, validateAiOutput } from "./aiSchema";
+import { buildJsonSchema, expandFilled, validateAiOutput } from "./aiSchema";
 import { DEMO_FIELD_KEYS, DEMO_SEGMENTS, demoOrd, demoSegmentsForChunk, demoStructure } from "./demoScript";
 import { splitIntoSegments } from "./openai";
 import { buildSystemPrompt, buildUserPrompt } from "./prompt";
@@ -81,8 +81,35 @@ describe("validação do JSON da IA", () => {
     expect(validateAiOutput({ fields: { "habitos.sono": { value: "", sources: [] } } }, keys, ords).ok).toBe(true);
   });
   it("JSON Schema cobre todos os campos e nenhum da seção de sistema", () => {
-    const s = buildJsonSchema(DEFAULT_SECTIONS) as { properties: { fields: { required: string[] } } };
-    expect(s.properties.fields.required.sort()).toEqual([...keys].sort());
+    const s = buildJsonSchema(DEFAULT_SECTIONS) as { properties: { filled: { required: string[]; properties: Record<string, { items: { properties: { key: { enum: string[] } } } }> } } };
+    const f = s.properties.filled;
+    expect(f.required).toEqual(Object.keys(f.properties));
+    expect(Object.values(f.properties).flatMap((x) => x.items.properties.key.enum).sort()).toEqual([...keys].sort());
+  });
+  it("lista só com os preenchidos vira o mapa completo; o que não veio volta vazio", () => {
+    const out = expandFilled({ filled: { habitos: [{ key: "habitos.sono", value: "5 h", sources: [1] }], avaliacao: [] } }, DEFAULT_SECTIONS);
+    const v = validateAiOutput(out, keys, ords);
+    if (!v.ok) throw new Error(v.errors.join());
+    expect(Object.keys(v.fields).sort()).toEqual([...keys].sort());
+    expect(v.fields["habitos.sono"]).toEqual({ value: "5 h", sources: [1] });
+    expect(Object.values(v.fields).filter((f) => f.value !== "")).toHaveLength(1);
+  });
+  it("hipótese dita entra na avaliação quando a IA deixou a seção vazia, sem trocar a que já veio", () => {
+    const said_hypotheses = [{ value: "Pode ser apneia do sono", sources: [2] }];
+    const lost = validateAiOutput(expandFilled({ said_hypotheses, filled: { avaliacao: [] } }, DEFAULT_SECTIONS), keys, ords);
+    expect(lost.ok && lost.fields["avaliacao.impressao_clinica"]).toEqual({ value: "Pode ser apneia do sono", sources: [2] });
+    const kept = validateAiOutput(expandFilled({ said_hypotheses, filled: { avaliacao: [{ key: "avaliacao.impressao_clinica", value: "Apneia?", sources: [1] }] } }, DEFAULT_SECTIONS), keys, ords);
+    expect(kept.ok && kept.fields["avaliacao.impressao_clinica"].value).toBe("Apneia?");
+    const invented = expandFilled({ said_hypotheses: [{ value: "Gripe", sources: [] }], filled: { avaliacao: [] } }, DEFAULT_SECTIONS);
+    expect(validateAiOutput(invented, keys, ords).ok).toBe(false);
+  });
+  it("campo citado duas vezes junta as linhas; campo desconhecido ou item quebrado é recusado", () => {
+    const two = expandFilled({ filled: { habitos: [{ key: "habitos.sono", value: "5 h", sources: [1] }, { key: "habitos.sono", value: "Acorda", sources: [2] }] } }, DEFAULT_SECTIONS);
+    const v = validateAiOutput(two, keys, ords);
+    expect(v.ok && v.fields["habitos.sono"]).toEqual({ value: "5 h\nAcorda", sources: [1, 2] });
+    expect(validateAiOutput(expandFilled({ filled: { x: [{ key: "x.y", value: "a", sources: [1] }] } }, DEFAULT_SECTIONS), keys, ords).ok).toBe(false);
+    expect(validateAiOutput(expandFilled({ filled: { x: [null] } }, DEFAULT_SECTIONS), keys, ords).ok).toBe(false);
+    expect(validateAiOutput(expandFilled({}, DEFAULT_SECTIONS), keys, ords).ok).toBe(false);
   });
 });
 

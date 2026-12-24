@@ -6,7 +6,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { jsonResponse, preflight } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { aiKey, canAccessEncounter, requireUser, UUID_RE } from "../_shared/clinical/caller.ts";
-import { buildJsonSchema, validateAiOutput } from "../_shared/clinical/aiSchema.ts";
+import { buildJsonSchema, expandFilled, validateAiOutput } from "../_shared/clinical/aiSchema.ts";
 import { demoStructure } from "../_shared/clinical/demoScript.ts";
 import { openaiStructure } from "../_shared/clinical/openai.ts";
 import { buildSystemPrompt, buildUserPrompt } from "../_shared/clinical/prompt.ts";
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     let ok = false;
     for (let attempt = 0; attempt < 2 && !ok; attempt++) {
       try {
-        const v = validateAiOutput(await openaiStructure(key, system, user, schema), validKeys, validOrds);
+        const v = validateAiOutput(expandFilled(await openaiStructure(key, system, user, schema), sections), validKeys, validOrds);
         if (v.ok) {
           proposal = v.fields;
           ok = true;
