@@ -8,8 +8,15 @@ interface RawAppointmentRow extends Appointment {
   professional: { profile: { full_name: string | null } | null } | null;
 }
 
+// Quadro #3428 (C23): valor e pagamento não se leem pela tabela (outro profissional não pode vê-los); vêm de ag_appointment_money.
+// Coluna nova em appointments entra aqui e precisa de `grant select (coluna)` na migração.
+export const APPOINTMENT_COLUMNS =
+  "id, clinic_id, patient_id, professional_id, title, starts_at, ends_at, notes, created_at, type, status, origin, service_id, unit_id, room_id, timezone, patient_confirmed_at, canceled_at, canceled_by, situation, situation_at, situation_by, notice_accepted_at, notice_accepted_text, series_id";
+
 const SELECT_WITH_NAMES =
-  "*, patient:patients ( profile:profiles ( full_name ) ), professional:professionals ( profile:profiles!professionals_profile_id_fkey ( full_name ) )";
+  `${APPOINTMENT_COLUMNS}, patient:patients ( profile:profiles ( full_name ) ), professional:professionals ( profile:profiles!professionals_profile_id_fkey ( full_name ) )`;
+
+type Money = Pick<Appointment, "id" | "price_cents" | "payment_method" | "payment_status">;
 
 function toView(row: RawAppointmentRow): AppointmentView {
   const { patient, professional, ...appt } = row;
@@ -30,15 +37,28 @@ export async function listAppointments(
   fromISO: string,
   toISO: string,
 ): Promise<AppointmentView[]> {
-  const { data, error } = await supabase
-    .from("appointments")
-    .select(SELECT_WITH_NAMES)
-    .eq("clinic_id", clinicId)
-    .gte("starts_at", fromISO)
-    .lt("starts_at", toISO)
-    .order("starts_at", { ascending: true });
-  if (error) throw error;
-  return ((data ?? []) as unknown as RawAppointmentRow[]).map(toView);
+  const [rows, money] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select(SELECT_WITH_NAMES)
+      .eq("clinic_id", clinicId)
+      .gte("starts_at", fromISO)
+      .lt("starts_at", toISO)
+      .order("starts_at", { ascending: true }),
+    supabase.rpc("ag_appointment_money", { p_clinic: clinicId, p_from: fromISO, p_to: toISO }),
+  ]);
+  if (rows.error) throw rows.error;
+  if (money.error) throw money.error;
+  return withMoney(((rows.data ?? []) as unknown as RawAppointmentRow[]).map(toView), (money.data ?? []) as Money[]);
+}
+
+/** Junta valor e pagamento; a consulta que não veio na lista é de quem este perfil não pode ver o dinheiro. */
+export function withMoney(views: AppointmentView[], money: Money[]): AppointmentView[] {
+  const byId = new Map(money.map((m) => [m.id, m]));
+  return views.map((v) => {
+    const m = byId.get(v.id);
+    return m ? { ...v, ...m } : { ...v, money_hidden: true };
+  });
 }
 
 export interface AppointmentInput {
@@ -59,6 +79,8 @@ export interface AppointmentInput {
   priceCents?: number | null;
   paymentMethod?: PaymentMethod | null;
   paymentStatus?: PaymentStatus | null;
+  /** Sala do local (C23). Ausente = não mexe. */
+  roomId?: string | null;
   /** Só ao criar: cria também a mesma consulta daqui a N dias. */
   repeatDays?: number[];
 }
@@ -74,6 +96,7 @@ function toRow(input: AppointmentInput) {
     notes: input.notes?.trim() || null,
     type: input.type,
     unit_id: input.unitId ?? null,
+    ...(input.roomId !== undefined ? { room_id: input.roomId } : {}),
     ...(input.serviceId !== undefined ? { service_id: input.serviceId } : {}),
     ...(input.priceCents !== undefined ? { price_cents: input.priceCents } : {}),
     ...(input.paymentMethod !== undefined ? { payment_method: input.paymentMethod } : {}),
@@ -112,9 +135,9 @@ export function toInsertRows(input: AppointmentInput, newId: () => string = () =
 export async function createAppointment(input: AppointmentInput): Promise<Appointment> {
   if (!input.clinicId) throw new Error("Sem clínica para vincular o compromisso.");
   if (!input.title.trim()) throw new Error("Dê um título ao compromisso.");
-  const { data, error } = await supabase.from("appointments").insert(toInsertRows(input)).select("*").order("starts_at", { ascending: true });
+  const { data, error } = await supabase.from("appointments").insert(toInsertRows(input)).select(APPOINTMENT_COLUMNS).order("starts_at", { ascending: true });
   if (error) throw error;
-  return (data as Appointment[])[0];
+  return (data as unknown as Appointment[])[0];
 }
 
 export async function updateAppointment(id: string, input: AppointmentInput): Promise<Appointment> {
@@ -123,10 +146,10 @@ export async function updateAppointment(id: string, input: AppointmentInput): Pr
     .from("appointments")
     .update(toUpdateRow(input))
     .eq("id", id)
-    .select("*")
+    .select(APPOINTMENT_COLUMNS)
     .single();
   if (error) throw error;
-  return data as Appointment;
+  return data as unknown as Appointment;
 }
 
 export async function deleteAppointment(id: string): Promise<void> {

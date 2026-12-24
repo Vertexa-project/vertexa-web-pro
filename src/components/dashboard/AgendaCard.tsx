@@ -10,8 +10,10 @@ import { ClinicDayGrid } from "@/components/agenda/ClinicDayGrid";
 import { EntryTabs, type EntryTab } from "@/components/agenda/EntryTabs";
 import { ReminderDialog } from "@/components/agenda/ReminderDialog";
 import { useCalendarExtras } from "@/hooks/useAgendaQuick";
-import { useAgendaPros } from "@/hooks/useAgendaOnline";
+import { useAgendaPros, useAgendaServices } from "@/hooks/useAgendaOnline";
+import { useRooms } from "@/hooks/useClinicRooms";
 import { extrasToItems, matchesProfessional } from "@/lib/domain/agendaExtras";
+import { matchesAgenda } from "@/lib/domain/clinicRooms";
 import { WaitlistFreedDialog } from "@/components/agenda/WaitlistFreedDialog";
 import { IntegrationsMenu } from "@/components/calendar/IntegrationsMenu";
 import { Badge } from "@/components/ui/badge";
@@ -100,7 +102,14 @@ export function AgendaCard({
   const [createStart, setCreateStart] = useState<Date | null>(null);
   const [googleView, setGoogleView] = useState<AgendaItem | null>(null);
   const [unitFilter, setUnitFilter] = useState<string>("todos");
-  const [profFilter, setProfFilter] = useState<string>("todos");
+  // nulo = o padrão do perfil: quem não vê a clínica toda começa nas próprias consultas
+  const [profChoice, setProfFilter] = useState<string | null>(null);
+  const profFilter = profChoice ?? (!wholeClinic && defaultProfessionalId ? defaultProfessionalId : "todos");
+  const [serviceFilter, setServiceFilter] = useState<string>("todos");
+  const [roomFilter, setRoomFilter] = useState<string>("todos");
+  const services = useAgendaServices(clinicId).data ?? [];
+  const roomsData = useRooms(clinicId).data;
+  const rooms = useMemo(() => roomsData ?? [], [roomsData]);
   const [freed, setFreed] = useState<{ appt: AppointmentView; entries: WaitlistEntry[] } | null>(null);
   const locationsData = useLocations(clinicId).data;
   const locations = useMemo(() => locationsData ?? [], [locationsData]);
@@ -138,13 +147,13 @@ export function AgendaCard({
     return new Set([...(teleData ?? []), ...allItems.filter((i) => i.appointment?.unit_id && online.has(i.appointment.unit_id)).map((i) => i.appointment!.id)]);
   }, [teleData, allItems, locations]);
   const update = useUpdateAppointment(clinicId ?? "none");
-  // Filtros por local e por profissional: "todos", um deles ou "sem". Eventos do Google não têm nenhum dos dois e só aparecem com os dois em "todos".
+  // Filtros por profissional, serviço, sala e local: "todos", um deles ou "sem".
   const items = useMemo(() => {
-    const filtered = unitFilter === "todos" && profFilter === "todos" ? allItems
-      : allItems.filter((it) => it.source === "internal" && (unitFilter === "todos" || (unitFilter === "sem" ? !it.appointment?.unit_id : it.appointment?.unit_id === unitFilter)) && matchesProfessional(it, profFilter));
-    // bloqueio e lembrete não têm local: aparecem com qualquer filtro de local
+    const f = { unit: unitFilter, professional: profFilter, service: serviceFilter, room: roomFilter };
+    const filtered = allItems.filter((it) => matchesAgenda(it, f, defaultProfessionalId));
+    // bloqueio e lembrete não têm local, serviço nem sala: aparecem com qualquer um desses filtros
     return [...filtered, ...extrasToItems(extras.data, proNames).filter((it) => matchesProfessional(it, profFilter))];
-  }, [allItems, unitFilter, profFilter, extras.data, proNames]);
+  }, [allItems, unitFilter, profFilter, serviceFilter, roomFilter, defaultProfessionalId, extras.data, proNames]);
 
   const onRangeChange = useCallback((from: string, to: string) => {
     setRange((prev) => (prev && prev.from === from && prev.to === to ? prev : { from, to }));
@@ -246,11 +255,30 @@ export function AgendaCard({
               ))}
             </div>
           ) : null}
-          {(agendaPros ?? []).length > 1 ? (
+          {!wholeClinic && (agendaPros ?? []).some((p) => p.id === defaultProfessionalId) ? (
+            <select aria-label="Filtrar por profissional" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
+              <option value={defaultProfessionalId ?? ""}>Só as minhas consultas</option>
+              <option value="todos">Minhas e de pacientes compartilhados</option>
+            </select>
+          ) : (agendaPros ?? []).length > 1 ? (
             <select aria-label="Filtrar por profissional" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={profFilter} onChange={(e) => setProfFilter(e.target.value)}>
               <option value="todos">Todos os profissionais</option>
               {(agendaPros ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               <option value="sem">Sem profissional</option>
+            </select>
+          ) : null}
+          {services.length > 0 ? (
+            <select aria-label="Filtrar por serviço" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
+              <option value="todos">Todos os serviços</option>
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value="sem">Sem serviço</option>
+            </select>
+          ) : null}
+          {rooms.length > 0 ? (
+            <select aria-label="Filtrar por sala" className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)}>
+              <option value="todos">Todas as salas</option>
+              {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}{locations.length > 1 ? ` · ${unitNames[r.unit_id] ?? ""}` : ""}{r.is_active ? "" : " (desativada)"}</option>)}
+              <option value="sem">Sem sala</option>
             </select>
           ) : null}
           {locations.length > 0 ? (
