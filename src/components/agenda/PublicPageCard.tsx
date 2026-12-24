@@ -21,6 +21,8 @@ export function PublicPageCard({ clinicId }: { clinicId: string }) {
   const saved = d.slug;
   const link = saved ? publicLink(window.location.origin, saved) : null;
   const slugOk = isValidSlug(slug);
+  // sem endereço a página não tem onde abrir; em branco só passa desligada e nunca usada
+  const missing = slug === "" && (enabled || Boolean(d.slug));
   const dirty = enabled !== d.enabled || slug !== (d.slug ?? "");
   const empty = d.online_services === 0 || d.online_locations === 0;
 
@@ -47,9 +49,9 @@ export function PublicPageCard({ clinicId }: { clinicId: string }) {
               <Label htmlFor="pp-slug">Endereço da página</Label>
               <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="shrink-0">{window.location.host}/agendar/</span>
-                <Input id="pp-slug" className="min-w-0 flex-1 basis-40" value={slug} maxLength={60} aria-invalid={slug !== "" && !slugOk} onChange={(e) => setSlug(cleanSlugInput(e.target.value))} />
+                <Input id="pp-slug" className="min-w-0 flex-1 basis-40" value={slug} maxLength={60} aria-invalid={missing || (slug !== "" && !slugOk)} onChange={(e) => setSlug(cleanSlugInput(e.target.value))} />
               </div>
-              {slug !== "" && !slugOk ? <p role="alert" className="text-xs font-medium text-destructive">Use de 3 a 60 letras minúsculas, números e hífens.</p> : <p className="text-xs text-muted-foreground">Só letras minúsculas, números e hífens. Trocar o endereço invalida o link antigo.</p>}
+              {missing ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o endereço da página para salvar.{saved ? ` O atual é ${saved}.` : ""}</p> : slug !== "" && !slugOk ? <p role="alert" className="text-xs font-medium text-destructive">Use de 3 a 60 letras minúsculas, números e hífens.</p> : <p className="text-xs text-muted-foreground">Só letras minúsculas, números e hífens. Trocar o endereço invalida o link antigo.</p>}
             </div>
           </>
         ) : <p className="text-sm text-muted-foreground">Só o administrador ou o gestor ligam ou desligam a página. {d.enabled ? "Ela está ligada." : "Ela está desligada."}</p>}
@@ -65,7 +67,7 @@ export function PublicPageCard({ clinicId }: { clinicId: string }) {
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
-          {d.can_edit ? <Button onClick={submit} disabled={save.isPending || !dirty || (slug !== "" && !slugOk)}>{save.isPending ? "Salvando…" : "Salvar"}</Button> : null}
+          {d.can_edit ? <Button onClick={submit} disabled={save.isPending || !dirty || missing || (slug !== "" && !slugOk)}>{save.isPending ? "Salvando…" : "Salvar"}</Button> : null}
           {msg ? <p role={msg.kind === "error" ? "alert" : "status"} className={msg.kind === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{msg.text}</p> : null}
         </div>
       </CardContent>

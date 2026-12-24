@@ -39,6 +39,13 @@ describe("Página pública (painel)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/3 a 60/);
     expect(save).toBeDisabled();
   });
+  it("endereço em branco explica e não salva (D323)", () => {
+    h.data = admin({ enabled: true, slug: "dra-juliana" });
+    render(<PublicPageCard clinicId="c1" />);
+    fireEvent.change(screen.getByLabelText("Endereço da página"), { target: { value: "" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva o endereço da página para salvar. O atual é dra-juliana.");
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  });
   it("mostra o link da página salva e copia", async () => {
     h.data = admin({ enabled: true, slug: "dra-juliana" });
     render(<PublicPageCard clinicId="c1" />);

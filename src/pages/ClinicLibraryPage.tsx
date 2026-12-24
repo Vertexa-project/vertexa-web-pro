@@ -1,5 +1,5 @@
 // Configurações › Cartilhas e documentos (#3428 C25): dados da clínica, texto das cartilhas e PDFs próprios, que saem com a marca dela.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Archive, Eye, FileText, Loader2, Pencil, RotateCcw, ShieldAlert, Upload } from "lucide-react";
 
 import { BookletProfileCard } from "@/components/documents/BookletProfileCard";
@@ -46,6 +46,8 @@ function Docs({ clinicId, canEdit }: { clinicId: string; canEdit: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
   const fail = (text: string) => setMsg({ error: true, text });
+  // deixa o gerador de PDF pronto, para "Ver" não esperar por ele
+  useEffect(() => { const id = window.setTimeout(() => { void import("@/lib/pdf/generateLibraryDocPdf").then((m) => m.warmLibraryPdf()).catch(() => undefined); }, 400); return () => window.clearTimeout(id); }, []);
 
   async function choose(file: File | undefined) {
     setMsg(null);

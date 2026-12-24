@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useBookletProfile } from "@/hooks/useClinicLibrary";
 import { useClinicBrand } from "@/hooks/useClinicBrand";
 import { useMessageConfig } from "@/hooks/useAgendaMessages";
 import { usePublicPageAdmin } from "@/hooks/usePublicBooking";
@@ -44,7 +45,8 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
   const [format, setFormat] = useState<PromoFormat>("cartaz");
   const [title, setTitle] = useState(PROMO_TEXT.agendar.title);
   const [body, setBody] = useState(PROMO_TEXT.agendar.body);
-  const [proLine, setProLine] = useState("");
+  const booklet = useBookletProfile(clinicId).data;
+  const [typedPro, setProLine] = useState<string | null>(null);
   const [review, setReview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
@@ -56,6 +58,10 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
   const color = brand?.color ?? FALLBACK;
   const clinicName = brand?.name ?? page?.clinic_name ?? "";
   const info = PROMO_FORMATS[format];
+  // nome e registro já cadastrados em Cartilhas e documentos; a pessoa pode trocar
+  const proLine = typedPro ?? (booklet?.professional ? [booklet.professional, booklet.registry].filter(Boolean).join(" · ") : "");
+  // o CFM exige nome e registro na peça; o QR sozinho não é peça
+  const proMissing = format !== "qr" && !/\p{L}{2,}.*\d/u.test(proLine);
 
   useEffect(() => {
     if (!link || !ready || !preview.current) return;
@@ -72,7 +78,7 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
   }
   async function download() {
     const canvas = preview.current;
-    if (!canvas || !link) return;
+    if (!canvas || !link || proMissing) return;
     setBusy(true); setMsg(null);
     try {
       const name = promoFileName(purpose, format);
@@ -129,13 +135,14 @@ export function PromoKitCard({ clinicId }: { clinicId: string }) {
               <div className="space-y-1.5"><Label htmlFor="promo-body">Texto</Label><Input id="promo-body" maxLength={140} value={body} onChange={(e) => setBody(e.target.value)} /></div>
               <div className="space-y-1.5">
                 <Label htmlFor="promo-pro">Profissional responsável</Label>
-                <Input id="promo-pro" maxLength={140} placeholder="Nome · CRM-UF 0000 · RQE 0000" value={proLine} onChange={(e) => setProLine(e.target.value)} />
+                <Input id="promo-pro" maxLength={140} placeholder="Nome · CRM-UF 0000 · RQE 0000" aria-invalid={proMissing} value={proLine} onChange={(e) => setProLine(e.target.value)} />
+                {proMissing ? <p role="alert" className="text-xs font-medium text-destructive">Escreva o nome e o registro do profissional (ex.: CRM-UF 0000) para baixar. Para vir preenchido, salve em Configurações › Cartilhas e documentos.</p> : null}
                 <p className="text-xs text-muted-foreground">O CFM pede nome e CRM no material, e o RQE quando citar especialidade. Não use promessa de resultado, preço promocional nem depoimento de paciente.</p>
               </div>
             </>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" onClick={() => void download()} disabled={!link || !ready || busy}><Download aria-hidden /> {busy ? "Gerando…" : "Baixar"}</Button>
+            <Button type="button" onClick={() => void download()} disabled={!link || !ready || busy || proMissing}><Download aria-hidden /> {busy ? "Gerando…" : "Baixar"}</Button>
             {msg ? <p role={msg.error ? "alert" : "status"} className={msg.error ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{msg.text}</p> : null}
           </div>
           {booking ? (

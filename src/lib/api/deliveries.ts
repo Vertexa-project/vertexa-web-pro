@@ -59,7 +59,7 @@ export async function savePdfAndSend(input: SendPdfInput): Promise<{ documentId:
   const doc = await uploadPatientDocument({
     patientId: input.patientId,
     file,
-    kind: "report",
+    kind: input.kind === "documento" ? "other" : "report",
     title: input.title,
     uploadedByRole: "professional",
     uploadedByProfessionalId: input.professionalId,

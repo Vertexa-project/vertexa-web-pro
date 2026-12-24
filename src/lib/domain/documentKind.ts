@@ -4,7 +4,7 @@ import type { PatientDocumentKind } from "@/types/db";
 export const DOCUMENT_KIND_LABELS: Record<PatientDocumentKind, string> = {
   exam: "Exame",
   report: "Relatório",
-  other: "Outro",
+  other: "Documento",
 };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
