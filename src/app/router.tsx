@@ -45,6 +45,7 @@ const AgendaMessagesPage = lazy(() => import("@/pages/AgendaMessagesPage").then(
 const AgendaLocationsPage = lazy(() => import("@/pages/AgendaLocationsPage").then((m) => ({ default: m.AgendaLocationsPage })));
 const AgendaOnlineSettingsPage = lazy(() => import("@/pages/AgendaOnlineSettingsPage").then((m) => ({ default: m.AgendaOnlineSettingsPage })));
 const PatientsPage = lazy(() => import("@/pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
+const ConsultPrepPage = lazy(() => import("@/pages/ConsultPrepPage").then((m) => ({ default: m.ConsultPrepPage })));
 const EncounterPage = lazy(() => import("@/pages/EncounterPage").then((m) => ({ default: m.EncounterPage })));
 const PatientProfilePage = lazy(() =>
   import("@/pages/PatientProfilePage").then((m) => ({ default: m.PatientProfilePage })),
@@ -370,6 +371,7 @@ export const router = createBrowserRouter(
             { path: "pacientes/:id", element: <PatientProfilePage /> },
             { path: "pacientes/:id/atendimento/:encounterId", element: <EncounterPage /> },
             { path: "pacientes/:id/plano", element: <CarePlanPage /> },
+            { path: "pacientes/:id/preparo", element: <ConsultPrepPage /> },
             { path: "jornada", element: <JourneyBoardPage /> },
             { path: "planos", element: <PlansPage /> },
             { path: "biblioteca", element: <ExerciseLibraryPage /> },

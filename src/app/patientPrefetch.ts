@@ -5,6 +5,7 @@
 import type { QueryKey } from "@tanstack/react-query";
 
 import { patientAdherenceQuery } from "@/hooks/patientAdherenceQuery";
+import { weekPointsQuery } from "@/hooks/weekPointsQuery";
 import { getAdherenceSnapshot } from "@/lib/api/adherence";
 import { listAiSummaries } from "@/lib/api/aiSummary";
 import { getBodyAssessments, getProgressPhotosWithUrls } from "@/lib/api/assessments";
@@ -34,7 +35,9 @@ export async function prefetchPatientOverview(id: string, clinicId: string | nul
   const week = mondayKey(new Date());
   const water = RISK_THRESHOLDS.waterWindowDays;
   const adherence = patientAdherenceQuery(id, 7);
+  const points = weekPointsQuery(id);
   const reads: Array<[QueryKey, () => Promise<unknown>]> = [
+    [points.queryKey, points.queryFn],
     [qk.adherenceSnapshot(id), () => getAdherenceSnapshot(id)],
     [qk.progressPhotos(id), () => getProgressPhotosWithUrls(id)],
     [qk.bodyAssessments(id), () => getBodyAssessments(id)],
