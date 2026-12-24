@@ -1,5 +1,5 @@
 // Editor do plano alimentar compartilhável (Quadro #3181): edição à esquerda, prévia ao vivo à direita (no celular, abas Editar/Prévia).
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Loader2, MessageCircle, Plus, RotateCcw, Save } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 
@@ -17,6 +17,8 @@ import type { Food, SharePlan } from "@/lib/domain/mealShare/types";
 import { buildView } from "@/lib/domain/mealShare/view";
 import { downloadPdf, mealShareFileName, shareOnWhatsapp } from "@/lib/mealShare/shareFile";
 import { loadContext } from "@/lib/pdf/generatePlanPdf";
+import { getNutritionPlan } from "@/lib/api/plans";
+import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
 import type { NutritionPlanFull, PatientDetail } from "@/types/db";
 import { ChecksPanel } from "./ChecksPanel";
@@ -44,9 +46,46 @@ export function MealShareDialog({ open, onOpenChange, patient, plan }: MealShare
   return (
     <Dialog open={open} onOpenChange={(o) => (o || guard.current()) && onOpenChange(o)}>
       <DialogContent className="left-0 top-0 h-[100dvh] max-h-none w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none border-0 sm:left-[2vw] sm:top-[2vh] sm:h-[96vh] sm:w-[96vw] sm:rounded-lg sm:border">
-        {open ? <MealShareEditor patient={patient} source={plan} guard={guard} /> : null}
+        {open ? <FreshPlan patient={patient} plan={plan} guard={guard} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Busca o plano gravado antes de montar o PDF. Logo depois de salvar, a tela ainda tem por um instante o plano anterior:
+ * o PDF saía com a comida antiga e com o total novo (achado D303).
+ */
+function FreshPlan({ patient, plan, guard }: { patient: PatientDetail; plan: NutritionPlanFull; guard: MutableRefObject<() => boolean> }) {
+  const qc = useQueryClient();
+  const [state, setState] = useState<NutritionPlanFull | "loading" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setState("loading");
+    Promise.all([
+      qc.fetchQuery({ queryKey: qk.nutritionPlan(patient.id), queryFn: () => getNutritionPlan(patient.id), staleTime: 0 }),
+      qc.invalidateQueries({ queryKey: ["mealShare", "optionItems"], refetchType: "none" }),
+    ]).then(([fresh]) => alive && setState(fresh ?? plan), () => alive && setState("error"));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient.id, attempt]);
+  if (typeof state === "object") return <MealShareEditor patient={patient} source={state} guard={guard} />;
+  return (
+    <>
+      <DialogHeader className="pr-14">
+        <DialogTitle>Gerar PDF para o paciente</DialogTitle>
+        <DialogDescription>Revise o que o app separou do plano ativo, edite e exporte o PDF de celular.</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        {state === "error" ? (
+          <div role="alert" className="space-y-2 text-sm">
+            <p className="text-destructive">Não foi possível carregar o plano atual.</p>
+            <Button type="button" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Tentar de novo</Button>
+          </div>
+        ) : <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Buscando o plano atual…</p>}
+      </DialogBody>
+    </>
   );
 }
 
@@ -94,10 +133,12 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const started = useRef(false);
   useEffect(() => {
     if (started.current || !foodsQ.isSuccess || !draftQ.isSuccess || !(itemsQ.isSuccess || itemsQ.isError)) return;
+    // rascunho ou itens em releitura: o que está guardado pode ser de antes da última gravação
+    if (draftQ.isFetching || itemsQ.isFetching) return;
     started.current = true;
     const d = draftQ.data;
     // rascunho feito antes da última mudança do plano não abre sozinho: sairia com comida que o plano já não tem (achado D301)
-    const old = d != null && isSharePlan(d.data) && Date.parse(d.updated_at) < Date.parse(source.created_at);
+    const old = d != null && isSharePlan(d.data) && Date.parse(d.updated_at) < Date.parse(source.content_at ?? source.created_at);
     if (d && isSharePlan(d.data) && !old) {
       setPlan(d.data);
       setSavedJson(JSON.stringify(d.data));
@@ -110,7 +151,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
       setSavedJson(JSON.stringify(r.plan));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [foodsQ.isSuccess, draftQ.isSuccess, itemsQ.isSuccess, itemsQ.isError]);
+  }, [foodsQ.isSuccess, draftQ.isSuccess, draftQ.isFetching, itemsQ.isSuccess, itemsQ.isError, itemsQ.isFetching]);
 
   // Rodapé: completa nome e registro do profissional quando chegam depois e o campo está vazio.
   // Isso é normalização do estado inicial: se o plano ainda estava igual ao salvo/inicial, o ponto de comparação acompanha.

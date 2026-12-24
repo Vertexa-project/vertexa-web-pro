@@ -32,6 +32,20 @@ export const TALK_OPTIONS = ["Fala: conversa normal", "Fala: frases curtas", "Fa
 export const intensityMode = (v: string | null | undefined): IntensityMode =>
   v == null ? "nenhuma" : /^PSE\s*\d*$/.test(v) ? "pse" : /^Zona\s*\d*$/.test(v) ? "zona" : (TALK_OPTIONS as readonly string[]).includes(v) ? "fala" : "texto";
 
+/** "Zona 9" ou "PSE 14" (texto antigo, antes da escolha fechada) está fora da escala. "Zona" sem número também não vale. */
+export function intensityOutOfScale(v: string | null | undefined): boolean {
+  const m = /^\s*(PSE|Zona)\s*(\d*)\s*$/i.exec(v ?? "");
+  if (!m) return false;
+  const n = Number(m[2]);
+  return !m[2] || (/zona/i.test(m[1]) ? n < 1 || n > 5 : n > 10);
+}
+/** O que pode ser gravado e mostrado: fora da escala vira nulo; o resto fica como está. */
+export const validIntensity = (v: string | null | undefined): string | null => (v && !intensityOutOfScale(v) ? v : null);
+/** Menor valor primeiro: "de 180 até 100" vira 100–180. */
+export function orderedHr<T extends { hr_min?: number | null; hr_max?: number | null }>(b: T): T {
+  return b.hr_min != null && b.hr_max != null && b.hr_min > b.hr_max ? { ...b, hr_min: b.hr_max, hr_max: b.hr_min } : b;
+}
+
 export interface WeekBlock extends BlockFields {
   name: string;
   times_per_week?: number | null;
@@ -64,7 +78,8 @@ export function blockParts(b: BlockFields): string[] {
     if (b.reps) out.push(`${b.reps} ${b.reps === 1 ? "repetição" : "repetições"}`);
   }
   if (b.distance_m) out.push(km(b.distance_m));
-  if (b.intensity) out.push(b.intensity);
+  const intensity = validIntensity(b.intensity);
+  if (intensity) out.push(intensity);
   if (b.hr_min != null && b.hr_max != null) out.push(b.hr_min === b.hr_max ? `FC ${b.hr_min} bpm` : `FC ${b.hr_min}–${b.hr_max} bpm`);
   const region = regionName(b.mobility_region);
   if (region) out.push(region);

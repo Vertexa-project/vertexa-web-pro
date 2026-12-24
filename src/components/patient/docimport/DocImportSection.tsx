@@ -167,6 +167,7 @@ export function DocImportSection({ patient, kind }: { patient: PatientDetail; ki
         qc.invalidateQueries({ queryKey: qk.weightSeries(patient.id) }),
         qc.invalidateQueries({ queryKey: qk.nutritionPlan(patient.id) }),
         qc.invalidateQueries({ queryKey: qk.workoutPlan(patient.id) }),
+        qc.invalidateQueries({ queryKey: qk.workoutPlanDraft(patient.id) }),
         qc.invalidateQueries({ queryKey: qk.allPlans }),
         qc.invalidateQueries({ queryKey: qk.patientExams(patient.id) }),
         qc.invalidateQueries({ queryKey: qk.patientTimeline(patient.id) }),

@@ -21,6 +21,7 @@ function Summary({ sim }: { sim: NutritionSimulation }) {
     { label: "Proteína", value: t.protein_g, target: tg.protein_g, diff: v.protein_g_diff }, { label: "Carboidrato", value: t.carb_g, target: tg.carb_g, diff: v.carb_g_diff }, { label: "Gordura", value: t.fat_g, target: tg.fat_g, diff: v.fat_g_diff },
   ];
   const missing = missingText(t);
+  const declared = (sim.meals ?? []).filter((m) => m.options.some((o) => o.index === m.selected && o.declared_kcal != null)).map((m) => m.name ?? "Refeição");
   return (
     <section aria-label="Total do dia" className="rounded-lg border bg-muted/40 p-4" data-testid="sim-summary">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -38,6 +39,7 @@ function Summary({ sim }: { sim: NutritionSimulation }) {
         ))}
       </ul>
       <p className="mt-3 flex items-start gap-2 text-sm" data-testid="sim-target-message"><Target className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /><span className={WRAP}>{targetMessage(sim)}</span></p>
+      {declared.length ? <p className={`mt-2 text-sm text-muted-foreground ${WRAP}`} data-testid="sim-declared">Este total soma só os alimentos. O do plano, acima, usa as calorias informadas em: {declared.join(", ")}. Por isso os dois podem ser diferentes.</p> : null}
       {missing ? <p role="status" className={`mt-2 flex items-start gap-2 text-sm text-warning-foreground dark:text-warning ${WRAP}`} data-testid="sim-missing"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{missing}</p> : null}
     </section>
   );
