@@ -18,8 +18,8 @@ import { captureException } from "@/lib/observability/sentry";
 import { resolvePhotoUri } from "@/lib/pdf/photoUri";
 
 const VERSIONS = [
-  { value: "visual", label: "Visual", hint: "4 páginas, para o paciente" },
-  { value: "tecnica", label: "Técnica", hint: "5 páginas, para a consulta" },
+  { value: "visual", label: "Visual", hint: "Até 4 páginas, para o paciente" },
+  { value: "tecnica", label: "Técnica", hint: "Até 5 páginas, para a consulta" },
 ] as const;
 
 const field = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm";

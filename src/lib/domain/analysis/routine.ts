@@ -103,10 +103,15 @@ export function buildRoutine(input: AnalysisInput): RoutineView {
   const kcals = (np?.meals ?? []).map((m) => m.kcal).filter((k): k is number => k != null);
   const total = kcals.length ? Math.round(kcals.reduce((a, b) => a + b, 0)) : null;
 
+  const trainSquare = square("treino", "Treino", train && train.dias_com_registro > 0 ? train.feito : 0, train?.previsto ?? 0, `treinos${since(train, period.from)}`);
+  // treino feito antes da ficha atual não tem previsto para comparar, mas está registrado: a linha diz quantos foram
+  const sessions = doneUnits(input.done, period.from, period.to).length;
+  if (trainSquare.filled == null && sessions > 0) trainSquare.text = `${sessions} ${sessions === 1 ? "treino" : "treinos"}, sem previsto`;
+
   return {
     areas: buildAreas(input),
     squares: [
-      square("treino", "Treino", train && train.dias_com_registro > 0 ? train.feito : 0, train?.previsto ?? 0, `treinos${since(train, period.from)}`),
+      trainSquare,
       square("pesagem", "Pesagem", weighed, weeks.length, "semanas"),
       square("agua", "Água", waterDays, period.days, "dias"),
       square("doses", "Doses", doses.recorded ? doses.done : 0, doses.total, "doses"),
