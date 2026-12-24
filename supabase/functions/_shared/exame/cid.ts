@@ -11,6 +11,8 @@ export type CidLookup = (codes: string[]) => Promise<Map<string, string>>;
 export const NO_DIAGNOSIS = "Não há diagnóstico no prontuário para sugerir CID.";
 export const NO_MATCH = "Há diagnóstico no prontuário, mas não achei um CID seguro para ele. Informe o código, se quiser.";
 const MAX = 10;
+/** Código de cadastro ou de amostra solto no texto ("C3428", "QA12345") não é diagnóstico: não vai para a IA, que o tomaria por CID. */
+const LOOSE_CODE = /\b(?:[A-Z]{2,4}-?\d{3,}|[A-Z]-?\d{4,})\b/gi;
 const CODE_IN_TEXT = /\b[A-TV-Z][0-9]{2}(?:\.[0-9X])?\b/g;
 
 export function normalizeCid(raw: string): string {
@@ -20,7 +22,7 @@ export function normalizeCid(raw: string): string {
 
 export const CID_SYSTEM_PROMPT = [
   "Você ajuda uma médica a codificar diagnósticos já registrados por ela, em CID-10 da OMS na versão brasileira (DATASUS).",
-  "Para cada diagnóstico numerado, indique no máximo um código. Não acrescente diagnóstico que não esteja na lista. Se não tiver certeza, não indique.",
+  "Para cada diagnóstico numerado, indique no máximo um código. Não acrescente diagnóstico que não esteja na lista. Se o texto não nomear uma doença, sinal ou sintoma reconhecível, ou se não tiver certeza, não indique.",
   "Responda só JSON: {\"suggestions\":[{\"index\":1,\"code\":\"E11.9\"}]}",
 ].join("\n");
 
@@ -36,7 +38,7 @@ export async function suggestCids(diagnoses: Diagnosis[], lookup: CidLookup, ask
   }
   if (ask && open.length) {
     try {
-      const r = (await ask(CID_SYSTEM_PROMPT, open.map((t, i) => `${i + 1}. ${t}`).join("\n"))) as { suggestions?: Array<{ index?: unknown; code?: unknown }> } | null;
+      const r = (await ask(CID_SYSTEM_PROMPT, open.map((t, i) => `${i + 1}. ${t.replace(LOOSE_CODE, "").replace(/\s+/g, " ").trim()}`).join("\n"))) as { suggestions?: Array<{ index?: unknown; code?: unknown }> } | null;
       for (const s of r?.suggestions ?? []) {
         const source = open[Number(s.index) - 1];
         if (source && typeof s.code === "string") found.push({ code: normalizeCid(s.code), source });

@@ -94,6 +94,12 @@ export function ruleFor(kind: DocKind, key: string): Rule | null {
 
 const lim = (n: number) => String(n).replace(".", ",");
 
+/** "7:30", "7h30", "7h" ou "7 horas" → "07:30"/"07:00"; o que não é horário → null. */
+export function parseTime(raw: string): string | null {
+  const m = /^([01]?\d|2[0-3])\s*(?:[:h]\s*([0-5]\d)|h|hs|horas?)$/i.exec(raw.trim());
+  return m ? `${m[1].padStart(2, "0")}:${m[2] ?? "00"}` : null;
+}
+
 /** Erro em PT-BR ou null se o valor é aceitável. `today` = AAAA-MM-DD (data do exame não pode ser futura). */
 export function validateValue(kind: DocKind, key: string, value: string | null | undefined, required: boolean, today?: string): string | null {
   const rule = ruleFor(kind, key);
@@ -108,7 +114,7 @@ export function validateValue(kind: DocKind, key: string, value: string | null |
       return null;
     }
     case "time":
-      return /^([01]?\d|2[0-3])[:h][0-5]\d$/.test(v) ? null : "Horário inválido. Use hh:mm.";
+      return parseTime(v) ? null : "Horário inválido. Use hh:mm.";
     case "text":
       return v.length <= rule.max ? null : `Texto longo demais (máx. ${rule.max}).`;
     case "enum":
