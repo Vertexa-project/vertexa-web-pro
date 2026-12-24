@@ -43,7 +43,7 @@ export function FollowupPage() {
     <div className="min-w-0 space-y-6">
       <PageHeader title="Acompanhamento" description="Quem precisa de ação hoje. A situação é calculada sozinha."
         actions={data?.can_configure ? <Button asChild variant="outline" className="h-11"><Link to="/acompanhamento/regua">Régua automática{data.rules_on ? " (ligada)" : " (desligada)"}</Link></Button> : undefined} />
-      {clinicId && data?.clinical ? <><FollowupAlerts clinicId={clinicId} /><DigestSettings clinicId={clinicId} /></> : null}
+      {clinicId && data?.clinical ? <FollowupAlerts clinicId={clinicId} /> : null}
       {data?.clinical ? (
         <div className="flex gap-2" role="tablist" aria-label="Acompanhamento">
           {([["lista", "Pacientes"], ["adesao", "Adesão"]] as const).map(([k, label]) => (
@@ -75,7 +75,7 @@ export function FollowupPage() {
                 <option value="91a180">De 91 a 180 dias</option><option value="mais180">Mais de 180 dias</option><option value="nunca">Nunca veio</option>
               </NativeSelect>
             </Field>
-            <Field label="Próxima mensagem automática" htmlFor="fu-next">
+            <Field label="Próxima mensagem" htmlFor="fu-next">
               <NativeSelect id="fu-next" className={SELECT} value={filters.next_step ?? ""} onChange={(e) => set({ next_step: e.target.value })}>
                 <option value="">Qualquer</option><option value="nenhum">Nenhuma</option>
                 {Object.entries(STEP_LABEL).filter(([k]) => k !== "d45").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -117,6 +117,7 @@ export function FollowupPage() {
           </div>
         </>
       )}
+      {clinicId && data?.clinical ? <DigestSettings clinicId={clinicId} /> : null}
       {open ? <FollowupDetail row={open} onClose={() => setOpen(null)} /> : null}
     </div>
   );

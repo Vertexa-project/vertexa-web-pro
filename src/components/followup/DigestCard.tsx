@@ -15,7 +15,7 @@ const ITEMS: [string, string][] = [
 function Counts({ counts }: { counts: NonNullable<Digest["counts"]> }) {
   return (
     <ul className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-      {ITEMS.filter(([k]) => counts[k] > 0).map(([k, label]) => <li key={k} className="min-w-0 break-words"><strong className="tabular-nums">{counts[k]}</strong> {label.toLowerCase()}</li>)}
+      {ITEMS.filter(([k]) => counts[k] > 0).map(([k, label]) => <li key={k} className="min-w-0 break-words">{label}: <strong className="tabular-nums">{counts[k]}</strong></li>)}
     </ul>
   );
 }
