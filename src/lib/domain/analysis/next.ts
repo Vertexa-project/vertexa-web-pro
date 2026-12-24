@@ -23,10 +23,17 @@ export function goalLines({ goals, patient }: AnalysisInput): string[] {
   ].filter((x): x is string => x != null);
 }
 
+/** Etapas iguais (mesmo nome, dia e situação) aparecem uma vez: cada consulta fechada grava o seu retorno. */
+function unique<T>(list: readonly T[], key: (x: T) => string): T[] {
+  const seen = new Set<string>();
+  return list.filter((x) => !seen.has(key(x)) && !!seen.add(key(x)));
+}
+
 export function buildNext(input: AnalysisInput): NextView {
   const { today } = input;
   const exams = [...new Set(input.pendingExams.map((e) => e.trim()))]; // o mesmo exame em dois pedidos aparece uma vez
-  const planned = input.milestones.filter((m) => m.status === "planned").sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const milestones = unique(input.milestones, (m) => `${m.title}|${m.dueOn}|${m.status}`);
+  const planned = milestones.filter((m) => m.status === "planned").sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const late = planned.filter((m) => m.dueOn < today);
   const upcoming = planned.filter((m) => m.dueOn >= today);
   const lateApps = input.applications.filter((a) => a.status === "planned" && a.scheduledOn < today);
@@ -34,7 +41,7 @@ export function buildNext(input: AnalysisInput): NextView {
 
   const steps: Step[] = [
     ...late.map((m) => ({ title: m.title, detail: `pendente desde ${brDate(m.dueOn)}` })),
-    ...upcoming.map((m) => ({ title: m.title, detail: `até ${brDate(m.dueOn)}` })),
+    ...unique(upcoming, (m) => m.title).map((m) => ({ title: m.title, detail: `até ${brDate(m.dueOn)}` })),
     ...(exams.length ? [{ title: "Enviar exames pedidos", detail: exams.slice(0, 3).join(", ") }] : []),
     ...goals.map((g) => ({ title: g.split(":")[0]!, detail: g.split(": ")[1]! })),
   ].slice(0, 3);
@@ -53,7 +60,7 @@ export function buildNext(input: AnalysisInput): NextView {
       ...lateApps.map((a) => `Aplicação: ${a.name} (era para ${brDate(a.scheduledOn)})`),
     ],
     goals,
-    schedule: input.milestones.filter((m) => m.status !== "cancelled").sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+    schedule: milestones.filter((m) => m.status !== "cancelled").sort((a, b) => a.dueOn.localeCompare(b.dueOn))
       .map((m) => ({ date: brDate(m.dueOn), title: m.title, status: m.status === "planned" && m.dueOn < today ? "atrasado" : STATUS[m.status] ?? m.status })),
     applications: input.applications
       .filter((a) => (a.status === "done" || a.status === "planned"))

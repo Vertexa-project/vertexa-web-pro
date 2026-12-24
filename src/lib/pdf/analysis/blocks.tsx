@@ -180,18 +180,21 @@ export function Steps({ steps }: { steps: Step[] }) {
 }
 
 /** Barras por semana; o traço é o previsto da ficha. */
-export function WeekBars({ weeks, planned, since }: { weeks: Array<{ label: string; done: number }>; planned: number | null; since: string | null }) {
+export function WeekBars({ weeks, planned, since }: { weeks: Array<{ label: string; done: number; planned: boolean }>; planned: number | null; since: string | null }) {
   const brand = useBrand();
   const top = Math.max(1, planned ?? 0, ...weeks.map((w) => w.done));
   const H = 42;
   const step = Math.ceil(weeks.length / 13);
   return (
     <View>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", height: H + 10 }}>
-        {planned ? <View style={{ position: "absolute", left: 0, right: 0, bottom: (planned / top) * H, borderTopWidth: 0.8, borderTopColor: TOKENS.inverse }} /> : null}
+      {/* o número fica numa linha própria, acima das barras: o traço do previsto nunca passa por ele */}
+      <View style={{ flexDirection: "row", marginBottom: 2 }}>
+        {weeks.map((w) => <Text key={w.label} style={{ ...small, flex: 1, fontSize: 6.4, textAlign: "center" }}>{String(w.done)}</Text>)}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", height: H + 1 }}>
         {weeks.map((w) => (
-          <View key={w.label} style={{ flex: 1, alignItems: "center" }}>
-            <Text style={{ ...small, fontSize: 6.4 }}>{String(w.done)}</Text>
+          <View key={w.label} style={{ flex: 1, height: H + 1, alignItems: "center", justifyContent: "flex-end" }}>
+            {planned && w.planned ? <View style={{ position: "absolute", left: 0, right: 0, bottom: (planned / top) * H, borderTopWidth: 0.8, borderTopColor: TOKENS.inverse }} /> : null}
             <View style={{ width: "60%", height: (w.done / top) * H, backgroundColor: brand.brand }} />
           </View>
         ))}

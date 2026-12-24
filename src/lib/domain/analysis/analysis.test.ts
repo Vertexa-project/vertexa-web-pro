@@ -163,6 +163,26 @@ describe("próximos passos e páginas", () => {
     expect(n.steps[0]!.detail).toContain("pendente");
     expect(n.returnOn).toBe(addDays("2026-12-16", 24));
   });
+  it("retornos iguais aparecem uma vez e não ocupam os três próximos passos", () => {
+    const input = analysisInput("30");
+    const day = addDays(input.today, 30);
+    const back = (dueOn: string) => ({ title: "Consulta de retorno", kind: "consult", dueOn, status: "planned" });
+    input.milestones = [back(day), back(day), back(day), { title: "Exames", kind: "exams", dueOn: addDays(day, 2), status: "planned" }, back(addDays(day, 9))];
+    const n = buildNext(input);
+    expect(n.steps.map((s) => s.title).slice(0, 2)).toEqual(["Consulta de retorno", "Exames"]);
+    expect(n.steps.filter((s) => s.title === "Consulta de retorno")).toHaveLength(1);
+    expect(n.schedule.map((s) => s.title)).toEqual(["Consulta de retorno", "Exames", "Consulta de retorno"]);
+  });
+  it("treino feito antes da ficha atual não sai como não registrado; o previsto só marca as semanas da ficha", () => {
+    const input = analysisInput("30");
+    const row = input.adherence.current.find((r) => r.area === "treino")!;
+    input.done = [-25, -24].map((d) => ({ day: addDays(input.period.to, d), workoutId: "w" }));
+    row.de = addDays(input.period.to, -3); row.previsto = 2; row.feito = 0; row.dias_com_registro = 0;
+    expect(buildRoutine(input).squares[0]!.text).toBe("2 treinos, sem previsto");
+    const weeks = buildTraining(input).weeks;
+    expect(weeks[0]!.planned).toBe(false);
+    expect(weeks[weeks.length - 1]!.planned).toBe(true);
+  });
   it("o mesmo exame em dois pedidos aparece uma vez", () => {
     const input = analysisInput("90");
     input.pendingExams = ["Hemograma", "Ultrassom", "Hemograma"];
