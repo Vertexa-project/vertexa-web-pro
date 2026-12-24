@@ -176,7 +176,7 @@ export const getPeople = (encounterId: string) => rpc<EncounterPeople | null>("c
 
 export interface VersionRow {
   id: number;
-  action: "ai" | "manual" | "unlock" | "finalize" | "addendum" | "consent" | "status";
+  action: "ai" | "manual" | "unlock" | "finalize" | "addendum" | "consent" | "status" | "carry";
   field_key: string | null;
   before_value: { value?: string } | null;
   after_value: { value?: string } | null;

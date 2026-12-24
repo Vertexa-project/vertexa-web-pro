@@ -3,6 +3,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { FileDown, History, Loader2, Send, Trash2 } from "lucide-react";
 
 import { ChannelPreview, DeliveryHistory } from "@/components/clinical/AgreementChannels";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +26,7 @@ import { getClosing } from "@/lib/api/closing";
 import { closingAsRecord } from "@/lib/domain/closing";
 import { agreementsDraft } from "@/lib/clinical/agreements";
 import { formatDateTimeBr } from "@/lib/clinical/display";
+import { historyEntries } from "@/lib/clinical/history";
 import { buildEncounterPdfData } from "@/lib/clinical/pdfModel";
 import type { RecordFields } from "../../../supabase/functions/_shared/clinical/record";
 import { AGREEMENTS_CHANNELS } from "../../../supabase/functions/_shared/comms/channels";
@@ -43,6 +54,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
   const [addendum, setAddendum] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [purgeBusy, setPurgeBusy] = useState(false);
+  const [purgeOpen, setPurgeOpen] = useState(false);
 
   async function exportPdf() {
     setPdfBusy(true);
@@ -203,7 +215,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
               <span className="text-muted-foreground">
                 O áudio é apagado automaticamente em {encounter.audio_delete_after ? formatDateTimeBr(encounter.audio_delete_after) : "30 dias"}.
               </span>
-              <Button variant="ghost" size="sm" onClick={() => void doPurge()} disabled={purgeBusy}>
+              <Button variant="ghost" size="sm" onClick={() => setPurgeOpen(true)} disabled={purgeBusy}>
                 <Trash2 className="h-4 w-4" aria-hidden /> Apagar o áudio agora
               </Button>
             </>
@@ -213,7 +225,7 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
         {showHistory ? (
           <div className="space-y-2 border-t pt-4" data-testid="history">
             {versions.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
-            {historyEntries(versions.data ?? [], sends.data ?? [], people?.professional ?? null, addenda).map((h) => (
+            {historyEntries(versions.data ?? [], sends.data ?? [], people?.professional ?? null, addenda, encounter.template_snapshot.sections).map((h) => (
               <div key={h.id} className="rounded-md border p-2 text-xs">
                 <p className="font-medium">
                   {h.actor ?? "Sistema"} · {formatDateTimeBr(h.at)} · {h.label}
@@ -245,39 +257,18 @@ export function FinalizedActions({ encounter, fields, people, patientName, clini
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={purgeOpen} onOpenChange={setPurgeOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar o áudio da consulta?</AlertDialogTitle>
+            <AlertDialogDescription>O áudio não pode ser recuperado depois. A transcrição e o prontuário continuam.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void doPurge()}>Apagar o áudio</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
-
-type VersionRow = NonNullable<ReturnType<typeof useVersions>["data"]>[number];
-type SendRow = NonNullable<ReturnType<typeof useAgreementSends>["data"]>[number];
-
-/** Histórico do atendimento: versões do prontuário + envios de combinados, do mais antigo ao mais novo. */
-function historyEntries(versions: VersionRow[], sends: SendRow[], professional: string | null, addenda: { id: string; text: string }[] = []) {
-  const addendumText = new Map(addenda.map((a) => [a.id, a.text]));
-  const rows = [
-    ...versions.map((v) => ({
-      id: v.id,
-      at: v.created_at,
-      actor: v.actor_name,
-      label: `${ACTION_LABEL[v.action]}${v.field_key ? ` · ${v.field_key}` : ""}`,
-      detail: v.field_key
-        ? `Antes: ${v.before_value?.value || "—"} → Depois: ${v.after_value?.value || "—"}`
-        : v.action === "addendum"
-          ? addendumText.get(String((v.after_value as { addendum_id?: string } | null)?.addendum_id ?? "")) ?? null
-          : null,
-    })),
-    ...sends.map((s) => ({ id: `send-${s.id}`, at: s.sent_at, actor: professional, label: "combinados enviados ao paciente", detail: s.text })),
-  ];
-  return rows.sort((a, b) => a.at.localeCompare(b.at));
-}
-
-const ACTION_LABEL = {
-  ai: "IA preencheu",
-  manual: "edição manual",
-  unlock: "devolvido para a IA",
-  finalize: "finalizado",
-  addendum: "adendo",
-  consent: "aceite registrado",
-  status: "status",
-} as const;
