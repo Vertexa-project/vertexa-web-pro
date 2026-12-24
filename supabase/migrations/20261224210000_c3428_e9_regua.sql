@@ -279,6 +279,37 @@ create trigger trg_auto_msg_before before insert on public.reengagement_sends fo
 drop trigger if exists trg_auto_msg_after on public.reengagement_sends;
 create trigger trg_auto_msg_after after insert on public.reengagement_sends for each row execute function private.tg_auto_msg_after('reengajamento');
 
+-- disparo em massa das campanhas (20261025090000 + limite e saída)
+create or replace function private.auto_msg_free(p_patient uuid, p_limited boolean) returns boolean language sql stable security definer set search_path = '' as $$
+  select private.followup_consent_of(p_patient) is distinct from false and (not p_limited or private.auto_msg_count(p_patient) < 2)
+$$;
+revoke all on function private.auto_msg_free(uuid, boolean) from public, anon, authenticated;
+create or replace function public.preview_broadcast(p_clinic uuid, p_audience text, p_days integer default null)
+returns integer language sql stable security definer set search_path = '' as $$
+  select count(*)::integer from private.broadcast_recipients(p_clinic, p_audience, p_days) x
+   where private.auto_msg_free(x.patient_id, private.clinic_feature_on(p_clinic, 'followup_rules'))
+$$;
+create or replace function public.send_broadcast(p_clinic uuid, p_audience text, p_days integer, p_title text, p_body text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_title text := btrim(coalesce(p_title,'')); v_body text := btrim(coalesce(p_body,'')); v_n integer; v_id uuid; v_me uuid := private.current_profile_id();
+begin
+  if char_length(v_title) not between 1 and 80 then raise exception 'invalid title' using errcode = '22023'; end if;
+  if char_length(v_body) not between 1 and 500 then raise exception 'invalid body' using errcode = '22023'; end if;
+  -- C3428 E9: o disparo em massa também conta no limite; quem saiu ou já recebeu 2 na semana fica de fora
+  if private.clinic_feature_on(p_clinic, 'followup_rules')
+     and extract(hour from private.followup_now() at time zone 'America/Sao_Paulo') not between 8 and 19 then
+    raise exception 'OUT_OF_WINDOW' using errcode = '22023';
+  end if;
+  insert into public.notifications (patient_id, type, title, body)
+    select x.patient_id, 'professional', private.campaign_render(v_title, x.full_name), private.campaign_render(v_body, x.full_name)
+      from private.broadcast_recipients(p_clinic, p_audience, p_days) x where private.auto_msg_take(x.patient_id, 'disparo');
+  get diagnostics v_n = row_count;
+  insert into public.campaign_broadcasts (clinic_id, sender_profile_id, audience, inactive_days, title, body, recipients)
+    values (p_clinic, v_me, p_audience, case when p_audience like '%inactive' then coalesce(p_days,7) end, v_title, v_body, v_n)
+    returning id into v_id;
+  return jsonb_build_object('broadcast_id', v_id, 'recipients', v_n);
+end $$;
+
 -- agenda (20261224130000 + limite)
 create or replace function private.ag_dispatch(p_clinic uuid, p_appt uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$

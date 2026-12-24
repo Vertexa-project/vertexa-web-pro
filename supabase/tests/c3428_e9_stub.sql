@@ -39,6 +39,7 @@ create table public.workout_session_logs (patient_id uuid, performed_on date);
 create table public.adherence_snapshots (patient_id uuid, score int, calculated_at timestamptz default now());
 create table public.ag_settings (clinic_id uuid primary key, public_slug text, public_booking_enabled boolean default false);
 create table public.wa_connections (clinic_id uuid, status text);
+create table public.campaign_broadcasts (id uuid primary key default gen_random_uuid(), clinic_id uuid, sender_profile_id uuid, audience text, inactive_days integer, title text, body text, recipients integer);
 create table public.campaign_sends (id uuid primary key default gen_random_uuid(), campaign_id uuid, patient_id uuid, period_key text, unique (campaign_id, patient_id, period_key));
 create table public.reengagement_sends (id uuid primary key default gen_random_uuid(), patient_id uuid, anchor_day date, step int, unique (patient_id, anchor_day, step));
 create table public.stub_imported (patient_id uuid primary key);
@@ -61,3 +62,4 @@ create function private.ag_msg_vars(a public.appointments, n text) returns jsonb
 create function private.ag_msg_render(t text, v jsonb) returns text language sql immutable as $$ select t $$;
 create function private.ag_msg_deliver(a public.appointments, k text, s text, b text, p boolean, e boolean, u uuid, l text, r jsonb) returns jsonb language sql volatile as $$
   insert into public.notifications (patient_id, type, title, body) values (a.patient_id, 'reminder', k, b); select '{"app":{"status":"sent"}}'::jsonb $$;
+alter table public.activity_events add column if not exists created_at timestamptz default now();

@@ -54,7 +54,7 @@ export function BroadcastDialog({ clinicId, isAdmin, open, onOpenChange }: Props
     if (!r.ok) return setError(r.error);
     send.mutate({ clinicId, audience: r.value.audience, days: r.value.days, title: r.value.title, body: r.value.body }, {
       onSuccess: (res) => setDone(res.recipients),
-      onError: () => { setConfirming(false); setError("Não foi possível enviar. Nada foi enviado; tente de novo."); },
+      onError: (e) => { setConfirming(false); setError(String((e as { message?: string } | null)?.message).includes("OUT_OF_WINDOW") ? "O envio só acontece das 8h às 20h (horário de Brasília). Nada foi enviado." : "Não foi possível enviar. Nada foi enviado; tente de novo."); },
     });
   }
 
@@ -86,6 +86,7 @@ export function BroadcastDialog({ clinicId, isAdmin, open, onOpenChange }: Props
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {preview.isPending ? "Contando destinatários…" : count === null ? "" : recipientsText(count)}
             </p>
+            <p className="text-xs text-muted-foreground">Fica de fora quem pediu para parar e, com a régua ligada, quem já recebeu 2 mensagens nos últimos 7 dias.</p>
             <div className="space-y-2">
               <Label htmlFor="bc-title">Título</Label>
               <Input id="bc-title" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Aviso sobre a sua consulta" />

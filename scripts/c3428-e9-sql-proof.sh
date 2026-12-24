@@ -20,6 +20,7 @@ fn() { sed -n "/^create or replace function $1(/,/\$\$;[[:space:]]*\r\?\$/p" "$2
 { A="$M/20260903090000_wp_platform_02_clinic_lifecycle.sql"
   fn private.is_clinic_admin "$A"; fn private.is_clinic_staff "$A"; fn private.is_common_professional_of_patient "$A"
   fn private.secretary_clinical "$M/20261201180000_c2114_e6_secretaria_hoje.sql"
+  C="$M/20261025090000_wp_campaigns_a.sql"; fn private.campaign_render "$C"; fn private.patient_last_activity_day "$C"; fn private.broadcast_recipients "$C"
   F="$M/20261222180000_c3428_e3_prontuario_desfecho.sql"; fn private.clinic_feature_on "$F"; fn public.clinic_feature_set "$F"
 } > "$D/real.sql"; chmod 644 "$D/real.sql"
 NEW=(20261224200000_c3428_e9_acompanhamento.sql 20261224210000_c3428_e9_regua.sql 20261224220000_c3428_e9_resumo_diario.sql)
@@ -55,6 +56,7 @@ PY
 }
 R=${NEW[1]}
 mut "limite de 2 virou 3" "$R" "return private.auto_msg_count(p_patient) < 2;" "return private.auto_msg_count(p_patient) < 3;"
+mut "disparo em massa fora do limite" "$R" "where private.auto_msg_take(x.patient_id, 'disparo')" "where true"
 mut "janela aberta até 23h" "$R" "if v_hour < 8 or v_hour >= 20 then return false; end if;" "if v_hour < 8 or v_hour >= 23 then return false; end if;"
 mut "sem exigir consentimento" "$R" "join private.followup_consent(cl.clinic_id) c on c.patient_id = p.patient_id and c.granted" "left join private.followup_consent(cl.clinic_id) c on c.patient_id = p.patient_id"
 mut "passo vencido antes de ligar" "$R" "x.due_on >= greatest(on_.since, p_today - 6)" "x.due_on >= p_today - 60"

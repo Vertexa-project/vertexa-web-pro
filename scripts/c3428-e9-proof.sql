@@ -162,6 +162,18 @@ insert into communication_log (clinic_id, patient_id, channel, source, subject, 
   (:c, pid(23), 'app', 'manual', 'a', 'a', 'sent', :adm), (:c, pid(23), 'email', 'manual', 'a', 'a', 'sent', :adm), (:c, pid(23), 'app', 'manual', 'b', 'b', 'sent', :adm);
 select ok(private.auto_msg_count(pid(23)) = 2 and not private.auto_msg_ok(pid(23)), 'duas manuais (app e e-mail contam uma) fecham a semana');
 select ok(err(format('select followup_send_now(%L)', pid(23))) like '%WEEKLY_LIMIT%', 'Enviar agora também respeita o limite');
+-- disparo em massa: conta no limite, pula quem já tem 2, some com quem saiu e respeita o horário
+select newp(26, true), newp(27, true), newp(28, true);
+update profiles set status = 'inactive' where id in (select profile_id from patients where id not in (pid(26), pid(27), pid(28)));
+insert into patient_auto_messages (clinic_id, patient_id, source, sent_at) select :c, pid(27), 'x', private.followup_now() - interval '1 day' from generate_series(1, 2);
+select followup_consent_register(pid(28), false);
+select ok(preview_broadcast(:c, 'all') = 1, 'contagem do disparo já tira quem está no limite e quem saiu');
+select ok((send_broadcast(:c, 'all', null, 'Aviso', 'Olá, {nome}') ->> 'recipients')::int = 1 and private.auto_msg_count(pid(26)) = 1, 'disparo sai para quem tem vaga e conta');
+select ok((send_broadcast(:c, 'all', null, 'Aviso', 'Olá') ->> 'recipients')::int = 1 and (send_broadcast(:c, 'all', null, 'Aviso', 'Olá') ->> 'recipients')::int = 0, 'terceiro disparo na semana não sai');
+select clock('21:00');
+select ok(err(format('select send_broadcast(%L, %L, null, %L, %L)', :c, 'all', 'a', 'b')) like '%OUT_OF_WINDOW%', 'disparo fora das 8h às 20h é recusado');
+select clock('10:00');
+update profiles set status = 'active';
 -- duas conexões ao mesmo tempo
 select newp(24, true);
 select followup_consent_register(pid(24), true);
