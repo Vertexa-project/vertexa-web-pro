@@ -45,6 +45,16 @@ describe("acertos por regra no rascunho da IA", () => {
     expect(run("Tomo losartana.")).toBe("");
     expect(run("Não tenho alergia a nada.")).toBe("Nega alergias");
   });
+  it("orientação dita aparece na conduta e nos combinados, sem trocar o que a IA já separou", () => {
+    const A = "conduta.orientacoes", C = "combinados.combinados";
+    const said = { value: "Evitar café depois das 16h", sources: [6] }, none = { value: "", sources: [] };
+    const run = (a: typeof said | typeof none, c: typeof said | typeof none) => { const r = settle({ [A]: a, [C]: c }); return [r[A], r[C]]; };
+    expect(run(none, said)).toEqual([said, said]);
+    expect(run(said, none)).toEqual([said, said]);
+    expect(run(none, none)).toEqual([none, none]);
+    expect(run({ value: "Dormir mais", sources: [6] }, said)[0].value).toBe("Dormir mais");
+    expect(settle({ [C]: said })[A]).toBeUndefined();
+  });
   it("suspeita dita com dúvida não vira diagnóstico afirmado", () => {
     const said = [{ value: "pode ser apneia do sono", sources: [6] }];
     expect(settle({ [HYPOTHESIS]: { value: "apneia do sono", sources: [6] } }, said)[HYPOTHESIS].value).toBe("pode ser apneia do sono");

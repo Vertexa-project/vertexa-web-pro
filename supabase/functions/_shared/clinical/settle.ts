@@ -5,6 +5,8 @@ import type { AiFields } from "./record.ts";
 
 const TRIGGER_KEY = "historia.fatores_desencadeantes";
 const COMPLAINT_KEY = "objetivo.queixa_principal";
+const ADVICE_KEY = "conduta.orientacoes";
+const AGREED_KEY = "combinados.combinados";
 const DISEASES_KEY = "antecedentes_pessoais.doencas";
 const VISIT_KEY = "identificacao.primeira_ou_retorno";
 const IN_USE_KEYS = ["medicacoes.uso_atual", "medicacoes.uso_anterior", "suplementos.uso_atual", "suplementos.uso_anterior"];
@@ -70,5 +72,12 @@ export function settleAiFields(fields: AiFields, { segments, said, hasGap }: Set
 
   // 6. "Não informado" é campo vazio. "Não identificado" só existe quando houve trecho não entendido.
   for (const key of Object.keys(out)) if (saysNothing(out[key].value) || (!hasGap && isUnidentified(out[key].value))) out[key] = { value: "", sources: [] };
+
+  // 7. Orientação dita à pessoa vale nos dois lugares: sem isso a conduta (ou o texto dos combinados) saía vazia de vez em quando.
+  const advice = out[ADVICE_KEY];
+  const agreed = out[AGREED_KEY];
+  const usable = (f?: { value: string }) => Boolean(f?.value) && !isUnidentified(f!.value);
+  if (advice && !advice.value && usable(agreed)) out[ADVICE_KEY] = { ...agreed };
+  else if (agreed && !agreed.value && usable(advice)) out[AGREED_KEY] = { ...advice };
   return out;
 }
