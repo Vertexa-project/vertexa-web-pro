@@ -1,3 +1,4 @@
+import { verifyAgainstText } from "./validate.ts";
 import { describe, expect, it } from "vitest";
 import { freeTextToPlan, readDietText } from "./dietText.ts";
 
@@ -14,5 +15,13 @@ describe("texto livre → refeições (#3428 C07)", () => {
   });
   it("sem nome de refeição não inventa nada", () => {
     expect(readDietText("come arroz e feijão").fields).toEqual([]);
+  });
+
+  it("o horário que a IA devolve em outro formato é o mesmo do texto; horário inventado pede conferência", () => {
+    const f = (value: string) => [{ key: "m0.time", group: "m0", label: "Horário", value, unit: null, required: false, uncertain: false, reason: null, options: null, source: "x", page: 1, confidence: 0.95 }];
+    for (const [text, value] of [["Café às 7h: 2 ovos", "7:00"], ["Café às 7h: 2 ovos", "07:00"], ["Almoço 12h30: arroz", "12:30"], ["Ceia às 21 horas", "21:00"], ["Café 07:00", "7h"]])
+      expect(verifyAgainstText(f(value), [text])[0].uncertain, `${text} → ${value}`).toBe(false);
+    for (const [text, value] of [["Café às 7h: 2 ovos", "8:00"], ["Almoço: 1230 g", "19:15"], ["Lanche 17h", "7:00"]])
+      expect(verifyAgainstText(f(value), [text])[0].uncertain, `${text} → ${value}`).toBe(true);
   });
 });

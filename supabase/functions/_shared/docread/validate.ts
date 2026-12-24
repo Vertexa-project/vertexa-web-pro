@@ -202,12 +202,15 @@ export function verifyAgainstText(fields: ReadField[], pages: string[]): ReadFie
   const hay = stripAccents(pages.join("\n"));
   const compact = hay.replace(/[\s.,]/g, "");
   const dates = new Set(datesInText(hay));
+  // horário: compara a HORA ("7h", "7h00", "7:00" e "07:00" são o mesmo horário)
+  const times = new Set([...hay.matchAll(/(?<!\d)(\d{1,2}\s*(?:[:h]\s*[0-5]\d(?!\d)|horas?\b|hs?\b))/gi)].map((m) => parseTime(m[1])));
   return fields.map((f) => {
     if (f.value == null || f.value.trim() === "") return f;
     const v = f.value.trim();
     // data: compara o VALOR (o laudo pode escrever 2026.12.08 e a tela mostra 08/12/2026)
     const iso = f.key === "data" ? parseDateBR(v) : null;
     if (iso && dates.size > 0) return dates.has(iso) ? f : { ...f, uncertain: true, reason: "Esta data não aparece no texto do documento. Confira." };
+    if (f.key.endsWith(".time") && parseTime(v) && times.has(parseTime(v))) return f;
     const d = digits(v);
     if (d === "") return f; // texto (nome de item) — sem número para conferir
     const present = hay.includes(stripAccents(v)) || compact.includes(d) || (f.key.endsWith(".hr") && (v.match(/\d+/g) ?? []).every((n) => hay.includes(n)));
