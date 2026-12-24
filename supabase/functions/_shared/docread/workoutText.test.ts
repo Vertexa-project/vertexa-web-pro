@@ -103,3 +103,8 @@ it("texto claro não precisa da IA; dúvida, número sobrando ou nome desconheci
   expect(c("Treino A: leg press 3x12 cadência 4 0 1")).toBe(false);
   expect(c("Treino A: leg press 3x12, mobilidade de quadril 2x10")).toBe(false);
 });
+
+it("zona dita em minúscula pela IA sai com o mesmo nome da escala (D306)", () => {
+  const ia = normalizeTextModel({ days: [{ title: "Treino A", items: [{ kind: "cardio", said: "esteira", minutes: 20, intensity: "zona 3" }] }] }, "esteira 20 min zona 3", LIB)!;
+  expect(ia[0].items[0].intensity).toBe("Zona 3");
+});
