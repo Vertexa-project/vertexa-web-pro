@@ -84,6 +84,10 @@ describe("relatórios da agenda — domínio", () => {
     const by = Object.fromEntries(indicators(empty).map((i) => [i.key, i.value]));
     for (const k of ["taxa", "mediana", "frequencia", "receita", "gratis", "previsto", "faltas", "mensagens", "recuperados"]) expect(by[k]).toBe("sem registro");
     expect(JSON.stringify(indicators(empty))).not.toMatch(/(^|[^\d])0%/);
+    const um = { ...empty, indicators: { ...empty.indicators, primeiras: 1, retornos: 1, pacientes: 1, voltaram: 1, return_rate: 100 }, totals: { ...empty.totals, a_vir: 1 } };
+    const hint = Object.fromEntries(indicators(um).map((i) => [i.key, i.hint]));
+    expect(hint.consultas).toBe("1 primeira · 1 retorno · 1 ainda vai acontecer");
+    expect(hint.taxa).toBe("1 de 1 paciente com 2 ou mais consultas");
   });
   it("sem desfecho e agrupamento por mês quando há muitos dias", () => {
     expect(statusText({ situation: "agendada", upcoming: false })).toBe("Sem desfecho");

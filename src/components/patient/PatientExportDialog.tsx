@@ -130,14 +130,16 @@ export function PatientExportDialog({ open, onOpenChange, clinicId, patientCount
                 />
               </Field>
               <p className="text-sm text-warning-foreground dark:text-warning">O arquivo contém dados pessoais. Guarde em local seguro.</p>
-              {error ? (
-                <p role="alert" className="text-sm font-medium text-destructive">
-                  {error}
-                </p>
-              ) : null}
             </>
           )}
         </DialogBody>
+
+        {/* fora da parte que rola: o motivo fica à vista, acima dos botões */}
+        {error && !done ? (
+          <p role="alert" className="shrink-0 border-t px-6 py-3 text-sm font-medium text-destructive">
+            {error}
+          </p>
+        ) : null}
 
         <DialogFooter>
           {done ? (

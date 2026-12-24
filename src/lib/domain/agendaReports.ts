@@ -105,6 +105,7 @@ export const frequencyRows = (i: ReportIndicators): Array<{ name: string; total:
 export type IndicatorKey = "consultas" | "taxa" | "mediana" | "frequencia" | "receita" | "gratis" | "previsto" | "realizadas" | "sem_desfecho" | "faltas" | "canceladas" | "mensagens" | "recuperados";
 export interface Indicator { key: IndicatorKey; label: string; value: string; hint?: string }
 const int = (n: number) => n.toLocaleString("pt-BR");
+const many = (n: number, one: string, more: string) => `${int(n)} ${n === 1 ? one : more}`;
 const share = (part: number, whole: number) => rateText(Math.round((part * 1000) / whole) / 10);
 
 /** Os mesmos números e textos na tela, no PDF e na planilha. Sem dado = "sem registro", nunca zero por cento. */
@@ -112,8 +113,8 @@ export function indicators(s: ReportSummary): Indicator[] {
   const t = s.totals; const i = s.indicators; const m = s.messages; const v = s.can_values;
   const canceled = canceledCount(t);
   const out: Array<Indicator | null> = [
-    { key: "consultas", label: "Consultas", value: int(i.consultas), hint: `${int(i.primeiras)} primeiras · ${int(i.retornos)} retornos${t.a_vir > 0 ? ` · ${int(t.a_vir)} ainda vão acontecer` : ""}` },
-    { key: "taxa", label: "Taxa de retorno", value: i.return_rate === null ? NO_DATA : rateText(i.return_rate), hint: i.pacientes > 0 ? `${int(i.voltaram)} de ${int(i.pacientes)} pacientes com 2 ou mais consultas` : "pacientes com 2 ou mais consultas ÷ pacientes atendidos" },
+    { key: "consultas", label: "Consultas", value: int(i.consultas), hint: `${many(i.primeiras, "primeira", "primeiras")} · ${many(i.retornos, "retorno", "retornos")}${t.a_vir > 0 ? ` · ${many(t.a_vir, "ainda vai", "ainda vão")} acontecer` : ""}` },
+    { key: "taxa", label: "Taxa de retorno", value: i.return_rate === null ? NO_DATA : rateText(i.return_rate), hint: i.pacientes > 0 ? `${int(i.voltaram)} de ${many(i.pacientes, "paciente", "pacientes")} com 2 ou mais consultas` : "pacientes com 2 ou mais consultas ÷ pacientes atendidos" },
     { key: "mediana", label: "Tempo até voltar (mediana)", value: i.median_days === null ? NO_DATA : `${i.median_days.toLocaleString("pt-BR")} ${i.median_days === 1 ? "dia" : "dias"}`, hint: "entre duas consultas do mesmo paciente" },
     { key: "frequencia", label: "Frequência por paciente", value: i.pacientes > 0 ? `${int(i.freq_1)} / ${int(i.freq_2)} / ${int(i.freq_3)}` : NO_DATA, hint: "uma vez / duas / três ou mais" },
     v ? { key: "receita", label: "Receita estimada", value: i.revenue_cents === null ? NO_DATA : moneyOrDash(i.revenue_cents), hint: i.revenue_no_value ? `${int(i.revenue_no_value)} consulta(s) sem valor ficaram fora` : "soma do valor das consultas" } : null,
