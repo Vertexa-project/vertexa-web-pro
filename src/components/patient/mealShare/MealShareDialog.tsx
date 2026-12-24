@@ -8,7 +8,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { usePdocProfile } from "@/hooks/usePatientDocs";
 import { useDeleteGuidanceModel, useFoodCatalog, useGuidanceModels, useMarkMealShareExported, useMealOptionItems, useSaveGuidanceModel, useSaveMealShareDraft, useMealShareDraft } from "@/hooks/useMealShare";
-import { baseMeals, sourceKey, withBase } from "@/lib/domain/mealShare/draftBase";
+import { baseMeals, sourceKey, withBase, withOrigins } from "@/lib/domain/mealShare/draftBase";
 import { runChecks } from "@/lib/domain/mealShare/checks";
 import { preparePlan } from "@/lib/domain/mealShare/validatePlan";
 import { addMeal, moveMeal, removeMeal, updateFooter, updatePlanFields } from "@/lib/domain/mealShare/editPlan";
@@ -146,10 +146,11 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     // rascunho de outra versão do plano não abre sozinho: sairia com comida que o plano já não tem (achados D301 e D304)
     const old = d != null && isSharePlan(d.data) && d.data.base?.chave !== currentKey();
     if (d && isSharePlan(d.data) && !old) {
-      setPlan(d.data);
-      setSavedJson(JSON.stringify(d.data));
+      const saved = withOrigins(d.data, index);
+      setPlan(saved);
+      setSavedJson(JSON.stringify(saved));
     } else {
-      if (d && old) setOldDraft(d.data);
+      if (d && old) setOldDraft(withOrigins(d.data, index));
       const r = fromActive();
       setPlan(r.plan);
       setInitial(r.stats);

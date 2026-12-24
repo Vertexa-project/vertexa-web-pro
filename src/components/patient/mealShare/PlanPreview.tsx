@@ -193,7 +193,7 @@ function CoverPage({ v, color }: { v: ViewPlan; color: string }) {
         {v.kcalDia ? (
           <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
             <span style={{ ...mono, fontSize: 9, letterSpacing: ".1em", marginTop: 12 }}>KCAL</span>
-            <b style={{ fontSize: 56, fontWeight: 300, letterSpacing: "-.05em", lineHeight: 1 }} data-testid="preview-kcal">
+            <b style={{ fontSize: 56, fontWeight: 300, letterSpacing: "-.05em", lineHeight: 1, whiteSpace: "nowrap" }} data-testid="preview-kcal">
               {v.kcalDia}
             </b>
             <em style={{ fontStyle: "normal", fontSize: 11, marginTop: 14 }}>/ dia com {v.todasA ? "as opções A" : "a 1ª opção de cada refeição"}{v.kcalNota ? ` · ${v.kcalNota}` : ""}</em>
