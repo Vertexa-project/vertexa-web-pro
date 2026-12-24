@@ -71,6 +71,8 @@ export function agendaErrorText(err: unknown): string {
   if (msg.includes("TOO_EARLY")) return "A falta só pode ser marcada depois do horário da consulta.";
   if (msg.includes("TELE_CANCELED")) return "Consulta cancelada não tem sala de teleconsulta.";
   if (msg.includes("INVALID_VARIABLE")) return "O texto usa uma variável que não existe. Use só as da lista.";
+  if (msg.includes("REVIEW_URL")) return "Confira o endereço de avaliação da clínica (começa com https://).";
+  if (msg.includes("PIX_KEY")) return "Confira a chave Pix da clínica.";
   if (msg.includes("INVALID_LEAD")) return "A antecedência vai de 1 a 168 horas.";
   if (msg.includes("TEXT_TOO_LONG")) return "O texto está grande demais.";
   if (msg.includes("INVALID_MESSAGES") || msg.includes("INVALID_TEMPLATE")) return "Confira o título e o texto.";

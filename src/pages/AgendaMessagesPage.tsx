@@ -17,7 +17,7 @@ import { useAgendaAccess, useAgendaRequests } from "@/hooks/useAgendaOnline";
 import { useMessageConfig, useQuickMessages, useQuickMutations, useSaveMessageConfig } from "@/hooks/useAgendaMessages";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { agendaErrorText, agendaTabsFor } from "@/lib/domain/agendaOnline";
-import { MSG_KINDS, MSG_VARIABLES, previewMessage, unknownVariables, validateMessageItems, type MsgItem, type MsgKind, type QuickTemplate } from "@/lib/domain/agendaMessages";
+import { MSG_KINDS, MSG_VARIABLES, previewMessage, unknownVariables, validateMessageItems, validateMsgSettings, type MsgItem, type MsgKind, type QuickTemplate } from "@/lib/domain/agendaMessages";
 
 function VariableList() {
   return (
@@ -133,9 +133,11 @@ export function AgendaMessagesPage() {
   const config = useMessageConfig(allowed ? clinicId : null);
   const save = useSaveMessageConfig(clinicId ?? "");
   const [items, setItems] = useState<MsgItem[]>([]);
+  const [clinic, setClinic] = useState({ review_url: "", pix_key: "", pix_holder: "" });
+  const [clinicErrors, setClinicErrors] = useState<{ review_url?: string; pix_key?: string }>({});
   const [errors, setErrors] = useState<Partial<Record<MsgKind, string>>>({});
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  useEffect(() => { if (config.data) setItems(config.data.items); }, [config.data]);
+  useEffect(() => { if (!config.data) return; setItems(config.data.items); const s = config.data.settings; setClinic({ review_url: s?.review_url ?? "", pix_key: s?.pix_key ?? "", pix_holder: s?.pix_holder ?? "" }); }, [config.data]);
   const canEdit = Boolean(config.data?.can_edit);
 
   const head = <PageHeader title="Agenda" description="Mensagens que o paciente recebe sozinho sobre a consulta, por aviso no app e e-mail." />;
@@ -143,12 +145,16 @@ export function AgendaMessagesPage() {
   if (!allowed) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Apenas o administrador, o gestor ou a Recepção veem as mensagens automáticas.</CardContent></Card></div>;
 
   const patch = (kind: MsgKind, p: Partial<MsgItem>) => { setMsg(null); setItems((cur) => cur.map((i) => (i.kind === kind ? { ...i, ...p } : i))); };
+  const patchClinic = (p: Partial<typeof clinic>) => { setMsg(null); setClinicErrors({}); setClinic((c) => ({ ...c, ...p })); };
   function submit() {
     setMsg(null);
     const errs = validateMessageItems(items);
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
-    save.mutate(items.map((i) => ({ kind: i.kind, enabled: i.enabled, lead_hours: i.lead_editable ? i.lead_hours : null, subject: i.subject, body: i.body, send_app: i.send_app, send_email: i.send_email })), {
+    const cErrs = validateMsgSettings(clinic, items);
+    setClinicErrors(cErrs);
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return setMsg({ kind: "error", text: "Nada foi salvo. Confira os campos marcados." });
+    const orNull = (v: string) => v.trim() || null;
+    save.mutate({ settings: { review_url: orNull(clinic.review_url), pix_key: orNull(clinic.pix_key), pix_holder: orNull(clinic.pix_holder) }, items: items.map((i) => ({ kind: i.kind, enabled: i.enabled, lead_hours: i.lead_editable ? i.lead_hours : null, subject: i.subject, body: i.body, send_app: i.send_app, send_email: i.send_email })) }, {
       onSuccess: () => setMsg({ kind: "ok", text: "Mensagens salvas." }),
       onError: (e) => setMsg({ kind: "error", text: agendaErrorText(e) }),
     });
@@ -171,6 +177,20 @@ export function AgendaMessagesPage() {
             </CardHeader>
             <CardContent className="space-y-1"><VariableList /></CardContent>
           </Card>
+          <section aria-label="Dados da clínica nas mensagens" className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
+            <h3 className="text-sm font-semibold text-foreground">Dados da clínica nas mensagens</h3>
+            <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+              <Field label="Endereço para avaliar a clínica" htmlFor="msg-review" hint="O link do Google ou da página da clínica." error={clinicErrors.review_url}>
+                <Input id="msg-review" type="url" inputMode="url" maxLength={500} placeholder="https://" value={clinic.review_url} disabled={!canEdit} onChange={(e) => patchClinic({ review_url: e.target.value })} />
+              </Field>
+              <Field label="Chave Pix da clínica" htmlFor="msg-pix" hint="O pagamento cai direto na conta da clínica." error={clinicErrors.pix_key}>
+                <Input id="msg-pix" maxLength={140} value={clinic.pix_key} disabled={!canEdit} onChange={(e) => patchClinic({ pix_key: e.target.value })} />
+              </Field>
+              <Field label="Nome que aparece no Pix" htmlFor="msg-pix-holder" hint="Para o paciente conferir antes de pagar.">
+                <Input id="msg-pix-holder" maxLength={120} value={clinic.pix_holder} disabled={!canEdit} onChange={(e) => patchClinic({ pix_holder: e.target.value })} />
+              </Field>
+            </div>
+          </section>
           <div className="grid min-w-0 gap-4 lg:grid-cols-2">
             {MSG_KINDS.map((meta) => {
               const item = items.find((i) => i.kind === meta.kind);

@@ -16,10 +16,10 @@ vi.mock("@/hooks/useAgendaMessages", () => ({
 }));
 import { AgendaMessagesPage } from "./AgendaMessagesPage";
 
-const it_ = (kind: string, o: Record<string, unknown> = {}) => ({ kind, enabled: false, lead_hours: kind === "lembrete" ? 24 : kind === "pedido_confirmacao" ? 48 : null, subject: `Título ${kind}`, body: `Texto ${kind} {paciente}`, send_app: true, send_email: true, custom: false,
-  default_subject: `Título ${kind}`, default_body: `Texto ${kind} {paciente}`, lead_editable: kind === "lembrete" || kind === "pedido_confirmacao", ...o });
+const it_ = (kind: string, o: Record<string, unknown> = {}) => ({ kind, enabled: false, lead_hours: kind === "lembrete" ? 24 : kind === "pedido_confirmacao" || kind === "cobranca" ? 48 : null, subject: `Título ${kind}`, body: `Texto ${kind} {paciente}`, send_app: true, send_email: true, custom: false,
+  default_subject: `Título ${kind}`, default_body: `Texto ${kind} {paciente}`, lead_editable: kind === "lembrete" || kind === "pedido_confirmacao" || kind === "cobranca", ...o });
 const cfg = (can_edit: boolean, email_enabled = false) => ({ can_edit, email_enabled, variables: ["paciente", "data", "hora", "local", "profissional", "link_teleconsulta", "clinica"],
-  items: ["confirmacao", "pedido_confirmacao", "lembrete", "remarcacao", "cancelamento"].map((k) => it_(k)) });
+  items: ["confirmacao", "pedido_confirmacao", "lembrete", "remarcacao", "cancelamento", "cobranca", "avaliacao"].map((k) => it_(k)) });
 const page = () => render(<MemoryRouter initialEntries={["/agenda/mensagens"]}><AgendaMessagesPage /></MemoryRouter>);
 beforeEach(() => {
   h.access = { can_manage: true, can_config_own: true }; h.config = cfg(true); h.save.mockClear(); h.saveQuick.mockClear(); h.failSave = false;
@@ -27,9 +27,9 @@ beforeEach(() => {
 });
 
 describe("Agenda › Mensagens automáticas", () => {
-  it("mostra os cinco tipos, todos desligados de partida, com a antecedência padrão", () => {
+  it("mostra os sete tipos, todos desligados de partida, com a antecedência padrão", () => {
     page();
-    for (const n of ["Confirmação ao marcar", "Pedido de confirmação de presença", "Lembrete antes da consulta", "Aviso de remarcação", "Aviso de cancelamento"]) expect(screen.getByRole("region", { name: n })).toBeInTheDocument();
+    for (const n of ["Confirmação ao marcar", "Pedido de confirmação de presença", "Lembrete antes da consulta", "Aviso de remarcação", "Aviso de cancelamento", "Cobrança por Pix", "Pedido de avaliação"]) expect(screen.getByRole("region", { name: n })).toBeInTheDocument();
     for (const sw of screen.getAllByRole("checkbox", { name: /Enviar esta mensagem/ })) expect(sw).not.toBeChecked();
     expect(within(screen.getByRole("region", { name: "Lembrete antes da consulta" })).getByLabelText("Enviar quantas horas antes")).toHaveValue(24);
     expect(within(screen.getByRole("region", { name: "Pedido de confirmação de presença" })).getByLabelText("Enviar quantas horas antes")).toHaveValue(48);
@@ -64,8 +64,8 @@ describe("Agenda › Mensagens automáticas", () => {
     fireEvent.click(within(card).getByRole("checkbox", { name: "E-mail" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar mensagens" }));
     expect(h.save).toHaveBeenCalledTimes(1);
-    const sent = (h.save.mock.calls[0][0] as Array<Record<string, unknown>>);
-    expect(sent).toHaveLength(5);
+    const sent = (h.save.mock.calls[0][0] as { items: Array<Record<string, unknown>> }).items;
+    expect(sent).toHaveLength(7);
     expect(sent.find((i) => i.kind === "lembrete")).toMatchObject({ enabled: true, lead_hours: 12, body: "Oi {paciente}, amanhã {hora}", send_app: true, send_email: false });
     expect(sent.filter((i) => i.enabled)).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("Mensagens salvas");
@@ -73,16 +73,29 @@ describe("Agenda › Mensagens automáticas", () => {
   it("variável que não existe e antecedência fora de 1 a 168 h travam o salvar e dizem onde", () => {
     page();
     const card = screen.getByRole("region", { name: "Aviso de remarcação" });
-    fireEvent.change(within(card).getByLabelText("Texto da mensagem: Aviso de remarcação"), { target: { value: "Oi {nome}" } });
+    fireEvent.change(within(card).getByLabelText("Texto da mensagem: Aviso de remarcação"), { target: { value: "Oi {apelido}" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar mensagens" }));
     expect(h.save).not.toHaveBeenCalled();
-    expect(within(card).getByRole("alert")).toHaveTextContent("{nome}");
+    expect(within(card).getByRole("alert")).toHaveTextContent("{apelido}");
     fireEvent.change(within(card).getByLabelText("Texto da mensagem: Aviso de remarcação"), { target: { value: "Oi {paciente}" } });
     const lem = screen.getByRole("region", { name: "Lembrete antes da consulta" });
     fireEvent.change(within(lem).getByLabelText("Enviar quantas horas antes"), { target: { value: "200" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar mensagens" }));
     expect(h.save).not.toHaveBeenCalled();
     expect(within(lem).getByRole("alert")).toHaveTextContent("1 a 168");
+  });
+  it("cobrança e avaliação só ligam com a chave Pix e o endereço de avaliação (C18)", () => {
+    page();
+    const on = (n: string) => fireEvent.click(within(screen.getByRole("region", { name: n })).getByRole("checkbox", { name: /Enviar esta mensagem/ }));
+    on("Cobrança por Pix"); on("Pedido de avaliação");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar mensagens" }));
+    expect(h.save).not.toHaveBeenCalled();
+    expect(screen.getByText(/Informe a chave Pix/)).toBeInTheDocument();
+    expect(screen.getByText(/Informe o endereço de avaliação/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Chave Pix da clínica"), { target: { value: " pix@clinica.test " } });
+    fireEvent.change(screen.getByLabelText("Endereço para avaliar a clínica"), { target: { value: "https://g.page/r/x/review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar mensagens" }));
+    expect((h.save.mock.calls[0][0] as { settings: unknown }).settings).toEqual({ review_url: "https://g.page/r/x/review", pix_key: "pix@clinica.test", pix_holder: null });
   });
   it("erro do servidor aparece em português", () => {
     h.failSave = true;

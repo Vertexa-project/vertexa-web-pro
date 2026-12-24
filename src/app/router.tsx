@@ -22,6 +22,7 @@ import { ProtectedRoute } from "./ProtectedRoute";
 // Code-splitting por rota: cada página vira um chunk próprio (recharts/editores fora do bundle inicial).
 const PrivacyPage = lazy(() => import("@/pages/legal/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
 const DataDeletionPage = lazy(() => import("@/pages/legal/DataDeletionPage").then((m) => ({ default: m.DataDeletionPage })));
+const PublicAppointmentPage = lazy(() => import("@/pages/PublicAppointmentPage").then((m) => ({ default: m.PublicAppointmentPage })));
 const PublicBookingPage = lazy(() => import("@/pages/PublicBookingPage").then((m) => ({ default: m.PublicBookingPage })));
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const AuthCallback = lazy(() => import("@/app/AuthCallback").then((m) => ({ default: m.AuthCallback })));
@@ -242,6 +243,15 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<LoadingState />}>
               <DataDeletionPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Consulta do paciente pelo link da mensagem (Quadro #3428, C18): SEM login; só as RPCs pc_* do anônimo.
+          path: "/consulta/:token",
+          element: (
+            <Suspense fallback={<LoadingState />}>
+              <PublicAppointmentPage />
             </Suspense>
           ),
         },

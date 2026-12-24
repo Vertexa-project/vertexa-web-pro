@@ -1,17 +1,19 @@
 // Mensagens automáticas da consulta e mensagens rápidas (Quadro #2570 · E5). Regras puras do navegador; quem decide o que sai é o banco.
-export type MsgKind = "confirmacao" | "pedido_confirmacao" | "lembrete" | "remarcacao" | "cancelamento";
+export type MsgKind = "confirmacao" | "pedido_confirmacao" | "lembrete" | "remarcacao" | "cancelamento" | "cobranca" | "avaliacao";
 export type HistoryKind = MsgKind | "rapida";
 
 export interface MsgKindMeta { kind: MsgKind; label: string; help: string; hasLead: boolean; leadLabel?: string }
-/** Ordem da tela. Só o pedido de confirmação e o lembrete têm antecedência (horas antes da consulta). */
+/** Ordem da tela. Só o pedido de confirmação, o lembrete e a cobrança têm antecedência (horas antes da consulta). */
 export const MSG_KINDS: MsgKindMeta[] = [
   { kind: "confirmacao", label: "Confirmação ao marcar", help: "Sai na hora em que a consulta é marcada.", hasLead: false },
-  { kind: "pedido_confirmacao", label: "Pedido de confirmação de presença", help: "O paciente confirma pelo app, em Minhas consultas. Não sai se ele já confirmou.", hasLead: true, leadLabel: "Enviar quantas horas antes" },
-  { kind: "lembrete", label: "Lembrete antes da consulta", help: "Sai antes da consulta. Se a consulta for remarcada, o aviso é reagendado.", hasLead: true, leadLabel: "Enviar quantas horas antes" },
+  { kind: "pedido_confirmacao", label: "Pedido de confirmação de presença", help: "O paciente confirma ou remarca pelo {link}, sem senha, ou pelo app. Não sai se ele já confirmou.", hasLead: true, leadLabel: "Enviar quantas horas antes" },
+  { kind: "lembrete", label: "Lembrete antes da consulta", help: "Sai antes da consulta, com o {link} para confirmar ou remarcar. Se a consulta for remarcada, o aviso é reagendado.", hasLead: true, leadLabel: "Enviar quantas horas antes" },
   { kind: "remarcacao", label: "Aviso de remarcação", help: "Sai quando o horário da consulta muda.", hasLead: false },
   { kind: "cancelamento", label: "Aviso de cancelamento", help: "Sai quando a consulta é cancelada (pela clínica ou pelo paciente).", hasLead: false },
+  { kind: "cobranca", label: "Cobrança por Pix", help: "Só para consulta com valor e pagamento pendente. O {link} mostra o valor e a sua chave Pix até a consulta. O sistema não confere o Pix: marque como pago na agenda.", hasLead: true, leadLabel: "Enviar quantas horas antes" },
+  { kind: "avaliacao", label: "Pedido de avaliação", help: "Sai 2 horas depois da consulta marcada como realizada. O {link} leva para o endereço de avaliação da clínica.", hasLead: false },
 ];
-export const MSG_VARIABLES = ["paciente", "data", "hora", "local", "profissional", "link_teleconsulta", "clinica"] as const;
+export const MSG_VARIABLES = ["nome", "paciente", "data", "hora", "local", "profissional", "link", "link_teleconsulta", "valor", "clinica"] as const;
 export const MSG_BODY_MAX = 1000;
 export const MSG_LEAD_MAX = 168;
 
@@ -19,7 +21,9 @@ export interface MsgItem {
   kind: MsgKind; enabled: boolean; lead_hours: number | null; subject: string; body: string; send_app: boolean; send_email: boolean; custom: boolean;
   default_subject: string; default_body: string; lead_editable: boolean;
 }
-export interface MsgConfig { can_edit: boolean; items: MsgItem[]; variables: string[]; email_enabled: boolean }
+/** Dados da clínica que as mensagens usam. */
+export interface MsgSettings { review_url: string | null; pix_key: string | null; pix_holder: string | null }
+export interface MsgConfig { settings?: MsgSettings; can_edit: boolean; items: MsgItem[]; variables: string[]; email_enabled: boolean }
 export interface MsgItemInput { kind: MsgKind; enabled: boolean; lead_hours: number | null; subject: string; body: string; send_app: boolean; send_email: boolean }
 
 export type HistoryStatus = "sent" | "simulated" | "pending" | "failed" | "scheduled" | "not_sent";
@@ -36,10 +40,22 @@ export function unknownVariables(text: string): string[] {
   return out;
 }
 
-const SAMPLE: Record<string, string> = { paciente: "Mariana", data: "15/12/2026", hora: "14:30", local: "Clínica principal — Rua Exemplo, 100", profissional: "Dra. Juliana", link_teleconsulta: "https://meet.jit.si/vertexa-…", clinica: "Sua clínica" };
+const SAMPLE: Record<string, string> = { nome: "Mariana", link: "https://app.vertexa.app.br/consulta/…", valor: "R$ 350,00", paciente: "Mariana", data: "15/12/2026", hora: "14:30", local: "Clínica principal — Rua Exemplo, 100", profissional: "Dra. Juliana", link_teleconsulta: "https://meet.jit.si/vertexa-…", clinica: "Sua clínica" };
 /** Prévia do texto com dados de exemplo (o servidor monta o texto real). */
 export function previewMessage(text: string): string {
   return text.replace(/\{([^{}]*)\}/g, (_m, k: string) => SAMPLE[k] ?? "").replace(/[ \t]+/g, " ").trim();
+}
+
+/** O que falta nos dados da clínica para ligar a cobrança e a avaliação. */
+export function validateMsgSettings(s: { review_url: string; pix_key: string }, items: Array<Pick<MsgItem, "kind" | "enabled">>): { review_url?: string; pix_key?: string } {
+  const on = (k: MsgKind) => items.some((i) => i.kind === k && i.enabled);
+  const errs: { review_url?: string; pix_key?: string } = {};
+  const url = s.review_url.trim(), key = s.pix_key.trim();
+  if (url && !/^https:\/\/\S+$/.test(url)) errs.review_url = "Cole o endereço completo, começando com https://";
+  else if (!url && on("avaliacao")) errs.review_url = "Informe o endereço de avaliação para ligar o pedido de avaliação.";
+  if (key && key.length < 5) errs.pix_key = "Confira a chave Pix.";
+  else if (!key && on("cobranca")) errs.pix_key = "Informe a chave Pix para ligar a cobrança.";
+  return errs;
 }
 
 /** Erros por tipo, antes de salvar (o servidor confere de novo). */

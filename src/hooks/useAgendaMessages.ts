@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getMessageConfig, getMessageHistory, listQuickMessages, saveMessageConfig, saveQuickMessage, sendQuickMessage } from "@/lib/api/agendaMessages";
-import type { MsgItemInput } from "@/lib/domain/agendaMessages";
+import { getMessageConfig, getMessageHistory, listQuickMessages, saveMessageConfig, saveMessageSettings, saveQuickMessage, sendQuickMessage } from "@/lib/api/agendaMessages";
+import type { MsgItemInput, MsgSettings } from "@/lib/domain/agendaMessages";
 
 const on = (id: string | null | undefined) => ({ enabled: Boolean(id) });
 
@@ -11,7 +11,8 @@ export const useMessageConfig = (clinicId: string | null | undefined) =>
 export function useSaveMessageConfig(clinicId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (items: MsgItemInput[]) => saveMessageConfig(clinicId, items),
+    // os dados da clínica vão antes: o servidor só liga a cobrança e a avaliação com eles gravados
+    mutationFn: async (v: { items: MsgItemInput[]; settings: MsgSettings }) => { await saveMessageSettings(clinicId, v.settings); await saveMessageConfig(clinicId, v.items); },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["agendaMessages", clinicId] }); void qc.invalidateQueries({ queryKey: ["agendaOnline", clinicId, "settings"] }); },
   });
 }

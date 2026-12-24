@@ -10,15 +10,15 @@ const item = (o: Partial<MsgItem> = {}): MsgItem => ({ kind: "lembrete", enabled
   default_subject: "Lembrete de consulta", default_body: "Olá, {paciente}!", lead_editable: true, ...o });
 
 describe("Mensagens automáticas · regras do navegador", () => {
-  it("os cinco tipos e as variáveis do pedido, na ordem da tela", () => {
-    expect(MSG_KINDS.map((k) => k.kind)).toEqual(["confirmacao", "pedido_confirmacao", "lembrete", "remarcacao", "cancelamento"]);
+  it("os sete tipos e as variáveis do pedido, na ordem da tela", () => {
+    expect(MSG_KINDS.map((k) => k.kind)).toEqual(["confirmacao", "pedido_confirmacao", "lembrete", "remarcacao", "cancelamento", "cobranca", "avaliacao"]);
     expect(MSG_VARIABLES).toEqual(expect.arrayContaining(["paciente", "data", "hora", "local", "profissional", "link_teleconsulta"]));
   });
-  it("só lembrete e pedido de confirmação têm antecedência", () => {
-    expect(MSG_KINDS.filter((k) => k.hasLead).map((k) => k.kind)).toEqual(["pedido_confirmacao", "lembrete"]);
+  it("só lembrete, pedido de confirmação e cobrança têm antecedência", () => {
+    expect(MSG_KINDS.filter((k) => k.hasLead).map((k) => k.kind)).toEqual(["pedido_confirmacao", "lembrete", "cobranca"]);
   });
   it("acha variáveis que não existem", () => {
-    expect(unknownVariables("Oi {paciente}, {nome} em {data} {  hora }")).toEqual(["nome", "  hora "]);
+    expect(unknownVariables("Oi {paciente}, {apelido} em {data} {  hora }")).toEqual(["apelido", "  hora "]);
     expect(unknownVariables("sem variável")).toEqual([]);
   });
   it("a prévia troca as variáveis por exemplos e some com o link vazio", () => {
@@ -28,7 +28,7 @@ describe("Mensagens automáticas · regras do navegador", () => {
   });
   it("valida antes de salvar: variável desconhecida, antecedência 1 a 168 h e tamanho", () => {
     expect(validateMessageItems([item()])).toEqual({});
-    expect(validateMessageItems([item({ body: "Oi {nome}" })])).toEqual({ lembrete: expect.stringContaining("{nome}") });
+    expect(validateMessageItems([item({ body: "Oi {apelido}" })])).toEqual({ lembrete: expect.stringContaining("{apelido}") });
     expect(validateMessageItems([item({ lead_hours: 0 })])).toEqual({ lembrete: expect.stringContaining("1 a 168") });
     expect(validateMessageItems([item({ lead_hours: 169 })])).toEqual({ lembrete: expect.stringContaining("1 a 168") });
     expect(validateMessageItems([item({ body: "a".repeat(1001) })])).toEqual({ lembrete: expect.stringContaining("1000") });
