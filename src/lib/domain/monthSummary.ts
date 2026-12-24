@@ -13,6 +13,7 @@ export interface MonthSummary {
 }
 
 export const NOT_PRORATED = "Custo por profissional é o material dos atendimentos e o repasse. Despesas gerais da clínica (aluguel, salários, contas) não entram nem são divididas entre os profissionais.";
+export const DONE_HINT = "Realizadas: só as consultas marcadas como realizadas. Em Agenda › Relatórios, o cartão Consultas conta também as que já passaram e ficaram sem desfecho, por isso pode ser maior.";
 export const OCCUPANCY_HINT = "Ocupação: horas com consulta marcada dentro dos horários de atendimento cadastrados hoje, já sem os bloqueios.";
 
 /** Ocupação em %, ou nulo quando o profissional não tem horário de atendimento cadastrado. */

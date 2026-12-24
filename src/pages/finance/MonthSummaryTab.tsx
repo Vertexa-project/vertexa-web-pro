@@ -19,7 +19,7 @@ import { canSeeMonthSummary, canSeePayoutRules } from "@/lib/domain/finAccess";
 import { formatBRL } from "@/lib/domain/finance";
 import { periodLabel } from "@/lib/domain/finClosing";
 import { todayIsoBR } from "@/lib/domain/stockMoves";
-import { clinicCosts, clinicOccupancy, NOT_PRORATED, occupancy, OCCUPANCY_HINT, occupancyVariation, proResult, variation, visibleProfessionals, type MonthSummary, type ProMonth } from "@/lib/domain/monthSummary";
+import { clinicCosts, clinicOccupancy, NOT_PRORATED, occupancy, DONE_HINT, OCCUPANCY_HINT, occupancyVariation, proResult, variation, visibleProfessionals, type MonthSummary, type ProMonth } from "@/lib/domain/monthSummary";
 import { NoAccess } from "@/pages/finance/NoAccess";
 
 function Value({ value, note }: { value: ReactNode; note: string }) {
@@ -105,7 +105,7 @@ export function MonthSummaryTab() {
               label="Por profissional" rows={rows} rowKey={(r) => r.id}
               columns={[
                 { header: "Profissional", role: "title", cell: (r) => r.name },
-                { header: "Consultas", cell: (r) => <Value value={r.current.consultas ?? 0} note={variation(r.current.consultas ?? 0, r.previous.consultas ?? 0)} /> },
+                { header: "Realizadas", cell: (r) => <Value value={r.current.consultas ?? 0} note={variation(r.current.consultas ?? 0, r.previous.consultas ?? 0)} /> },
                 { header: "Ocupação", cell: (r) => <Value value={pctText(occupancy(r.current))} note={occupancyVariation(occupancy(r.current), occupancy(r.previous))} /> },
                 { header: "Receita gerada", cell: (r) => money(r.current.revenue_cents ?? 0, r.previous.revenue_cents ?? 0) },
                 { header: "Material", cell: (r) => money(r.current.material_cents ?? 0, r.previous.material_cents ?? 0) },
@@ -116,6 +116,7 @@ export function MonthSummaryTab() {
           )}
           <div className="space-y-1 text-xs text-muted-foreground">
             <p>{NOT_PRORATED}</p>
+            <p>{DONE_HINT}</p>
             <p>{OCCUPANCY_HINT}</p>
             <p>Antes do fechamento do mês, o repasse é a soma dos lançamentos até agora.</p>
             {canSeePayoutRules(access) ? <p><Link className="inline-block py-2 underline" to="/financeiro/repasse/regras">Percentual por serviço: ver as regras de repasse</Link></p> : null}

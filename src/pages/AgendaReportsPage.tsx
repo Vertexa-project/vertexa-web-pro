@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAgendaAccess, useAgendaRequests } from "@/hooks/useAgendaOnline";
-import { useAgendaReport } from "@/hooks/useAgendaReports";
+import { useAgendaReport, useReportProfessionals } from "@/hooks/useAgendaReports";
 import { useLocations } from "@/hooks/useAgendaE2";
-import { useClinicProfessionals, useCurrentProfessional } from "@/hooks/useCurrentProfessional";
+import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { getAgendaReportList } from "@/lib/api/agendaReports";
 import { agendaTabsFor } from "@/lib/domain/agendaOnline";
 import {
@@ -41,7 +41,9 @@ export function AgendaReportsPage() {
   const open = useAgendaRequests(a?.can_manage ? clinicId : null);
   const tabs = useMemo(() => agendaTabsFor(a, open.data?.length ?? 0), [a, open.data]);
   const locations = useLocations(allowed ? clinicId : null).data ?? [];
-  const pros = useClinicProfessionals(allowed ? clinicId : null).data ?? [];
+  const prosQuery = useReportProfessionals(allowed ? clinicId : null);
+  const pros = useMemo(() => prosQuery.data ?? [], [prosQuery.data]);
+  const activePros = useMemo(() => pros.filter((p) => p.active).map((p) => ({ id: p.id, fullName: p.name })), [pros]);
 
   const today = useMemo(() => todayBR(), []);
   const [params] = useSearchParams();
@@ -66,7 +68,7 @@ export function AgendaReportsPage() {
   const [exportError, setExportError] = useState<string | null>(null);
 
   const unitName = locations.find((l) => l.id === unitId)?.name ?? "Todos os locais";
-  const proName = pros.find((p) => p.id === proId)?.fullName ?? "Todos os profissionais";
+  const proName = pros.find((p) => p.id === proId)?.name ?? "Todos os profissionais";
 
   async function exportAs(kind: Kind) {
     const s = report.data;
@@ -92,7 +94,7 @@ export function AgendaReportsPage() {
 
   const head = <PageHeader title="Agenda" description="Consultas e estatísticas por período, local e profissional." />;
   if (access.isLoading || !clinicId) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Verificando seu acesso…</CardContent></Card></div>;
-  if (!allowed) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não acessa os relatórios da agenda.</CardContent></Card></div>;
+  if (!allowed) return <div className="space-y-6">{head}<AgendaTabs tabs={tabs} /><Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não acessa os relatórios da agenda.</CardContent></Card></div>;
 
   const s = report.data; const t = s?.totals; const v = s?.can_values === true;
   const days = s ? periodRows(s.by_day) : null;
@@ -123,8 +125,9 @@ export function AgendaReportsPage() {
           <Field label="Profissional" htmlFor="rp-pro">
             <NativeSelect id="rp-pro" value={proId} onChange={(e) => setProId(e.target.value)}>
               <option value="">Todos os profissionais</option>
-              {pros.map((p) => <option key={p.id} value={p.id}>{p.fullName ?? "Profissional"}</option>)}
+              {pros.map((p) => <option key={p.id} value={p.id}>{p.active ? p.name : `${p.name} (não atende mais)`}</option>)}
             </NativeSelect>
+            {prosQuery.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os profissionais. <button type="button" className="underline" onClick={() => void prosQuery.refetch()}>Tentar de novo</button></p> : null}
           </Field>
         </div>
         <p className="text-sm text-muted-foreground">Período: {periodText(filters.from || null, filters.to || null)} · horário de Brasília</p>
@@ -183,7 +186,7 @@ export function AgendaReportsPage() {
         </>
       )}
 
-      <ReportTools clinicId={clinicId} professionals={pros} defaultProfessionalId={me?.id ?? ""} />
+      <ReportTools clinicId={clinicId} professionals={activePros} defaultProfessionalId={me?.id ?? ""} />
     </div>
   );
 }

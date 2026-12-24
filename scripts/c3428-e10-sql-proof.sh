@@ -18,11 +18,12 @@ export PGOPTIONS="-c client_min_messages=warning"
 export PGTZ="America/Sao_Paulo"
 fn() { sed -n "/^create or replace function $1(/,/\$\$;[[:space:]]*\r\?\$/p" "$2" | tr -d '\r'; }
 { A="$M/20261210170000_c2570_e6_relatorios_agenda.sql"; fn private.ag_report_can_values "$A"; fn private.ag_report_can_view "$A"
+  fn private.ag_is_clinical "$M/20261204170000_c2055_e7_autoagenda.sql"
   G="$M/20261224210000_c3428_e9_regua.sql"; fn private.followup_defaults "$G"; fn private.followup_step_cfg "$G"
   fn private.cpf_is_valid "$M/20261201170000_c2114_e5_import_duplicados_lote.sql"; fn private.import_phone_key "$M/20261120100000_redesign_p4_importar_exportar_pacientes.sql"
   D1="$M/20261219120000_c2570_e1_doctoralia_import.sql"; for f in tele_room ag_after zz_msg pre_consulta; do fn "private.tg_appointments_$f" "$D1"; done
 } > "$D/real.sql"; chmod 644 "$D/real.sql"
-NEW=(20261224230000_c3428_e10_consultas_estatisticas.sql 20261224231000_c3428_e10_unificar_e_importar.sql 20261224310000_c3428_e10_consultas_nas_tabelas.sql)
+NEW=(20261224230000_c3428_e10_consultas_estatisticas.sql 20261224231000_c3428_e10_unificar_e_importar.sql 20261224310000_c3428_e10_consultas_nas_tabelas.sql 20261224320000_c3428_e10_profissionais_do_relatorio.sql)
 
 run() { # $1 = banco; $2 = pasta das migrações novas
   "${P[@]}" -c "drop database if exists $1" -c "create database $1 encoding 'UTF8' template template0" >/dev/null
@@ -53,7 +54,10 @@ PY
   chmod -R a+r "$D/mut"
   if run mut "$D/mut" >/dev/null 2>&1; then echo "QUEBRA NÃO PEGA: $1" >&2; exit 1; else echo "quebra pega: $1"; fi
 }
-R=${NEW[0]}; I=${NEW[1]}; S=${NEW[2]}
+R=${NEW[0]}; I=${NEW[1]}; S=${NEW[2]}; L=${NEW[3]}
+mut "filtro mostra a recepção" "$L" "where x.active or exists" "where true or exists"
+mut "quem saiu some do filtro" "$L" "where x.active or exists (select 1 from public.appointments a where a.professional_id = x.id and a.clinic_id = p_clinic and a.type in ('consulta', 'retorno'))" "where x.active"
+mut "filtro sem trava de acesso" "$L" "if not private.ag_report_can_view(p_clinic) then" "if false then"
 mut "recepção vê receita" "$S" "'revenue_cents', case when v_vals then t.revenue end" "'revenue_cents', t.revenue"
 mut "recepção vê pagamento" "$R" "case when v_vals then b.payment_method end as payment_method" "b.payment_method as payment_method"
 mut "taxa conta quem veio 3 vezes só" "$S" "count(*) filter (where n >= 2) as voltaram" "count(*) filter (where n >= 3) as voltaram"

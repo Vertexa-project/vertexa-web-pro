@@ -11,6 +11,9 @@ const args = (clinicId: string, f: ReportFilters) => ({ p_clinic: clinicId, p_fr
 /** Uma chamada agregada: totais, taxas, ganhos e quebras por local, serviço e dia. O servidor decide quem vê e se há valores. */
 export const getAgendaReport = (clinicId: string, f: ReportFilters) => rpc<ReportSummary>("ag_report_summary", args(clinicId, f));
 /** Lista de consultas do período (só nome do paciente, data, local, serviço, situação e valor) — buscada só ao exportar. */
+/** Quem entra no filtro: quem atende hoje e quem já saiu mas tem consulta no histórico. */
+export interface ReportProfessional { id: string; name: string; active: boolean }
+export const getReportProfessionals = (p_clinic: string) => rpc<ReportProfessional[]>("ag_report_professionals", { p_clinic });
 export const getAgendaReportList = (clinicId: string, f: ReportFilters) => rpc<ReportList>("ag_report_list", args(clinicId, f));
 
 // ───────────── Ferramentas do administrador (Quadro #3428 · C22)

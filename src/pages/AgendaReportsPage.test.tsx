@@ -11,11 +11,11 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({
   useCurrentProfessional: () => ({ data: { clinicId: "c1", id: "pr1" } }),
-  useClinicProfessionals: () => ({ data: [{ id: "pr1", fullName: "Dra. Juliana", type: "medico" }, { id: "pr2", fullName: "Nutri Ana", type: "nutri" }] }),
 }));
 vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: h.access, isLoading: false }), useAgendaRequests: () => ({ data: [] }) }));
 vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [{ id: "u1", name: "Consultório" }, { id: "u2", name: "Telemedicina" }] }) }));
 vi.mock("@/hooks/useAgendaReports", () => ({
+  useReportProfessionals: () => ({ data: [{ id: "pr1", name: "Dra. Juliana", active: true }, { id: "pr2", name: "Nutri Ana", active: true }, { id: "pr3", name: "Dr. Antigo", active: false }], isError: false, refetch: vi.fn() }),
   useAgendaReport: (_c: unknown, f: unknown) => { h.filters.push(f); return { data: h.loading || h.error ? undefined : h.summary, isLoading: h.loading, isError: h.error, refetch: vi.fn() }; },
 }));
 vi.mock("@/lib/api/agendaReports", () => ({ getAgendaReportList: (...a: unknown[]) => h.list(...a) }));
@@ -69,6 +69,7 @@ describe("Agenda › Relatórios", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" })); expect(last().from.endsWith("-01")).toBe(true);
     fireEvent.change(screen.getByLabelText("Local"), { target: { value: "u2" } }); expect(last().unitId).toBe("u2");
     fireEvent.change(screen.getByLabelText("Profissional"), { target: { value: "pr2" } }); expect(last().professionalId).toBe("pr2");
+    expect(within(screen.getByLabelText("Profissional")).getByRole("option", { name: "Dr. Antigo (não atende mais)" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Personalizado" }));
     fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-12-10" } }); fireEvent.change(screen.getByLabelText("Até"), { target: { value: "2026-12-05" } });
     expect(screen.getByRole("alert")).toHaveTextContent("igual ou depois");

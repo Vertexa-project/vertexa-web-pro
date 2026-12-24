@@ -174,8 +174,19 @@ select como(:'adm');
 create table un as select ag_history_import_undo(:A, (select (j ->> 'import_id')::uuid from im)) as x;
 select ok(x ->> 'appointments' = '3' and x ->> 'patients' = '1' and (select count(*) from appointments) = a + 2 and (select count(*) from patients) = p, 'desfazer por lote (o outro lote fica): ' || x::text) from un, n0;
 
+-- ═════════ profissionais do filtro (D324)
+insert into professionals values ('10000000-0000-0000-0000-0000000000a5', :A, :'admb', 'inactive', null), ('10000000-0000-0000-0000-0000000000a6', :A, :'admb', 'inactive', null);
+insert into appointments (clinic_id, patient_id, professional_id, starts_at, situation, type) values (:A, '50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-0000000000a5', now() - interval '900 days', 'realizada', 'consulta');
+create temp table quem as select null::text p, null::text ids where false;
+select como(:'rec'); insert into quem select 'rec', (select string_agg(right(e ->> 'id', 2) || (e ->> 'active'), ',' order by e ->> 'id') from jsonb_array_elements(ag_report_professionals(:A)) e);
+select como(:'fin'); insert into quem select 'fin', (select string_agg(right(e ->> 'id', 2) || (e ->> 'active'), ',' order by e ->> 'id') from jsonb_array_elements(ag_report_professionals(:A)) e);
+select ok(ids = 'a1true,a3true,a5false', 'filtro do perfil ' || p || ': quem atende e quem saiu com histórico: ' || ids) from quem;
+select como(:'med'); select ok(erra($q$select ag_report_professionals('aaaaaaaa-0000-0000-0000-000000000001')$q$, 'forbidden'), 'profissional comum não lista');
+select como(:'admb'); select ok(erra($q$select ag_report_professionals('aaaaaaaa-0000-0000-0000-000000000001')$q$, 'forbidden'), 'outra clínica não lista');
+select como(:'adm');
+
 -- ═════════ permissões
-select ok(not has_function_privilege('anon', f, 'execute'), 'anon não executa ' || f) from unnest(array['public.ag_report_summary(uuid,date,date,uuid,uuid)','public.ag_report_list(uuid,date,date,uuid,uuid,int)',
+select ok(not has_function_privilege('anon', f, 'execute'), 'anon não executa ' || f) from unnest(array['public.ag_report_professionals(uuid)','public.ag_report_summary(uuid,date,date,uuid,uuid)','public.ag_report_list(uuid,date,date,uuid,uuid,int)',
   'public.ag_report_tools(uuid)','public.ag_report_mail_save(uuid,boolean)','public.ag_service_merge(uuid,uuid,uuid,boolean)','public.ag_history_import(uuid,jsonb,uuid,text,boolean)','public.ag_history_import_undo(uuid,uuid)']) f;
 select ok(not has_function_privilege('authenticated', 'private.ag_report_mail_run(date)', 'execute') and not has_table_privilege('authenticated', 'public.ag_history_imports', 'select') and not has_table_privilege('authenticated', 'public.ag_report_mail_prefs', 'select'), 'interno fechado');
 select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and (p.proname like 'ag\_report\_%' or p.proname like 'ag\_history%' or p.proname like 'ag\_service%') and coalesce(array_to_string(p.proconfig, ','), '') not like '%search_path=""%'), 'search_path vazio');

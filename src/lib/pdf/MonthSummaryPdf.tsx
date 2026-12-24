@@ -4,7 +4,7 @@ import { Text } from "./pdfText";
 
 import { formatBRL } from "@/lib/domain/finance";
 import { periodLabel } from "@/lib/domain/finClosing";
-import { clinicCosts, clinicOccupancy, NOT_PRORATED, occupancy, OCCUPANCY_HINT, occupancyVariation, proResult, variation, visibleProfessionals, type MonthSummary } from "@/lib/domain/monthSummary";
+import { clinicCosts, clinicOccupancy, NOT_PRORATED, occupancy, DONE_HINT, OCCUPANCY_HINT, occupancyVariation, proResult, variation, visibleProfessionals, type MonthSummary } from "@/lib/domain/monthSummary";
 import { docCode, fmtDateBR } from "./dataRules";
 import { HeroBlock, PageShell, Table, type ReportBrand } from "./primitives";
 import { TOKENS } from "./theme";
@@ -61,7 +61,7 @@ export function MonthSummaryPdf({ data, brand = null }: { data: MonthSummary; br
           <View key={i} style={s.block} wrap={false}>
             <Table
               columns={[
-                { key: "name", label: "Profissional", flex: 2 }, { key: "n", label: "Consultas", align: "right" }, { key: "o", label: "Ocupação", align: "right", flex: 1.3 },
+                { key: "name", label: "Profissional", flex: 2 }, { key: "n", label: "Realizadas", align: "right" }, { key: "o", label: "Ocupação", align: "right", flex: 1.3 },
                 { key: "rev", label: "Receita gerada", align: "right", flex: 1.4 }, { key: "mat", label: "Material", align: "right", flex: 1.2 },
                 { key: "rep", label: "Repasse", align: "right", flex: 1.4 }, { key: "res", label: "Sobra para a clínica", align: "right", flex: 1.4 },
               ]}
@@ -77,7 +77,7 @@ export function MonthSummaryPdf({ data, brand = null }: { data: MonthSummary; br
             />
           </View>
         ))}
-        <Text style={s.foot}>{`${NOT_PRORATED} ${OCCUPANCY_HINT} Antes do fechamento do mês, o repasse é a soma dos lançamentos até agora.`}</Text>
+        <Text style={s.foot}>{`${NOT_PRORATED} ${DONE_HINT} ${OCCUPANCY_HINT} Antes do fechamento do mês, o repasse é a soma dos lançamentos até agora.`}</Text>
       </PageShell>
     </Document>
   );
