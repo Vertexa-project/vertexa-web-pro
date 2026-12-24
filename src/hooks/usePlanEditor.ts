@@ -7,6 +7,7 @@ import { preloadPdfRenderer } from "@/components/patient/docimport/pdfRenderer";
 import { getPdocProfile } from "@/lib/api/patientDocs";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { buildBlocks, emptyContent, normalizePlan, printedSections, reviewPlan } from "@/lib/domain/carePlan/model";
+import { planSignature as signature } from "@/lib/domain/carePlan/signature";
 import type { PlanContent } from "@/lib/domain/carePlan/types";
 import {
   applyClosingReturn, DEFAULT_MILESTONES, milestoneErrors, normalizeMilestones, returnReportErrorMessage, returnReportFileName, returnReportTitle,
@@ -24,10 +25,6 @@ export function usePlanPdfPreload(): void {
     void Promise.all([loadPlanPdf(), import("@/lib/pdf/warmup").then((m) => m.warmPdfAssets()), import("@/lib/pdf/generatePlanPdf").then((m) => m.warmPlanPdfContext()), preloadPdfRenderer()]).catch(() => undefined);
   }, []);
 }
-
-/** O que o paciente receberia: igual ao já aprovado = não há nova versão a criar. */
-const signature = (content: Pick<PlanContent, "printed">, ms: ReportMilestone[]) =>
-  JSON.stringify([content.printed ?? [], normalizeMilestones(ms).map((m) => [m.kind, m.weeks, m.on ?? null])]);
 
 export function usePlanEditor(patientId: string, patientName: string, encounterId: string | null) {
   const stateQ = useReturnReportState(patientId);

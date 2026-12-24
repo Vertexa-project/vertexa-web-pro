@@ -57,6 +57,11 @@ describe("preparo da consulta", () => {
     expect(lines(PREP, "decidir")).toContain("Remédios em 3% do previsto.");
     expect(lines(PREP, "decidir")).toContain("Exames que ainda faltam: TSH.");
   });
+  it("o mesmo exame pendente em dois pedidos aparece uma vez, com o pedido mais novo", () => {
+    const e = (ordered_on: string, name: string) => ({ ordered_on, name, status: "pending" as const, received_on: null });
+    const lines = buildPrep({ ...PREP, exams: [e("2026-12-17", "Ultrassonografia"), e("2026-12-17", "Ultrassonografia "), e("2026-12-20", "ultrassonografia")] }).sections.find((s) => s.id === "exames")!.lines;
+    expect(lines.filter((l) => /ultrassonografia/i.test(l) && /não chegou/.test(l))).toEqual(["Pedido em 20/12/2026, ainda não chegou: ultrassonografia"]);
+  });
   it("3% das doses não vira elogio", () => {
     expect(prepText(buildPrep(PREP))).not.toMatch(/excelente|consistente|parabéns/i);
   });

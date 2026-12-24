@@ -1,6 +1,7 @@
 // Preparo da consulta (Quadro #3428, C16): tela interna montada só com o que está gravado. A mesma estrutura desenha a
 // tela e o texto copiado para o prontuário. Sem IA; módulo sem dado diz "não registrado". Puro.
 import { topicOf, type TemplateSection } from "../../../supabase/functions/_shared/resumo/facts";
+import { norm } from "@/lib/domain/carePlan/rules";
 import { adherenceDetail, adherenceValue, AREA_LABEL, NOT_RECORDED, type AdherenceAreaRow } from "@/lib/domain/adherenceAreas";
 
 export interface PrepData {
@@ -87,12 +88,15 @@ export function buildPrep(d: PrepData): Prep {
     ...rec.hipoteses,
   ]);
 
-  const pending = d.exams.filter((e) => e.status === "pending");
+  // o mesmo exame em dois pedidos ainda abertos aparece uma vez, com o pedido mais novo
+  const newest = new Map<string, PrepData["exams"][number]>();
+  for (const e of d.exams) if (e.status === "pending") { const k = norm(e.name), old = newest.get(k); if (!old || e.ordered_on > old.ordered_on) newest.set(k, e); }
+  const pending = [...newest.values()];
   const received = d.exams.filter((e) => e.status === "received");
   const exames = [
     ...pending.map((e) => `Pedido em ${br(e.ordered_on)}, ainda não chegou: ${e.name}`),
-    ...received.map((e) => `Recebido${e.received_on ? ` em ${br(e.received_on)}` : ""}: ${e.name} (pedido em ${br(e.ordered_on)})`),
-    ...d.results.map((r) => `Arquivo anexado: ${r.name}${r.date ? ` de ${br(r.date)}` : ""}`),
+    ...unique(received.map((e) => `Recebido${e.received_on ? ` em ${br(e.received_on)}` : ""}: ${e.name} (pedido em ${br(e.ordered_on)})`)),
+    ...unique(d.results.map((r) => `Arquivo anexado: ${r.name}${r.date ? ` de ${br(r.date)}` : ""}`)),
     ...(last?.no_exams && !d.exams.length ? ["Nenhum exame pedido na consulta anterior."] : []),
   ];
 
