@@ -128,3 +128,18 @@ describe("rascunho do relatório antigo", () => {
     expect(block(source(), c, "composicao").edited).toBeNull();
   });
 });
+
+describe("exame pedido duas vezes", () => {
+  it("pendente repetido aparece uma vez, com o pedido mais novo; o recebido continua", () => {
+    const e = (name: string, status: string, orderDate: string) => ({ name, status, orderDate }) as never;
+    const s = source({
+      exams: [e("Ultrassom", "pending", "2026-12-10"), e("ultrassom ", "pending", "2026-12-17"), e("Ultrassom", "pending", "2026-12-17"), e("Ultrassom", "received", "2026-10-01")],
+      pendingExams: ["Ultrassom", "ultrassom ", "Glicose"],
+    });
+    const lines = block(s, toggleModule(empty, "exames", true), "exames").lines;
+    expect(lines.filter((l) => /ainda pendente/.test(l))).toHaveLength(1);
+    expect(lines.join()).toContain("17/12/2026");
+    expect(lines.filter((l) => /já entregue/.test(l))).toHaveLength(1);
+    expect(block(s, empty, "cronograma").lines.filter((l) => l.startsWith("Pendente: fazer"))).toEqual(["Pendente: fazer Ultrassom", "Pendente: fazer Glicose"]);
+  });
+});

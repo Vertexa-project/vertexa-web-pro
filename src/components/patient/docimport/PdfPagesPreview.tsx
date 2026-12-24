@@ -37,7 +37,7 @@ async function drawPage(doc: PdfDoc, n: number): Promise<string | null> {
   return canvas.toDataURL("image/png");
 }
 
-export function PdfPagesPreview({ bytes, totalHint, focus, className }: { bytes: ArrayBuffer; totalHint?: string; focus?: PdfFocus | null; className?: string }) {
+export function PdfPagesPreview({ bytes, totalHint, focus, className, maxPages = FIRST_PAGES, label = "Documento enviado" }: { /** Quantas páginas desenhar. */ maxPages?: number; label?: string; bytes: ArrayBuffer; totalHint?: string; focus?: PdfFocus | null; className?: string }) {
   const [pages, setPages] = useState<Record<number, string>>({});
   const [failed, setFailed] = useState(false);
   const [jump, setJump] = useState(false);
@@ -67,7 +67,7 @@ export function PdfPagesPreview({ bytes, totalHint, focus, className }: { bytes:
       if (!alive) { void doc.destroy(); return; }
       docRef.current = doc;
       let drawn = 0;
-      for (let n = 1; n <= Math.min(doc.numPages, FIRST_PAGES); n++) if (await ensure(n, () => alive)) drawn++;
+      for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) if (await ensure(n, () => alive)) drawn++;
       if (alive && drawn === 0) setFailed(true);
     })().catch(() => { if (alive) setFailed(true); });
     return () => {
@@ -146,7 +146,7 @@ export function PdfPagesPreview({ bytes, totalHint, focus, className }: { bytes:
     <div ref={box} className={cn("relative space-y-2 overflow-y-auto bg-white", className ?? "max-h-72 lg:max-h-[480px]")} data-testid="pdf-preview">
       {shown.map((n) => (
         <div key={n} data-page={n} className="relative">
-          <img src={pages[n]} alt={`Documento enviado, página ${n}`} className="w-full" />
+          <img src={pages[n]} alt={`${label}, página ${n}`} className="w-full" />
           {hl && hl.page === n ? hl.rects.map((r, i) => (
             <span key={`${hl.seq}-${i}`} data-testid="pdf-destaque" aria-hidden
               className="pointer-events-none absolute rounded-sm bg-primary/25 ring-1 ring-primary"
