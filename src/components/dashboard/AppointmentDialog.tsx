@@ -39,7 +39,7 @@ import { AppointmentMessagesPanel } from "@/components/agenda/AppointmentMessage
 import { TeleconsultaPanel } from "@/components/agenda/TeleconsultaPanel";
 import { useLocations } from "@/hooks/useAgendaE2";
 import { useAgendaServices } from "@/hooks/useAgendaOnline";
-import { addDaysSameTime, appointmentTitle, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REPEAT_OPTIONS, servicePrice } from "@/lib/domain/appointmentBooking";
+import { addDaysSameTime, appointmentTitle, endAfter, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, REPEAT_OPTIONS, servicePrice, shiftEnd } from "@/lib/domain/appointmentBooking";
 import { centsToInput, parseBRL } from "@/lib/domain/finance";
 import type { WaitlistEntry } from "@/lib/domain/agendaE2";
 import type { AppointmentSituation, AppointmentType, AppointmentView, PaymentMethod, PaymentStatus } from "@/types/db";
@@ -212,6 +212,10 @@ export function AppointmentDialog({
       return { ...f, serviceId: id, price: untouched ? centsToInput(servicePrice(next, unit)) : f.price, endTime: endAfter(f.startTime, next?.duration_min) ?? f.endTime };
     });
   }
+  /** Mudar o início leva o término junto, com a mesma duração. */
+  function pickStart(start: string) {
+    setForm((f) => ({ ...f, startTime: start, endTime: shiftEnd(f.startTime, f.endTime, start) }));
+  }
   const unit = locations.find((l) => l.id === form.unitId);
   const onlineUnits = locations.filter((l) => l.is_telemedicine && l.is_active);
   const officeUnits = locations.filter((l) => !l.is_telemedicine && l.is_active);
@@ -368,7 +372,7 @@ export function AppointmentDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ap-start">Início</Label>
-              <Input id="ap-start" type="time" min="06:00" max="23:00" value={form.startTime} onChange={(e) => set("startTime", e.target.value)} />
+              <Input id="ap-start" type="time" min="06:00" max="23:00" value={form.startTime} onChange={(e) => pickStart(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ap-end">Término</Label>

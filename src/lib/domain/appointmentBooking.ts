@@ -29,3 +29,10 @@ export function endAfter(start: string, minutes: number | null | undefined): str
 export function appointmentTitle(typed: string, service: string | undefined, typeLabel: string, patient: string): string {
   return typed.trim() || (patient ? `${service ?? typeLabel} · ${patient}` : (service ?? ""));
 }
+
+/** Novo início mantém a duração; sem início ou término válidos, ou passando das 23:00, o término fica como está. */
+export function shiftEnd(oldStart: string, oldEnd: string, start: string): string {
+  const min = (t: string) => (/^\d{2}:\d{2}$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : NaN);
+  const length = min(oldEnd) - min(oldStart);
+  return length > 0 ? (endAfter(start, length) ?? oldEnd) : oldEnd;
+}
