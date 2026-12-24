@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useApprovePlan, usePlanSource, useReturnReportState, useSaveReturnReport } from "@/hooks/useReturnReport";
+import { preloadPdfRenderer } from "@/components/patient/docimport/pdfRenderer";
 import { getPdocProfile } from "@/lib/api/patientDocs";
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { buildBlocks, emptyContent, normalizePlan, printedSections, reviewPlan } from "@/lib/domain/carePlan/model";
@@ -15,6 +16,14 @@ import { todayIsoBR } from "@/lib/domain/stockMoves";
 import { captureException } from "@/lib/observability/sentry";
 
 export const loadPlanPdf = () => import("@/lib/pdf/generateCarePlanPdf");
+
+/** Baixa o gerador, as fontes, a marca e o leitor de PDF enquanto a ficha carrega, para a prévia não esperar por eles. */
+export function usePlanPdfPreload(): void {
+  useEffect(() => {
+    if (import.meta.env.MODE === "test") return;
+    void Promise.all([loadPlanPdf(), import("@/lib/pdf/warmup").then((m) => m.warmPdfAssets()), import("@/lib/pdf/generatePlanPdf").then((m) => m.warmPlanPdfContext()), preloadPdfRenderer()]).catch(() => undefined);
+  }, []);
+}
 
 /** O que o paciente receberia: igual ao já aprovado = não há nova versão a criar. */
 const signature = (content: Pick<PlanContent, "printed">, ms: ReportMilestone[]) =>

@@ -13,7 +13,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { usePlanEditor, type PlanEditor } from "@/hooks/usePlanEditor";
+import { usePlanEditor, usePlanPdfPreload, type PlanEditor } from "@/hooks/usePlanEditor";
+import { useReturnReportState } from "@/hooks/useReturnReport";
 import { usePatient } from "@/hooks/usePatients";
 import { editModule, keepEdited, toggleModule, type Block } from "@/lib/domain/carePlan/model";
 
@@ -26,6 +27,8 @@ export function CarePlanPage() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
   const patientQ = usePatient(id);
+  useReturnReportState(id); // lê junto com o paciente, para o plano não esperar um pelo outro
+  usePlanPdfPreload();
   if (patientQ.isError) return <p role="alert" className="text-sm text-destructive">Paciente não encontrado.</p>;
   if (!patientQ.data) return <Skeleton className="h-64 w-full" />;
   return <CarePlan key={id} patientId={id} patientName={patientQ.data.profile?.full_name ?? "Paciente"} encounterId={params.get("atendimento")} />;
