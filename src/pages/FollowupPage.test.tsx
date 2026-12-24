@@ -23,7 +23,7 @@ let alerts: unknown[] = [];
 function show(clinical = true) {
   rpc.mockImplementation((fn: string) => Promise.resolve({
     data: fn === "followup_list" ? list(clinical) : fn === "followup_detail" ? { clinical, history: [], patient: { ...row, full_name: row.name, closed: false } }
-      : fn === "followup_rules_detail" ? rules : fn === "followup_alerts_list" ? alerts : null, error: null }));
+      : fn === "followup_rules_detail" ? rules : fn === "followup_alerts_list" ? alerts : fn === "followup_digest" ? { available: true, enabled: false, send_email: true, email_enabled: false, counts: null } : null, error: null }));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FollowupPage /></MemoryRouter></QueryClientProvider>);
 }
 
@@ -68,6 +68,15 @@ describe("Acompanhamento", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Resolvido" }));
     expect(rpc).toHaveBeenCalledWith("followup_alert_resolve", { p_alert: "a1" });
+  });
+
+  it("o resumo das 7h nasce desligado e cada profissional liga o seu", async () => {
+    show();
+    const on = await screen.findByLabelText("Receber aviso no painel");
+    expect(on).not.toBeChecked();
+    expect(screen.getByLabelText("WhatsApp (não disponível)")).toBeDisabled();
+    await userEvent.click(on);
+    expect(rpc).toHaveBeenCalledWith("followup_digest_save", { p_clinic: "c1", p_enabled: true, p_send_email: true });
   });
 
   it("traduz o erro do servidor", () => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
+import { DigestSettings } from "@/components/followup/DigestCard";
 import { FollowupAlerts } from "@/components/followup/FollowupAlerts";
 import { FollowupDetail } from "@/components/followup/FollowupDetail";
 import { ErrorState } from "@/components/feedback/ErrorState";
@@ -42,7 +43,7 @@ export function FollowupPage() {
     <div className="min-w-0 space-y-6">
       <PageHeader title="Acompanhamento" description="Quem precisa de ação hoje. A situação é calculada sozinha."
         actions={data?.can_configure ? <Button asChild variant="outline" className="h-11"><Link to="/acompanhamento/regua">Régua automática{data.rules_on ? " (ligada)" : " (desligada)"}</Link></Button> : undefined} />
-      {clinicId && data?.clinical ? <FollowupAlerts clinicId={clinicId} /> : null}
+      {clinicId && data?.clinical ? <><FollowupAlerts clinicId={clinicId} /><DigestSettings clinicId={clinicId} /></> : null}
       {data?.clinical ? (
         <div className="flex gap-2" role="tablist" aria-label="Acompanhamento">
           {([["lista", "Pacientes"], ["adesao", "Adesão"]] as const).map(([k, label]) => (

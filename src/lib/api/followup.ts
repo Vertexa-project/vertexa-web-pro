@@ -52,3 +52,8 @@ export const saveRulesConfig = (clinicId: string, enabled: boolean, steps: RuleS
 export const alertsList = (clinicId: string) => rpc<FollowupAlert[]>("followup_alerts_list", { p_clinic: clinicId });
 export const resolveAlert = (alertId: string) => rpc<void>("followup_alert_resolve", { p_alert: alertId });
 export const examAnalyzed = (itemId: string) => rpc<void>("followup_exam_analyzed", { p_item: itemId });
+
+// Resumo diário do profissional (C21)
+export interface Digest { available: boolean; enabled?: boolean; send_email?: boolean; email_enabled?: boolean; counts?: (Record<string, number> & { total: number }) | null }
+export const myDigest = (clinicId: string) => rpc<Digest>("followup_digest", { p_clinic: clinicId });
+export const saveMyDigest = (clinicId: string, enabled: boolean, sendEmail: boolean) => rpc<void>("followup_digest_save", { p_clinic: clinicId, p_enabled: enabled, p_send_email: sendEmail });

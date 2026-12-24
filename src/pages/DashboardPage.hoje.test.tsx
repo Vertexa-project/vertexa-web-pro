@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 const hoisted = vi.hoisted(() => ({ list: [] as unknown[], queue: null as unknown, openWith: vi.fn(), admin: true, roles: [] as { role: string }[], outcomes: vi.fn() }));
+vi.mock("@/components/followup/DigestCard", () => ({ DigestNotice: () => null })); // Quadro #3428, C21: tem teste próprio
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: hoisted.admin, roles: hoisted.roles, can: {} }, isLoading: false }) }));
 vi.mock("@/hooks/usePatients", () => ({ useListPatients: () => ({ data: hoisted.list, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCurrentProfessional", () => ({
