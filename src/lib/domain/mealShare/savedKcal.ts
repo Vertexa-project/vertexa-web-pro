@@ -1,6 +1,6 @@
 // Calorias salvas no plano ativo aplicadas ao plano compartilhável (Quadro #3428, D268): a soma dos alimentos da tabela é
 // parcial quando há alimento sem cadastro, então o total do dia e das refeições é o salvo, com a conta de planEnergy.
-import { planEnergy, type PlanEnergy } from "../planEnergy";
+import { mealKcal, planEnergy, type PlanEnergy } from "../planEnergy";
 import { dayTotal, firstOption, optionTotal, type FoodIndex } from "./calc";
 import { normalizeName } from "./normalize";
 import { groupOptionLines, type SourceMeal } from "./splitPlan";
@@ -9,6 +9,10 @@ import type { ShareMeal, ShareOption, SharePlan } from "./types";
 /** Casa cada refeição do compartilhável com a do plano ativo: nome e horário; depois só o nome; depois só o horário. */
 export function matchSavedMeals(meals: ShareMeal[], saved: SourceMeal[]): Map<string, SourceMeal> {
   const out = new Map<string, SourceMeal>();
+  if (meals.some((m) => m.origem != null)) {
+    for (const m of meals) if (m.origem != null && saved[m.origem]) out.set(m.id, saved[m.origem]);
+    return out;
+  }
   const free = new Set(saved);
   const name = (s: SourceMeal) => normalizeName(s.name ?? "");
   const time = (s: SourceMeal) => (s.time ?? "").trim().slice(0, 5);
@@ -37,38 +41,54 @@ export function savedOptionKcal(source: SourceMeal | undefined, ordem: number): 
   return source.options?.[ordem - fromText]?.calories ?? null;
 }
 
-/** Quanto a opção mudou no rascunho desde a montagem; zero sem registro ou sem mudança. */
-export function draftDelta(m: ShareMeal, option: ShareOption, foods: FoodIndex, source: SourceMeal | undefined, ordem = option.ordem): number {
-  const before = source?.calc?.[ordem];
-  if (before == null) return 0;
-  const d = optionTotal(m, option, foods).macros.kcal - before;
-  return Math.abs(d) < 0.5 ? 0 : d;
+export interface OptionEnergy {
+  kcal: number;
+  /** Soma só parte dos alimentos. */
+  partial: boolean;
 }
 
-/** Calorias da refeição com o que foi mudado no rascunho. */
-function adjusted(m: ShareMeal, source: SourceMeal, foods: FoodIndex): SourceMeal {
-  const a = firstOption(m);
-  const d = a ? draftDelta(m, a, foods, source, 0) : 0;
-  if (!d) return source;
-  const add = (v: number | null | undefined) => (v == null ? v : Math.max(0, v + d));
-  return { ...source, calories: add(source.calories) ?? null, partial_calories: add(source.partial_calories) };
+/**
+ * Calorias da opção para o PDF: as do plano, com o que mudou no rascunho somado ou descontado.
+ * Nulo quando o plano não tem número para ela (vale a soma dos alimentos).
+ */
+export function optionEnergy(m: ShareMeal, o: ShareOption, source: SourceMeal | undefined, foods: FoodIndex): OptionEnergy | null {
+  if (!source) return null;
+  // rascunho sem a origem gravada: vale a posição
+  const origin = m.opcoes.some((x) => x.origem != null) ? o.origem : o.ordem;
+  if (origin == null) return null;
+  const complete = savedOptionKcal(source, origin);
+  const raw = complete ?? (origin === 0 ? mealKcal(source) : null);
+  if (raw == null) return null;
+  const before = source.calc?.[origin];
+  const delta = before == null ? 0 : optionTotal(m, o, foods).macros.kcal - before;
+  return { kcal: Math.max(0, raw + (Math.abs(delta) < 0.5 ? 0 : delta)), partial: complete == null };
 }
 
 export interface DayEnergy {
   matched: Map<string, SourceMeal>;
-  /** Conta da tela sobre as refeições mostradas; total null = nenhuma refeição com calorias salvas. */
+  /** Conta da tela sobre a primeira opção mostrada de cada refeição; total null = nenhuma refeição com calorias salvas. */
   energy: PlanEnergy;
   computed: ReturnType<typeof dayTotal>;
 }
 
 export function dayEnergy(plan: Pick<SharePlan, "refeicoes">, foods: FoodIndex, saved: SourceMeal[]): DayEnergy {
   const matched = matchSavedMeals(plan.refeicoes, saved);
-  for (const m of plan.refeicoes) {
-    const s = matched.get(m.id);
-    if (s) matched.set(m.id, adjusted(m, s, foods));
-  }
-  const shown = plan.refeicoes.filter((m) => firstOption(m));
-  const energy = planEnergy(shown.map((m) => ({ name: m.nome, items: null, calories: matched.get(m.id)?.calories ?? null, partial_calories: matched.get(m.id)?.partial_calories })));
+  const shown = plan.refeicoes.flatMap((m) => {
+    const o = firstOption(m);
+    return o ? [{ m, o, e: optionEnergy(m, o, matched.get(m.id), foods) }] : [];
+  });
+  const anySaved = shown.some((x) => x.e);
+  const energy = planEnergy(shown.map(({ m, o, e }) => {
+    let v = e;
+    // opção sem número no plano mas com alimentos calculados: entra no dia pelo mesmo valor que a refeição mostra.
+    // A refeição como veio do plano fica de fora, igual ao cartão ("3 de 4 refeições com calorias").
+    const untouched = matched.has(m.id) && (o.origem ?? o.ordem) === 0;
+    if (!v && anySaved && !untouched) {
+      const t = optionTotal(m, o, foods);
+      if (t.counted > 0) v = { kcal: t.macros.kcal, partial: t.skipped > 0 };
+    }
+    return { name: m.nome, items: null, calories: v && !v.partial ? v.kcal : null, partial_calories: v?.partial ? v.kcal : null };
+  }));
   return { matched, energy, computed: dayTotal(plan, foods) };
 }
 

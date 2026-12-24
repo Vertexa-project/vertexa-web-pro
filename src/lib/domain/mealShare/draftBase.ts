@@ -3,7 +3,7 @@
 import { optionTotal, type FoodIndex } from "./calc";
 import { matchSavedMeals } from "./savedKcal";
 import type { SourceMeal } from "./splitPlan";
-import type { SharePlan } from "./types";
+import type { ShareBaseMeal, SharePlan } from "./types";
 
 /** Resumo curto e estável de um texto (FNV-1a em dois canais). */
 function digest(text: string): string {
@@ -27,13 +27,15 @@ export function sourceKey(meals: SourceMeal[], notes: string | null | undefined)
 /** Prende o rascunho recém-montado à versão do plano. */
 export function withBase(plan: SharePlan, meals: SourceMeal[], notes: string | null | undefined, foods: FoodIndex): SharePlan {
   const matched = matchSavedMeals(plan.refeicoes, meals);
-  const refeicoes = plan.refeicoes.flatMap((m) => {
+  const base: ShareBaseMeal[] = [];
+  const refeicoes = plan.refeicoes.map((m) => {
     const s = matched.get(m.id);
-    if (!s) return [];
-    const calc = [...m.opcoes].sort((x, y) => x.ordem - y.ordem).map((o) => optionTotal(m, o, foods).macros.kcal);
-    return [{ name: s.name, time: s.time, items: s.items, calories: s.calories, partial_calories: s.partial_calories ?? null, options: s.options ?? null, calc }];
+    if (!s) return m;
+    const options = [...m.opcoes].sort((x, y) => x.ordem - y.ordem);
+    base.push({ name: s.name, time: s.time, items: s.items, calories: s.calories, partial_calories: s.partial_calories ?? null, options: s.options ?? null, calc: options.map((o) => optionTotal(m, o, foods).macros.kcal) });
+    return { ...m, origem: base.length - 1, opcoes: options.map((o, k) => ({ ...o, origem: k })) };
   });
-  return { ...plan, base: { chave: sourceKey(meals, notes), refeicoes } };
+  return { ...plan, refeicoes, base: { chave: sourceKey(meals, notes), refeicoes: base } };
 }
 
 /** Calorias que valem para este rascunho: as do plano de onde ele saiu, nunca as de outra versão. */

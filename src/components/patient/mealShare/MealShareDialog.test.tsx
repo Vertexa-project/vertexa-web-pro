@@ -368,4 +368,26 @@ describe("calorias salvas no plano (Quadro #3428, D268)", () => {
     fireEvent.change(within(meals[0]).getAllByLabelText("Quantidade")[0], { target: { value: "200" } });
     await waitFor(() => expect(kcal()).toContain("256"));
   });
+
+  it("sem a opção A no PDF, vale a primeira opção mostrada, com a letra e as calorias dela; mudar a ordem leva as calorias junto (D305)", async () => {
+    const m1 = { ...plan.meals[0], calories: 325, items: ["2 ovos"], options: [{ items: ["40 g de aveia em flocos"], calories: 330 }, { items: ["150 g de mamão"], calories: 310 }] };
+    renderIt({ ...plan, meals: [m1, plan.meals[1]] } as unknown as NutritionPlanFull);
+    const meals = await screen.findAllByTestId("share-meal");
+    expect(kcal()).toBe("825");
+    expect(within(meals[0]).getAllByTestId("share-option")[0]).toHaveTextContent("325 kcal pelo plano (os alimentos somam 146)");
+    fireEvent.click(within(meals[0]).getAllByLabelText("Incluir no PDF")[0]);
+    await waitFor(() => expect(kcal()).toBe("830"));
+    expect(document.body).toHaveTextContent("kcal na opção B");
+    expect(document.body).toHaveTextContent("com a primeira opção de cada refeição: 830");
+    fireEvent.click(within(meals[0]).getAllByLabelText("Incluir no PDF")[0]);
+    await waitFor(() => expect(kcal()).toBe("825"));
+    // C sobe duas vezes e vira A
+    fireEvent.click(within(meals[0]).getByRole("button", { name: "Subir opção C" }));
+    fireEvent.click(within(meals[0]).getByRole("button", { name: "Subir opção B" }));
+    await waitFor(() => expect(kcal()).toBe("810"));
+    // renomear a refeição e mudar o horário não perde as calorias dela
+    fireEvent.change(within(meals[0]).getByLabelText("Nome da refeição"), { target: { value: "Desjejum" } });
+    fireEvent.change(within(meals[0]).getByLabelText("Horário"), { target: { value: "06:30" } });
+    await waitFor(() => expect(kcal()).toBe("810"));
+  });
 });
