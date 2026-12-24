@@ -8,6 +8,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { useCurrentProfessional, useCurrentProfessionalName } from "@/hooks/useCurrentProfessional";
 import { usePdocProfile } from "@/hooks/usePatientDocs";
 import { useDeleteGuidanceModel, useFoodCatalog, useGuidanceModels, useMarkMealShareExported, useMealOptionItems, useSaveGuidanceModel, useSaveMealShareDraft, useMealShareDraft } from "@/hooks/useMealShare";
+import { baseMeals, sourceKey, withBase } from "@/lib/domain/mealShare/draftBase";
 import { runChecks } from "@/lib/domain/mealShare/checks";
 import { preparePlan } from "@/lib/domain/mealShare/validatePlan";
 import { addMeal, moveMeal, removeMeal, updateFooter, updatePlanFields } from "@/lib/domain/mealShare/editPlan";
@@ -126,8 +127,12 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     const r = buildInitialPlan(sourceMeals(), allFoods, { patientName, professionalName: myName ?? "", registro: registry });
     // observação do plano (Quadro #3428, C07) entra como orientação
     const notes = source.notes?.trim();
-    return notes ? { ...r, plan: { ...r.plan, orientacoes: [{ id: "observacoes-do-plano", emoji: "📝", titulo: "Observações", texto: notes, ordem: 0, refeicao_id: null }] } } : r;
+    const built: SharePlan = notes ? { ...r.plan, orientacoes: [{ id: "observacoes-do-plano", emoji: "📝", titulo: "Observações", texto: notes, ordem: 0, refeicao_id: null }] } : r.plan;
+    return { ...r, plan: withBase(built, sourceMeals(), notes, index) };
   };
+
+  const currentKey = () => sourceKey(sourceMeals(), source.notes);
+  const outdated = plan != null && plan.base?.chave !== currentKey();
 
   // Primeira montagem: rascunho salvo (se houver) ou separação do plano ativo.
   const started = useRef(false);
@@ -137,8 +142,8 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     if (draftQ.isFetching || itemsQ.isFetching) return;
     started.current = true;
     const d = draftQ.data;
-    // rascunho feito antes da última mudança do plano não abre sozinho: sairia com comida que o plano já não tem (achado D301)
-    const old = d != null && isSharePlan(d.data) && Date.parse(d.updated_at) < Date.parse(source.content_at ?? source.created_at);
+    // rascunho de outra versão do plano não abre sozinho: sairia com comida que o plano já não tem (achados D301 e D304)
+    const old = d != null && isSharePlan(d.data) && d.data.base?.chave !== currentKey();
     if (d && isSharePlan(d.data) && !old) {
       setPlan(d.data);
       setSavedJson(JSON.stringify(d.data));
@@ -174,8 +179,8 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
   const color = ctxQ.data?.brand.color ?? null;
 
   const deferred = useDeferredValue(plan);
-  const view = useMemo(() => (deferred ? buildView(deferred, index, source.meals) : null), [deferred, index, source.meals]);
-  const checks = useMemo(() => (plan ? runChecks(plan, index, source.meals) : []), [plan, index, source.meals]);
+  const view = useMemo(() => (deferred ? buildView(deferred, index, baseMeals(deferred)) : null), [deferred, index]);
+  const checks = useMemo(() => (plan ? runChecks(plan, index, baseMeals(plan)) : []), [plan, index]);
   const dirty = plan != null && JSON.stringify(plan) !== savedJson;
 
   const update = (fn: (p: SharePlan) => SharePlan) => setPlan((p) => (p ? fn(p) : p));
@@ -218,7 +223,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     setBusy(kind);
     try {
       const { buildMealSharePdf } = await import("@/lib/pdf/mealShare/generateMealSharePdf");
-      const blob = await buildMealSharePdf({ plan, foods: allFoods, patientName: plan.paciente_nome || patientName, professionalName: myName ?? null, savedMeals: source.meals });
+      const blob = await buildMealSharePdf({ plan, foods: allFoods, patientName: plan.paciente_nome || patientName, professionalName: myName ?? null, savedMeals: baseMeals(plan) });
       const fileName = mealShareFileName(plan.paciente_nome || patientName);
       const res = kind === "download" ? downloadPdf(blob, fileName) : await shareOnWhatsapp(blob, fileName, { patientName: plan.paciente_nome || patientName, phone: phone || null });
       if ("cancelled" in res && res.cancelled) {
@@ -241,6 +246,7 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
     const r = fromActive();
     setPlan(r.plan);
     setInitial(r.stats);
+    setOldDraft(null);
   };
 
   guard.current = () => !dirty || window.confirm("Há alterações não salvas. Fechar mesmo assim?");
@@ -282,9 +288,14 @@ function MealShareEditor({ patient, source, guard }: { patient: PatientDetail; s
               ) : null}
               {oldDraft ? (
                 <div role="status" className="space-y-2 rounded-md border px-3 py-2 text-sm" data-testid="share-old-draft">
-                  <p>O plano mudou depois do último rascunho deste PDF. Montei de novo com o plano atual.</p>
+                  <p>{oldDraft.base ? "O plano mudou depois do último rascunho deste PDF. Montei de novo com o plano atual." : "O último rascunho deste PDF pode ser de antes da última mudança do plano. Montei de novo com o plano atual."}</p>
                   <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={() => { setPlan(oldDraft); setInitial(null); setOldDraft(null); }}>Usar o rascunho anterior</Button>
                 </div>
+              ) : null}
+              {outdated ? (
+                <p role="status" className="rounded-md border px-3 py-2 text-sm" data-testid="share-outdated">
+                  Você está usando um rascunho anterior: alimentos e calorias podem ser diferentes do plano atual. Para voltar ao plano atual, use Refazer a partir do plano ativo.
+                </p>
               ) : null}
               <ChecksPanel checks={checks} />
 

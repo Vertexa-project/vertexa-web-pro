@@ -75,6 +75,20 @@ export interface SharePlan {
   refeicoes: ShareMeal[];
   orientacoes: ShareGuidance[];
   rodape: { profissional_nome: string; registro: string };
+  /** De qual versão do plano alimentar este rascunho saiu, com as calorias que ela tinha. Ausente nos rascunhos anteriores à D304. */
+  base?: { chave: string; refeicoes: ShareBaseMeal[] };
+}
+
+/** Refeição do plano alimentar no momento em que o rascunho foi montado (nomes de campo do plano). */
+export interface ShareBaseMeal {
+  name: string | null;
+  time: string | null;
+  items: string[] | null;
+  calories: number | null;
+  partial_calories?: number | null;
+  options?: Array<{ items: string[]; calories: number | null }> | null;
+  /** Soma dos alimentos de cada opção (por ordem) na montagem: o que mudar depois no rascunho soma ou desconta daqui. */
+  calc: number[];
 }
 
 export interface GuidanceModel {
