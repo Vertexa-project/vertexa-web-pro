@@ -39,17 +39,21 @@ export function Missing({ titles }: { titles: string[] }) {
 
 export const Small = ({ children }: { children: ReactNode }) => <Text style={small}>{children}</Text>;
 
-export function Metrics({ items, size = 17, column }: { items: Array<Metric & { goal?: string | null }>; size?: number; /** Um embaixo do outro, para ficar ao lado das fotos. */ column?: boolean }) {
+export function Metrics({ items, size = 17, column }: { items: Array<Metric & { goal?: string | null; /** O único bloco na cor da clínica da página. */ highlight?: boolean }>; size?: number; /** Um embaixo do outro, para ficar ao lado das fotos. */ column?: boolean }) {
+  const brand = useBrand();
   return (
     <View style={column ? {} : { flexDirection: "row", marginHorizontal: -1.5 }}>
-      {items.map((m) => (
-        <View key={m.key} style={{ ...(column ? { marginBottom: 4 } : { flex: 1 }), backgroundColor: TOKENS.white, borderRadius: RADIUS.md, padding: 7, marginHorizontal: 1.5 }}>
-          <Text style={small}>{m.label}</Text>
-          <Text style={{ fontSize: m.value === NO_RECORD ? 9 : size, fontWeight: m.value === NO_RECORD ? 400 : 300, lineHeight: 1.25, marginTop: 2 }}>{m.value}</Text>
-          {m.change ? <Text style={{ ...small, fontSize: 7 }}>{m.change}</Text> : null}
-          {m.goal ? <Text style={{ ...small, fontSize: 7 }}>{m.goal}</Text> : null}
-        </View>
-      ))}
+      {items.map((m) => {
+        const on = m.highlight ? { color: TOKENS.white } : {};
+        return (
+          <View key={m.key} style={{ ...(column ? { marginBottom: 4 } : { flex: 1 }), backgroundColor: m.highlight ? brand.brandBg : TOKENS.white, borderRadius: RADIUS.md, padding: 7, marginHorizontal: 1.5 }}>
+            <Text style={{ ...small, ...on }}>{m.label}</Text>
+            <Text style={{ fontSize: m.value === NO_RECORD ? 9 : size, fontWeight: m.value === NO_RECORD ? 400 : 300, lineHeight: 1.25, marginTop: 2, ...on }}>{m.value}</Text>
+            {m.change ? <Text style={{ ...small, fontSize: 7, ...on }}>{m.change}</Text> : null}
+            {m.goal ? <Text style={{ ...small, fontSize: 7, ...on }}>{m.goal}</Text> : null}
+          </View>
+        );
+      })}
     </View>
   );
 }

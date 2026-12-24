@@ -22,7 +22,7 @@ import { PatientReportDoc } from "../PatientReport";
 import { NutritionPlanPdf, WorkoutPlanPdf } from "../PlanPdfs";
 import { PointsReportDoc } from "../PointsReport";
 import { CarePlanPdf } from "../CarePlanPdf";
-import { previewSections } from "./carePlan";
+import { editedSections, emptySections, fullSections, previewSections } from "./carePlan";
 import { StockReportPdf } from "../StockReportPdf";
 import { TechnicalReport } from "../analysis/TechnicalReport";
 import { VisualReport } from "../analysis/VisualReport";
@@ -88,6 +88,10 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
     name: "13-plano-de-consulta-e-retorno", guide: "13-relatorio-de-retorno",
     element: () => <CarePlanPdf ctx={F.planCtx()} sections={previewSections()} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />,
   },
+  ...([["13b-plano-cheio", fullSections], ["13c-plano-quase-vazio", emptySections], ["13d-plano-editado", editedSections]] as const).map(([name, sections]) => ({
+    name, guide: null,
+    element: () => <CarePlanPdf ctx={F.planCtx()} sections={sections()} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />,
+  })),
   { name: "14-historico-de-atendimentos", guide: null, element: () => <HistoryPrintDoc data={F.historyData()} brand={brand()} /> },
   {
     name: "15-agenda",

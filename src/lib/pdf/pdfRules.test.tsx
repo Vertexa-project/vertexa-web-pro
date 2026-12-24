@@ -301,7 +301,7 @@ import { EncounterReportDoc } from "./EncounterReport";
 import { HistoryPrintDoc } from "./HistoryPrint";
 import { PatientReportDoc } from "./PatientReport";
 import { CarePlanPdf } from "./CarePlanPdf";
-import { previewSections } from "./preview/carePlan";
+import { editedSections, emptySections, fullSections, previewSections } from "./preview/carePlan";
 import { buildPatientReportModel } from "./patientReportModel";
 import { DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
 
@@ -381,16 +381,52 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
     expect(t).not.toMatch(/(^|[^0-9])0%|consistente|excelente|parabéns|Recado da sua equipe/i);
   }, 120000);
 
-  it("plano de consulta e retorno: capa, módulos, cronograma com datas e assinatura; hipótese oculta fora e nenhuma página vazia", async () => {
-    const pages = await render(<CarePlanPdf ctx={F.planCtx()} sections={previewSections()} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />);
+  const plan = (sections: ReturnType<typeof previewSections>) => render(<CarePlanPdf ctx={F.planCtx()} sections={sections} milestones={DEFAULT_MILESTONES} professionalRegistry={F.REGISTRY} />);
+
+  it("plano de consulta e retorno: capa com sumário, seções, semanas e assinatura; hipótese oculta fora e nenhuma página vazia", async () => {
+    const pages = await plan(previewSections());
     const t = flat(pages);
     expect(t).toContain("Mariana, seu plano até o retorno.");
-    expect(t).toContain("Suplementação");
-    expect(t).toContain("Cronograma e pendências");
-    expect(t).toContain("Rotina em uma página");
-    expect(t).toMatch(/Revisado por Dra\. Juliana Teste/);
+    expect(flat([pages[0]!])).toMatch(/sumário/i);
+    for (const s of ["Onde você está e prioridades", "Seu treino", "Sua alimentação", "Suplementos e medicamentos", "Semana a semana até o retorno", "Seu dia em uma página"]) expect(flat([pages[0]!]), s).toContain(s);
+    expect(flat([pages[0]!])).toContain("13/01/2027");
+    expect(t).toContain("Partimos de 78,9 kg, com 2 prioridades até o retorno");
+    expect(t).toContain("bio de 07/12/2026");
+    expect(t).toContain("Retorno em 13/01/2027, em 4 semanas");
+    expect(t).toContain("Sem horário definido");
+    expect(t).toContain("Quando falar com a equipe");
+    expect(t).toContain("Revisado por Dra. Juliana Teste · CRM-SP 000000 · 16/12/2026");
+    expect(t).toContain("Textos gerados pela VertexAI e revisados pela profissional.");
     expect(t).toContain("Obesidade grau I");
     expect(t).not.toMatch(/fictícia oculta/);
+    expect(pages.every((p) => p.lines.length > 5)).toBe(true);
+  }, 120000);
+
+  it("plano cheio: treinos sem registro no título, sem página em branco", async () => {
+    const pages = await plan(fullSections());
+    const t = flat(pages);
+    expect(t).toContain("Os treinos A e F não têm registro desde 18/11");
+    expect(t).toContain("8 refeições, 2.320 kcal por dia");
+    expect(pages.every((p) => p.lines.length > 20)).toBe(true);
+    expect(pages.length).toBeLessThanOrEqual(7);
+  }, 120000);
+
+  it("plano quase vazio: diz 'não registrado' e não sobra página em branco", async () => {
+    const pages = await plan(emptySections());
+    expect(flat(pages)).toContain("Plano alimentar não registrado");
+    expect(flat(pages)).toContain("Ponto de partida ainda não registrado");
+    expect(pages.length).toBeLessThanOrEqual(3);
+    expect(pages.every((p) => p.lines.length > 10)).toBe(true);
+  }, 120000);
+
+  it("plano editado: cada linha escrita à mão sai como foi escrita, sem número do sistema no lugar", async () => {
+    const sections = editedSections();
+    const pages = await plan(sections);
+    const squash = (x: string) => x.replace(/\s+/g, "");
+    // o rodapé e o cabeçalho cortam o texto entre páginas: compara só o miolo
+    const body = squash(pages.map((p) => p.items.filter((i) => i.y > 50 && i.y < 790).map((i) => i.str).join("")).join(""));
+    for (const s of sections.filter((x) => x.edited)) for (const l of s.lines) expect(body, `${s.key}: ${l.slice(0, 20)}`).toContain(squash(l));
+    expect(flat(pages)).not.toContain("Partimos de");
     expect(pages.every((p) => p.lines.length > 5)).toBe(true);
   }, 120000);
 
