@@ -9,6 +9,7 @@ import { listPatientSupplements } from "@/lib/api/supplements";
 import type { AiSummaryRow } from "@/lib/domain/aiSummary";
 import { inUse, supplementText } from "@/lib/domain/carePlan/sourceLines";
 import { norm } from "@/lib/domain/carePlan/rules";
+import { addDaysIso } from "@/lib/domain/careSchedule";
 import type { Diagnosis, ExamReading, PlanSource, Prescription } from "@/lib/domain/carePlan/types";
 import { formatNumber } from "@/lib/domain/format";
 import { isoDateBRText } from "@/lib/domain/patientReminders";
@@ -26,14 +27,14 @@ export function prescriptionsOf(supps: readonly Supplement[], meds: Pick<MedOver
     const v = i.current;
     if (i.status !== "active" || !v || !inUse({ startsOn: v.valid_from, endsOn: v.valid_to }, todayIso)) return [];
     const how = [v.dose != null ? formatDose(v.dose, v.unit) : null, v.route, v.frequency].filter(Boolean).join(" · ");
-    return [{ name: i.name, kind: i.kind, text: how ? `${i.name}: ${how}` : i.name, time: null }];
+    return [{ name: i.name, kind: i.kind, text: how ? `${i.name}: ${how}` : i.name, time: null, when: v.frequency ?? null }];
   });
   const taken = new Set(fromMeds.map((p) => norm(p.name)));
   const fromList = supps.filter((s) => inUse({ startsOn: s.starts_on ?? null, endsOn: s.ends_on ?? null }, todayIso) && !taken.has(norm(s.name)))
     .map((s): Prescription => ({
       name: s.name, kind: s.kind === "medication" ? "medication" : "supplement",
       text: supplementText({ name: s.name, dose: s.dose, timeLabel: s.time_label, notes: s.notes ?? null }),
-      time: s.reminder_time?.slice(0, 5) ?? s.time_label,
+      time: s.reminder_time?.slice(0, 5) ?? s.time_label, when: s.time_label,
     }));
   return [...fromList, ...fromMeds];
 }
@@ -97,10 +98,26 @@ async function closingOf(patientId: string): Promise<EncounterHypotheses> {
   return splitClosing((items.data ?? []) as Row[], rows);
 }
 
+/** Treinos com registro no app (marcado como feito ou sessão concluída) desde a data. */
+async function loggedSince(patientId: string, since: string): Promise<NonNullable<PlanSource["logged"]>> {
+  const [events, logs] = await Promise.all([
+    supabase.from("activity_events").select("payload").eq("patient_id", patientId).eq("type", "workout_checked").eq("payload->>action", "completed").gte("created_at", `${since}T00:00:00-03:00`).limit(1000),
+    supabase.from("workout_session_logs").select("workout_id").eq("patient_id", patientId).not("completed_at", "is", null).gte("performed_on", since).limit(1000),
+  ]);
+  if (events.error) throw events.error;
+  if (logs.error) throw logs.error;
+  const ids = [
+    ...((events.data ?? []) as Row[]).map((e) => e.payload?.workoutId),
+    ...((logs.data ?? []) as Row[]).map((l) => l.workout_id),
+  ].filter((id): id is string => typeof id === "string" && id !== "");
+  return { workoutIds: Array.from(new Set(ids)), since };
+}
+
 export async function fetchPlanSource(args: { patientId: string; patientName: string; encounterId: string | null; periodFrom: string | null }): Promise<PlanSource> {
   const { patientId } = args;
   const today = todayIsoBR();
-  const [base, supps, meds, body, summaries, closing, pending] = await Promise.all([
+  const since = args.periodFrom ?? addDaysIso(today, -90);
+  const [base, supps, meds, body, summaries, closing, pending, logged] = await Promise.all([
     fetchReturnReportSource(args),
     listPatientSupplements(patientId),
     getMedOverview(patientId),
@@ -108,10 +125,11 @@ export async function fetchPlanSource(args: { patientId: string; patientName: st
     listAiSummaries(patientId),
     closingOf(patientId),
     supabase.from("exam_order_items").select("name").eq("patient_id", patientId).eq("status", "pending").order("name"),
+    loggedSince(patientId, since),
   ]);
   if (pending.error) throw pending.error;
   return {
-    ...base, ...closing,
+    ...base, ...closing, logged,
     prescriptions: prescriptionsOf(supps, meds, today),
     applications: meds.next.filter((a) => a.status === "planned" && a.scheduled_on >= today).map((a) => {
       const v = meds.items.find((i) => i.id === a.item_id)?.current;

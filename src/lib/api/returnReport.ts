@@ -156,7 +156,7 @@ export async function fetchReturnReportSource(args: { patientId: string; patient
     patientName: args.patientName, goal: p.goal ?? null, weightKg: latestKg,
     targetKg: p.target_weight != null ? Number(p.target_weight) : null, heightCm: p.height_cm != null ? Number(p.height_cm) : null,
     weights: inPeriod, exams, examDocs, facts, periodFrom, visibleHypotheses, closingConducts, closingReturn, demoEncounter: closed?.is_demo === true,
-    workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,
+    workout: workout ? { title: workout.title, days: workout.workouts.map((w) => ({ id: w.id, letter: w.letter, name: w.name, exercises: (w.workout_exercises ?? []).filter((e) => !e.kind || e.kind === "forca").length })), weekBlocks: workout.week_blocks ?? [] } : null,
     nutrition: nutrition ? { title: nutrition.title, meals: nutrition.meals.map((m) => ({ name: m.name, time: m.time, items: m.items ?? [], calories: m.calories, partial_calories: m.partial_calories })) } : null,
     supplements: supps.map((s) => ({ name: s.name, dose: s.dose, timeLabel: s.time_label, kind: s.kind ?? null, startsOn: s.starts_on ?? null, endsOn: s.ends_on ?? null, notes: s.notes ?? null })),
   };

@@ -102,11 +102,13 @@ describe("4. exame lido por IA precisa de conferência", () => {
 });
 
 describe("5. módulo ligado sem dado vira pendência, não página", () => {
-  it("não entra no que é impresso e aparece na lista", () => {
+  it("vai sem linhas (uma linha no PDF) e aparece na lista", () => {
     const c = toggleModule(toggleModule(empty, "manipulados", true), "cardio", true);
-    const keys = printedSections(buildBlocks(source(), c)).map((x) => x.key);
-    expect(keys).not.toContain("manipulados");
-    expect(keys).not.toContain("treino");
+    const sent = printedSections(buildBlocks(source(), c));
+    expect(sent.find((x) => x.key === "manipulados")?.lines).toEqual([]);
+    expect(sent.find((x) => x.key === "treino")?.lines).toEqual([]);
+    expect(sent.map((x) => x.key)).not.toContain("pele"); // desligado não aparece
+    expect(sent.map((x) => x.key)).not.toContain("medicamentos");
     const p = reviewPlan(source(), c, buildBlocks(source(), c)).pendencies.join(" ");
     for (const t of ["Manipulados", "Cardio", "Musculação e mobilidade"]) expect(p).toContain(`${t}: sem dado`);
   });

@@ -37,7 +37,11 @@ export const MODULES: readonly ModuleDef[] = [
 ];
 
 /** Medicamento ou suplemento prescrito e vigente. `text` é a linha do plano, com a dose como está no cadastro. */
-export interface Prescription { name: string; kind: "medication" | "supplement"; text: string; time: string | null }
+/** `when` = horário ou frequência como no cadastro; só serve para saber o momento do dia. */
+export interface Prescription { name: string; kind: "medication" | "supplement"; text: string; time: string | null; when?: string | null }
+/** Colunas do plano; "outro" = o cadastro diz o momento, mas não é uma das quatro. */
+export type Moment = "manha" | "pretreino" | "refeicoes" | "noite" | "outro";
+export type RoutineKind = "treino" | "medicamento" | "habito";
 export interface ExamReading { docId: string; lines: string[] }
 export interface Diagnosis { id: string; text: string; cid: string | null }
 
@@ -53,6 +57,8 @@ export interface PlanSource extends ReturnReportSource {
   /** Linhas da última avaliação corporal. */
   body: string[];
   pendingExams: string[];
+  /** Treinos com registro no app desde `since` (aaaa-mm-dd). */
+  logged?: { workoutIds: string[]; since: string } | null;
 }
 
 export interface ModuleState {
@@ -68,7 +74,19 @@ export interface ModuleState {
 
 export interface Check { mark: string; by: string | null; at: string }
 
-export interface PrintedSection { key: ModuleKey; title: string; lines: string[] }
+export interface PrintedSection {
+  key: ModuleKey;
+  title: string;
+  /** Todo texto do PDF sai daqui (já passou pelas travas). Vazio = módulo ligado sem dado. */
+  lines: string[];
+  /** Reescrito à mão: sai como está, sem rearranjo. */
+  edited?: boolean;
+  /** Só marcações, paralelas a `lines`. */
+  focus?: number[];
+  since?: string;
+  moments?: Moment[][];
+  kinds?: RoutineKind[];
+}
 
 export interface PlanContent {
   version: 2;

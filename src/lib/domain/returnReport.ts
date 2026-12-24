@@ -54,7 +54,7 @@ export interface ExamItemInput { name: string; status: string; orderDate: string
 export interface ExamDocInput { id: string; title: string; date: string | null }
 export interface SupplementInput { name: string; dose: string | null; timeLabel: string | null; kind: "supplement" | "medication" | null; startsOn: string | null; endsOn: string | null; notes: string | null }
 export interface MealInput { name: string | null; time: string | null; items: string[]; calories: number | null; partial_calories?: number | null }
-export interface WorkoutDayInput { letter: string | null; name: string; exercises: number }
+export interface WorkoutDayInput { id?: string; letter: string | null; name: string; exercises: number }
 
 export interface ReturnReportSource {
   patientName: string;
