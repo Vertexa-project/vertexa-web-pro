@@ -74,7 +74,7 @@ export function VisualReport(props: VersionProps) {
     routine.doses, routine.weighing, routine.meals,
   ];
   const routinePage: Module[] = [
-    { key: "habitos", title: "Água, sono, doses, pesagem e refeições", has: hasValue(...habits), node: () => <Block title="Sua rotina"><Metrics items={habits} size={13} /></Block> },
+    { key: "habitos", title: "Água, sono, doses, pesagem e refeições", has: hasValue(routine.water, routine.sleep, routine.doses, routine.meals), node: () => <Block title="Sua rotina"><Metrics items={habits} size={13} /></Block> },
     {
       key: "plano", title: "Plano alimentar", has: routine.nutrition != null && routine.nutrition.sum !== NO_RECORD,
       node: () => {

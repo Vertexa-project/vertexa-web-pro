@@ -48,12 +48,12 @@ export function schedule({ model }: VersionProps): Module {
       <View>
         {list.length ? (
           <Block title="Cronograma">
-            <Rows max={8} columns={[{ key: "date", label: "Data" }, { key: "title", label: "Etapa", flex: 3 }, { key: "status", label: "Situação" }]} rows={list} />
+            <Rows max={8} columns={[{ key: "date", label: "Data" }, { key: "title", label: "Etapa", flex: 3 }, { key: "status", label: "Situação" }]} rows={list.slice(-8)} />
           </Block>
         ) : null}
         {applications.length ? (
           <Block title="Aplicações">
-            <Rows max={6} columns={[{ key: "date", label: "Data" }, { key: "name", label: "Medicação", flex: 3 }, { key: "status", label: "Situação" }]} rows={applications} />
+            <Rows max={6} columns={[{ key: "date", label: "Data" }, { key: "name", label: "Medicação", flex: 3 }, { key: "status", label: "Situação" }]} rows={applications.slice(-6)} />
           </Block>
         ) : null}
       </View>

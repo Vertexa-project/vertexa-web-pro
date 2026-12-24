@@ -42,17 +42,17 @@ export function TechnicalReport(props: VersionProps) {
   const bioDate = (d: string | null) => (d ? brDate(d) : "Antes");
 
   const overview: Module[] = [
-    frontPhoto(props, 118),
+    frontPhoto(props, 100),
     numbers(props),
     {
       key: "medidas", title: "Linha do tempo das medidas", has: body.measures.length > 0,
       node: () => (
         <Block title="Linha do tempo das medidas">
-          <Rows max={5} columns={[{ key: "date", label: "Data" }, { key: "weight", label: "Peso" }, { key: "fat", label: "Gordura" }, { key: "muscle", label: "Massa muscular" }]} rows={body.measures.map((m) => ({ ...m, date: brDate(m.date) }))} />
+          <Rows max={4} columns={[{ key: "date", label: "Data" }, { key: "weight", label: "Peso" }, { key: "fat", label: "Gordura" }, { key: "muscle", label: "Massa muscular" }]} rows={body.measures.slice(-4).map((m) => ({ ...m, date: brDate(m.date) }))} />
         </Block>
       ),
     },
-    mapSummary(props, 100),
+    mapSummary(props, 82),
     rings(props),
     steps(props),
   ];
@@ -76,11 +76,19 @@ export function TechnicalReport(props: VersionProps) {
     { key: "indices", title: "Indicadores de treino", has: hasValue(training.groups, training.sessions, training.duration), node: () => <Block title="Treino no período"><Metrics items={[training.groups, training.sessions, training.duration]} /><Small>Sessão acima de 3 h fica fora da duração média.</Small></Block> },
     { key: "cardio", title: "Cardio e mobilidade", has: hasValue(training.cardio, training.mobility), node: () => <Block title="Cardio e mobilidade"><Metrics items={[training.cardio, training.mobility]} /></Block> },
     {
-      key: "mapaGrande", title: "Mapa muscular e volume", has: training.hasStrength,
+      key: "mapaGrande", title: "Mapa muscular e divisão da ficha", has: training.hasStrength || training.divisions.length > 0,
       node: () => (
         <Block title="Volume por músculo (séries por semana)">
           <View style={{ flexDirection: "row" }}>
-            <MuscleMap muscles={training.muscles} images={images} height={185} />
+            <View style={{ width: 215 }}>
+              <MuscleMap muscles={training.muscles} images={images} height={160} />
+              {training.divisions.length ? (
+                <View style={{ marginTop: 6 }}>
+                  <Small>Divisão da ficha no período</Small>
+                  <List max={6} lines={training.divisions.map((d) => `${d.letter} · ${d.name}: ${d.never ? "nunca feito" : `${d.times} ${d.times === 1 ? "vez" : "vezes"}`}`)} />
+                </View>
+              ) : null}
+            </View>
             <View style={{ flex: 1, paddingLeft: 10 }}>
               <Rows max={13} columns={[{ key: "label", label: "Músculo", flex: 1.6 }, { key: "week", label: "Por semana", align: "right" }, { key: "band", label: "Faixa", flex: 1.7 }]} rows={training.muscles.map((m) => ({ label: m.label, week: m.perWeek.toLocaleString("pt-BR"), band: m.bandLabel }))} />
             </View>
@@ -90,10 +98,6 @@ export function TechnicalReport(props: VersionProps) {
       ),
     },
     { key: "semanas", title: "Previstos e feitos por semana", has: training.weeks.length > 0, node: () => <Block title="Treinos previstos e feitos por semana"><WeekBars weeks={training.weeks} planned={training.plannedPerWeek} /></Block> },
-    {
-      key: "divisao", title: "Divisão da ficha", has: training.divisions.length > 0,
-      node: () => <Block title="Divisão da ficha"><List max={6} lines={training.divisions.map((d) => `${d.letter} · ${d.name}: ${d.never ? "nunca feito" : `${d.times} no período`}`)} /></Block>,
-    },
   ];
 
   const habits = [
@@ -102,7 +106,7 @@ export function TechnicalReport(props: VersionProps) {
     routine.weighing,
   ];
   const adherence: Module[] = [
-    { key: "calendario", title: "Calendário semanal", has: routine.calendar.rows.length > 0, node: () => <Block title="Calendário semanal por área"><Calendar calendar={routine.calendar} /></Block> },
+    { key: "calendario", title: "Calendário semanal", has: routine.calendar.rows.some((r) => r.label !== "Pesagem"), node: () => <Block title="Calendário semanal por área"><Calendar calendar={routine.calendar} /></Block> },
     {
       key: "areas", title: "Adesão por área", has: routine.areas.length > 0,
       node: () => (
@@ -116,7 +120,7 @@ export function TechnicalReport(props: VersionProps) {
       key: "itens", title: "Adesão por remédio e suplemento", has: routine.supplements.length > 0,
       node: () => <Block title="Adesão por remédio e suplemento"><Rows max={8} columns={[{ key: "name", label: "Nome", flex: 3 }, { key: "kind", label: "Tipo" }, { key: "value", label: "Adesão", align: "right" }, { key: "detail", label: "Marcadas", align: "right" }]} rows={routine.supplements.map((s) => ({ ...s }))} /></Block>,
     },
-    { key: "habitos", title: "Água, sono e pesagem", has: hasValue(...habits), node: () => <Block title="Água, sono e pesagem"><Metrics items={habits} size={15} /></Block> },
+    { key: "habitos", title: "Água, sono e pesagem", has: hasValue(routine.water, routine.sleep), node: () => <Block title="Água, sono e pesagem"><Metrics items={habits} size={15} /></Block> },
     {
       key: "plano", title: "Plano alimentar", has: routine.nutrition != null && routine.nutrition.sum !== NO_RECORD,
       node: () => {
@@ -149,7 +153,9 @@ export function TechnicalReport(props: VersionProps) {
       heading={
         <View>
           <Text style={{ fontSize: 18, fontWeight: 300, lineHeight: 1.2 }}>{model.patientName}</Text>
-          {model.identity.map((f) => <Text key={f.label} style={{ fontSize: 8.4, lineHeight: 1.4 }}>{`${f.label}: ${f.value}`}</Text>)}
+          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+            {model.identity.map((f) => <Text key={f.label} style={{ width: "50%", fontSize: 8.4, lineHeight: 1.4 }}>{`${f.label}: ${f.value}`}</Text>)}
+          </View>
           <PeriodChips choice={model.period.choice} />
         </View>
       }

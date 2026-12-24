@@ -4,6 +4,7 @@
  * guia do cliente (Vertexa_Redesign_PDFs_65, templates 01 a 13) que o documento atende.
  * Ao mudar as props de um documento, ajuste só a entrada correspondente aqui.
  */
+import { readFileSync } from "node:fs";
 import type { ReactElement } from "react";
 
 import { buildBatchReportModel } from "../batchReportModel";
@@ -22,10 +23,17 @@ import { NutritionPlanPdf, WorkoutPlanPdf } from "../PlanPdfs";
 import { PointsReportDoc } from "../PointsReport";
 import { ReturnReportPdf } from "../ReturnReportPdf";
 import { StockReportPdf } from "../StockReportPdf";
+import { TechnicalReport } from "../analysis/TechnicalReport";
+import { VisualReport } from "../analysis/VisualReport";
+import { analysisInput, analysisModel, analysisPhotos, emptyAnalysisInput } from "./analysisFixtures";
 import { GuiaIcPdf } from "../guiaIc/GuiaIcPdf";
 import { diskIllustration, guiaDocFicticio, LIB as GUIA_LIB } from "../guiaIc/preview";
 import { buildReturnReportDraft, DEFAULT_MILESTONES } from "@/lib/domain/returnReport";
 import * as F from "./fixtures";
+
+// Avatar do mapa muscular lido do disco (no app ele vem do pacote do Vite).
+const body = (side: "front" | "back") => `data:image/png;base64,${readFileSync(`src/assets/body/Body_${side}.png`).toString("base64")}`;
+const analysis = () => ({ images: { front: body("front"), back: body("back") }, brand: brand() });
 
 export interface PreviewDoc {
   /** Nome do arquivo (sem extensão). */
@@ -92,4 +100,8 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
     element: () => <GuiaIcPdf doc={guiaDocFicticio()} lib={GUIA_LIB} clinicName={F.planCtx().clinicName} logoUri={null} color={F.BRAND_COLOR} illustrationSrc={diskIllustration} emittedAt="16/12/2026" codeSeed="guia-ic|preview|1" />,
   },
   { name: "18-extrato", guide: null, element: () => <StatementPdf v={F.STATEMENT_VIEW} items={F.STATEMENT_ITEMS} brand={brand()} /> },
+  { name: "20-analise-visual", guide: null, element: () => <VisualReport model={analysisModel(analysisInput())} photos={analysisPhotos()} {...analysis()} /> },
+  { name: "21-analise-tecnica", guide: null, element: () => <TechnicalReport model={analysisModel(analysisInput())} photos={analysisPhotos()} {...analysis()} /> },
+  { name: "22-analise-quase-sem-dados", guide: null, element: () => <VisualReport model={analysisModel(emptyAnalysisInput())} photos={[]} {...analysis()} /> },
+  { name: "23-analise-tecnica-quase-sem-dados", guide: null, element: () => <TechnicalReport model={analysisModel(emptyAnalysisInput())} photos={[]} {...analysis()} /> },
 ];

@@ -119,7 +119,7 @@ export function MuscleMap({ muscles, images, height }: { muscles: MuscleLine[]; 
         <Figure side="front" image={images.front} bands={bands} height={height} />
         <Figure side="back" image={images.back} bands={bands} height={height} />
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 3, maxWidth: height * 1.25 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 3, width: Math.max(200, height * 1.25) }}>
         {BANDS.map((b) => (
           <View key={b} style={{ flexDirection: "row", alignItems: "center", marginRight: 6 }}>
             <View style={{ width: 6, height: 6, backgroundColor: BAND_COLOR[b], marginRight: 2 }} />
