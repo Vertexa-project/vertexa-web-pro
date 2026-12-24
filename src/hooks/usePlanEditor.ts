@@ -30,15 +30,16 @@ export function usePlanEditor(patientId: string, patientName: string, encounterI
   const stateQ = useReturnReportState(patientId);
   const today = todayIsoBR();
   const state = stateQ.data;
-  const draft = state?.draft ?? null;
-  // o período é escolhido quando a tela abre e não muda ao aprovar
+  // o período e o atendimento são escolhidos quando a tela abre: se mudassem ao salvar ou aprovar, a tela se remontaria e, no celular, voltaria à aba Conteúdo
   const [periodFrom, setPeriodFrom] = useState<string | null | undefined>(undefined);
+  const [openedEncounter, setOpenedEncounter] = useState<string | null>(null);
   useEffect(() => {
     if (!state || periodFrom !== undefined) return;
+    setOpenedEncounter(state.draft?.encounterId ?? null);
     const saved = (state.draft?.content ?? (state.lastIssuedOn === today ? state.lastContent : null)) as { periodFrom?: string | null } | null;
     setPeriodFrom(saved && "periodFrom" in saved ? saved.periodFrom ?? null : state.lastIssuedOn);
   }, [state, periodFrom, today]);
-  const sourceQ = usePlanSource({ patientId, patientName, encounterId: encounterId ?? draft?.encounterId ?? null, periodFrom: periodFrom ?? null, enabled: periodFrom !== undefined });
+  const sourceQ = usePlanSource({ patientId, patientName, encounterId: encounterId ?? openedEncounter, periodFrom: periodFrom ?? null, enabled: periodFrom !== undefined });
   const source = sourceQ.data;
 
   const [content, setContent] = useState<PlanContent | null>(null);
