@@ -11,6 +11,17 @@ export function allowedNumbers(t: ExamTemplateInput, ctx: ExamContext): Set<stri
   return new Set((text.match(NUMBER_RE) ?? []).map(norm));
 }
 
+/** Órgão, região, função ou achado: radicais sem acento. */
+const CLINICAL_STEMS = ["pulmon", "respirat", "ventila", "perfus", "cardi", "coronar", "miocard", "vascul", "arteri", "venos", "trombo", "embol", "isquem", "renal", "renais", "urin", "hepat", "figado", "bilia", "pancrea", "esofag", "gastr", "intestin", "abdom", "pelv", "torac", "torax", "tireo", "parati", "osseo", "ossea", "osteo", "articula", "muscul", "neuro", "cerebr", "mamari", "mama", "prostat", "uter", "ovari", "linf", "tumor", "neoplas", "metast", "inflama", "infecc", "fratur"];
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Exame sem justificativa base (avulso): o que o texto cita e não está no nome do exame nem nos dados. */
+export function inventedTerms(text: string, t: ExamTemplateInput, ctx: ExamContext): string[] {
+  if (t.baseJustification.trim()) return [];
+  const source = plain([t.title, t.requests, contextSentence(ctx)].join(" ")), said = plain(text);
+  return CLINICAL_STEMS.filter((s) => new RegExp(`\\b\\w*${s}`).test(said) && !source.includes(s));
+}
+
 export function validateJustification(raw: unknown, t: ExamTemplateInput, ctx: ExamContext): string | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const j = (raw as Record<string, unknown>).justification;

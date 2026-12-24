@@ -17,6 +17,7 @@ P=(psql -h 127.0.0.1 -p "$PORT" -U postgres -q -v ON_ERROR_STOP=1)
 M="$ROOT/supabase/migrations"; T="$ROOT/supabase/tests"
 E3MIG="$M/20261209160000_c2660_e3_pedido_exame_modelos.sql"
 MIG="${MIGRATION:-$M/20261222190000_c3428_e4_pedido_em_bloco.sql}"
+LAY="$M/20261223230000_c3428_e4_forma_pdf_exames.sql"
 # funções tpl_* reais da E5 (modelos): extraídas da migration, não copiadas
 python3 - "$M/20261204140000_c2055_e5_prontuario_modelos.sql" "$D/e5_helpers.sql" <<'PY'
 import sys
@@ -32,7 +33,7 @@ for f in "$T/fin_local_stub.sql" "$T/fin_e9_stub.sql" "$M/20261113100000_fin_e1_
          "$M/20261113230000_fin_e3_estoque.sql" "$M/20261114090000_fin_e4_atendimento.sql" "$M/20261114100000_fin_e4_clinical_pro.sql" "$T/fin_e6_stub.sql" \
          "$M/20261114180000_fin_e5_repasse.sql" "$M/20261115100000_fin_e6_fechamento.sql" "$M/20261115120000_fin_e6_answer_refresh.sql" "$M/20261116100000_fin_e7_painel.sql" "$M/20261116120000_fin_titles_by_settled.sql" \
          "$M/20261117100000_fin_e8_inventario.sql" "$M/20261117120000_fin_e8_reverse_keep_avg.sql" "$M/20261118100000_fin_e9_documentos.sql" "$M/20261118140000_fin_e9_docs_fixes.sql" \
-         "$T/c2660_e3_stub.sql" "$D/e5_helpers.sql" "$E3MIG" "$MIG" "$MIG"; do
+         "$T/c2660_e3_stub.sql" "$D/e5_helpers.sql" "$E3MIG" "$MIG" "$MIG" "$LAY" "$LAY"; do
   "${P[@]}" -d e84 -f "$f" >/dev/null 2>"$D/err" || { echo "falhou aplicar $f" >&2; cat "$D/err" >&2; exit 1; }
 done
 # tabela CID-10 (2x: idempotência): total oficial, leitura só para quem está logado, sem escrita

@@ -38,7 +38,12 @@ export function formatCpf(v: string | null | undefined): string {
 }
 
 /** Data ISO (yyyy-mm-dd) → dd/mm/aaaa, sem fuso. */
-export const isoDateBR = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+/** Dia em Brasília: data pura fica como está; data-hora (UTC) vira o dia daqui (às 23h ainda é hoje). */
+export const brDay = (iso: string): string => (iso.length <= 10 || Number.isNaN(Date.parse(iso)) ? iso.slice(0, 10) : new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+export const isoDateBR = (iso: string | null | undefined): string => (iso ? brDay(iso).split("-").reverse().join("/") : "—");
+/** Pedido de exames emitido pelo Vertexa: é documento de verdade, só não tem assinatura digital (não é simulação). */
+export const isUnsignedExam = (d: { doc_type: string; provider: string }): boolean => d.doc_type === "exames" && d.provider === "demo";
+export const UNSIGNED_EXAM_NOTICE = "Este documento não tem assinatura digital. Para valer como pedido assinado, emita pelo CFM/Memed.";
 /** Data-hora exibida sempre em Brasília. */
 export function dateTimeBR(iso: string | null | undefined): string {
   if (!iso) return "—";

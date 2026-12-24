@@ -48,6 +48,7 @@ describe("formatação", () => {
     expect(formatCpf("11144477735")).toBe("111.444.777-35");
     expect(isoDateBR("1990-05-17")).toBe("17/05/1990");
     expect(isoDateBR(null)).toBe("—");
+    expect(isoDateBR("2026-12-24T02:09:00+00:00")).toBe("23/12/2026"); // emitido às 23h09: ainda é dia 23 (#3428 D300)
     // 01:30 UTC de 15/11 ainda é 14/11 22:30 em Brasília
     expect(dateTimeBR("2026-11-15T01:30:00Z")).toContain("14/11/2026");
     expect(dateTimeBR("2026-11-15T01:30:00Z")).toContain("22:30");

@@ -124,7 +124,7 @@ export function ExamLabPicker({ picked, onChange, added, onAdd, onGroup }: { pic
         </section>
       ))}
 
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-2 border-t bg-background px-1 py-2">
+      <div className="sticky -bottom-4 z-10 -mx-1 flex items-center justify-between gap-2 border-t bg-background px-1 py-2">
         <span className="min-w-0 text-xs text-muted-foreground sm:text-sm" aria-live="polite">{added ? `No pedido: ${added.length} ${added.length === 1 ? "exame laboratorial" : "exames laboratoriais"}.` : "Ainda não está no pedido."}</span>
         <Button type="button" className="shrink-0" disabled={picked.length === 0 ? added === null : added !== null && !changed} onClick={onAdd}>{picked.length === 0 && added ? "Tirar do pedido" : added ? "Atualizar no pedido" : "Adicionar ao pedido"}</Button>
       </div>

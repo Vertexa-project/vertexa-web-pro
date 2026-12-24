@@ -3,7 +3,7 @@
 import { hasClinicalAccess } from "../../../supabase/functions/_shared/docread/access";
 import { parseDateBR, parseNumberBR, stripAccents } from "../../../supabase/functions/_shared/docread/numbers";
 import { tidyDayName } from "../../../supabase/functions/_shared/docread/dayName";
-import { imcDivergence, SEGMENTS, validateValue } from "../../../supabase/functions/_shared/docread/validate";
+import { imcDivergence, parseTime, SEGMENTS, validateValue } from "../../../supabase/functions/_shared/docread/validate";
 import { pendingFoodLinks, chosenFood, type FoodCheck } from "./docFoodLinks";
 import type { DocKind, DocReadResult, ReadField } from "../../../supabase/functions/_shared/docread/types";
 import { validateAssessment, type AssessmentForm, type ValidateResult } from "@/lib/domain/anthropometry";
@@ -74,6 +74,8 @@ export interface ConferenceState {
   foods?: FoodCheck;
   /** Dieta: escolha do profissional para alimento fora da biblioteca (id do alimento, ou LINK_NONE = manter como no documento). */
   foodLinks?: Record<string, string>;
+  /** Texto que a própria pessoa escreveu e ainda ajusta no editor (Quadro #3428): não pede "Conferir bloco"; só o que tem alerta segura. */
+  typed?: boolean;
 }
 
 /** Escolha "manter o nome como está no documento" (sem ligar à biblioteca). */
@@ -141,7 +143,7 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
   const nothing = result.fields.length === 0;
   const invalidOnly = invalid.filter((k) => !pending.includes(k));
   const pendingLinks = kind === "treino" ? pendingExerciseLinks(st) : [];
-  const blocksOpen = kind === "dieta" && !nothing ? pendingBlocks(result, st, today) : [];
+  const blocksOpen = kind === "dieta" && !nothing && !st.typed ? pendingBlocks(result, st, today) : [];
   const pendingFoods = kind === "dieta" ? pendingFoodLinks(st) : [];
   const checkingFoods = kind === "dieta" && st.foods?.status === "loading";
   let hint = "";
@@ -152,6 +154,7 @@ export function conferenceStatus(kind: DocKind, result: DocReadResult, st: Confe
   else if (checkingFoods) hint = "Procurando os alimentos na biblioteca…";
   else if (pendingFoods.length > 0) hint = `Confirme ${pendingFoods.length} ${plural(pendingFoods.length, "alimento", "alimentos")} fora da biblioteca (use o parecido ou mantenha como no documento) para liberar.`;
   else if (blocksOpen.length > 0) hint = `Falta conferir ${blocksOpen.length} ${plural(blocksOpen.length, "refeição", "refeições")} (use "Conferir bloco") para liberar.`;
+  else if (st.typed) hint = "Nada foi salvo ainda. Ajuste o que quiser no editor antes de salvar.";
   else hint = kind === "bioimpedancia" ? "Tudo conferido. Nada foi salvo ainda." : "Tudo conferido. O plano atual será substituído ao confirmar.";
   return { pending, invalid, pendingLinks, pendingFoods, pendingBlocks: blocksOpen, canConfirm: !nothing && pending.length === 0 && invalid.length === 0 && pendingLinks.length === 0 && pendingFoods.length === 0 && !checkingFoods && blocksOpen.length === 0, hint };
 }
@@ -314,8 +317,6 @@ export function buildMeals(result: DocReadResult, st: ConferenceState): MealInpu
   return result.groups
     .filter((g) => !g.parent)
     .map((g) => {
-      const time = (st.values[`${g.id}.time`] ?? "").trim();
-      const m = /^(\d{1,2})[:h](\d{2})$/.exec(time);
       // todas as opções com item, na ordem: a posição na lista é o option_index (1 = a própria refeição, ou a 1ª que tiver item)
       const groups = [g, ...result.groups.filter((o) => o.parent === g.id).sort((a, b) => (a.option ?? 0) - (b.option ?? 0))]
         .filter((o) => itemsOf(o.id).length > 0)
@@ -323,7 +324,7 @@ export function buildMeals(result: DocReadResult, st: ConferenceState): MealInpu
       const opts = groups.map((o) => ({ g: o, items: itemsOf(o.id), calories: kcalOf(o.id) }));
       const first = opts[0];
       const meal: MealInput = {
-        time: m ? `${m[1].padStart(2, "0")}:${m[2]}` : null,
+        time: parseTime(st.values[`${g.id}.time`] ?? ""),
         name: g.title,
         items: first?.items ?? [],
         calories: first?.calories ?? null,

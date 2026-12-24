@@ -52,4 +52,10 @@ describe("aviso de dado faltando", () => {
     expect(full.facts.find((f) => f.id === "idade")?.text).toBe("35 anos");
     expect(missingData(full, true)).toEqual([]);
   });
+
+  it("código solto no texto não vai para a IA como se fosse CID", async () => {
+    let sent = "";
+    await suggestCids([{ text: "Hipótese QA C3428" }, { text: "Obesidade E669, prontuário AB-1234" }], async () => new Map(), async (_s, u) => { sent = u; return { suggestions: [] }; });
+    expect(sent).toBe("1. Hipótese QA\n2. Obesidade E669, prontuário");
+  });
 });

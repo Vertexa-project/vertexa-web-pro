@@ -56,7 +56,7 @@ export function MealBlock({ meal, options, common, reviewer, onFocusField }: {
           {s.checked ? <CheckCircle2 className="mr-1 inline h-4 w-4 text-success" aria-hidden /> : null}
           {meal.title}
         </h4>
-        <div className="flex flex-wrap items-center gap-2">
+        {state.typed ? null : <div className="flex flex-wrap items-center gap-2">
           <span data-testid={`bloco-contador-${meal.id}`} className={cn("text-xs", s.checked ? "font-medium text-success" : "text-muted-foreground")}>
             {s.done} de {s.total} conferidos
           </span>
@@ -71,7 +71,7 @@ export function MealBlock({ meal, options, common, reviewer, onFocusField }: {
               Conferir bloco
             </Button>
           )}
-        </div>
+        </div>}
       </div>
       {s.checked && s.log ? (
         <p data-testid={`bloco-log-${meal.id}`} className="text-xs text-success">Conferido por {s.log.by} às {clockTime(s.log.at)}</p>

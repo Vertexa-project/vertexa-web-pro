@@ -32,7 +32,7 @@ interface Props {
   pdfBytes?: ArrayBuffer | null;
   /** DOCX: texto extraído, no lugar da prévia do PDF. */
   docText?: string | null;
-  /** Treino ditado ou escrito (Quadro #3428): não há arquivo; o texto fica ao lado. */
+  /** Treino ou plano alimentar ditado ou escrito (Quadro #3428): não há arquivo; o texto fica ao lado. */
   typed?: boolean;
   /** Quem está conferindo (aparece no log de cada bloco: "Conferido por … às 17:42"). */
   reviewerName?: string | null;
@@ -264,7 +264,7 @@ export function ConferencePanel(p: Props) {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          {p.typed ? "Treino montado a partir do seu texto. Confira cada exercício com o texto ao lado antes de confirmar." : (
+          {p.typed ? (p.kind === "dieta" ? "Refeições montadas a partir do seu texto. Corrija aqui o que precisar; no editor você ainda pode mudar tudo antes de salvar." : "Treino montado a partir do seu texto. Confira cada exercício com o texto ao lado antes de confirmar.") : (
             <>
               Leitura de {DOC_KIND_LABEL[p.kind].toLowerCase()} a partir do arquivo <span className="break-all font-medium text-foreground">{p.fileName}</span>. Confira cada valor com o
               {" "}documento ao lado antes de confirmar.
