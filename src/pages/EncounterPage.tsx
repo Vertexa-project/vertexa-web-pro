@@ -196,7 +196,14 @@ export function EncounterPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="contents lg:col-start-1 lg:row-start-1 lg:block lg:space-y-4 lg:self-start">
           <div className="order-1 space-y-4 lg:order-none">
-          {editable && enc.kind === "retorno" ? <ReturnSummaryCard patientId={patientId} compact /> : null}
+          {editable && enc.kind === "retorno" ? (
+            <>
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/pacientes/${patientId}/preparo`}>Preparo da consulta</Link>
+              </Button>
+              <ReturnSummaryCard patientId={patientId} compact />
+            </>
+          ) : null}
           {editable && !consent ? (
             <ConsentCard onConfirm={(v, t) => run(() => recordConsent(enc.id, v, t))} error={null} />
           ) : null}

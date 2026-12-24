@@ -132,13 +132,19 @@ export function evolutionData(): EvolutionReportData {
 // ----------------------------------------------------------------------------- 03 pontos
 export function pointsData(): PointsReportData {
   return {
-    patientName: PATIENT, goal: "Reduzir gordura e ganhar condicionamento", professionalName: PROFESSIONAL, professionalType: "doctor", clinicName: CLINIC,
-    periodLabel: "21/09/2026 – 16/12/2026", emittedAt: "16 de dez. de 2026",
-    vri: { score: 92, level: "alta", status: "em_acompanhamento", streak: 4, weeklyRate: 71, coverage: { daysWith: 11, days: 87 } },
-    positiveFactors: ["Treinos concluídos toda semana", "Registro de peso semanal", "Hidratação acima de 2 litros em 6 de 7 dias"],
-    riskFactors: ["Sono abaixo de 6 horas em 3 noites", "Suplementos marcados em 40% das doses"],
-    startWeight: 82.0, currentWeight: 78.9, targetWeight: 72, weightPoints: WEIGHT_POINTS,
-    motivationalMessage: "Cada registro conta. Traga suas dúvidas no retorno e vamos montar o próximo passo da sua jornada.",
+    patientName: PATIENT, goal: "Reduzir gordura e ganhar condicionamento", clinicName: CLINIC, emittedAt: "16 de dez. de 2026",
+    points: {
+      from: "2026-12-10", to: "2026-12-16", week_start: "2026-12-14", vri: 92, streak: 4,
+      goals: [
+        { area: "treino", label: "Treino", done: 4, expected: 4, unit: "treinos", status: "cumprida" },
+        { area: "dieta", label: "Dieta", done: 14, expected: 28, unit: "refeições", status: "em_andamento" },
+        { area: "remedios", label: "Remédios", done: 0, expected: 7, unit: "doses", status: "sem_registro" },
+      ],
+      goals_met: 1, goals_total: 3,
+      strong: { area: "treino", text: "Treinos consistentes: 14 de 16 treinos nas últimas 4 semanas." }, strong_empty: null,
+      improve: { area: "remedios", text: "Remédios: ainda não há registro nos últimos 7 dias. Quando der, marque no app para a equipe acompanhar." }, improve_empty: null,
+      note: { body: "Cada registro conta. Traga suas dúvidas no retorno e vamos montar o próximo passo.", author: PROFESSIONAL, date: "2026-12-15" },
+    },
   };
 }
 

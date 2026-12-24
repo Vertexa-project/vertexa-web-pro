@@ -9,7 +9,7 @@ export function mondayKey(d: Date): string {
   return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;
 }
 
-/** Pode salvar? Texto vazio é válido (apaga o recado e o paciente volta a ver o automático). */
+/** Pode salvar? Texto vazio é válido (retira o recado). */
 export function noteError(text: string): string | null {
   return text.trim().length > NOTE_MAX ? `O recado pode ter até ${NOTE_MAX} caracteres.` : null;
 }

@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2, Dumbbell, Target, Utensils } from "lucide-react";
 
 import { AdherenceByAreaCard } from "./AdherenceByAreaCard";
-import { ExportPointsButton } from "./ExportPointsButton";
+import { PointsCard } from "./PointsCard";
+import { PrepButton } from "./PrepButton";
 import { PatientTeamSection } from "./PatientTeamSection";
 import { PreConsultaCard } from "./PreConsultaCard";
 import { ReturnSummaryCard } from "./ReturnSummaryCard";
@@ -52,13 +53,8 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Resumo do paciente</h2>
-          <p className="text-sm text-muted-foreground">
-            Relatório de pontos (VRI) para o paciente levar ao retorno.
-          </p>
-        </div>
-        <ExportPointsButton patient={patient} />
+        <h2 className="text-base font-semibold text-foreground">Resumo do paciente</h2>
+        <PrepButton patientId={patient.id} clinicId={patient.clinic_id ?? null} />
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -86,6 +82,8 @@ export function OverviewTab({ patient, snapshot, onGoToTab }: OverviewTabProps) 
       <ExamOrdersCard patientId={patient.id} patientName={patient.profile?.full_name ?? "Paciente"} />
 
       <MedicationSummaryCard patientId={patient.id} onOpen={() => onGoToTab("medications")} />
+
+      <PointsCard patient={patient} />
 
       <WeeklyNoteCard patientId={patient.id} />
 

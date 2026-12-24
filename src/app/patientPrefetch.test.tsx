@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
@@ -17,6 +17,7 @@ vi.mock("@/lib/supabase", () => {
 
 import { prefetchPatientOverview } from "./patientPrefetch";
 import { patientAdherenceQuery } from "@/hooks/patientAdherenceQuery";
+import { weekPointsQuery } from "@/hooks/weekPointsQuery";
 import { useAdherenceSnapshot } from "@/hooks/useAdherenceSnapshot";
 import { useAiSummaries, useLastFinalizedConsult } from "@/hooks/useAiSummary";
 import { useBodyAssessments, useProgressPhotos, useWeightSeries } from "@/hooks/useBodyAssessments";
@@ -42,13 +43,13 @@ it("os hooks da ficha encontram pronto o que foi adiantado: nenhuma chave difere
   await prefetchPatientOverview(ID, "c1");
   const failed = queryClient.getQueryCache().getAll().filter((q) => q.state.status !== "success").map((q) => JSON.stringify(q.queryKey));
   const keys = new Set(queryClient.getQueryCache().getAll().map((q) => q.queryHash));
-  expect(keys.size).toBe(24);
+  expect(keys.size).toBe(25);
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   renderHook(() => {
     useAdherenceSnapshot(ID); useProgressPhotos(ID); useBodyAssessments(ID); useWeightSeries(ID); useCareSchedule(ID);
     useMedOverview(ID); useAiSummaries(ID); useLastFinalizedConsult(ID); usePreConsultas(ID); usePatientRoutine(ID);
     usePatientMission(ID); usePatientReengagementLine(ID); usePatientReminders(ID); usePatientExamOrders(ID); useWorkoutPlan(ID);
-    useNutritionPlan(ID); useMuscleRecovery(ID); useHydrationDaily(ID, RISK_THRESHOLDS.waterWindowDays); usePatientTeam(ID); useIsClinicAdmin("c1"); useGuideModels();
+    useNutritionPlan(ID); useMuscleRecovery(ID); useHydrationDaily(ID, RISK_THRESHOLDS.waterWindowDays); usePatientTeam(ID); useIsClinicAdmin("c1"); useGuideModels(); useQuery(weekPointsQuery(ID));
   }, { wrapper });
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   const extra = queryClient.getQueryCache().getAll().filter((q) => !keys.has(q.queryHash)).map((q) => JSON.stringify(q.queryKey));

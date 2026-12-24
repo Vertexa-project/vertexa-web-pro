@@ -235,24 +235,6 @@ describe("pedido de exames: assinatura", () => {
 });
 
 describe("VRI com cobertura nos PDFs", () => {
-  const points = (coverage: { daysWith: number; days: number } | null) => ({ ...F.pointsData(), brand: null, vri: { ...F.pointsData().vri!, score: 87, level: "alta", coverage } });
-  it("Relatório de Pontos: cobertura abaixo de 30% mostra o número e 'indicativo', sem 'Alta'; sempre com o texto dos dias", async () => {
-    const text = flat(await render(<PointsReportDoc data={points({ daysWith: 4, days: 30 })} />));
-    expect(text).toContain("4 de 30 dias com registro");
-    expect(text).toMatch(/indicativo/i);
-    expect(text).toContain("87");
-    expect(text).not.toMatch(/\bAlta\b/);
-  }, 60000);
-  it("de 30% a 50% mostra o nível e 'indicativo'; acima de 50% só o nível", async () => {
-    const mid = flat(await render(<PointsReportDoc data={points({ daysWith: 12, days: 30 })} />));
-    expect(mid).toContain("12 de 30 dias com registro");
-    expect(mid).toMatch(/\bAlta\b/);
-    expect(mid).toMatch(/indicativo/i);
-    const ok = flat(await render(<PointsReportDoc data={points({ daysWith: 20, days: 30 })} />));
-    expect(ok).toContain("20 de 30 dias com registro");
-    expect(ok).toMatch(/\bAlta\b/);
-    expect(ok).not.toMatch(/indicativo/i);
-  }, 120000);
   it("Evolução: o VRI também traz a cobertura", async () => {
     const d = { ...F.evolutionData(), adherence: { score: 87, level: "alta", streak: 3, weeklyRate: 40, coverage: { daysWith: 5, days: 40 } } };
     const text = flat(await render(<EvolutionReportDoc data={d} />));
@@ -381,24 +363,21 @@ describe("parte 2: relatórios do paciente no modelo do cliente", () => {
     expect(t).not.toMatch(/Sem registros de/);
   }, 120000);
 
-  it("pontos: frase do herói pelo nível com a cobertura (abaixo de 30% o índice é só indicativo) e cartões de adesão, sequência e peso", async () => {
-    const t = flat(await render(<PointsReportDoc data={{ ...F.pointsData(), brand: { logoUri: null, color: F.BRAND_COLOR } }} />));
-    expect(t).toContain("Mariana, seu índice ainda é indicativo.");
-    expect(t).toMatch(/Treino na semana/i);
-    expect(t).toMatch(/Sequência ativa/i);
-    expect(t).toMatch(/Seus pontos fortes/i);
-    expect(t).toMatch(/Onde evoluir juntos/i);
-    expect(t).toContain("Caminho até a meta");
-    expect(t).toContain("Recado da sua equipe");
-    const alta = F.pointsData();
-    alta.vri = { ...alta.vri!, coverage: { daysWith: 60, days: 87 } };
-    expect(flat(await render(<PointsReportDoc data={alta} />))).toContain("Mariana, seu VRI está alto.");
+  it("card de pontos: uma página, com VRI, sequência, metas, ponto forte, a melhorar e o recado assinado", async () => {
+    const pages = await render(<PointsReportDoc data={{ ...F.pointsData(), brand: { logoUri: null, color: F.BRAND_COLOR } }} />);
+    const t = flat(pages);
+    expect(pages.length).toBe(1);
+    for (const s of ["Metas cumpridas", "Treinos consistentes: 14 de 16", "0 de 7 doses", "Recado da sua equipe", "15/12/2026"]) expect(t.toLowerCase(), s).toContain((s === "0 de 7 doses" ? "sem registro" : s).toLowerCase());
   }, 120000);
 
-  it("pontos: VRI alto com adesão semanal 0% avisa para revisar (problemas.csv)", async () => {
+  it("card de pontos sem dado: diz que falta registro, sem 0%, sem elogio e sem recado", async () => {
     const d = F.pointsData();
-    d.vri = { ...d.vri!, weeklyRate: 0, coverage: { daysWith: 40, days: 87 } };
-    expect(flat(await render(<PointsReportDoc data={d} />))).toMatch(/VRI 92 com adesão semanal de 0%/);
+    d.points = { ...d.points, vri: null, streak: null, goals: [], goals_met: 0, goals_total: 0, strong: null, strong_empty: "Ainda não há registro suficiente para apontar um ponto forte.", improve: null, improve_empty: "Ainda não há registro suficiente.", note: null };
+    const pages = await render(<PointsReportDoc data={d} />);
+    const t = flat(pages);
+    expect(pages.length).toBe(1);
+    expect(t).toContain("Ainda não há registro suficiente");
+    expect(t).not.toMatch(/(^|[^0-9])0%|consistente|excelente|parabéns|Recado da sua equipe/i);
   }, 120000);
 
   it("retorno: herói com a frase e o próximo marco, ponto de partida e próximos passos em datas", async () => {

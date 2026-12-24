@@ -58,7 +58,7 @@ export const PREVIEW_DOCS: PreviewDoc[] = [
     ),
   },
   { name: "02-relatorio-de-evolucao", guide: "02-relatorio-de-evolucao", element: () => <EvolutionReportDoc data={F.evolutionData()} /> },
-  { name: "03-relatorio-de-pontos", guide: "03-relatorio-de-pontos", element: () => <PointsReportDoc data={{ ...F.pointsData(), brand: brand() }} /> },
+  { name: "03-card-de-pontos", guide: "03-relatorio-de-pontos", element: () => <PointsReportDoc data={{ ...F.pointsData(), brand: brand() }} /> },
   { name: "04-plano-de-treino", guide: "04-plano-de-treino", element: () => <WorkoutPlanPdf ctx={F.planCtx()} title="Ficha ABC de teste" goal="Reduzir gordura" days={F.WORKOUT_DAYS} /> },
   { name: "05-plano-alimentar", guide: "05-plano-alimentar", element: () => <NutritionPlanPdf ctx={F.planCtx()} title="Plano de 1.800 kcal" meals={F.MEALS} /> },
   { name: "06-receita", guide: "06-receita", element: () => <ClinicalDocumentPdf doc={F.DOC_RECEITA} brand={brand()} /> },
