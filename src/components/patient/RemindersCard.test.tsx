@@ -39,6 +39,13 @@ describe("Exames e retornos na ficha (A2)", () => {
     expect(screen.getByText("Exame: Ferritina").className).toMatch(/line-through/);
     expect(screen.getAllByText(/\d{2}\/\d{2}\/\d{4}/).length).toBeGreaterThanOrEqual(3);
   });
+  it("data de versão anterior do plano sai como cancelada, não como feita, e não reabre (D318)", () => {
+    h.rows = [row({ id: "m1", title: "Reavaliar exames", care_milestone_id: "ms1", done_at: "2026-12-24T10:00:00Z", canceled: true })];
+    view();
+    expect(screen.getByText(/· cancelado/)).toBeInTheDocument();
+    expect(screen.queryByText(/feito/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Reabrir/ })).toBeNull();
+  });
   it("o botão Retorno edita o retorno aberto (mesma linha), não cria outro", () => {
     h.rows = [row({ id: "a" })];
     view();

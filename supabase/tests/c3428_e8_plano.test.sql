@@ -68,6 +68,12 @@ begin
   -- o mesmo plano salvo de novo (outra aba) não vira versão
   rid := public.return_report_save(mar, null, plan, ms);
   perform pg_temp.chk('I2 plano igual ao aprovado hoje: a conferência diz que já foi', (public.return_report_check(rid)->>'already')::boolean);
+  rid := public.return_report_save(mar, null, plan, jsonb_build_array(jsonb_build_object('kind','exams','weeks',6,'on',(today + 42)::text), ms->0));
+  perform pg_temp.chk('I6 a data sugerida escolhida à mão é o mesmo plano', (public.return_report_check(rid)->>'already')::boolean);
+  rid := public.return_report_save(mar, null, plan, jsonb_build_array(ms->0, jsonb_build_object('kind','exams','weeks',6,'on',(today + 43)::text)));
+  perform pg_temp.chk('I7 um dia de diferença é plano novo', not (public.return_report_check(rid)->>'already')::boolean);
+  perform public.return_report_save(mar, null, plan, ms);
+  perform public.return_report_check(rid);
   perform pg_temp.su();
   select count(*) into n from public.return_reports where patient_id = mar;
   perform pg_temp.chk('I3 nada de versão nova nem rascunho sobrando', n = 1, n::text);
@@ -81,6 +87,7 @@ begin
     select mar, 'professional', p.id, 'report', 'Plano 2', mar || '/plano2.pdf', 'application/pdf', 10 from public.professionals p where p.profile_id = medico returning id into doc;
   res := public.return_report_issue(rid, doc);
   perform pg_temp.su();
+  perform pg_temp.chk('V7 o documento leva o número da versão', (select title like '% · versão 2' from public.patient_documents where id = doc));
   perform pg_temp.chk('V4 versão 2', res->>'version' = '2', res::text);
   perform pg_temp.chk('V5 só a data da versão 2 segue planejada', (select count(*) from public.care_milestones where patient_id = mar and status = 'planned') = 1);
   perform pg_temp.chk('V6 e só o aviso dela fica aberto', (select count(*) from public.patient_reminders where patient_id = mar and done_at is null) = 1);

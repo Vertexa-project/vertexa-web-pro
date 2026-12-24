@@ -6,9 +6,9 @@ const COLS = "id, patient_id, kind, title, due_on, notify_patient, notify_days_b
 
 /** Lembretes do paciente (abertos primeiro, pela data). */
 export async function listPatientReminders(patientId: string): Promise<ReminderRow[]> {
-  const { data, error } = await supabase.from("patient_reminders").select(COLS).eq("patient_id", patientId).order("done_at", { ascending: false, nullsFirst: true }).order("due_on", { ascending: true });
+  const { data, error } = await supabase.from("patient_reminders").select(`${COLS}, milestone:care_milestones!care_milestone_id ( status )`).eq("patient_id", patientId).order("done_at", { ascending: false, nullsFirst: true }).order("due_on", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as ReminderRow[];
+  return ((data ?? []) as unknown as Array<ReminderRow & { milestone?: { status: string } | null }>).map(({ milestone, ...r }) => ({ ...r, canceled: milestone?.status === "cancelled" }));
 }
 
 interface RawClinicReminder extends ReminderRow {

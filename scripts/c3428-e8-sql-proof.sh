@@ -18,7 +18,7 @@ M="$ROOT/supabase/migrations"; T="$ROOT/supabase/tests"
 MIG="${MIGRATION:-$M/20261224180000_c3428_e8_plano_integrado.sql}"
 for f in "$T/fin_local_stub.sql" "$M/20261113100000_fin_e1_base.sql" "$T/p6_stub.sql" "$M/20261122100000_redesign_p6_treino_envio_lembretes.sql" \
   "$T/c2114_e6_stub.sql" "$M/20261201180000_c2114_e6_secretaria_hoje.sql" "$T/c2114_e7_stub.sql" "$M/20261201190000_c2114_e7_cronograma_individual.sql" \
-  "$T/c2660_e5_stub.sql" "$M/20261209180000_c2660_e5_relatorio_retorno.sql" "$T/c3428_e8_stub.sql" "$M/20261222184100_c3428_d269_retorno_fechamento.sql" "$MIG" "$MIG"; do
+  "$T/c2660_e5_stub.sql" "$M/20261209180000_c2660_e5_relatorio_retorno.sql" "$T/c3428_e8_stub.sql" "$M/20261222184100_c3428_d269_retorno_fechamento.sql" "$MIG" "$MIG" "$M/20261224290000_c3428_e8_mesma_data_e_versao.sql" "$M/20261224290000_c3428_e8_mesma_data_e_versao.sql"; do
   "${P[@]}" -d e5 -f "$f" >/dev/null 2>"$D/err" || { echo "falhou aplicar $f" >&2; cat "$D/err" >&2; exit 1; }
 done
 FAIL=0

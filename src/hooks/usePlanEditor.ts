@@ -58,7 +58,7 @@ export function usePlanEditor(patientId: string, patientName: string, encounterI
     else if (state.lastIssuedOn === today && state.lastMilestones.length) setMilestones(state.lastMilestones);
     reportId.current = state.draft?.id ?? null;
     const last = state.lastContent as Pick<PlanContent, "printed"> | null;
-    if (state.lastIssuedOn === today && last?.printed) setApproved(signature(last, state.lastMilestones));
+    if (state.lastIssuedOn === today && last?.printed) setApproved(signature(last, state.lastMilestones, today));
   }, [content, state, source, today]);
 
   const closingDue = source?.closingReturn?.dueOn;
@@ -70,7 +70,7 @@ export function usePlanEditor(patientId: string, patientName: string, encounterI
     return { ...r, blockers: [...r.blockers, ...milestoneErrors(milestones, today)] };
   }, [source, content, blocks, milestones, today]);
   const sections = useMemo(() => printedSections(blocks), [blocks]);
-  const unchanged = approved !== null && approved === signature({ printed: sections }, milestones);
+  const unchanged = approved !== null && approved === signature({ printed: sections }, milestones, today);
 
   const save = useSaveReturnReport(patientId);
   const approve = useApprovePlan(patientId);
@@ -114,7 +114,7 @@ export function usePlanEditor(patientId: string, patientName: string, encounterI
     try {
       const id = await persist();
       if (!id) return;
-      const sent = signature({ printed: sections }, milestones);
+      const sent = signature({ printed: sections }, milestones, today);
       const r = await approve.mutateAsync({
         patientId, professionalId: professional.id, reportId: id, documentId: savedDoc.current,
         fileName: returnReportFileName(patientName, today), title: returnReportTitle(today),

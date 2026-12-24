@@ -1,5 +1,5 @@
 // O que o paciente receberia (#3428 C15): igual ao já aprovado = não há nova versão a criar.
-import { normalizeMilestones, type ReportMilestone } from "../returnReport";
+import { milestoneDueIso, type ReportMilestone } from "../returnReport";
 import type { PlanContent } from "./types";
 
 /** O banco (jsonb) devolve as chaves em outra ordem: compara com elas ordenadas. */
@@ -9,5 +9,6 @@ const ordered = (v: unknown): unknown => {
   return v;
 };
 
-export const planSignature = (content: Pick<PlanContent, "printed">, ms: ReportMilestone[]): string =>
-  JSON.stringify([ordered(content.printed ?? []), normalizeMilestones(ms).map((m) => [m.kind, m.weeks, m.on ?? null])]);
+/** Marcos comparados pela data que o paciente recebe: "em 6 semanas" e a mesma data escolhida à mão são iguais. */
+export const planSignature = (content: Pick<PlanContent, "printed">, ms: ReportMilestone[], issuedIso: string): string =>
+  JSON.stringify([ordered(content.printed ?? []), ms.map((m) => `${m.kind} ${m.on ?? milestoneDueIso(issuedIso, m.weeks)}`).sort()]);

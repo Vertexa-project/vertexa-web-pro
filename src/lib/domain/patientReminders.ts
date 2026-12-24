@@ -19,6 +19,8 @@ export interface ReminderRow {
   done_at: string | null;
   /** Quadro #2660 E5: aviso criado pelo relatório de retorno, ligado a um marco do cronograma (null = lembrete manual). */
   care_milestone_id?: string | null;
+  /** Data do cronograma cancelada (versão nova do plano): o aviso fecha, mas não foi feito. */
+  canceled?: boolean;
 }
 
 /** Dias que o card ainda aparece para o paciente depois da data (depois some sozinho; a equipe continua vendo até marcar como feito). */

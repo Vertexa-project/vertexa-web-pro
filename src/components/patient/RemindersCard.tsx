@@ -67,7 +67,7 @@ export function RemindersCard({ patientId, patientName }: { patientId: string; p
                       <p className={`break-words text-sm font-medium ${r.done_at ? "text-muted-foreground line-through" : "text-foreground"}`}>{reminderHeadline(r)}</p>
                       <p className="text-xs text-muted-foreground">
                         {isoDateBRText(r.due_on)}
-                        {r.done_at ? " · feito" : ` · ${whenText(days)}`}
+                        {r.canceled ? " · cancelado" : r.done_at ? " · feito" : ` · ${whenText(days)}`}
                         {!r.notify_patient ? " · sem aviso ao paciente" : ""}
                       </p>
                     </div>
@@ -79,7 +79,7 @@ export function RemindersCard({ patientId, patientName }: { patientId: string; p
                         <Pencil className="h-4 w-4" aria-hidden />
                       </Button>
                     ) : null}
-                    <Button
+                    {r.canceled ? null : <Button
                       size="sm"
                       variant="ghost"
                       aria-label={r.done_at ? `Reabrir ${reminderHeadline(r)}` : `Marcar como feito: ${reminderHeadline(r)}`}
@@ -87,7 +87,7 @@ export function RemindersCard({ patientId, patientName }: { patientId: string; p
                       onClick={() => run(() => complete.mutateAsync({ id: r.id, done: !r.done_at }))}
                     >
                       {r.done_at ? <Undo2 className="h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
-                    </Button>
+                    </Button>}
                     <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" aria-label={`Apagar ${reminderHeadline(r)}`} disabled={remove.isPending} onClick={() => run(() => remove.mutateAsync(r.id))}>
                       <Trash2 className="h-4 w-4" aria-hidden />
                     </Button>
