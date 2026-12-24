@@ -44,4 +44,16 @@ describe("PatientPicker", () => {
     expect(input).toHaveValue("Maria José");
     expect(screen.getByTestId("v")).toHaveTextContent("3");
   });
+  it("depois do Esc, tocar no campo ou digitar abre a lista de novo", () => {
+    render(<Host />);
+    const input = screen.getByLabelText("Paciente");
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(input);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.change(input, { target: { value: "mari" } });
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
 });

@@ -1,8 +1,9 @@
 // Um alimento do plano: nome com busca na base, quantidade, unidade, medida caseira e o valor calculado ao vivo.
 import { Trash2 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useListInView } from "@/hooks/useListInView";
 import { calcItem, type FoodIndex } from "@/lib/domain/mealShare/calc";
 import { matchFood, searchFoods } from "@/lib/domain/mealShare/foodMatch";
 import type { Food, ShareItem } from "@/lib/domain/mealShare/types";
@@ -23,13 +24,17 @@ export interface ItemRowProps {
 }
 
 export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegisterLabel }: ItemRowProps) {
-  const [focus, setFocus] = useState(false);
+  const [focus, setFocus] = useState(false); // busca aberta: Esc fecha; digitar ou tocar no campo reabre
+  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const openSearch = () => { clearTimeout(closing.current); setFocus(true); };
+  useEffect(() => () => clearTimeout(closing.current), []);
   const food = item.alimento_id ? index.get(item.alimento_id) : undefined;
   const results = useMemo(() => (focus && !food ? searchFoods(item.nome, foods, 8) : []), [focus, food, item.nome, foods]);
   const suggestion = useMemo(() => (!food && item.nome.trim() ? matchFood(item.nome, foods) : null), [food, item.nome, foods]);
   const calc = calcItem(item, index);
   const listId = useId();
   const listOpen = focus && !food && item.nome.trim() !== "";
+  const listRef = useListInView<HTMLDivElement>(listOpen, results.length);
 
   return (
     <li className="space-y-2 rounded-md border bg-background p-3" data-testid="share-item">
@@ -41,9 +46,10 @@ export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegi
               value={item.nome}
               maxLength={120}
               placeholder="Buscar na base (ex.: arroz cozido)"
-              onChange={(e) => onChange({ nome: e.target.value, ...(food ? { alimento_id: null } : {}) })}
-              onFocus={() => setFocus(true)}
-              onBlur={() => setTimeout(() => setFocus(false), 150)}
+              onChange={(e) => { openSearch(); onChange({ nome: e.target.value, ...(food ? { alimento_id: null } : {}) }); }}
+              onFocus={openSearch}
+              onClick={openSearch}
+              onBlur={() => { closing.current = setTimeout(() => setFocus(false), 150); }}
               onKeyDown={(e) => { if (e.key === "Escape") setFocus(false); }}
               role="combobox"
               aria-autocomplete="list"
@@ -57,7 +63,7 @@ export function ItemRow({ item, foods, index, onChange, onLink, onRemove, onRegi
           </div>
         </Field>
         {listOpen ? (
-          <div id={listId} role="listbox" aria-label="Alimentos da base" className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
+          <div ref={listRef} id={listId} role="listbox" aria-label="Alimentos da base" className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
             {results.map((f) => (
               <button key={f.id} type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => onLink(f)} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-accent">
                 <Emoji value={f.emoji ?? ""} />
