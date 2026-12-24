@@ -163,3 +163,29 @@ describe("justificar com ou sem chave", () => {
     expect(buildSystemPrompt()).toMatch(/Não invente/);
   });
 });
+
+describe("exame avulso sem justificativa base (Quadro #3428, D300)", () => {
+  const CINT: ExamTemplateInput = { id: "avulso:Cintilografia QA", title: "Cintilografia QA", requests: "Cintilografia QA", baseJustification: "" };
+  const ctx = examContext(enc(FIELDS), { goal: null, currentWeight: null, heightCm: null });
+  const BAD = { justification: "Solicito cintilografia para avaliar perfusão e ventilação pulmonar no acompanhamento." };
+  const OK = { justification: "Paciente em acompanhamento por sobrepeso; exame solicitado para complementar a avaliação." };
+  it("órgão que ninguém escreveu: pede de novo e aceita a resposta limpa", async () => {
+    const ask = vi.fn().mockResolvedValueOnce(BAD).mockResolvedValueOnce(OK);
+    const r = await justifyOne(CINT, ctx, ask);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ mode: "openai", text: OK.justification });
+  });
+  it("insistiu em inventar: fica o texto por regras, com o aviso certo", async () => {
+    const r = await justifyOne(CINT, ctx, vi.fn().mockResolvedValue(BAD));
+    expect(r.mode).toBe("demo");
+    expect(r.text).not.toMatch(/pulmonar|perfus/i);
+    expect(r.notes.join(" ")).toContain("não está nos dados");
+  });
+  it("o que está no nome do exame ou na justificativa base pode ser dito", async () => {
+    const nome = { ...CINT, title: "Cintilografia pulmonar de perfusão e ventilação" };
+    const ask = vi.fn().mockResolvedValue(BAD);
+    expect((await justifyOne(nome, ctx, ask)).mode).toBe("openai");
+    expect((await justifyOne({ ...CINT, baseJustification: "Dor torácica." }, ctx, ask)).mode).toBe("openai");
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+});

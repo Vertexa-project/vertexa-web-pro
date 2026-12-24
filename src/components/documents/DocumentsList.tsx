@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDocContext, useDocMutations, useDocuments } from "@/hooks/useClinicalDocs";
 import type { DocListFilter, DocRow } from "@/lib/api/clinicalDocs";
-import { DEMO_BADGE, DOC_TYPE_LABEL, dateTimeBR, docErrorMessage } from "@/lib/domain/clinicalDocs";
+import { DEMO_BADGE, DOC_TYPE_LABEL, dateTimeBR, docErrorMessage, isUnsignedExam } from "@/lib/domain/clinicalDocs";
 
 export function DocumentsList({ filter, showPatient = false, emptyText = "Nenhum documento emitido ainda.", hideBanner = false }: { filter: DocListFilter; showPatient?: boolean; emptyText?: string; hideBanner?: boolean }) {
   const { clinicId, access } = useDocContext();
@@ -39,7 +39,7 @@ export function DocumentsList({ filter, showPatient = false, emptyText = "Nenhum
     } catch (e) { setError(docErrorMessage(e)); } finally { setBusyId(null); }
   }
 
-  const anyDemo = rows.some((r) => r.is_demo);
+  const anyDemo = rows.some((r) => r.is_demo && !isUnsignedExam(r));
   return (
     <div className="min-w-0 space-y-3">
       {anyDemo && !hideBanner ? <DemoBanner /> : null}
@@ -52,7 +52,7 @@ export function DocumentsList({ filter, showPatient = false, emptyText = "Nenhum
           { header: "Tipo", role: "badge", cell: (r) => (
             <span className="flex flex-wrap gap-1">
               <Badge tone="info">{DOC_TYPE_LABEL[r.doc_type]}</Badge>
-              {r.is_demo ? <Badge tone="warning" title={DEMO_BADGE}>Demonstração</Badge> : null}
+              {isUnsignedExam(r) ? <Badge tone="muted">Sem assinatura digital</Badge> : r.is_demo ? <Badge tone="warning" title={DEMO_BADGE}>Demonstração</Badge> : null}
               {r.invalidated ? <Badge tone="destructive">Invalidado</Badge> : null}
             </span>
           ) },

@@ -4,8 +4,8 @@ import { pdf } from "@react-pdf/renderer";
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { IssuedExamBlock } from "@/lib/domain/examRequest";
 
-const h = vi.hoisted(() => ({ getExamBlocks: vi.fn() }));
-vi.mock("@/lib/api/examRequest", () => ({ getExamBlocks: h.getExamBlocks }));
+const h = vi.hoisted(() => ({ getExamBlocks: vi.fn(), getExamLayout: vi.fn(async (): Promise<string | null> => null) }));
+vi.mock("@/lib/api/examRequest", () => ({ getExamBlocks: h.getExamBlocks, getExamLayout: h.getExamLayout }));
 
 import { ExamRequestPdf, EXAM_PDF_NOTICE } from "./ExamRequestPdf";
 import { buildClinicalDocumentPdf } from "./generateClinicalDocumentPdf";
@@ -65,6 +65,9 @@ describe("PDF do pedido de exames", () => {
     const blob = await buildClinicalDocumentPdf(DOC);
     expect(h.getExamBlocks).toHaveBeenCalledWith("d1");
     expect(pages(await blobBytes(blob))).toBe(2);
+    // baixado depois em Documentos: sai como foi emitido
+    h.getExamLayout.mockResolvedValueOnce("together");
+    expect(pages(await blobBytes(await buildClinicalDocumentPdf(DOC)))).toBe(1);
     h.getExamBlocks.mockClear();
     await buildClinicalDocumentPdf({ ...DOC, doc_type: "atestado", content: "Repouso." });
     expect(h.getExamBlocks).not.toHaveBeenCalled();

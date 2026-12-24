@@ -98,6 +98,29 @@ begin
   perform pg_temp.chk('B20 restaurado volta inteiro', (select jsonb_array_length(items) from public.exam_pack_list() where id = v_pack) = 4);
   perform pg_temp.su();
 end $t$;
+-- forma do PDF do pedido (D300): quem abre o documento guarda e troca; recepção e outra clínica não
+do $t$
+declare v_doc uuid; v_pid uuid; v_pat uuid;
+begin
+  insert into public.profiles (full_name) values ('Paciente Fictício') returning id into v_pid;
+  insert into public.patients (profile_id, clinic_id, birth_date) values (v_pid, pg_temp.f('c'), date '1990-05-17') returning id into v_pat; insert into fx values ('pat', v_pat);
+  insert into public.care_team values (v_pat, pg_temp.f('prof_pro'));
+  perform pg_temp.as_user('pro');
+  v_doc := (public.exam_request_issue(pg_temp.f('pat'), null, '[{"title":"ECG QA","requests":"ECG","justification":"Acompanhamento.","cids":[],"orientations":[]},{"title":"Eco QA","requests":"Eco","justification":"Acompanhamento.","cids":[],"orientations":[]}]'::jsonb) ->> 'document_id')::uuid;
+  perform public.doc_exam_layout_set(v_doc, 'together');
+  perform pg_temp.chk('L1 guarda a forma', (select layout from public.clinical_document_exam_layouts where document_id = v_doc) = 'together');
+  perform public.doc_exam_layout_set(v_doc, 'separate');
+  perform pg_temp.chk('L2 troca sem duplicar', (select string_agg(layout, ',') from public.clinical_document_exam_layouts where document_id = v_doc) = 'separate');
+  perform pg_temp.expect('L3 forma inválida', '22023', format('select public.doc_exam_layout_set(%L, %L)', v_doc, 'x'));
+  perform pg_temp.expect('L4 escrita direta barrada', '42501', format('update public.clinical_document_exam_layouts set layout = %L where document_id = %L', 'together', v_doc));
+  perform pg_temp.su(); perform pg_temp.as_user('recep');
+  perform pg_temp.chk('L5 recepção não lê', (select count(*) from public.clinical_document_exam_layouts) = 0);
+  perform pg_temp.expect('L6 recepção não troca', '42501', format('select public.doc_exam_layout_set(%L, %L)', v_doc, 'together'));
+  perform pg_temp.su(); perform pg_temp.as_user('other');
+  perform pg_temp.chk('L7 outra clínica não lê', (select count(*) from public.clinical_document_exam_layouts) = 0);
+  perform pg_temp.expect('L8 outra clínica não troca', '42501', format('select public.doc_exam_layout_set(%L, %L)', v_doc, 'together'));
+  perform pg_temp.su();
+end $t$;
 select n, name, 'FALHA', detail from tr where not ok order by n;
 select count(*), count(*) filter (where not ok) from tr;
 rollback;

@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", isLoading: false, access: { isAdmin: false, roles: [], can: {} } }) }));
 vi.mock("@/lib/api/clinicalDocs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/clinicalDocs")>()), ...h.api }));
+const ex = vi.hoisted(() => ({ getExamBlocks: vi.fn(async (): Promise<unknown[]> => [{}, {}]), getExamLayout: vi.fn(async (): Promise<string | null> => "together"), saveExamLayout: vi.fn(async () => undefined) }));
+vi.mock("@/lib/api/examRequest", () => ex);
 vi.mock("@/lib/pdf/generateClinicalDocumentPdf", () => ({ downloadClinicalDocumentPdf: h.download }));
 
 import { ClinicalDocumentsPanel } from "@/components/documents/ClinicalDocumentsPanel";
@@ -197,5 +199,26 @@ describe("página Documentos (achado D49)", () => {
     fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getByLabelText("Paciente ou título"), { target: { value: "Fict" } });
     await waitFor(() => expect(h.api.listDocuments).toHaveBeenLastCalledWith("c1", { docType: "exames", from: "2026-11-01", to: null, status: "invalidated", search: "Fict" }));
+  });
+});
+
+describe("pedido de exames em Documentos (Quadro #3428, D300)", () => {
+  const EXAM = { ...ROW, doc_type: "exames", title: "Pedido de exames (2 exames)" } as DocRow;
+  it("não se diz simulação nem assinado; mostra a forma guardada e deixa trocar", async () => {
+    h.api.getDocAccess.mockResolvedValue(CLINICAL);
+    h.api.listDocuments.mockResolvedValue([EXAM]);
+    h.api.getDocument.mockResolvedValue({ ...FULL, ...EXAM });
+    wrap(<DocumentsList filter={{ patientId: "p1" }} />);
+    expect(await screen.findAllByText("Sem assinatura digital")).not.toHaveLength(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Abrir" })[0]!);
+    expect(await screen.findByText(/não tem assinatura digital/)).toBeInTheDocument();
+    expect(screen.getByText(/emitido em/)).toBeInTheDocument();
+    expect(screen.queryByTestId("doc-demo-banner")).toBeNull();
+    expect(screen.queryByText(/SNCR/)).toBeNull();
+    expect(await screen.findByRole("radio", { name: "Tudo junto" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Uma folha por exame" }));
+    expect(ex.saveExamLayout).toHaveBeenCalledWith("d1", "separate");
+    fireEvent.click(screen.getByRole("button", { name: /Baixar PDF/ }));
+    await waitFor(() => expect(h.download).toHaveBeenLastCalledWith(expect.anything(), "separate"));
   });
 });

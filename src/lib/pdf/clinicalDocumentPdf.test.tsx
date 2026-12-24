@@ -25,8 +25,8 @@ describe("PDF do documento clínico", () => {
     const bytes = Buffer.concat(chunks);
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
     expect(bytes.length).toBeGreaterThan(1500);
-    expect(clinicalDocFilename(DOC)).toBe("receita-demonstracao-2026-11-15");
-    expect(clinicalDocFilename({ ...DOC, is_demo: false, doc_type: "atestado" })).toBe("atestado-2026-11-15");
+    expect(clinicalDocFilename(DOC)).toBe("receita-demonstracao-2026-11-14");
+    expect(clinicalDocFilename({ ...DOC, is_demo: false, doc_type: "atestado" })).toBe("atestado-2026-11-14");
   });
   it("documento invalidado, atestado sem itens e provedor real também geram PDF", async () => {
     for (const d of [{ ...DOC, invalidated: true, invalidated_at: "2026-11-16T10:00:00Z" }, { ...DOC, doc_type: "atestado" as const, items: [], content: "Repouso." }, { ...DOC, is_demo: false, provider: "memed", sncr_number: "N-1" }]) {

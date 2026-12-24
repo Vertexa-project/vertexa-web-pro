@@ -9,7 +9,7 @@ import type { ExamTemplateRow } from "@/lib/api/examTemplates";
 const h = vi.hoisted(() => ({
   access: {} as import("@/lib/api/clinicalDocs").DocAccess,
   rows: [] as unknown[],
-  past: vi.fn(), generate: vi.fn(), facts: vi.fn(), known: vi.fn(), issue: vi.fn(), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
+  past: vi.fn(), generate: vi.fn(), facts: vi.fn(), known: vi.fn(), issue: vi.fn(), saveLayout: vi.fn(async () => undefined), getDocument: vi.fn(), download: vi.fn(), clipboard: vi.fn(async (_t: string) => undefined),
 }));
 vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", isLoading: false, access: { isAdmin: false, roles: [], can: {} } }) }));
 vi.mock("@/hooks/useClinicalDocs", () => ({ useDocContext: () => ({ clinicId: "c1", access: h.access, isLoading: false }), useDocMutations: () => ({ refresh: async () => undefined }) }));
@@ -17,7 +17,7 @@ vi.mock("@/hooks/useExamTemplates", () => ({ useExamTemplates: () => ({ data: h.
 vi.mock("@/lib/api/examLabFavorites", () => ({ listLabFavorites: async () => [], toggleLabFavorite: async () => true }));
 vi.mock("@/lib/api/examHistory", () => ({ listPastExams: h.past }));
 vi.mock("@/lib/api/examPacks", () => ({ listExamPacks: async () => [], saveExamPack: vi.fn(), archiveExamPack: vi.fn() }));
-vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: h.known, loadExamFacts: h.facts }));
+vi.mock("@/lib/api/examRequest", () => ({ generateJustifications: h.generate, issueExamRequest: h.issue, knownCids: h.known, loadExamFacts: h.facts, saveExamLayout: h.saveLayout }));
 vi.mock("@/lib/api/clinicalDocs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/clinicalDocs")>()), getDocument: h.getDocument }));
 vi.mock("@/lib/pdf/generateClinicalDocumentPdf", () => ({ downloadClinicalDocumentPdf: h.download }));
 
@@ -110,6 +110,7 @@ describe("pedido de exames pelos modelos", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Baixar PDF" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
     await waitFor(() => expect(h.download).toHaveBeenLastCalledWith(expect.anything(), "together"));
+    expect(h.saveLayout).toHaveBeenLastCalledWith(expect.any(String), "together"); // vale depois em Documentos
   });
 
   it("uma busca só acha modelo, laboratorial e avulso sem trocar de aba", () => {

@@ -9,10 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDocMutations } from "@/hooks/useClinicalDocs";
+import { ExamLayoutChoice } from "@/components/exams/ExamLayoutChoice";
 import { getDocument } from "@/lib/api/clinicalDocs";
+import { getExamBlocks, getExamLayout, saveExamLayout, type ExamPdfLayout } from "@/lib/api/examRequest";
 import { getMemedPdfUrl } from "@/lib/api/memed";
 import { memedErrorMessage } from "@/lib/domain/memed";
-import { DOC_TYPE_LABEL, dateTimeBR, docErrorMessage, formatCpf, isoDateBR } from "@/lib/domain/clinicalDocs";
+import { DOC_TYPE_LABEL, dateTimeBR, docErrorMessage, formatCpf, isoDateBR, isUnsignedExam, UNSIGNED_EXAM_NOTICE } from "@/lib/domain/clinicalDocs";
 import { ReasonDialog } from "@/pages/finance/appointments/ReasonDialog";
 
 /** Documento aberto: conteúdo, itens prescritos, dados do momento da assinatura. Cada abertura vai ao log de auditoria (no servidor). */
@@ -24,11 +26,17 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
   const [pdfBusy, setPdfBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const d = q.data;
+  const unsigned = d ? isUnsignedExam(d) : false;
+  const [picked, setPicked] = useState<ExamPdfLayout | null>(null);
+  const form = useQuery({ queryKey: ["docs", "exam-layout", id], enabled: unsigned, staleTime: 0, gcTime: 0, retry: false,
+    queryFn: async () => { const [blocks, saved] = await Promise.all([getExamBlocks(id), getExamLayout(id).catch(() => null)]); return { count: blocks.length, saved }; } });
+  const layout: ExamPdfLayout = picked ?? form.data?.saved ?? "separate";
+  const pickLayout = (v: ExamPdfLayout) => { setPicked(v); void saveExamLayout(id, v).catch(() => undefined); };
 
   async function pdf() {
     if (!d) return;
     setPdfBusy(true); setError(null);
-    try { const { downloadClinicalDocumentPdf } = await import("@/lib/pdf/generateClinicalDocumentPdf"); await downloadClinicalDocumentPdf(d); }
+    try { const { downloadClinicalDocumentPdf } = await import("@/lib/pdf/generateClinicalDocumentPdf"); await (picked ? downloadClinicalDocumentPdf(d, picked) : downloadClinicalDocumentPdf(d)); }
     catch (e) { setError(docErrorMessage(e)); } finally { setPdfBusy(false); }
   }
 
@@ -51,16 +59,16 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
       <DialogContent className="max-w-[calc(100vw-1.5rem)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{d ? d.title : "Documento"}</DialogTitle>
-          <DialogDescription>{d ? `${DOC_TYPE_LABEL[d.doc_type]} · ${d.doc_type === "declaracao" ? "emitido" : "assinado"} em ${dateTimeBR(d.signed_at)}` : "Carregando…"}</DialogDescription>
+          <DialogDescription>{d ? `${DOC_TYPE_LABEL[d.doc_type]} · ${d.doc_type === "declaracao" || unsigned ? "emitido" : "assinado"} em ${dateTimeBR(d.signed_at)}` : "Carregando…"}</DialogDescription>
         </DialogHeader>
         <DialogBody className="min-w-0 space-y-4">
           {q.isLoading ? <LoadingState /> : q.isError || !d ? <ErrorState onRetry={() => void q.refetch()} /> : (
             <>
-              {d.is_demo ? <DemoBanner /> : null}
+              {unsigned ? <p role="note" className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">{UNSIGNED_EXAM_NOTICE}</p> : d.is_demo ? <DemoBanner /> : null}
               {d.invalidated ? <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="status"><Badge tone="destructive">Invalidado</Badge> em {dateTimeBR(d.invalidated_at)} — {d.invalidated_reason}</p> : null}
               <div className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
                 <div className="min-w-0"><p className="text-xs text-muted-foreground">Paciente</p><p className="break-words font-medium">{d.patient.name}</p><p className="break-words text-xs text-muted-foreground">Nascimento {isoDateBR(d.patient.birth_date)}{d.patient.cpf ? ` · CPF ${formatCpf(d.patient.cpf)}` : ""}</p>{d.patient.address ? <p className="break-words text-xs text-muted-foreground">{d.patient.address}</p> : null}</div>
-                <div className="min-w-0"><p className="text-xs text-muted-foreground">Profissional</p><p className="break-words font-medium">{d.professional.name}</p><p className="break-words text-xs text-muted-foreground">{[d.professional.registry_number, d.professional.specialty].filter(Boolean).join(" · ")}</p>{d.sncr_number ? <p className="text-xs text-muted-foreground">SNCR {d.sncr_number}</p> : d.doc_type === "declaracao" || d.provider === "memed" ? null : <p className="text-xs text-muted-foreground">Número SNCR: não se aplica (demonstração)</p>}</div>
+                <div className="min-w-0"><p className="text-xs text-muted-foreground">Profissional</p><p className="break-words font-medium">{d.professional.name}</p><p className="break-words text-xs text-muted-foreground">{[d.professional.registry_number, d.professional.specialty].filter(Boolean).join(" · ")}</p>{d.sncr_number ? <p className="text-xs text-muted-foreground">SNCR {d.sncr_number}</p> : d.doc_type === "declaracao" || d.provider === "memed" || unsigned ? null : <p className="text-xs text-muted-foreground">Número SNCR: não se aplica (demonstração)</p>}</div>
               </div>
               {d.items.length > 0 ? (
                 <ul aria-label="Itens prescritos" className="min-w-0 divide-y rounded-md border text-sm">
@@ -70,6 +78,7 @@ export function DocumentViewDialog({ id, onClose }: { id: string; onClose: () =>
                 </ul>
               ) : null}
               {d.content.trim() ? <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/20 px-3 py-2 text-sm">{d.content}</p> : null}
+              {(form.data?.count ?? 0) > 1 ? <ExamLayoutChoice value={layout} onChange={pickLayout} /> : null}
               {copied ? <p className="text-sm text-success" role="status">Texto copiado.</p> : null}
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
             </>

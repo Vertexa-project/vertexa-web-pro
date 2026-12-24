@@ -44,3 +44,15 @@ export async function knownCids(codes: string[]): Promise<string[]> {
   if (error) throw error;
   return (data ?? []).map((r) => String(r.code));
 }
+
+export type ExamPdfLayout = "separate" | "together";
+/** Forma do PDF escolhida para o pedido (uma folha por exame ou tudo junto). Nunca escolhida = null. */
+export async function getExamLayout(docId: string): Promise<ExamPdfLayout | null> {
+  const { data, error } = await supabase.from("clinical_document_exam_layouts").select("layout").eq("document_id", docId).maybeSingle();
+  if (error) throw error;
+  return (data?.layout as ExamPdfLayout | undefined) ?? null;
+}
+export async function saveExamLayout(docId: string, layout: ExamPdfLayout): Promise<void> {
+  const { error } = await supabase.rpc("doc_exam_layout_set", { p_doc: docId, p_layout: layout });
+  if (error) throw error;
+}
