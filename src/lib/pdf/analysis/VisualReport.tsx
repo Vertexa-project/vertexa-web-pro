@@ -76,7 +76,7 @@ export function VisualReport(props: VersionProps) {
     },
     {
       key: "semanas", title: "Treinos por semana", has: training.weeks.length > 0,
-      node: () => <Block title="Treinos por semana"><Metrics items={[training.sessions]} /><WeekBars weeks={training.weeks} planned={training.plannedPerWeek} /></Block>,
+      node: () => <Block title="Treinos por semana"><Metrics items={[training.sessions]} /><WeekBars weeks={training.weeks} planned={training.plannedPerWeek} since={training.planSince} /></Block>,
     },
     { key: "cardio", title: "Cardio e mobilidade", has: hasValue(training.cardio, training.mobility), node: () => <Block title="Cardio e mobilidade"><Metrics items={[training.cardio, training.mobility]} /></Block> },
   ];

@@ -41,12 +41,14 @@ export interface TrainingView {
   hasStrength: boolean;
   muscles: MuscleLine[];
   groups: Metric;
-  sessions: Metric;
+  sessions: Metric & { goal: string | null };
   duration: Metric;
   cardio: Metric & { goal: string | null };
   mobility: Metric & { goal: string | null };
   weeks: Array<{ label: string; done: number }>;
   plannedPerWeek: number | null;
+  /** Dia em que a ficha atual começou, quando foi depois do começo do período (o previsto só conta daí). */
+  planSince: string | null;
   divisions: Array<{ letter: string; name: string; times: number; never: boolean }>;
   balance: { upper: number; lower: number } | null;
 }
@@ -58,9 +60,7 @@ export function buildTraining(input: AnalysisInput): TrainingView {
   const inCur = (d: string) => d >= period.from && d <= period.to;
   const inPrev = (d: string) => d >= period.prevFrom && d <= period.prevTo;
   const row = input.adherence.current.find((r) => r.area === "treino");
-  const prevRow = input.adherence.previous.find((r) => r.area === "treino");
   const feito = row && row.dias_com_registro > 0 ? row.feito : null;
-  const prevFeito = prevRow && prevRow.dias_com_registro > 0 ? prevRow.feito : null;
 
   const lines = muscleLines(muscle.current);
   const trained = muscle.current.has_strength ? lines.filter((l) => l.band > 0).length : null;
@@ -75,7 +75,11 @@ export function buildTraining(input: AnalysisInput): TrainingView {
   const metric = (key: string, label: string, cur: number | null, prev: number | null, unit: string): Metric => ({ key, label, value: withUnit(cur, unit, 0), change: variation(cur, prev, unit, 0) });
   const { cardioMinPerWeek, mobilityPerWeek } = input.goals;
 
-  const units = row ? doneUnits(input.done, row.de, row.ate) : [];
+  // Todo treino feito no período aparece, também o de uma ficha anterior; o previsto só existe desde a ficha atual.
+  const units = doneUnits(input.done, period.from, period.to);
+  const total = units.length || feito;
+  const prevTotal = doneUnits(input.done, period.prevFrom, period.prevTo).length || null;
+  const planSince = row && row.previsto > 0 && row.de > period.from ? shortDay(row.de) : null;
   const planIds = new Set(input.workouts.map((w) => w.id));
   const ever = new Set(input.done.map((d) => d.workoutId).filter((id): id is string => !!id && planIds.has(id)));
   const sum = (keys: string[]) => Math.round(muscle.current.muscles.filter((m) => keys.includes(m.key)).reduce((a, m) => a + m.weighted, 0) * 10) / 10;
@@ -85,14 +89,16 @@ export function buildTraining(input: AnalysisInput): TrainingView {
     muscles: lines,
     groups: { ...metric("grupos", "Grupos treinados", trained, prevTrained, ""), value: trained == null ? withUnit(null, "") : `${trained} de ${lines.length}` },
     sessions: {
-      ...metric("sessoes", "Treinos feitos", feito, prevFeito, ""),
-      value: feito == null ? withUnit(null, "") : row!.previsto > 0 ? `${feito} de ${row!.previsto}` : num(feito),
+      ...metric("sessoes", "Treinos feitos", total, prevTotal, ""),
+      value: total == null ? withUnit(null, "") : row && row.previsto > 0 && !planSince ? `${feito ?? 0} de ${row.previsto}` : num(total),
+      goal: total != null && planSince ? `ficha atual, desde ${planSince}: ${feito ?? 0} de ${row!.previsto}` : null,
     },
     duration: metric("duracao", "Duração média", avg(inCur), avg(inPrev), " min"),
     cardio: { ...metric("cardio", "Cardio", minutes(inCur), minutes(inPrev), " min"), goal: cardioMinPerWeek ? `meta: ${cardioMinPerWeek} min por semana` : null },
     mobility: { ...metric("mobilidade", "Mobilidade", mob(muscle.current), mob(muscle.previous), " min"), goal: mobilityPerWeek ? `meta: ${mobilityPerWeek} ${mobilityPerWeek === 1 ? "sessão" : "sessões"} por semana` : null },
-    weeks: feito == null ? [] : weeksOf(period.from, period.to).map((w) => ({ label: shortDay(w.from), done: units.filter((u) => u.day >= w.from && u.day <= w.to).length })),
+    weeks: total == null ? [] : weeksOf(period.from, period.to).map((w) => ({ label: shortDay(w.from), done: units.filter((u) => u.day >= w.from && u.day <= w.to).length })),
     plannedPerWeek: row && row.previsto > 0 && row.dias_periodo > 0 ? Math.round((row.previsto * 70) / row.dias_periodo) / 10 : null,
+    planSince,
     divisions: input.workouts.map((w) => ({ letter: w.letter, name: w.name, times: units.filter((u) => u.workoutId === w.id).length, never: !ever.has(w.id) })),
     balance: muscle.current.has_strength ? { upper: sum(UPPER), lower: sum(LOWER) } : null,
   };

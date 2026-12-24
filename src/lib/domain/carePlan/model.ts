@@ -3,6 +3,7 @@ import type { PlanSource, Check, ModuleDef, ModuleKey, ModuleState, PlanContent,
 import { MODULES } from "./types";
 import { hiddenPhrases, mark, mentionsHidden, unprescribedDose } from "./rules";
 import { sourceLines } from "./sourceLines";
+import { marksOf } from "./layout";
 
 export const EMPTY_STATE: ModuleState = { on: null, text: null, base: null };
 
@@ -14,11 +15,14 @@ export interface Block {
   /** O que vale: o editado, ou o da fonte. */
   lines: string[];
   edited: ModuleState | null;
+  /** Liga e desliga escolhido pelo profissional; null = padrão. */
+  stateOn: boolean | null;
   /** Editado, e a fonte mudou depois. */
   stale: boolean;
   /** Linhas tiradas do PDF por citarem hipótese oculta. */
   hiddenHits: string[];
   doseHits: string[];
+  marks: ReturnType<typeof marksOf>;
 }
 
 const split = (t: string): string[] => t.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -63,9 +67,10 @@ export function buildBlocks(s: PlanSource, content: PlanContent): Block[] {
     // texto da fonte registrada (plano, treino, avaliação) não é conferido como dose
     const registered = (l: string) => !typed(l) && ["alimentacao", "treino", "cardio", "composicao", "exames"].includes(def.key);
     return {
-      def, on: isOn(def.key), auto, lines: visible, edited,
+      def, on: isOn(def.key), auto, lines: visible, edited, stateOn: st.on,
       stale: edited != null && st.base !== mark(auto),
       hiddenHits,
+      marks: marksOf(s, def.key, visible),
       doseHits: visible.filter((l) => !registered(l) && unprescribedDose(l, def.key, s.prescriptions, typed(l))),
     };
   });
@@ -83,7 +88,7 @@ export function reviewPlan(s: PlanSource, content: PlanContent, blocks: readonly
     if (b.doseHits.length) blockers.push(`${t}: confira a dose em "${b.doseHits[0]}". Ela não está na prescrição registrada.`);
     if (b.hiddenHits.length) blockers.push(`${t}: há um trecho com hipótese oculta. Tire o trecho ou marque a hipótese como visível na consulta.`);
     if (b.def.key === "exames") for (const r of readingChecks(s, content)) if (!r.check) blockers.push(`Confira a leitura do exame "${r.title}".`);
-    if (b.lines.length === 0 && b.def.key !== "capa") pendencies.push(`${t}: sem dado. O módulo não sai no PDF.`);
+    if (b.lines.length === 0 && b.def.key !== "capa") pendencies.push(`${t}: sem dado. No PDF sai só a linha 'não registrado'.`);
     if (b.stale) pendencies.push(`${t}: a fonte mudou depois da sua edição.`);
   }
   // o texto de um módulo desligado fica guardado junto: também não pode citar hipótese oculta
@@ -92,8 +97,15 @@ export function reviewPlan(s: PlanSource, content: PlanContent, blocks: readonly
   return { blockers, pendencies };
 }
 
-export const printedSections = (blocks: readonly Block[]): PrintedSection[] =>
-  blocks.filter((b) => b.on && b.lines.length > 0).map((b) => ({ key: b.def.key, title: b.def.title, lines: b.lines }));
+/**
+ * Módulo ligado sem dado vai com `lines` vazio (vira uma linha no PDF). A composição vai também quando ficou desligada só por
+ * falta de dado: a primeira página mostra os números como "não registrado".
+ */
+export function printedSections(blocks: readonly Block[]): PrintedSection[] {
+  const missingBody = (b: Block) => b.def.key === "composicao" && !b.on && b.lines.length === 0 && b.edited == null && b.stateOn == null;
+  return blocks.filter((b) => (b.on && (b.def.key !== "capa" || b.lines.length > 0)) || missingBody(b))
+    .map((b) => ({ key: b.def.key, title: b.def.title, lines: b.lines, ...(b.edited ? { edited: true } : {}), ...(b.edited ? {} : b.marks) }));
+}
 
 /** Guarda a edição de um módulo; texto igual ao da fonte volta a seguir a fonte. */
 export function editModule(content: PlanContent, block: Block, text: string | null, by: string | null, now: string): PlanContent {

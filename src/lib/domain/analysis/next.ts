@@ -25,6 +25,7 @@ export function goalLines({ goals, patient }: AnalysisInput): string[] {
 
 export function buildNext(input: AnalysisInput): NextView {
   const { today } = input;
+  const exams = [...new Set(input.pendingExams.map((e) => e.trim()))]; // o mesmo exame em dois pedidos aparece uma vez
   const planned = input.milestones.filter((m) => m.status === "planned").sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const late = planned.filter((m) => m.dueOn < today);
   const upcoming = planned.filter((m) => m.dueOn >= today);
@@ -34,7 +35,7 @@ export function buildNext(input: AnalysisInput): NextView {
   const steps: Step[] = [
     ...late.map((m) => ({ title: m.title, detail: `pendente desde ${brDate(m.dueOn)}` })),
     ...upcoming.map((m) => ({ title: m.title, detail: `até ${brDate(m.dueOn)}` })),
-    ...(input.pendingExams.length ? [{ title: "Enviar exames pedidos", detail: input.pendingExams.slice(0, 3).join(", ") }] : []),
+    ...(exams.length ? [{ title: "Enviar exames pedidos", detail: exams.slice(0, 3).join(", ") }] : []),
     ...goals.map((g) => ({ title: g.split(":")[0]!, detail: g.split(": ")[1]! })),
   ].slice(0, 3);
 
@@ -48,7 +49,7 @@ export function buildNext(input: AnalysisInput): NextView {
     steps,
     pending: [
       ...late.map((m) => `${m.title} (era para ${brDate(m.dueOn)})`),
-      ...input.pendingExams.map((e) => `Exame pedido: ${e}`),
+      ...exams.map((e) => `Exame pedido: ${e}`),
       ...lateApps.map((a) => `Aplicação: ${a.name} (era para ${brDate(a.scheduledOn)})`),
     ],
     goals,

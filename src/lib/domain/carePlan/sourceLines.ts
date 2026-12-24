@@ -22,8 +22,9 @@ export function supplementText(x: Pick<SupplementInput, "name" | "dose" | "timeL
 function composition(s: PlanSource): string[] {
   const out = [...s.body];
   const last = s.weights[s.weights.length - 1];
-  const kg = last && last.kg > 0 ? last.kg : s.weightKg;
-  if (kg && kg > 0) out.push(`Peso atual: ${num(kg)} kg`);
+  const weighed = last && last.kg > 0 ? last : null;
+  const kg = weighed ? weighed.kg : s.weightKg;
+  if (kg && kg > 0) out.push(`Peso atual: ${num(kg)} kg (${weighed ? `pesagem de ${br(weighed.at)}` : "sem data de pesagem"})`);
   if (kg && kg > 0 && s.heightCm && s.heightCm > 0) out.push(`IMC: ${num(kg / (s.heightCm / 100) ** 2)} kg/m² (altura ${num(s.heightCm / 100, 2)} m)`);
   if (s.targetKg && s.targetKg > 0) out.push(`Meta de peso: ${num(s.targetKg)} kg`);
   if (s.weights.length >= 2) {
@@ -67,11 +68,14 @@ const blockLine = (b: WeekBlock): string => {
   return `${BLOCK_KIND_LABEL[kindOf(b)]}: ${clean(b.name)}${sum ? `, ${sum}` : ""}${b.times_per_week ? ` · ${weeklyText(b.times_per_week)}` : ""}`;
 };
 
+export const dayLine = (d: NonNullable<PlanSource["workout"]>["days"][number]): string =>
+  `${d.letter ? `Treino ${d.letter}` : "Treino"}: ${clean(d.name)}${d.exercises ? ` · ${d.exercises} ${d.exercises === 1 ? "exercício" : "exercícios"}` : ""}`;
+
 function training(s: PlanSource): string[] {
   if (!s.workout) return [];
   return [
     `Plano em uso: ${clean(s.workout.title)}.`,
-    ...s.workout.days.map((d) => `${d.letter ? `Treino ${d.letter}` : "Treino"}: ${clean(d.name)}${d.exercises ? ` · ${d.exercises} ${d.exercises === 1 ? "exercício" : "exercícios"}` : ""}`),
+    ...s.workout.days.map(dayLine),
     ...s.workout.weekBlocks.filter((b) => kindOf(b) !== "cardio").map(blockLine),
   ];
 }

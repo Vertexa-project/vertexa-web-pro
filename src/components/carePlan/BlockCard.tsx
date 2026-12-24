@@ -60,7 +60,7 @@ export function BlockCard({ block, onText, onKeep, onOpenSource, children }: Pro
         ) : block.lines.length ? (
           <ul className="list-disc space-y-1 pl-5 text-sm">{block.lines.map((l, i) => <li key={i} className="break-words">{l}</li>)}</ul>
         ) : (
-          <p className="text-sm text-muted-foreground">{def.tab === null && def.key !== "rotina" ? "Sem texto. Escreva o que deve ir no plano." : "Nada registrado. O módulo não sai no PDF."}</p>
+          <p className="text-sm text-muted-foreground">{def.tab === null && def.key !== "rotina" ? "Sem texto. Escreva o que deve ir no plano." : "Nada registrado. No PDF sai só a linha 'não registrado'."}</p>
         )}
         {children}
         <div className="flex flex-wrap gap-2">

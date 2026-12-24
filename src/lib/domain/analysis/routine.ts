@@ -9,9 +9,12 @@ import type { Metric } from "./body";
 export interface AreaView { area: AdherenceArea; label: string; percent: number | null; value: string; detail: string; change: string | null }
 export interface Square { key: string; label: string; done: number; total: number; text: string; filled: number | null }
 
-export function buildAreas({ adherence }: AnalysisInput): AreaView[] {
+/** O previsto só conta desde que o plano atual existe: quando começou no meio do período, a linha diz desde quando. */
+const since = (r: { de: string } | undefined, from: string): string => (r && r.de > from ? ` desde ${shortDay(r.de)}` : "");
+
+export function buildAreas({ adherence, period }: AnalysisInput): AreaView[] {
   return adherence.current.filter((r) => r.previsto > 0 || r.feito > 0).map((r) => ({
-    area: r.area, label: AREA_LABEL[r.area], percent: r.percentual, value: adherenceValue(r), detail: adherenceDetail(r),
+    area: r.area, label: AREA_LABEL[r.area], percent: r.percentual, value: adherenceValue(r), detail: `${adherenceDetail(r)}${since(r, period.from) ? ` · conta${since(r, period.from)}` : ""}`,
     change: variation(r.percentual, adherence.previous.find((p) => p.area === r.area)?.percentual ?? null, " p.p.", 0),
   }));
 }
@@ -83,7 +86,7 @@ export function buildRoutine(input: AnalysisInput): RoutineView {
   const count = (key: string, label: string, cur: number | null, prev: number | null, value: string): Metric => ({ key, label, value: cur == null ? NO_RECORD : value, change: variation(cur, prev, "", 0) });
 
   const rows: Array<[string, string[]]> = [
-    ["Treino", train ? doneUnits(input.done, period.from, period.to).map((u) => u.day) : []],
+    ["Treino", doneUnits(input.done, period.from, period.to).map((u) => u.day)],
     ["Cardio", input.cardio.map((c) => c.day)],
     ["Dieta", input.mealDays],
     ["Suplementos e remédios", input.intakes.map((i) => i.day)],
@@ -103,7 +106,7 @@ export function buildRoutine(input: AnalysisInput): RoutineView {
   return {
     areas: buildAreas(input),
     squares: [
-      square("treino", "Treino", train && train.dias_com_registro > 0 ? train.feito : 0, train?.previsto ?? 0, "treinos"),
+      square("treino", "Treino", train && train.dias_com_registro > 0 ? train.feito : 0, train?.previsto ?? 0, `treinos${since(train, period.from)}`),
       square("pesagem", "Pesagem", weighed, weeks.length, "semanas"),
       square("agua", "Água", waterDays, period.days, "dias"),
       square("doses", "Doses", doses.recorded ? doses.done : 0, doses.total, "doses"),
