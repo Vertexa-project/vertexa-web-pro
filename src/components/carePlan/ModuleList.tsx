@@ -2,7 +2,7 @@
 import type { Block } from "@/lib/domain/carePlan/model";
 import type { ModuleKey } from "@/lib/domain/carePlan/types";
 
-export function moduleStatus(b: Block): string {
+function moduleStatus(b: Block): string {
   if (!b.on) return b.def.mode === "optional" ? "Opcional, desligado" : "Desligado";
   if (b.doseHits.length || b.hiddenHits.length) return "Precisa de ajuste";
   if (b.stale) return "A fonte mudou";
