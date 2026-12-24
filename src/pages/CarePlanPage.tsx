@@ -19,6 +19,8 @@ import { editModule, keepEdited, toggleModule, type Block } from "@/lib/domain/c
 
 // no celular só a aba escolhida; de 1280 para cima as três colunas lado a lado
 const PANE = "mt-0 min-w-0 space-y-3 data-[state=inactive]:hidden xl:data-[state=inactive]:block";
+// as colunas de apoio acompanham a rolagem do conteúdo
+const SIDE = `${PANE} xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto`;
 
 export function CarePlanPage() {
   const { id = "" } = useParams();
@@ -63,7 +65,7 @@ function CarePlan({ patientId, patientName, encounterId }: { patientId: string; 
             <TabsTrigger value="conteudo">Conteúdo</TabsTrigger>
             <TabsTrigger value="previa">Prévia e envio</TabsTrigger>
           </TabsList>
-          <TabsContent value="modulos" forceMount className={PANE}>
+          <TabsContent value="modulos" forceMount className={SIDE}>
             <ModuleList blocks={blocks} onToggle={(key, on) => plan.setContent(toggleModule(content, key, on))} />
           </TabsContent>
           <TabsContent value="conteudo" forceMount className={PANE}>
@@ -80,7 +82,7 @@ function CarePlan({ patientId, patientName, encounterId }: { patientId: string; 
               </BlockCard>
             ))}
           </TabsContent>
-          <TabsContent value="previa" forceMount className={PANE}>
+          <TabsContent value="previa" forceMount className={SIDE}>
             <Actions plan={plan} onApprove={() => setConfirming(true)} />
             <MilestonesEditor milestones={plan.milestones} today={plan.today} onChange={plan.setMilestones} />
             <PlanPreview patientName={patientName} professionalName={plan.professionalName} registry={plan.registry} sections={plan.sections} milestones={plan.milestones} />

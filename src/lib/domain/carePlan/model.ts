@@ -47,7 +47,8 @@ export function buildBlocks(s: PlanSource, content: PlanContent): Block[] {
     if (def.mode === "core") return true;
     const st = content.modules[key];
     if (st?.on != null) return st.on;
-    return def.mode === "whenData" && (first[key].length > 0 || Boolean(st?.text));
+    // diagnóstico sem "visível" marcado também liga o módulo: é ali que se marca
+    return def.mode === "whenData" && (first[key].length > 0 || Boolean(st?.text) || (key === "diagnosticos" && s.diagnoses.length > 0));
   };
   const lines = sourceLines(s, content, isOn);
   const phrases = hiddenPhrases(s.hidden);

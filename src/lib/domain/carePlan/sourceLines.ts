@@ -104,7 +104,7 @@ const sortKey = (t: string): string => {
 function routine(s: PlanSource, on: (k: ModuleKey) => boolean): string[] {
   const rows: Array<[time: string, text: string]> = [];
   if (on("alimentacao")) for (const m of s.nutrition?.meals ?? []) rows.push([clean(m.time), clean(m.name) || "Refeição"]);
-  for (const p of s.prescriptions) if (on(p.kind === "medication" ? "medicamentos" : "suplementos")) rows.push([clean(p.time), p.text]);
+  for (const p of s.prescriptions) if (on(p.kind === "medication" ? "medicamentos" : "suplementos")) rows.push([clean(p.time), p.time ? p.text.replace(` · ${p.time}`, "") : p.text]);
   const out = rows.sort((a, b) => sortKey(a[0]).localeCompare(sortKey(b[0]))).map(([time, text]) => `${time || "Ao longo do dia"} · ${text}`);
   if (on("treino") && s.workout?.days.length) out.push(`Treino do dia · ${clean(s.workout.title)}`);
   if (on("cardio")) out.push(...cardio(s).map((l) => `Na semana · ${l}`));
