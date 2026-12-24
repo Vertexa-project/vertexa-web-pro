@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_FOODS } from "@/lib/domain/mealShare/fixtures";
+import { sourceKey } from "@/lib/domain/mealShare/draftBase";
 import type { GuidanceModel } from "@/lib/domain/mealShare/types";
 import type { NutritionPlanFull, PatientDetail } from "@/types/db";
 
@@ -66,6 +67,8 @@ const renderItRaw = (p: NutritionPlanFull = plan) => {
     </QueryClientProvider>,
   );
 };
+// rascunho salvo a partir da versão atual do plano
+const atual = { chave: sourceKey(plan.meals as never, null), refeicoes: [] };
 const kcal = () => screen.getByTestId("preview-kcal").textContent;
 
 beforeEach(() => {
@@ -237,7 +240,7 @@ describe("editor do plano compartilhável", () => {
   });
 
   it("usa o rascunho salvo em vez de separar de novo", async () => {
-    h.draft = { id: "d1", updated_at: "", exported_at: null, data: { versao: 1, paciente_nome: "Outro Nome", saudacao: "Oi", faixa_kcal_min: null, faixa_kcal_max: null, refeicoes: [], orientacoes: [], rodape: { profissional_nome: "X", registro: "Y" } } };
+    h.draft = { id: "d1", updated_at: "", exported_at: null, data: { versao: 1, base: atual, paciente_nome: "Outro Nome", saudacao: "Oi", faixa_kcal_min: null, faixa_kcal_max: null, refeicoes: [], orientacoes: [], rodape: { profissional_nome: "X", registro: "Y" } } };
     renderIt();
     expect(await screen.findByDisplayValue("Outro Nome")).toBeInTheDocument();
     expect(screen.queryByTestId("share-import-summary")).toBeNull();
@@ -258,7 +261,7 @@ describe("editor do plano compartilhável", () => {
   });
 
   it("rascunho salvo com rodapé vazio: completar o rodapé não conta como alteração", async () => {
-    h.draft = { id: "d1", updated_at: "", exported_at: null, data: { versao: 1, paciente_nome: "Ana", saudacao: "Oi", faixa_kcal_min: null, faixa_kcal_max: null, refeicoes: [], orientacoes: [], rodape: { profissional_nome: "", registro: "" } } };
+    h.draft = { id: "d1", updated_at: "", exported_at: null, data: { versao: 1, base: atual, paciente_nome: "Ana", saudacao: "Oi", faixa_kcal_min: null, faixa_kcal_max: null, refeicoes: [], orientacoes: [], rodape: { profissional_nome: "", registro: "" } } };
     renderIt();
     expect(await screen.findByDisplayValue("Ana")).toBeInTheDocument();
     expect(await screen.findByDisplayValue("Dra. Teste")).toBeInTheDocument();
@@ -307,7 +310,7 @@ describe("calorias salvas no plano (Quadro #3428, D268)", () => {
     expect(kcal()).toBe("900");
     fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
     await waitFor(() => expect(h.build).toHaveBeenCalled());
-    expect(h.build.mock.calls[0][0].savedMeals).toEqual(plan.meals);
+    expect(h.build.mock.calls[0][0].savedMeals).toMatchObject([{ name: "Café da manhã", calories: 400 }, { name: "Almoço", calories: 500 }]);
   });
 
   it("logo depois de salvar, monta com o plano gravado e não com o que a tela ainda tinha (D303)", async () => {
@@ -325,5 +328,44 @@ describe("calorias salvas no plano (Quadro #3428, D268)", () => {
     expect(await screen.findByText("Não foi possível carregar o plano atual.")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Tentar de novo"));
     expect(await screen.findAllByTestId("share-meal")).toHaveLength(2);
+  });
+
+  it("rascunho anterior exportado continua avisado ao reabrir, e dia e refeições usam as calorias dele (D304)", async () => {
+    // plano com alimento sem dado: calorias parciais
+    const almoco = (g: number, kcal: number) => ({ ...plan, meals: [{ ...plan.meals[1], calories: null, partial_calories: kcal, items: [`${g} g de arroz cozido`, "80 g de QA alimento inventado"] }] }) as unknown as NutritionPlanFull;
+    renderIt(almoco(100, 128));
+    await screen.findAllByTestId("share-meal");
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
+    await waitFor(() => expect(h.saveDraft).toHaveBeenCalled());
+    h.draft = { id: "d", data: h.saveDraft.mock.calls[0][0], updated_at: "2099-01-01T00:00:00Z", exported_at: null };
+    cleanup();
+
+    // mesmo plano: o rascunho abre sem aviso
+    renderIt(almoco(100, 128));
+    await screen.findAllByTestId("share-meal");
+    expect(screen.queryByTestId("share-old-draft")).toBeNull();
+    expect(screen.queryByTestId("share-outdated")).toBeNull();
+    cleanup();
+
+    // plano mudou: monta o atual, avisa, e a data nova do rascunho não engana
+    for (let volta = 0; volta < 2; volta++) {
+      renderIt(almoco(200, 256));
+      await screen.findByTestId("share-old-draft");
+      expect(kcal()).toContain("256");
+      fireEvent.click(screen.getByText("Usar o rascunho anterior"));
+      await waitFor(() => expect(kcal()).toContain("128"));
+      expect(screen.getByTestId("share-outdated")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+      await waitFor(() => expect(h.build).toHaveBeenCalled());
+      h.draft = { ...(h.draft as object), data: h.saveDraft.mock.calls.at(-1)![0] };
+      cleanup();
+    }
+  });
+
+  it("quantidade mudada no próprio rascunho entra na refeição e no dia (D304)", async () => {
+    renderIt({ ...plan, meals: [{ ...plan.meals[1], calories: null, partial_calories: 128, items: ["100 g de arroz cozido", "80 g de QA alimento inventado"] }] } as unknown as NutritionPlanFull);
+    const meals = await screen.findAllByTestId("share-meal");
+    fireEvent.change(within(meals[0]).getAllByLabelText("Quantidade")[0], { target: { value: "200" } });
+    await waitFor(() => expect(kcal()).toContain("256"));
   });
 });

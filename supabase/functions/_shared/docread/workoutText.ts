@@ -37,6 +37,8 @@ export interface TextItem {
   suggested?: boolean;
   /** Nomes da biblioteca mais parecidos (a IA pode indicar; nunca substituem o nome dito). */
   closest?: string[];
+  /** Zona dita fora da escala ("Zona 9"): não é gravada, e a Conferência avisa. */
+  badZone?: string;
 }
 export interface TextDay { title: string; subtitle: string | null; wanted: number | null; items: TextItem[] }
 
@@ -90,7 +92,7 @@ function readChunk(raw: string): { chunk: Chunk; wanted: number | null } {
   take(/\b(?:descanso|intervalo|pausa)\s*(?:de\s+)?(\d{1,3})\s*(min\w*|seg\w*|s\b)?/i, (m) => { p.rest = Number(m[1]) * (/^min/i.test(m[2] ?? "") ? 60 : 1); });
   take(/\b(\d+(?:\.\d+)?)\s*(?:kg|quilos?)\b/i, (m) => { p.load = Number(m[1]); });
   take(/\b(\d{1,3})\s*(?:min\b|minutos?|mins\b)/i, (m) => { p.minutes = Number(m[1]); });
-  take(/\bzona\s*([1-5])\b/i, (m) => { p.intensity = `Zona ${m[1]}`; });
+  take(/\bzona\s*(\d+)\b/i, (m) => { if (/^[1-5]$/.test(m[1])) p.intensity = `Zona ${m[1]}`; else p.badZone = `Zona ${m[1]}`; });
   if (CARDIO_RE.test(s)) take(/\b(leve|moderad[ao]|intens[ao]|forte)\b/i, (m) => { p.intensity = p.intensity ?? ({ l: "Leve", m: "Moderada", i: "Intensa", f: "Intensa" } as Record<string, string>)[m[1][0].toLowerCase()]; });
   const name = s.replace(/\s+/g, " ").trim()
     .replace(/^(?:(?:e|mais|de|com|depois|fazer|incluir|colocar|foco em)\s+)+/i, "")
@@ -191,6 +193,9 @@ export const workoutTextPrompt = () => [
   "Use só os números que ele disse. O que ele não disse fica null. Não invente carga, mobilidade nem cardio.",
 ].join("\n");
 
+const zone = (v: string | null): Pick<TextItem, "intensity" | "badZone"> =>
+  /^zona\s*(?![1-5]$)\d+$/i.test(v ?? "") ? { intensity: null, badZone: v!.replace(/^zona\s*/i, "Zona ") } : { intensity: v };
+
 const num = (v: unknown, allowed: Set<number>, min: number, max: number): number | null =>
   typeof v === "number" && v >= min && v <= max && allowed.has(v) ? v : null;
 const str = (v: unknown, n: number): string | null => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, n) : null);
@@ -217,7 +222,7 @@ export function normalizeTextModel(raw: unknown, text: string, library: readonly
       items.push(item(kind, cap(name), {
         sets: num(r.sets, numbers, 1, 20), reps: num(r.reps, numbers, 1, 100), repsMax: num(r.reps_max, numbers, 1, 100),
         load: num(r.load_kg, numbers, 0.5, 500), rir: num(r.rir, numbers, 0, 10), rirMax: num(r.rir_max, numbers, 0, 10), pse: num(r.pse, numbers, 0, 10),
-        rest: num(r.rest_seconds, numbers, 1, 900), minutes: num(r.minutes, numbers, 1, 180), intensity: /^zona\s*(?![1-5]$)\d+$/i.test(str(r.intensity, 40) ?? "") ? null : str(r.intensity, 40), note: str(r.note, 200),
+        rest: num(r.rest_seconds, numbers, 1, 900), minutes: num(r.minutes, numbers, 1, 180), ...zone(str(r.intensity, 40)), note: str(r.note, 200),
         ...(quoted ? (lib ? { closest: [lib.name] } : {}) : { suggested: true }),
       }));
     }
@@ -308,7 +313,7 @@ export function textReadResult(days: TextDay[], library: readonly TextLibraryIte
         add("min", "tempo", n(it.minutes), { unit: "min" });
         if (it.sets != null) add("sets", "séries", n(it.sets));
         if (it.reps != null) add("reps", "repetições", n(it.reps));
-        add("intensity", "intensidade", it.pse != null ? `PSE ${it.pse}` : it.intensity);
+        add("intensity", "intensidade", it.pse != null ? `PSE ${it.pse}` : it.intensity, it.badZone && it.intensity == null && it.pse == null ? { uncertain: true, reason: `${it.badZone} não existe: a escala vai de 1 a 5. Escreva a zona certa ou deixe em branco.`, confidence: 0.5 } : {});
         if (it.kind === "mobilidade") add("region", "região", null);
       }
       if (it.note) add("note", "observação", it.note);
