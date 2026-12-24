@@ -77,7 +77,7 @@ export function MonthSummaryPdf({ data, brand = null }: { data: MonthSummary; br
             />
           </View>
         ))}
-        <Text style={s.foot}>{`${NOT_PRORATED} ${DONE_HINT} ${OCCUPANCY_HINT} Antes do fechamento do mês, o repasse é a soma dos lançamentos até agora.`}</Text>
+        <Text style={s.foot}>{`${NOT_PRORATED} ${DONE_HINT.replace("›", ">")} ${OCCUPANCY_HINT} Antes do fechamento do mês, o repasse é a soma dos lançamentos até agora.`}</Text>
       </PageShell>
     </Document>
   );

@@ -15,10 +15,10 @@ vi.mock("@/hooks/useCurrentProfessional", () => ({
 vi.mock("@/hooks/useAgendaOnline", () => ({ useAgendaAccess: () => ({ data: h.access, isLoading: false }), useAgendaRequests: () => ({ data: [] }) }));
 vi.mock("@/hooks/useAgendaE2", () => ({ useLocations: () => ({ data: [{ id: "u1", name: "Consultório" }, { id: "u2", name: "Telemedicina" }] }) }));
 vi.mock("@/hooks/useAgendaReports", () => ({
-  useReportProfessionals: () => ({ data: [{ id: "pr1", name: "Dra. Juliana", active: true }, { id: "pr2", name: "Nutri Ana", active: true }, { id: "pr3", name: "Dr. Antigo", active: false }], isError: false, refetch: vi.fn() }),
+  useReportProfessionals: () => ({ data: [{ id: "pr1", name: "Dra. Juliana", active: true }, { id: "pr2", name: "Nutri Ana", active: true }, { id: "pr3", name: "Dr. Antigo", active: false }, { id: "00000000-0000-0000-0000-000000000000", name: "Sem profissional", active: false }], isError: false, refetch: vi.fn() }),
   useAgendaReport: (_c: unknown, f: unknown) => { h.filters.push(f); return { data: h.loading || h.error ? undefined : h.summary, isLoading: h.loading, isError: h.error, refetch: vi.fn() }; },
 }));
-vi.mock("@/lib/api/agendaReports", () => ({ getAgendaReportList: (...a: unknown[]) => h.list(...a) }));
+vi.mock("@/lib/api/agendaReports", () => ({ REPORT_NONE: "00000000-0000-0000-0000-000000000000", getAgendaReportList: (...a: unknown[]) => h.list(...a) }));
 vi.mock("@/components/agenda/reports/ReportTools", () => ({ ReportTools: () => null }));
 vi.mock("@/lib/domain/tableExport", async (orig) => ({ ...(await orig<typeof import("@/lib/domain/tableExport")>()), downloadBlob: (...a: unknown[]) => h.download(...a) }));
 vi.mock("@/lib/pdf/generateAgendaReportPdf", () => ({ warmAgendaReportPdf: () => Promise.resolve(), buildAgendaReportPdf: (...a: unknown[]) => h.pdf(...a) }));
@@ -70,6 +70,10 @@ describe("Agenda › Relatórios", () => {
     fireEvent.change(screen.getByLabelText("Local"), { target: { value: "u2" } }); expect(last().unitId).toBe("u2");
     fireEvent.change(screen.getByLabelText("Profissional"), { target: { value: "pr2" } }); expect(last().professionalId).toBe("pr2");
     expect(within(screen.getByLabelText("Profissional")).getByRole("option", { name: "Dr. Antigo (não atende)" })).toBeInTheDocument();
+    // consulta sem profissional ou sem local tem opção, para a soma bater com o total (D328)
+    const none = "00000000-0000-0000-0000-000000000000";
+    expect(within(screen.getByLabelText("Profissional")).getByRole("option", { name: "Sem profissional" })).toHaveValue(none);
+    fireEvent.change(screen.getByLabelText("Local"), { target: { value: none } }); expect(last().unitId).toBe(none);
     fireEvent.click(screen.getByRole("button", { name: "Personalizado" }));
     fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-12-10" } }); fireEvent.change(screen.getByLabelText("Até"), { target: { value: "2026-12-05" } });
     expect(screen.getByRole("alert")).toHaveTextContent("igual ou depois");

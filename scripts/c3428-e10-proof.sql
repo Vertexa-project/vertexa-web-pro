@@ -180,7 +180,12 @@ insert into appointments (clinic_id, patient_id, professional_id, starts_at, sit
 create temp table quem as select null::text p, null::text ids where false;
 select como(:'rec'); insert into quem select 'rec', (select string_agg(right(e ->> 'id', 2) || (e ->> 'active'), ',' order by e ->> 'id') from jsonb_array_elements(ag_report_professionals(:A)) e);
 select como(:'fin'); insert into quem select 'fin', (select string_agg(right(e ->> 'id', 2) || (e ->> 'active'), ',' order by e ->> 'id') from jsonb_array_elements(ag_report_professionals(:A)) e);
-select ok(ids = 'a1true,a3true,a5false', 'filtro do perfil ' || p || ': quem atende e quem saiu com histórico: ' || ids) from quem;
+select ok(ids = '00false,a1true,a3true,a5false', 'filtro do perfil ' || p || ': quem atende e quem saiu com histórico: ' || ids) from quem;
+-- soma das opções = total, com consulta sem profissional e sem local (D328)
+insert into appointments (clinic_id, patient_id, starts_at, situation, type) values (:A, '50000000-0000-0000-0000-000000000001', now() - interval '901 days', 'realizada', 'consulta');
+select como(:'rec');
+select ok((select sum((ag_report_summary(:A, null, null, null, (e ->> 'id')::uuid) #>> '{totals,total}')::int) from jsonb_array_elements(ag_report_professionals(:A)) e) = (ag_report_summary(:A, null, null) #>> '{totals,total}')::int, 'soma por profissional = total');
+select ok((ag_report_summary(:A, null, null, '00000000-0000-0000-0000-000000000000') #>> '{totals,total}')::int = (select count(*) from appointments where clinic_id = :A and unit_id is null and type in ('consulta', 'retorno')), 'sem local filtra');
 select como(:'med'); select ok(erra($q$select ag_report_professionals('aaaaaaaa-0000-0000-0000-000000000001')$q$, 'forbidden'), 'profissional comum não lista');
 select como(:'admb'); select ok(erra($q$select ag_report_professionals('aaaaaaaa-0000-0000-0000-000000000001')$q$, 'forbidden'), 'outra clínica não lista');
 select como(:'adm');

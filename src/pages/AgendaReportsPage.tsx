@@ -19,7 +19,7 @@ import { useAgendaAccess, useAgendaRequests } from "@/hooks/useAgendaOnline";
 import { useAgendaReport, useReportProfessionals } from "@/hooks/useAgendaReports";
 import { useLocations } from "@/hooks/useAgendaE2";
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
-import { getAgendaReportList } from "@/lib/api/agendaReports";
+import { getAgendaReportList, REPORT_NONE } from "@/lib/api/agendaReports";
 import { agendaTabsFor } from "@/lib/domain/agendaOnline";
 import {
   PRESET_LABEL, dateBRText, dayLabel, definitionsFor, indicators, isPreset, listColumns, moneyOrDash, monthLabel, periodRows, periodText, presetRange, rangeError, reportFileName, summarySheets, todayBR, weekdayRows,
@@ -67,7 +67,9 @@ export function AgendaReportsPage() {
   }, [ready]);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const unitName = locations.find((l) => l.id === unitId)?.name ?? "Todos os locais";
+  // só aparece quando existe consulta assim no período (ou já está escolhida)
+  const hasNoUnit = unitId === REPORT_NONE || (report.data?.by_unit.some((u) => u.id === null) ?? false);
+  const unitName = unitId === REPORT_NONE ? "Sem local" : locations.find((l) => l.id === unitId)?.name ?? "Todos os locais";
   const proName = pros.find((p) => p.id === proId)?.name ?? "Todos os profissionais";
 
   async function exportAs(kind: Kind) {
@@ -120,12 +122,13 @@ export function AgendaReportsPage() {
             <NativeSelect id="rp-unit" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
               <option value="">Todos os locais</option>
               {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              {hasNoUnit ? <option value={REPORT_NONE}>Sem local</option> : null}
             </NativeSelect>
           </Field>
           <Field label="Profissional" htmlFor="rp-pro">
             <NativeSelect id="rp-pro" value={proId} onChange={(e) => setProId(e.target.value)}>
               <option value="">Todos os profissionais</option>
-              {pros.map((p) => <option key={p.id} value={p.id}>{p.active ? p.name : `${p.name} (não atende)`}</option>)}
+              {pros.map((p) => <option key={p.id} value={p.id}>{p.active || p.id === REPORT_NONE ? p.name : `${p.name} (não atende)`}</option>)}
             </NativeSelect>
             {prosQuery.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os profissionais. <button type="button" className="underline" onClick={() => void prosQuery.refetch()}>Tentar de novo</button></p> : null}
           </Field>

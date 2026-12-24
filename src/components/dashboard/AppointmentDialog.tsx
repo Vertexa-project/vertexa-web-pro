@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DELETE_DENIED } from "@/lib/api/appointments";
 import { useCreateAppointment, useDeleteAppointment, useUpdateAppointment } from "@/hooks/useAppointments";
 import { useAgendaPatients, useAgendaQuickMutations } from "@/hooks/useAgendaQuick";
 import type { AppointmentInput } from "@/lib/api/appointments";
@@ -351,7 +352,8 @@ export function AppointmentDialog({
   function handleDelete() {
     if (!existing) return;
     if (window.confirm(`Excluir "${existing.title}"?`)) {
-      del.mutate(existing.id, { onSuccess: () => onOpenChange(false) });
+      setError(null);
+      del.mutate(existing.id, { onSuccess: () => onOpenChange(false), onError: (e) => setError(e instanceof Error && e.message === DELETE_DENIED ? DELETE_DENIED : "Não foi possível excluir. Tente novamente.") });
     }
   }
 

@@ -23,7 +23,7 @@ fn() { sed -n "/^create or replace function $1(/,/\$\$;[[:space:]]*\r\?\$/p" "$2
   fn private.cpf_is_valid "$M/20261201170000_c2114_e5_import_duplicados_lote.sql"; fn private.import_phone_key "$M/20261120100000_redesign_p4_importar_exportar_pacientes.sql"
   D1="$M/20261219120000_c2570_e1_doctoralia_import.sql"; for f in tele_room ag_after zz_msg pre_consulta; do fn "private.tg_appointments_$f" "$D1"; done
 } > "$D/real.sql"; chmod 644 "$D/real.sql"
-NEW=(20261224230000_c3428_e10_consultas_estatisticas.sql 20261224231000_c3428_e10_unificar_e_importar.sql 20261224310000_c3428_e10_consultas_nas_tabelas.sql 20261224320000_c3428_e10_profissionais_do_relatorio.sql)
+NEW=(20261224230000_c3428_e10_consultas_estatisticas.sql 20261224231000_c3428_e10_unificar_e_importar.sql 20261224310000_c3428_e10_consultas_nas_tabelas.sql 20261224320000_c3428_e10_profissionais_do_relatorio.sql 20261224330000_c3428_e10_filtro_sem_profissional.sql)
 
 run() { # $1 = banco; $2 = pasta das migrações novas
   "${P[@]}" -c "drop database if exists $1" -c "create database $1 encoding 'UTF8' template template0" >/dev/null
@@ -54,15 +54,18 @@ PY
   chmod -R a+r "$D/mut"
   if run mut "$D/mut" >/dev/null 2>&1; then echo "QUEBRA NÃO PEGA: $1" >&2; exit 1; else echo "quebra pega: $1"; fi
 }
-R=${NEW[0]}; I=${NEW[1]}; S=${NEW[2]}; L=${NEW[3]}
+R=${NEW[0]}; I=${NEW[1]}; S=${NEW[2]}; L=${NEW[4]}
+mut "sem profissional não filtra" "$L" "or (p_pro = '00000000-0000-0000-0000-000000000000' and a.professional_id is null)" ""
+mut "sem local não filtra" "$L" "or (p_unit = '00000000-0000-0000-0000-000000000000' and a.unit_id is null)" ""
+mut "sem profissional some da lista" "$L" "x.id = '00000000-0000-0000-0000-000000000000' and a.professional_id is null" "false"
 mut "filtro mostra a recepção" "$L" "where x.active or exists" "where true or exists"
-mut "quem saiu some do filtro" "$L" "where x.active or exists (select 1 from public.appointments a where a.professional_id = x.id and a.clinic_id = p_clinic and a.type in ('consulta', 'retorno'))" "where x.active"
+mut "quem saiu some do filtro" "$L" "where x.active or exists (select 1 from public.appointments a where (a.professional_id = x.id or (x.id = '00000000-0000-0000-0000-000000000000' and a.professional_id is null)) and a.clinic_id = p_clinic and a.type in ('consulta', 'retorno'))" "where x.active"
 mut "filtro sem trava de acesso" "$L" "if not private.ag_report_can_view(p_clinic) then" "if false then"
 mut "recepção vê receita" "$S" "'revenue_cents', case when v_vals then t.revenue end" "'revenue_cents', t.revenue"
 mut "recepção vê pagamento" "$R" "case when v_vals then b.payment_method end as payment_method" "b.payment_method as payment_method"
 mut "taxa conta quem veio 3 vezes só" "$S" "count(*) filter (where n >= 2) as voltaram" "count(*) filter (where n >= 3) as voltaram"
 mut "falta conta como consulta" "$S" "select * from b where situation = 'realizada' or" "select * from b where situation in ('realizada','faltou') or"
-mut "outros entram no relatório" "$R" "and a.type in ('consulta', 'retorno')
+mut "outros entram no relatório" "$L" "and a.type in ('consulta', 'retorno')
      and a.starts_at" "and a.starts_at"
 mut "tabela por serviço conta falta como consulta" "$S" "as name, count(*) as total, count(*) filter (where situation = 'realizada' or (situation in ('agendada','confirmada','em_consulta') and not upcoming)) as consultas" "as name, count(*) as total, count(*) as consultas"
 mut "sem dado vira zero por cento" "$S" "case when f.pacientes > 0 then round(f.voltaram * 100.0 / f.pacientes, 1) end" "coalesce(round(f.voltaram * 100.0 / nullif(f.pacientes, 0), 1), 0)"

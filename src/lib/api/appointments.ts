@@ -152,7 +152,10 @@ export async function updateAppointment(id: string, input: AppointmentInput): Pr
   return data as unknown as Appointment;
 }
 
+export const DELETE_DENIED = "Seu perfil não exclui este compromisso. Para desmarcar, mude a situação para cancelada, ou peça a exclusão ao administrador.";
 export async function deleteAppointment(id: string): Promise<void> {
-  const { error } = await supabase.from("appointments").delete().eq("id", id);
+  // sem permissão o banco não dá erro: só não apaga nada. Sem conferir, a tela fechava como se tivesse excluído.
+  const { data, error } = await supabase.from("appointments").delete().eq("id", id).select("id");
   if (error) throw error;
+  if (!data?.length) throw new Error(DELETE_DENIED);
 }
