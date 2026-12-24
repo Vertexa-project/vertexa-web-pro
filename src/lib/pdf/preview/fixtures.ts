@@ -5,6 +5,7 @@
  * treino com séries e um exercício sem séries, plano alimentar com opções e documentos clínicos.
  */
 
+import { reportExtras, rowExtras } from "@/lib/domain/agendaReports.fixtures";
 import type { DocFull } from "@/lib/api/clinicalDocs";
 import type { ReportExportResponse } from "@/lib/api/report";
 import type { ClosingRow, StatementItem } from "@/lib/domain/finClosing";
@@ -280,7 +281,7 @@ export function historyData(): HistoryPrintData {
 
 // ----------------------------------------------------------------------------- agenda, estoque, fechamento
 export const AGENDA_SUMMARY: ReportSummary = {
-  can_values: true, from: "2026-12-01", to: "2026-12-31",
+  can_values: true, from: "2026-12-01", to: "2026-12-31", ...reportExtras(true),
   totals: { total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 0, em_consulta: 0, realizada_sem_servico: 0, no_show_rate: 12.5, cancel_rate: 20, earned_cents: 145000, forecast_cents: 55000 },
   by_unit: [{ id: "u1", name: "Consultório Centro", total: 10, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, earned_cents: 145000, forecast_cents: 55000 }],
   by_service: [{ id: "s1", name: "Consulta cardiometabólica", total: 10, realizada: 7, faltou: 1, canceladas: 2, earned_cents: 145000 }],
@@ -288,7 +289,7 @@ export const AGENDA_SUMMARY: ReportSummary = {
 };
 export const AGENDA_LIST: ReportList = {
   can_values: true, truncated: false,
-  rows: Array.from({ length: 6 }, (_, i) => ({ id: `a${i}`, starts_at: `2026-12-1${i}T13:30:00Z`, patient_name: `Paciente Teste ${i + 1}`, unit_name: "Consultório Centro", service_name: "Consulta cardiometabólica", situation: "agendada" as const, value_cents: 70000 })),
+  rows: Array.from({ length: 6 }, (_, i) => ({ ...rowExtras, id: `a${i}`, starts_at: `2026-12-1${i}T13:30:00Z`, patient_name: `Paciente Teste ${i + 1}`, unit_name: "Consultório Centro", service_name: "Consulta cardiometabólica", situation: "agendada" as const, value_cents: 70000 })),
 };
 
 export const STOCK_COLUMNS: ReportColumn[] = [

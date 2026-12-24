@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 
 import type { ReportSummary } from "@/lib/domain/agendaReports";
+import { reportExtras } from "@/lib/domain/agendaReports.fixtures";
 
 const h = vi.hoisted(() => ({
   access: { can_manage: true, is_admin: true, professional_id: "pr1", can_config_own: true, can_report: true } as Record<string, unknown>,
@@ -18,18 +19,19 @@ vi.mock("@/hooks/useAgendaReports", () => ({
   useAgendaReport: (_c: unknown, f: unknown) => { h.filters.push(f); return { data: h.loading || h.error ? undefined : h.summary, isLoading: h.loading, isError: h.error, refetch: vi.fn() }; },
 }));
 vi.mock("@/lib/api/agendaReports", () => ({ getAgendaReportList: (...a: unknown[]) => h.list(...a) }));
+vi.mock("@/components/agenda/reports/ReportTools", () => ({ ReportTools: () => null }));
 vi.mock("@/lib/domain/tableExport", async (orig) => ({ ...(await orig<typeof import("@/lib/domain/tableExport")>()), downloadBlob: (...a: unknown[]) => h.download(...a) }));
 vi.mock("@/lib/pdf/generateAgendaReportPdf", () => ({ buildAgendaReportPdf: (...a: unknown[]) => h.pdf(...a) }));
 import { AgendaReportsPage } from "./AgendaReportsPage";
 
 const sum = (values: boolean, total = 10): ReportSummary => ({
-  can_values: values, from: "2026-12-01", to: "2026-12-31",
+  can_values: values, from: "2026-12-01", to: "2026-12-31", ...reportExtras(values),
   totals: { total, realizada: 7, faltou: 1, cancelada_profissional: 1, cancelada_paciente: 1, a_vir: 2, sem_desfecho: 1, em_consulta: 0, realizada_sem_servico: 0, no_show_rate: 12.5, cancel_rate: 20, earned_cents: values ? 145000 : null, forecast_cents: values ? 55000 : null },
   by_unit: [{ id: "u1", name: "Consultório", total: 6, realizada: 5, faltou: 1, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: values ? 120000 : null, forecast_cents: values ? 30000 : null }, { id: null, name: "Sem local", total: 1, realizada: 1, faltou: 0, cancelada_profissional: 0, cancelada_paciente: 0, earned_cents: values ? 0 : null, forecast_cents: values ? 0 : null }],
   by_service: [{ id: "s1", name: "Clínica Médica", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: values ? 145000 : null }],
   by_day: [{ day: "2026-12-01", total: 8, realizada: 5, faltou: 1, canceladas: 2, earned_cents: values ? 115000 : null }],
 });
-const page = () => render(<MemoryRouter initialEntries={["/agenda/relatorios"]}><AgendaReportsPage /></MemoryRouter>);
+const page = (url = "/agenda/relatorios") => render(<MemoryRouter initialEntries={[url]}><AgendaReportsPage /></MemoryRouter>);
 const last = () => h.filters.at(-1) as { from: string; to: string; unitId: string | null; professionalId: string | null };
 
 beforeEach(() => {
@@ -39,12 +41,13 @@ beforeEach(() => {
 });
 
 describe("Agenda › Relatórios", () => {
-  it("mostra totais, taxas, ganhos e previsto, e as três quebras", () => {
+  it("mostra os indicadores com a fórmula, receita e previsto, e as quebras", () => {
     page();
     const cards = screen.getByRole("region", { name: "Resumo do período" });
-    expect(cards).toHaveTextContent("Consultas no período"); expect(cards).toHaveTextContent("Taxa de falta 12,5%");
+    expect(cards).toHaveTextContent("6 primeiras · 2 retornos"); expect(cards).toHaveTextContent("Taxa de falta 12,5%");
+    expect(cards).toHaveTextContent("40%2 de 5 pacientes com 2 ou mais consultas"); expect(cards).toHaveTextContent("51 dias"); expect(cards).toHaveTextContent("3 / 1 / 1");
     expect(cards).toHaveTextContent("1 pela profissional · 1 pelo paciente"); expect(cards).toHaveTextContent("20%");
-    expect(cards.textContent?.replace(/\s/g, " ")).toContain("R$ 1.450,00"); expect(cards.textContent?.replace(/\s/g, " ")).toContain("R$ 550,00");
+    expect(cards.textContent?.replace(/\s/g, " ")).toContain("R$ 2.150,00"); expect(cards.textContent?.replace(/\s/g, " ")).toContain("R$ 550,00");
     expect(within(screen.getByRole("table", { name: "Consultas por local" })).getByText("Sem local")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Consultas por serviço" })).toHaveTextContent("Clínica Médica");
     expect(screen.getByRole("table", { name: "Consultas por dia" })).toHaveTextContent("01/12/2026");
@@ -52,7 +55,7 @@ describe("Agenda › Relatórios", () => {
   it("Recepção: contagens sim, nenhum valor em cards nem tabelas, e aviso explicando", () => {
     h.summary = sum(false);
     page();
-    expect(screen.queryByText("Ganhos estimados")).toBeNull(); expect(screen.queryByText("Previsto")).toBeNull();
+    expect(screen.queryByText("Receita estimada")).toBeNull(); expect(screen.queryByText("Previsto")).toBeNull(); expect(screen.queryByText("Retornos sem cobrança")).toBeNull();
     expect(document.body.textContent).not.toMatch(/R\$/);
     expect(screen.getByText(/Seu perfil vê as contagens/)).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Consultas por local" })).not.toHaveTextContent("Ganhos estimados");
@@ -69,6 +72,16 @@ describe("Agenda › Relatórios", () => {
     fireEvent.click(screen.getByRole("button", { name: "Personalizado" }));
     fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-12-10" } }); fireEvent.change(screen.getByLabelText("Até"), { target: { value: "2026-12-05" } });
     expect(screen.getByRole("alert")).toHaveTextContent("igual ou depois");
+  });
+  it("3 meses, 12 meses e todas; o link do e-mail mensal abre no mês anterior", () => {
+    const first = page("/agenda/relatorios?periodo=mes_anterior");
+    expect(screen.getByRole("button", { name: "Mês anterior" })).toHaveAttribute("aria-pressed", "true"); first.unmount();
+    page();
+    fireEvent.click(screen.getByRole("button", { name: "12 meses" }));
+    expect((Date.parse(`${last().to}T12:00:00Z`) - Date.parse(`${last().from}T12:00:00Z`)) / 86_400_000).toBeGreaterThan(360);
+    fireEvent.click(screen.getByRole("button", { name: "Todas" }));
+    expect(last()).toMatchObject({ from: "", to: "" }); expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(/Período: Todas as datas/)).toBeInTheDocument();
   });
   it("sem consultas, carregando e erro têm estado próprio", () => {
     h.summary = sum(true, 0); page(); expect(screen.getByText("Nenhuma consulta neste período")).toBeInTheDocument();
