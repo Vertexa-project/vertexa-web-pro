@@ -14,6 +14,10 @@ describe("agenda online (regras de apresentação do painel)", () => {
     expect(validateBands([{ weekday: 2, start_time: "09:00", end_time: "12:00" }, { weekday: 2, start_time: "11:00", end_time: "13:00" }])).toContain("se sobrepõem");
     expect(validateBands([{ weekday: 2, start_time: "09:00", end_time: "12:00", unit_id: "u1" }, { weekday: 2, start_time: "11:00", end_time: "13:00", unit_id: "u2" }])).toBeNull();
     expect(validateBands([{ weekday: 2, start_time: "", end_time: "12:00" }])).toContain("Preencha");
+    // sem local = local principal: as duas formas são o mesmo lugar
+    const same = [{ weekday: 6, start_time: "09:00", end_time: "12:00", unit_id: null }, { weekday: 6, start_time: "11:00", end_time: "15:00", unit_id: "main" }];
+    expect(validateBands(same, "main")).toContain("mesmo local");
+    expect(validateBands(same, "outro")).toBeNull();
     expect(validateBands([{ weekday: 2, start_time: "09:00", end_time: "12:00" }, { weekday: 3, start_time: "09:00", end_time: "12:00" }])).toBeNull();
   });
   it("faixas encostadas (12:00 e 12:00) não são sobreposição", () => {

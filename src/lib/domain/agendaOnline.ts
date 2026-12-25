@@ -41,15 +41,18 @@ export function isoToLocal(iso: string): string {
 }
 export const daysText = (days: number[]): string => (days.length === 0 ? "Qualquer dia" : days.map((d) => WEEKDAYS.find((w) => w.n === d)?.label.slice(0, 3)).filter(Boolean).join(", "));
 
-/** Valida as faixas antes de enviar (o servidor valida de novo). Devolve a primeira mensagem de erro ou null. */
-export function validateBands(bands: AgendaBand[]): string | null {
+/** Valida as faixas antes de enviar (o servidor valida de novo). Devolve a primeira mensagem de erro ou null.
+ *  Faixa sem local vale no local principal: `primaryId` faz as duas formas contarem como o mesmo lugar.
+ *  Locais diferentes podem ter o mesmo horário: a consulta marcada em um tira o horário do outro (ag_free_unit). */
+export function validateBands(bands: AgendaBand[], primaryId: string | null = null): string | null {
+  const place = (b: AgendaBand) => b.unit_id || primaryId || "";
   for (const b of bands) {
     if (!/^\d{2}:\d{2}$/.test(b.start_time) || !/^\d{2}:\d{2}$/.test(b.end_time)) return "Preencha o início e o fim de todas as faixas.";
     if (b.end_time <= b.start_time) return `${WEEKDAYS.find((w) => w.n === b.weekday)?.label}: o fim precisa ser depois do início.`;
   }
   for (let i = 0; i < bands.length; i += 1) for (let j = i + 1; j < bands.length; j += 1) {
     const a = bands[i], c = bands[j];
-    if (a.weekday === c.weekday && (a.unit_id ?? "") === (c.unit_id ?? "") && a.start_time < c.end_time && c.start_time < a.end_time) return `${WEEKDAYS.find((w) => w.n === a.weekday)?.label}: duas faixas se sobrepõem.`;
+    if (a.weekday === c.weekday && place(a) === place(c) && a.start_time < c.end_time && c.start_time < a.end_time) return `${WEEKDAYS.find((w) => w.n === a.weekday)?.label}: duas faixas no mesmo local se sobrepõem.`;
   }
   return null;
 }

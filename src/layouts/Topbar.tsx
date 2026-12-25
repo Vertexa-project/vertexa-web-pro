@@ -120,10 +120,13 @@ export function Topbar() {
               <Settings />
               Configurações
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate("/configuracoes")}>
-              <CreditCard />
-              Assinatura
-            </DropdownMenuItem>
+            {/* Só o administrador gerencia a assinatura; os outros perfis não têm o que abrir. */}
+            {access.isAdmin ? (
+              <DropdownMenuItem onClick={() => navigate("/configuracoes/faturamento")}>
+                <CreditCard />
+                Assinatura
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onClick={tutorial.open}>
               <PlayCircle />
               Tutorial

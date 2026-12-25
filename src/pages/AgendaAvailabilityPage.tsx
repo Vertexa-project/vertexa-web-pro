@@ -24,6 +24,7 @@ export function AgendaAvailabilityPage() {
   const pros = useAgendaPros(allowed ? clinicId : null);
   const open = useAgendaRequests(a?.can_manage ? clinicId : null);
   const units = (useLocations(allowed ? clinicId : null).data ?? []).filter((u) => u.is_active);
+  const primary = units.find((u) => u.is_primary) ?? null;
   const [proId, setProId] = useState<string | null>(null);
   useEffect(() => {
     if (proId || !pros.data?.length) return;
@@ -54,7 +55,7 @@ export function AgendaAvailabilityPage() {
   const addBand = (weekday: number) => setBands((cur) => [...cur, { weekday, start_time: "09:00", end_time: "12:00", unit_id: null }]);
   const saveBands = () => {
     setMsg(null);
-    const bad = validateBands(bands);
+    const bad = validateBands(bands, primary?.id ?? null);
     if (bad) { setMsg({ kind: "error", text: bad }); return; }
     m.saveBands.mutateAsync([proId as string, bands]).then(() => setMsg({ kind: "ok", text: "Disponibilidade salva." })).catch((e) => setMsg({ kind: "error", text: agendaErrorText(e) }));
   };
@@ -85,7 +86,7 @@ export function AgendaAvailabilityPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Dias e horários de atendimento</CardTitle>
-          <CardDescription>Para fazer intervalo de almoço, crie duas faixas no mesmo dia (ex.: 09:00–12:00 e 14:00–17:00).</CardDescription>
+          <CardDescription>Para fazer intervalo de almoço, crie duas faixas no mesmo dia (ex.: 09:00–12:00 e 14:00–17:00).{units.length > 1 ? " Dois locais podem ter o mesmo horário: quando uma consulta é marcada em um, o horário sai do outro." : ""}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {avail.isError && !loaded ? (
@@ -106,9 +107,9 @@ export function AgendaAvailabilityPage() {
                     <span className="text-sm text-muted-foreground">até</span>
                     <Input type="time" className="w-28" aria-label={`${w.label}: fim`} value={b.end_time} onChange={(e) => setBand(i, { end_time: e.target.value })} disabled={!canEdit} />
                     {units.length > 1 ? (
-                      <select className={sel} aria-label={`${w.label}: local`} value={b.unit_id ?? ""} onChange={(e) => setBand(i, { unit_id: e.target.value || null })} disabled={!canEdit}>
-                        <option value="">Local principal</option>
-                        {units.map((u) => <option key={u.id} value={u.id}>{u.name}{u.is_telemedicine ? " (online)" : ""}{u.online_booking ? "" : " · só a equipe marca"}</option>)}
+                      <select className={sel} aria-label={`${w.label}: local`} value={b.unit_id && b.unit_id !== primary?.id ? b.unit_id : ""} onChange={(e) => setBand(i, { unit_id: e.target.value || null })} disabled={!canEdit}>
+                        <option value="">{primary ? `${primary.name} (principal)` : "Local principal"}{!primary || primary.online_booking ? "" : " · só a equipe marca"}</option>
+                        {units.filter((u) => u.id !== primary?.id).map((u) => <option key={u.id} value={u.id}>{u.name}{u.is_telemedicine ? " (online)" : ""}{u.online_booking ? "" : " · só a equipe marca"}</option>)}
                       </select>
                     ) : null}
                     <Button size="sm" variant="ghost" aria-label={`Remover faixa da ${w.label.toLowerCase()}`} onClick={() => setBands((cur) => cur.filter((_, k) => k !== i))} disabled={!canEdit}><Trash2 className="h-4 w-4" aria-hidden /></Button>

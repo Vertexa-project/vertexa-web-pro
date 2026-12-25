@@ -345,7 +345,7 @@ export function SettingsPage() {
           description="Cobrança é por clínica. Os dados fiscais ficam só com o administrador."
         >
           <SettingRow label="Plano atual">
-            <Badge tone="muted">Ver em faturamento</Badge>
+            <Badge tone="muted">{isClinicAdmin ? "Ver em faturamento" : "Só o administrador vê"}</Badge>
           </SettingRow>
           <SettingRow label="Pacientes ativos" value="—" />
           {isClinicAdmin ? (
