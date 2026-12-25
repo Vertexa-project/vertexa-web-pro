@@ -36,4 +36,10 @@ describe("Topbar", () => {
     fireEvent.click(btn);
     expect(open).toHaveBeenCalledTimes(1);
   });
+
+  it("menu da conta mostra o nome e o papel (no celular o topo só tem o avatar)", async () => {
+    render(<MemoryRouter><Topbar /></MemoryRouter>);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Conta · papel Admin" }), { key: "Enter" });
+    expect(await screen.findByTestId("conta-papel")).toHaveTextContent("AnaAdmin");
+  });
 });

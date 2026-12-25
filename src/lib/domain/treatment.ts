@@ -47,6 +47,8 @@ export const ACTION_LABEL: Record<ReconcileAction, string> = { start: "Começar 
 export const INTERVAL_LABEL: Record<MedInterval, string> = { once: "Uma única vez", weekly: "Toda semana", monthly: "Todo mês", every_n_days: "A cada alguns dias" };
 
 export function dateBR(iso: string | null | undefined): string {
+  // Data com hora vira o dia de Brasília: às 21h ainda não é amanhã.
+  if (iso && /T.*(Z|[+-]\d\d:?\d\d)$/.test(iso)) return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split("-").reverse().join("/") : "—";
 }
 export function addDays(iso: string, n: number): string {

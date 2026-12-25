@@ -108,6 +108,11 @@ export function Topbar() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuLabel>Minha conta</DropdownMenuLabel>
+            {/* No celular o topo só tem o avatar: o nome e o papel aparecem aqui. */}
+            <div className="px-2 pb-1.5 sm:hidden" data-testid="conta-papel">
+              <p className="break-words text-sm font-medium">{userName}</p>
+              <p className="text-xs text-muted-foreground">{roleLabel}</p>
+            </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>
               <Settings />

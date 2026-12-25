@@ -23,6 +23,7 @@ describe("datas do fechamento (Brasília)", () => {
     expect(periodLabel("2026-06")).toBe("junho de 2026");
     expect(brDate("2026-07-05")).toBe("05/07/2026");
     expect(brDate(null)).toBe("—");
+    expect(brDate("2026-07-01T02:30:00Z")).toBe("30/06/2026"); // enviado às 23h30 em Brasília
   });
   it("data-hora é mostrada no horário de Brasília (23h30 de 30/06 em Brasília NÃO vira 1º/07)", () => {
     expect(brDateTime("2026-07-01T02:30:00Z")).toContain("30/06/2026");

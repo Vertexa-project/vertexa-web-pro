@@ -1,5 +1,6 @@
 // Fechamento mensal do repasse (Entrega 6): tipos, rótulos, mensagens de erro, caminho dos arquivos e colunas de exportação.
 // Quem decide é o servidor (RPC fin_closing_*); aqui só se descreve o que mostrar.
+import { todayBR } from "@/lib/domain/agendaReports";
 import { formatBRL } from "@/lib/domain/finance";
 import { PAYOUT_LINE_LABEL, type PayoutLineType } from "@/lib/domain/finPayout";
 import { periodName } from "@/lib/domain/taxRate";
@@ -49,7 +50,7 @@ export function previousPeriod(todayIso: string): string {
   const y = Number(todayIso.slice(0, 4)); const m = Number(todayIso.slice(5, 7));
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
-export const brDate = (iso: string | null | undefined): string => (!iso ? "—" : iso.split("T")[0].split("-").reverse().join("/"));
+export const brDate = (iso: string | null | undefined): string => (!iso ? "—" : (/T.*(Z|[+-]\d\d:?\d\d)$/.test(iso) ? todayBR(new Date(iso)) : iso.split("T")[0]).split("-").reverse().join("/"));
 /** Data-hora (created_at) mostrada no horário de Brasília — nunca o dia do UTC. */
 export const brDateTime = (iso: string | null | undefined): string =>
   !iso ? "—" : new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });

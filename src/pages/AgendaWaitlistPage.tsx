@@ -21,6 +21,7 @@ import { useLocations, usePatientSearch, useWaitlist, useWaitlistMutations } fro
 import { useCurrentProfessional } from "@/hooks/useCurrentProfessional";
 import { agendaErrorText, agendaTabsFor, PERIOD_LABEL, WEEKDAYS, type Period } from "@/lib/domain/agendaOnline";
 import { preferenceText, type WaitlistEntry } from "@/lib/domain/agendaE2";
+import { todayBR } from "@/lib/domain/agendaReports";
 import { formatDate } from "@/lib/domain/format";
 
 function WaitlistForm({ clinicId, entry, onClose }: { clinicId: string; entry: WaitlistEntry | "new" | null; onClose: () => void }) {
@@ -142,7 +143,7 @@ export function AgendaWaitlistPage() {
             { header: "Local", cell: (r) => r.unit_name ?? "Qualquer" },
             { header: "Preferência", cell: (r) => preferenceText(r) },
             { header: "Observação", wide: true, className: "hidden sm:table-cell", headClassName: "hidden sm:table-cell", cell: (r) => r.note ?? "—" },
-            { header: "Desde", className: "hidden sm:table-cell", headClassName: "hidden sm:table-cell", cell: (r) => formatDate(r.created_at.slice(0, 10)) },
+            { header: "Desde", className: "hidden sm:table-cell", headClassName: "hidden sm:table-cell", cell: (r) => formatDate(todayBR(new Date(r.created_at))) },
             {
               header: "Ações", role: "action",
               cell: (r) => r.status === "aguardando" ? (

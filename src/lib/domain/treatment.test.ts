@@ -1,3 +1,4 @@
+import { dateBR as dateBRDia } from "./treatment";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -97,4 +98,9 @@ describe("entrega de canetas/doses", () => {
     expect(treatmentError({ message: "STOCK_LINK_INCOMPLETE" })).toMatch(/unidade/);
     expect(treatmentError({ message: "INSUFFICIENT_STOCK" })).toMatch(/Saldo insuficiente/);
   });
+});
+
+it("dateBR usa o dia de Brasília quando há hora e mantém a data pura", () => {
+  expect(dateBRDia("2026-12-25T00:05:00+00:00")).toBe("24/12/2026");
+  expect(dateBRDia("2026-12-25")).toBe("25/12/2026");
 });

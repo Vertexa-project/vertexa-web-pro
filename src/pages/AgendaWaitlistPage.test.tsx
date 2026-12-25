@@ -43,6 +43,11 @@ describe("Agenda › Lista de espera", () => {
     expect(t).toHaveTextContent("Qualquer dia");
     expect(screen.getAllByText("Qualquer").length).toBeGreaterThanOrEqual(2);
   });
+  it("Desde usa o dia de Brasília: item criado às 21h não aparece com a data de amanhã", () => {
+    h.rows = [row({ created_at: "2026-12-25T00:05:00Z" })];
+    page();
+    expect(screen.getByRole("table", { name: "Lista de espera" })).toHaveTextContent("24 de dez de 2026");
+  });
   it("sem ninguém: mostra o vazio explicando", () => {
     h.rows = [];
     page();
