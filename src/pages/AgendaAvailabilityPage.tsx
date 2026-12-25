@@ -47,7 +47,9 @@ export function AgendaAvailabilityPage() {
   if (!allowed) return <div className="space-y-6">{head}<Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />Seu perfil não configura a disponibilidade da agenda.</CardContent></Card></div>;
 
   const current = pros.data?.find((p) => p.id === proId) ?? null;
-  const canEdit = current?.can_config === true;
+  // Salvar troca o conjunto inteiro: antes de carregar (ou se falhar), a tela não deixa mexer, para não gravar por cima do que existe.
+  const loaded = !!avail.data;
+  const canEdit = current?.can_config === true && loaded;
   const setBand = (i: number, patch: Partial<AgendaBand>) => setBands((cur) => cur.map((b, k) => (k === i ? { ...b, ...patch } : b)));
   const addBand = (weekday: number) => setBands((cur) => [...cur, { weekday, start_time: "09:00", end_time: "12:00", unit_id: null }]);
   const saveBands = () => {
@@ -86,8 +88,10 @@ export function AgendaAvailabilityPage() {
           <CardDescription>Para fazer intervalo de almoço, crie duas faixas no mesmo dia (ex.: 09:00–12:00 e 14:00–17:00).</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {avail.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
-          {WEEKDAYS.map((w) => {
+          {avail.isError && !loaded ? (
+            <div className="flex flex-wrap items-center gap-3"><p role="alert" className="text-sm text-destructive">Não foi possível carregar os horários.</p><Button size="sm" variant="outline" onClick={() => void avail.refetch()}>Tentar novamente</Button></div>
+          ) : !loaded ? <p role="status" className="text-sm text-muted-foreground">Carregando os horários…</p> : null}
+          {(loaded ? WEEKDAYS : []).map((w) => {
             const rows = bands.map((b, i) => ({ b, i })).filter((x) => x.b.weekday === w.n);
             return (
               <div key={w.n} className="min-w-0 space-y-2 border-b pb-3 last:border-0" data-testid={`dia-${w.n}`}>

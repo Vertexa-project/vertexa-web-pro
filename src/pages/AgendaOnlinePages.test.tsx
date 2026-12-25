@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   services: [{ id: "s1", name: "Consulta", category: "consulta", duration_min: null as number | null, online_enabled: false, professional_ids: [] as string[] }],
   pros: [{ id: "pr1", name: "Dra. Juliana", is_self: true, can_config: true }, { id: "pr2", name: "Nutri Ana", is_self: false, can_config: true }],
   avail: { bands: [{ weekday: 1, start_time: "09:00", end_time: "12:00", unit_id: null }], blocks: [{ id: "b1", kind: "folga", starts_at: "2026-12-10T12:00:00Z", ends_at: "2026-12-10T21:00:00Z", note: "Dentista", clinic_wide: false }] },
-  requests: [] as unknown[],
+  requests: [] as unknown[], availState: "ok" as "ok" | "loading" | "error", refetch: vi.fn(),
   saveSettings: vi.fn(async (_s: unknown) => undefined), saveService: vi.fn(async (_v: unknown) => undefined), saveBands: vi.fn(async (_v: unknown) => 1),
   addBlock: vi.fn(async (_v: unknown) => ({ id: "n", conflicts: 2 })), removeBlock: vi.fn(), schedule: vi.fn(async (_v: unknown) => "a1"), refuse: vi.fn(async (_v: unknown) => undefined),
 }));
@@ -18,7 +18,7 @@ vi.mock("@/hooks/useAgendaOnline", () => {
   const q = (data: unknown) => ({ data, isLoading: false, isError: false });
   return {
     useAgendaAccess: () => q(h.access), useAgendaSettings: () => q(h.settings), useAgendaServices: () => q(h.services), useAgendaPros: () => q(h.pros),
-    useAvailability: () => q(h.avail), useAgendaRequests: () => q(h.requests),
+    useAvailability: () => ({ ...q(h.availState === "ok" ? h.avail : undefined), isLoading: h.availState === "loading", isError: h.availState === "error", refetch: h.refetch }), useAgendaRequests: () => q(h.requests),
     useAgendaMutations: () => ({
       saveSettings: { mutateAsync: h.saveSettings, isPending: false }, saveService: { mutateAsync: h.saveService, isPending: false, variables: undefined },
       saveBands: { mutateAsync: h.saveBands, isPending: false }, addBlock: { mutateAsync: h.addBlock, isPending: false }, removeBlock: { mutate: h.removeBlock, isPending: false },
@@ -37,7 +37,7 @@ beforeEach(() => {
   h.access = { can_manage: true, is_admin: false, professional_id: "pr1", can_config_own: true };
   h.settings = { self_booking_enabled: false, confirm_mode: "recepcao", min_notice_hours: 12, max_window_days: 60, cancel_notice_hours: 24, reminder_enabled: false, reminder_hours: 24, slot_step_min: 30 };
   h.services = [{ id: "s1", name: "Consulta", category: "consulta", duration_min: null, online_enabled: false, professional_ids: [] }];
-  h.requests = [];
+  h.requests = []; h.availState = "ok"; h.refetch.mockClear();
   h.pros = [{ id: "pr1", name: "Dra. Juliana", is_self: true, can_config: true }, { id: "pr2", name: "Nutri Ana", is_self: false, can_config: true }];
   [h.saveSettings, h.saveService, h.saveBands, h.addBlock, h.removeBlock, h.schedule, h.refuse].forEach((f) => f.mockClear());
 });
@@ -96,6 +96,21 @@ describe("Agenda › Disponibilidade", () => {
     fireEvent.change(within(tue).getByLabelText("Terça: fim"), { target: { value: "17:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar disponibilidade" }));
     await waitFor(() => expect(h.saveBands).toHaveBeenCalledWith(["pr1", [{ weekday: 1, start_time: "09:00", end_time: "12:00", unit_id: null }, { weekday: 2, start_time: "09:00", end_time: "17:00", unit_id: null }]]));
+  });
+  it("antes de carregar os horários não deixa mexer nem salvar (salvar troca o conjunto inteiro)", () => {
+    h.availState = "loading";
+    page(<AgendaAvailabilityPage />);
+    expect(screen.getByText("Carregando os horários…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adicionar faixa na segunda" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salvar disponibilidade" })).toBeDisabled();
+  });
+  it("se os horários não carregam, avisa, não deixa salvar e oferece tentar de novo", () => {
+    h.availState = "error";
+    page(<AgendaAvailabilityPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar os horários.");
+    expect(screen.getByRole("button", { name: "Salvar disponibilidade" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(h.refetch).toHaveBeenCalledTimes(1);
   });
   it("faixa invertida é barrada na tela", async () => {
     page(<AgendaAvailabilityPage />);
