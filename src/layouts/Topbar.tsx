@@ -29,11 +29,13 @@ export function Topbar() {
   const { signOut, session } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { roleLabel: baseRoleLabel, role } = useRole();
-  const { access } = useFinContext();
+  const { access, isLoading: accessLoading } = useFinContext();
   // Quem é só equipe (Recepção, Financeiro, Estoquista, Gestor) aparece com o papel dele, não "Profissional".
   const staffRole = access.roles[0]?.role;
-  const roleLabel = role === "other" && staffRole ? FIN_ROLE_LABEL[staffRole] : baseRoleLabel;
   const identity = useIdentity();
+  // Enquanto o papel carrega não dá para saber se é "Profissional": mostra a espera, não um papel errado.
+  const rolePending = role === "other" && !staffRole && (accessLoading || identity.status === "loading");
+  const roleLabel = rolePending ? "Carregando…" : role === "other" && staffRole ? FIN_ROLE_LABEL[staffRole] : baseRoleLabel;
   const tutorial = useOnboardingTutorialControls();
   const myAvatar = useMyProfileAvatar(identity.actingProfileId);
 

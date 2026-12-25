@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: [], can: {} }, isLoading: false }) }));
+const h = vi.hoisted(() => ({ role: { roleLabel: "Admin" } as Record<string, string>, roles: [] as { role: string }[], loading: false }));
+vi.mock("@/hooks/useFin", () => ({ useFinContext: () => ({ clinicId: "c1", access: { isAdmin: true, roles: h.roles, can: {} }, isLoading: h.loading }) }));
 vi.mock("@/providers/auth-context", () => ({ useAuth: () => ({ signOut: vi.fn(), session: { user: { email: "a@b.c" } } }) }));
 vi.mock("@/providers/theme-context", () => ({ useTheme: () => ({ resolvedTheme: "light", toggleTheme: vi.fn() }) }));
-vi.mock("@/providers/role-context", () => ({ useRole: () => ({ roleLabel: "Admin" }) }));
+vi.mock("@/providers/role-context", () => ({ useRole: () => h.role }));
 vi.mock("@/hooks/useIdentity", () => ({ useIdentity: () => ({ status: "active", displayName: "Ana", actingProfileId: "x" }) }));
 vi.mock("@/hooks/useProfileAvatar", () => ({ useMyProfileAvatar: () => ({ data: null }) }));
 vi.mock("./MobileNav", () => ({ MobileNav: () => null }));
@@ -37,6 +38,15 @@ describe("Topbar", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it("Recepção: enquanto o papel carrega não aparece Profissional; depois aparece Recepção", () => {
+    h.role = { role: "other", roleLabel: "Profissional" }; h.loading = true;
+    const { unmount } = render(<MemoryRouter><Topbar /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "Conta · papel Carregando…" })).toBeInTheDocument();
+    unmount(); h.loading = false; h.roles = [{ role: "recepcao" }];
+    render(<MemoryRouter><Topbar /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "Conta · papel Recepção" })).toBeInTheDocument();
+    h.role = { roleLabel: "Admin" }; h.roles = [];
+  });
   it("menu da conta mostra o nome e o papel (no celular o topo só tem o avatar)", async () => {
     render(<MemoryRouter><Topbar /></MemoryRouter>);
     fireEvent.keyDown(screen.getByRole("button", { name: "Conta · papel Admin" }), { key: "Enter" });
